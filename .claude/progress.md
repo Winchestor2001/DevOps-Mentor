@@ -5,8 +5,8 @@
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol
 - Manba: HTML — slaydlar/{Docker,GitLab,Cloud,IaC,Kubernetes}/*.html; faqat PDF — Linux (DevOps-UZB/Linux/latn, pdftotext), Kirish (DevOps-UZB/devops_intro_latn.pdf); lablar DevOps-UZB/<Modul>/lab/*.sh (OBFUSKATSIYA — decode qilma, ID ni slayddan ol)
 - Namuna: site/git/index.html (+ scratchpad parts/ cat build.sh), CSS/JS: site/assets/{site.css,site.js,glossary.js}; tooltip atamalar glossary.js da (`from`=bo'lim raqami); typografiya: ‘ ’ ishlat, ʻ ʼ EMAS (Plex glifi keng)
-- Steps: [x] Kirish / [ ] Linux / [ ] Docker / [ ] GitLab / [ ] Cloud / [ ] IaC / [ ] Kubernetes
-- Next: Linux — pdftotext (12 PDF), inventar
+- Steps: [x] Kirish / [x] Linux / [ ] Docker / [ ] GitLab / [ ] Cloud / [ ] IaC / [ ] Kubernetes
+- Next: Docker — inventar (slaydlar/Docker, 9 deck)
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
