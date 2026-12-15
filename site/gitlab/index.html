@@ -1,0 +1,1517 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitLab · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-modul="gitlab">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · GitLab</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>GitLab · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · to‘liq material</div>
+  <h1>GitLab</h1>
+  <div class="sub">O‘z serveringizda kod, merge request va CI/CD: o‘rnatish, boshqaruv, runner, pipeline, paket registry va SSH deploy</div>
+  <div class="goal"><b>Modul maqsadi:</b> GitLab ni o‘z serverda (Docker orqali va Omnibus paketdan) ko‘tarish va boshqarish: sozlama, guruh va rollar, token va SSH, zaxira va yangilash; alohida VM da runner; <code>.gitlab-ci.yml</code> — <code>rules</code>, <code>needs</code>, <code>extends</code>, sirlar va cache; reliz artefaktini Package Registry ga yuklash, SSH orqali prod serverga deploy, environment, rollback va jadval pipeline. Modul oxirida — o‘z ilovangiz uchun to‘liq CI/CD zanjiri.</div>
+  <div class="chips"><span>Omnibus · gitlab.rb</span><span>reconfigure</span><span>guruh · rollar · token</span><span>backup · secrets</span><span>runner · executor</span><span>pipeline · stage · job</span><span>rules · needs · extends</span><span>variables · cache</span><span>Package Registry</span><span>SSH deploy · rollback</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>gitlab-part1-lab.sh</code>, <code>gitlab-part2-lab.sh</code> va <code>gitlab-part3-lab.sh</code> (kurs repozitoriysida <code>DevOps-UZB/GitLab/lab/</code>); topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (shell, huquqlar, systemd, ssh), Git moduli (remote, push, teg, MR) va Docker moduli (Compose, volume, healthcheck — 1-bo‘lim uchun). Lab uchun: GitLab VM, runner VM va prod VM (ustozdan).</div>
+
+<section class="sec first" id="docker" data-n="01" data-sum="GitLab nima, Omnibus, compose.yaml, external_url, root paroli, gitlab-ctl status">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>GitLab ni Docker orqali ko‘tarish</h2>
+    <p class="lead">O‘z serveringizda kod, merge request va CI/CD uchun yagona platforma — bitta compose faylda. GitLab nimalardan iboratligini bilamiz, uni <code>compose.yaml</code> bilan ko‘taramiz, birinchi marta <code>root</code> bilan kiramiz va ichkarida servislar holatini ko‘ramiz. Bu stend butun GitLab modulining poydevori.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Linux moduli, Git moduli; Docker moduli: <code>compose</code>, volume, <code>-p</code>, <code>exec</code>, healthcheck (4, 5, 7-bo‘limlar)</span><span class="chip new"><b>Yangi</b>GitLab CE, Omnibus, <code>compose.yaml</code>, <code>external_url</code>, <code>shm_size</code>, <code>GITLAB_OMNIBUS_CONFIG</code>, <code>root</code> paroli, <code>gitlab-ctl status</code>, Admin Area</span></div>
+  </div>
+<h3><small>1.1</small>GitLab nima: bitta ilova — kod, review va CI/CD</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Imkoniyat</th><th>Nima beradi</th></tr>
+    <tr><td>Git repozitoriy</td><td>kod, branch, teg; HTTP va SSH orqali clone / push</td></tr>
+    <tr><td>Merge request</td><td>kod review, muhokama, birlashtirish qoidalari</td></tr>
+    <tr><td>CI/CD</td><td>har o‘zgarishni avtomatik yig‘ish, tekshirish, chiqarish (4-bo‘lim dan)</td></tr>
+    <tr><td>Registry va paketlar</td><td>image va paketlarni saqlash (6-bo‘lim)</td></tr>
+    <tr><td>Issue, board</td><td>vazifalar va ularning kod bilan bog‘lanishi</td></tr>
+    <tr><td>Foydalanuvchi va huquq</td><td>guruh, loyiha, rollar (3-bo‘lim)</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Taqqoslash</span>Git — kod saqlash vositasi (Git moduli). GitLab — uning ustidagi <b>server</b>: odamlar, huquqlar, review va avtomatlashtirish shu yerda.</div>
+<div class="cards"><div class="card" data-n="1"><h4>GitLab.com va self-managed</h4><p>Bir xil mahsulot ikki ko‘rinishda: tayyor bulut xizmati yoki o‘z serveringizda o‘rnatilgan nusxa. Biz ikkinchisini o‘rganamiz.</p></div><div class="card" data-n="2"><h4>Nega o‘z serverimizda</h4><p>Kod kompaniya ichida qoladi, tarmoq va saqlash sizning nazoratingizda, runner larni istalgan joyga qo‘yish mumkin. Evaziga — yangilash, zaxira va resurs sizning zimmangizda.</p></div><div class="card" data-n="3"><h4>CE nashri</h4><p><code>gitlab-ce</code> — ochiq kodli, bepul nashr. Kursda kerak bo‘ladigan hamma narsa (MR, CI/CD, registry, environments) shunda bor.</p></div></div>
+<div class="box bad"><span class="lbl">Esda tuting</span>Self-managed GitLab — bu real servis. Uni o‘rnatgan odam uning ishlashiga ham javobgar.</div>
+<h3><small>1.2</small>Ichki tuzilma: Omnibus — GitLab bitta paketda</h3>
+<div class="flow"><div class="nd">mijoz<br><small>brauzer · git</small></div><div class="ar">→</div><div class="nd on">nginx<br><small>kirish nuqtasi</small></div><div class="ar">→</div><div class="nd">workhorse<br><small>tez yo‘naltirish</small></div><div class="ar">→</div><div class="nd">puma<br><small>Rails ilova</small></div></div>
+<div class="flow"><div class="nd">puma va sidekiq murojaat qiladi</div><div class="ar">→</div><div class="nd">sidekiq<br><small>fon ishchisi</small></div><div class="ar">→</div><div class="nd">redis<br><small>navbat, kesh</small></div><div class="ar">→</div><div class="nd">postgresql<br><small>ma’lumotlar bazasi</small></div><div class="ar">→</div><div class="nd">gitaly<br><small>git repozitoriy</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Servis</th><th>Vazifasi</th></tr>
+    <tr><td>nginx</td><td>veb-server, tashqi so‘rovlarni qabul qiladi</td></tr>
+    <tr><td>gitlab-workhorse</td><td>katta so‘rovlar (yuklash, <code>git push</code>) ni tez o‘tkazadi</td></tr>
+    <tr><td>puma</td><td>Rails ilovasi: sahifalar, API</td></tr>
+    <tr><td>sidekiq</td><td>fon ishlari: pochta, pipeline yaratish</td></tr>
+    <tr><td>gitaly</td><td>diskdagi git repozitoriylar bilan ishlaydi</td></tr>
+    <tr><td>postgresql</td><td>foydalanuvchi, loyiha, MR, pipeline yozuvlari</td></tr>
+    <tr><td>redis</td><td>sessiya, kesh, sidekiq navbati</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Omnibus</span>Hamma servislar, ularning kutubxonalari va boshqaruv skriptlari bitta paketda keladi. Siz PostgreSQL yoki Redis ni alohida o‘rnatmaysiz.</div>
+<div class="box good"><span class="lbl">Nega bu muhim</span>Xotira yetishmasa yoki sekin ishlasa, «qaysi servis?» deb aniq so‘ray olasiz. Tashxis — shu xaritadan boshlanadi.</div>
+<h3><small>1.3</small>Stend arxitekturasi: bitta konteyner, uch volume</h3>
+<div class="flow"><div class="nd">brauzer<br><small>&lt;VM IP&gt;:8929</small></div><div class="ar">→</div><div class="nd on">gitlab<br><small>gitlab-ce:19.5.3-ce.0</small></div><div class="ar">→</div><div class="nd">3 volume<br><small>config · logs · data</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Volume</th><th>Ichida</th></tr>
+    <tr><td><code>/etc/gitlab</code></td><td>sozlamalar, sirlar fayli</td></tr>
+    <tr><td><code>/var/log/gitlab</code></td><td>barcha servislarning loglari</td></tr>
+    <tr><td><code>/var/opt/gitlab</code></td><td>repo lar, baza, yuklangan fayllar</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Ma’lumot konteynerdan tashqarida</h4><p>Docker · 5-bo‘lim dagi qoida: konteyner o‘chsa ham volume qoladi. GitLab da uchala yo‘l volume da bo‘lishi shart — aks holda image yangilanganda hamma narsa yo‘qoladi.</p></div><div class="card" data-n="2"><h4>Portlar — VM ning IP sida</h4><p>Brauzeringiz boshqa kompyuterda, shuning uchun Docker · 5-bo‘lim dagi <code>127.0.0.1:</code> ni yozmaymiz: VM yopiq akademiya tarmog‘ida. Veb — 8929, SSH orqali git — 2222 (konteyner ichida 22). Real serverda portni bunday ochmaysiz.</p></div><div class="card" data-n="3"><h4>Versiya — aniq</h4><p><code>19.5.3-ce.0</code> teg bilan. <code>latest</code> yozsangiz, keyingi <code>pull</code> da GitLab o‘zi katta versiyaga sakrab, baza migratsiyasi buzilishi mumkin.</p></div></div>
+<div class="box info"><span class="lbl">Keyingi bo‘limlar</span>Bu stend — faqat Docker orqali ko‘tarishni o‘rganish uchun. 2-bo‘limdan GitLab Dockersiz, oddiy Linux serverda ishlaydi: sozlash (2), loyiha va zaxira (3), pipeline (4–6) — o‘sha serverda.</div>
+<h3><small>1.4</small>Resurslar: GitLab «yengil» emas — avval tekshiring</h3>
+  <pre class="term" data-title="Linux moduli: xotira va disk">
+$ free -h
+               total        used        free      available
+Mem:           7.7Gi       1.2Gi       4.9Gi        6.1Gi
+$ df -h /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        80G   21G   55G  28% /
+# VM resursi — Proxmox da beriladi: 4 vCPU, 8 GB RAM
+$ docker info --format '{{.MemTotal}}'
+8203649024
+$ docker system df
+TYPE            TOTAL   ACTIVE   SIZE
+Images          6       0        1.9GB</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Stend (bu kurs)</th><th>Production</th></tr>
+    <tr><td>RAM</td><td>kamida 6 GB, tavsiya 8 GB</td><td>foydalanuvchilar soniga qarab</td></tr>
+    <tr><td>Disk</td><td>≈ 10 GB bo‘sh joy</td><td>repo lar hajmiga qarab</td></tr>
+    <tr><td>Birinchi start</td><td>3–5 daqiqa</td><td>—</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Image — taxminan 2,5 GB</h4><p>Darsdan oldin <code>docker pull gitlab/gitlab-ce:19.5.3-ce.0</code> qilib qo‘ying — dars vaqtida internet sekin bo‘lishi mumkin.</p></div><div class="card" data-n="2"><h4>VM da — chegara VM ning o‘zi</h4><p>Konteyner VM ga Proxmox da berilgan xotirani ko‘radi (8 GB). <code>docker info</code> dagi <code>MemTotal</code> ni qarang.</p></div><div class="card" data-n="3"><h4>Yetishmasa nima bo‘ladi</h4><p>Servislar tasodifiy o‘chadi (OOM), sahifalar 502 beradi. Yoqimsiz tashxis — shuning uchun avval tekshiramiz.</p></div></div>
+<div class="box bad"><span class="lbl">Diqqat</span>VM da faqat stend ishlasin: ortiqcha konteynerlarni o‘chiring. 2-bo‘lim uchun alohida VM beriladi — bu VM ga Omnibus o‘rnatmaysiz.</div>
+<h3><small>1.5</small><code>compose.yaml</code>: butun stend — bitta fayl</h3>
+  <pre class="term raw" data-title="compose.yaml">
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:19.5.3-ce.0
+    container_name: gitlab
+    hostname: localhost
+    restart: unless-stopped
+    shm_size: 256m
+    ports:
+      - "8929:8929"
+      - "2222:22"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://&lt;VM IP&gt;:8929'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+volumes:
+  gitlab-config: {}
+  gitlab-logs: {}
+  gitlab-data: {}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Docker · 7-bo‘lim bilan bir xil shakl</h4><p>Yangi narsa faqat image nomi, <code>shm_size</code> va <code>GITLAB_OMNIBUS_CONFIG</code>. Qolgani — <code>ports</code>, <code>volumes</code>, <code>restart</code> — tanish.</p></div><div class="card" data-n="2"><h4><code>GITLAB_OMNIBUS_CONFIG</code></h4><p>GitLab ning sozlamalari bitta ko‘p qatorli matn (<code>|</code>). Konteyner birinchi ishga tushganda GitLab uni o‘qib, o‘zini shunga moslaydi.</p></div><div class="card" data-n="3"><h4>Nega 3 ta alohida named volume</h4><p>Sozlama, log va ma’lumot turli xil «yashaydi»: logni tozalash mumkin, data — eng qimmat narsa.</p></div><div class="card" data-n="4"><h4>Tekshirish</h4><p><code>docker compose config -q</code> — fayl xatosiz o‘qiladimi. Yo‘q bo‘lsa — Docker · 7-bo‘lim dagi odat: qator va probellarga qarang.</p></div></div>
+<h3><small>1.6</small>Asosiy sozlamalar: har bir qator nima uchun kerak</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qator</th><th>Nima qiladi</th><th>Xato qilinsa</th></tr>
+    <tr><td><code>image: …:19.5.3-ce.0</code></td><td>aniq versiya — takrorlanadigan stend</td><td><code>latest</code> — kutilmagan yangilanish</td></tr>
+    <tr><td><code>hostname: localhost</code></td><td>konteynerning ichki nomi</td><td>asosiy sozlamaga ta’sir qilmaydi, lekin loglarda ko‘rinadi</td></tr>
+    <tr><td><code>external_url 'http://&lt;VM IP&gt;:8929'</code></td><td>GitLab o‘zini shu manzil deb biladi: havolalar, clone URL lari, nginx porti</td><td>URL va port nomuvofiq — havolalar noto‘g‘ri, sahifa ochilmaydi</td></tr>
+    <tr><td><code>ports: 8929:8929</code></td><td>host porti = konteyner porti</td><td><code>8080:8929</code> bo‘lsa — <code>external_url</code> bilan mos kelmaydi</td></tr>
+    <tr><td><code>gitlab_shell_ssh_port = 2222</code></td><td><code>git clone</code> URL idagi SSH porti</td><td>UI da 22 yoziladi, ammo u ishlamaydi</td></tr>
+    <tr><td><code>shm_size: 256m</code></td><td><code>/dev/shm</code> hajmi (Docker da standart — 64 MB)</td><td>Puma / metrikalar xotirasi yetmaydi</td></tr>
+    <tr><td><code>restart: unless-stopped</code></td><td>host qayta yoqilganda GitLab ham ko‘tariladi</td><td>qo‘lda <code>up -d</code> qilish kerak</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Eng ko‘p xato</span><code>external_url</code> portini bir joyda, <code>ports:</code> ni boshqa joyda yozish. GitLab ichida nginx aynan <code>external_url</code> dagi portni tinglaydi — shuning uchun konteyner porti ham 8929.</div>
+<h3><small>1.7</small>Xotirani tejash: uch sozlama — va nega prod uchun emas</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Sozlama</th><th>Ta’siri</th></tr>
+    <tr><td><code>puma['worker_processes'] = 0</code></td><td>Rails alohida worker lar o‘rniga bitta jarayonda ishlaydi — RAM tejaladi</td></tr>
+    <tr><td><code>sidekiq['concurrency'] = 10</code></td><td>fon vazifalari parallel soni kamayadi (standart — ko‘proq)</td></tr>
+    <tr><td><code>prometheus_monitoring['enable'] = false</code></td><td>ichki monitoring servislari o‘chadi</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Narx</h4><p>Bu sozlamalar bilan GitLab bir nechta foydalanuvchiga yetadi, lekin sekinroq. O‘qish stendi uchun yaxshi, ish serveri uchun — yo‘q.</p></div><div class="card" data-n="2"><h4>Stend ≠ production</h4><p>Production da bu uch qator olib tashlanadi, resurs esa foydalanuvchilar soniga qarab oshiriladi. Bu haqda — 2-bo‘limda.</p></div><div class="card" data-n="3"><h4>Qayerda yashaydi</h4><p>Hozir sozlamalar <code>compose.yaml</code> da yashaydi. GitLab ichida esa uning asosiy sozlama fayli ham bor — u qayerda va <code>compose.yaml</code> dagi matn bilan qanday bog‘langani — 2-bo‘limda.</p></div></div>
+<div class="box info"><span class="lbl">Esda tuting</span>«Xotira kam — hamma narsa sekin» — tipik o‘qish stendi alomati. Muammo emas, kelishuv.</div>
+<h3><small>1.8</small>Ishga tushirish: <code>up -d</code> va «healthy» ni kutish</h3>
+  <pre class="term" data-title="">
+$ cd ~/gitlab-lab/stand
+$ docker compose up -d
+ Container gitlab  Started
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 20 seconds (health: starting)
+# 3–5 daqiqadan keyin
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 4 minutes (healthy)
+$ docker compose logs -f --tail 20 gitlab
+gitlab  | Running handlers:
+gitlab  | Running handlers complete
+gitlab  | Infra Phase complete, 438/1202 resources updated in 01 minutes 50 seconds
+$ curl -sI http://127.0.0.1:8929/users/sign_in | head -1
+HTTP/1.1 200 OK</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Birinchi start — uzoq</h4><p>GitLab konteyner ichida o‘zini birinchi marta sozlaydi (uning ishi — 2-bo‘limda), bazani yaratadi, servislarni yoqadi. Bu 3–5 daqiqa; <code>health: starting</code> normal.</p></div><div class="card" data-n="2"><h4>Image da healthcheck bor</h4><p>Docker · 4-bo‘lim dan: <b>healthy</b> — ilova haqiqatan javob beryapti. Biz uni <code>compose.yaml</code> da yozmadik: GitLab image ida tayyor.</p></div><div class="card" data-n="3"><h4>Logni kuzating</h4><p><code>logs -f</code> — jarayonni ko‘rasiz va xatoni birinchi bo‘lib topasiz. Chiqish — <code>Ctrl+C</code> (konteyner ishlayveradi).</p></div></div>
+<div class="box info"><span class="lbl">Sabr</span>502 yoki «GitLab is not responding» birinchi 2–3 daqiqada normal. <b>healthy</b> bo‘lmaguncha brauzerni yangilayverish foyda bermaydi.</div>
+<h3><small>1.9</small>Birinchi kirish: root paroli va Admin Area</h3>
+  <pre class="term" data-title="">
+$ docker exec gitlab cat /etc/gitlab/initial_root_password
+# WARNING: This password is only valid if ALL of the following are true:
+#          • You set it manually via the GITLAB_ROOT_PASSWORD environment variable
+#          • You set it BEFORE the initial database setup
+#          • You have NOT changed the password since then
+Password: Zq3...kP9=
+# → brauzer: http://&lt;VM IP&gt;:8929  ·  login: root</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qayerdan</th><th>Qachon</th></tr>
+    <tr><td><code>initial_root_password</code> fayli</td><td>parol berilmasa — GitLab o‘zi yaratadi</td></tr>
+    <tr><td><code>GITLAB_ROOT_PASSWORD</code> (muhit)</td><td>o‘zingiz bergan parol bilan boshlash</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Fayl 24 soatdan keyin o‘chadi</h4><p>GitLab xavfsizlik uchun uni o‘zi o‘chiradi. Birinchi kirishdayoq parolni o‘zgartiring: Profil → Password.</p></div><div class="card" data-n="2"><h4>Admin Area</h4><p>Chap panel pastida <b>Admin</b>. U yerda: Overview (foydalanuvchi, guruh, loyiha soni), Monitoring (servislar holati), Settings (butun server sozlamalari).</p></div><div class="card" data-n="3"><h4>Birinchi gigiyena</h4><p>Settings → General → <b>Sign-up restrictions</b>: ochiq ro‘yxatdan o‘tishni o‘chiring — aks holda istalgan kishi serveringizda akkaunt ochadi.</p></div></div>
+<div class="box bad"><span class="lbl">Xavfsizlik</span>Parolni git ga, chatga, skrinshotga tushirmang. <code>root</code> — butun serverning egasi.</div>
+<h3><small>1.10</small>Ichkaridan ko‘rish: <code>gitlab-ctl status</code> va loglar</h3>
+  <pre class="term" data-title="">
+$ docker exec gitlab gitlab-ctl status
+run: gitaly: (pid 502) 412s; run: log: (pid 501) 412s
+run: gitlab-kas: (pid 530) 410s; run: log: (pid 529) 410s
+run: gitlab-workhorse: (pid 540) 408s; run: log: (pid 539) 408s
+run: logrotate: (pid 321) 3401s; run: log: (pid 320) 3401s
+run: nginx: (pid 560) 405s; run: log: (pid 559) 405s
+run: postgresql: (pid 445) 417s; run: log: (pid 444) 417s
+run: puma: (pid 612) 400s; run: log: (pid 611) 400s
+run: redis: (pid 420) 420s; run: log: (pid 419) 420s
+run: sidekiq: (pid 628) 398s; run: log: (pid 627) 398s
+run: sshd: (pid 301) 3405s; run: log: (pid 300) 3405s
+$ docker exec gitlab gitlab-ctl tail puma
+==&gt; /var/log/gitlab/puma/puma_stdout.log</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>run:</code> yoki <code>down:</code></h4><p>Har qatorda servis holati va qancha soniya ishlayotgani. <code>down:</code> — servis yiqilgan: aynan shundan tashxis boshlanadi. Jadval — 1.2 dagi xarita bilan bir xil.</p></div><div class="card" data-n="2"><h4><code>gitlab-ctl tail [servis]</code></h4><p>Servis loglarini jonli ko‘rsatadi: <code>nginx</code> (kirish), <code>puma</code> (ilova xatolari), <code>gitaly</code> (git). Servis nomi yozilmasa — hammasi.</p></div><div class="card" data-n="3"><h4>Loglar volume da</h4><p>Konteyner o‘chsa ham <code>/var/log/gitlab</code> qoladi — o‘limdan keyingi tahlil uchun.</p></div></div>
+<div class="box good"><span class="lbl">Tashxis tartibi</span><code>docker ps</code> (healthy?) → <code>gitlab-ctl status</code> (qaysi servis down?) → <code>gitlab-ctl tail</code> (nega?).</div>
+<h3><small>1.11</small>GitLab ni ko‘tarishdagi 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td><code>external_url</code> va port mos emas<br><code>ports: ["8080:8929"]</code></td><td><code>ports: ["8929:8929"]</code></td><td>Havolalar va clone URL lari noto‘g‘ri chiqadi; kirish buziladi.</td></tr>
+    <tr><td>latest image<br><code>gitlab/gitlab-ce:latest</code></td><td><code>gitlab/gitlab-ce:19.5.3-ce.0</code></td><td>Keyingi <code>pull</code> da katta versiyaga sakrash — baza buzilishi xavfi.</td></tr>
+    <tr><td>Volume siz (<code>volumes:</code> yo‘q)</td><td>3 ta named volume</td><td><code>down</code> + <code>up</code> da hamma loyiha va foydalanuvchi yo‘qoladi.</td></tr>
+    <tr><td>Xotira yetmaydi: VM 2 GB RAM</td><td>kamida 6 GB, tavsiya 8 GB</td><td>Servislar OOM dan o‘chadi, sahifa — 502.</td></tr>
+    <tr><td>Tez kirmoqchi bo‘lish: 2 daqiqada 502 → down</td><td><b>healthy</b> ni kuting</td><td>Birinchi start 3–5 daqiqa. Shoshib qayta yaratish — yana noldan.</td></tr>
+    <tr><td>Parol fayli o‘chgan: ertasiga fayl yo‘q</td><td>birinchi kirishdayoq parolni almashtiring</td><td><code>initial_root_password</code> 24 soatdan keyin o‘chadi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · muhit va A1</h3>
+    <p>Skriptni o‘z kompyuteringizdan VM ga yuboring: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, VM ga <code>ssh</code> bilan kiring va <code>./gitlab-part1-lab.sh --setup</code> ni ishga tushiring. U <code>~/gitlab-lab/stand</code> (ichida faqat <code>README.md</code> — <code>compose.yaml</code> ni siz yozasiz), <code>~/gitlab-lab/hello</code> (tayyor git repo, 3-bo‘lim uchun) va <code>javoblar1.txt</code> ni yaratadi. Skript <code>compose.yaml</code> matniga emas, natijaga qaraydi: <code>docker compose config</code>, konteyner holati va <code>sign_in</code> sahifasi. 1-qism lab skripti 1–3-bo‘limlarni qamraydi; bu yerda faqat A1. Tartib: <code>--task A1</code> — matn, <code>--hint A1</code> — maslahat, <code>--check A1</code> — tekshirish.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="A1"><p><code>~/gitlab-lab/stand/compose.yaml</code> yozing va ishga tushiring. Bitta servis <code>gitlab</code>: <code>gitlab/gitlab-ce:19.5.3-ce.0</code> (aniq versiya), <code>external_url 'http://&lt;VM IP&gt;:8929'</code> (VM manzilingiz), SSH porti 2222, portlar 8929→8929, 2222→22, uchta volume (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>), <code>shm_size: 256m</code>, xotirani tejash sozlamalari. GitLab <b>healthy</b> bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>GITLAB_OMNIBUS_CONFIG: |</code> ichida <code>external_url</code>, <code>gitlab_shell_ssh_port</code>, <code>puma</code>, <code>sidekiq</code>, <code>prometheus_monitoring</code>; <code>docker compose up -d</code>; parol — <code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Keyin</span>Brauzerda <code>http://&lt;VM IP&gt;:8929</code> ga <code>root</code> bilan kiring, parolni almashtiring, Admin ni oching va ochiq ro‘yxatdan o‘tishni o‘chiring. Oxirida <code>docker exec gitlab gitlab-ctl status</code> — hamma servis <code>run:</code> mi?</div>
+<h3><small>1.12</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. Stend ishlayotganini isbotlang.</b> <code>./gitlab-part1-lab.sh --check A1</code> — natijani guruhga yuboring. <code>docker ps</code> da <b>(healthy)</b> ko‘rinsin.</li><li><b>2. Resursni o‘lchang.</b> <code>docker stats --no-stream</code> da <code>gitlab</code> konteyneri qancha xotira ishlatayotganini yozing va 3 jumlada: nega stend uchun 6 GB ni tavsiya qilamiz?</li><li><b>3. Ichkarini o‘rganing.</b> <code>docker exec gitlab gitlab-ctl status</code> chiqishini daftarga ko‘chiring; har bir servis nima qilishini 1.2 bilan solishtirib yozing.</li><li><code>docker exec gitlab gitlab-ctl tail nginx</code> ni oching, brauzerda sahifani yangilang — logda qanday qator paydo bo‘ldi?</li><li><code>docker compose down</code> va <code>up -d</code> qiling: volume lar tufayli root paroli va sozlamalar joyidami? Nega?</li><li><code>external_url</code> dagi portni 8929 dan 8080 ga o‘zgartirib, <code>ports:</code> ni o‘zgartirmay qarang: nima ishlamay qoladi? So‘ng qaytaring.</li></ul>
+<p class="later">Keyingi bo‘lim: GitLab ni Dockersiz o‘rnatish va uning sozlama faylini o‘zgartirish — stend ustida.</p>
+<h3><small>1.13</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Servislar</h5><dl><dt><code>nginx</code></dt><dd>kirish nuqtasi</dd><dt><code>puma</code> · <code>workhorse</code></dt><dd>ilova · tez yo‘naltirish</dd><dt><code>sidekiq</code></dt><dd>fon vazifalari</dd><dt><code>gitaly</code></dt><dd>git repo lar</dd><dt><code>postgresql</code> · <code>redis</code></dt><dd>baza · navbat</dd></dl></div>
+    <div class="cs"><h5>Compose</h5><dl><dt><code>image: gitlab/gitlab-ce:19.5.3-ce.0</code></dt><dd>aniq versiya</dd><dt><code>shm_size: 256m</code></dt><dd><code>/dev/shm</code> hajmi</dd><dt><code>GITLAB_OMNIBUS_CONFIG: |</code></dt><dd>sozlamalar matni</dd><dt><code>external_url 'http://&lt;VM IP&gt;:8929'</code></dt><dd>manzil = port</dd><dt><code>volumes:</code></dt><dd><code>/etc/gitlab</code> · <code>/var/log/gitlab</code> · <code>/var/opt/gitlab</code></dd></dl></div>
+    <div class="cs"><h5>Ishga tushirish</h5><dl><dt><code>docker compose up -d</code></dt><dd>ko‘tarish</dd><dt><code>docker ps</code> → (healthy)</dt><dd>3–5 daqiqa</dd><dt><code>docker compose logs -f gitlab</code></dt><dd>jarayon</dd><dt><code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></dt><dd>root paroli</dd><dt><code>http://&lt;VM IP&gt;:8929</code></dt><dd>brauzer</dd></dl></div>
+    <div class="cs"><h5>Tashxis</h5><dl><dt><code>docker exec gitlab gitlab-ctl status</code></dt><dd><code>run:</code> / <code>down:</code></dd><dt><code>docker exec gitlab gitlab-ctl tail puma</code></dt><dd>servis logi</dd><dt><code>docker stats --no-stream</code></dt><dd>xotira</dd><dt><code>docker info --format '{{.MemTotal}}'</code></dt><dd>Docker RAM</dd><dt>Admin → Settings → Sign-up</dt><dd>ochiq ro‘yxatni yopish</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>GitLab — real servis, stend — uning kichik nusxasi. Bitta paketda yetti servis: kirish <b>nginx</b> dan, ish <b>puma</b> va <b>sidekiq</b> da, repo lar <b>gitaly</b> da, ma’lumot <b>postgresql</b> va <b>redis</b> da. Biz uni aniq versiya, uch volume va mos <code>external_url</code> bilan ko‘tardik — keyingi bo‘limlarda esa shu GitLab ni oddiy Linux serverga Dockersiz o‘rnatamiz. <b>external_url = ports</b>; aniq versiya, <code>latest</code> emas; avval <b>healthy</b>, keyin kirish.</p></div>
+</section>
+
+<section class="sec" id="paket" data-n="02" data-sum="Docker yoki paket, apt install gitlab-ce, EXTERNAL_URL, gitlab-ctl, gitlab.rb, reconfigure, HTTPS">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>GitLab ni Dockersiz o‘rnatish</h2>
+    <p class="lead">Omnibus paket, sozlama fayli va <code>reconfigure</code>: GitLab oddiy Linux serverga qanday o‘rnatiladi va «ichkaridan» qanday sozlanadi. Paket va Docker o‘rtasida asosli tanlov qilamiz, o‘rnatish bosqichlarini o‘tamiz, sozlama faylini o‘zgartirib <code>reconfigure</code> bilan qo‘llaymiz va HTTPS ni ulash yo‘lini ko‘ramiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: servislar, <code>gitlab-ctl status</code>, <code>external_url</code>; Linux moduli: <code>apt</code>, <code>tee</code>, ruxsatlar, <code>systemctl</code></span><span class="chip new"><b>Yangi</b>Omnibus paket, <code>EXTERNAL_URL</code>, <code>gitlab.rb</code>, <code>gitlab-ctl restart/stop/start/hup</code>, <code>reconfigure</code>, HTTPS, production hajm</span></div>
+  </div>
+<h3><small>2.1</small>Tanlov: Docker yoki paket — qachon qaysi biri</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Docker (1-bo‘lim)</th><th>Omnibus paket</th></tr>
+    <tr><td>O‘rnatish</td><td><code>compose.yaml</code> + <code>up -d</code></td><td><code>apt</code> / <code>dnf</code> paketi</td></tr>
+    <tr><td>Izolyatsiya</td><td>konteyner ichida, host toza</td><td>serverga bevosita o‘rnatiladi</td></tr>
+    <tr><td>Yangilash</td><td>yangi image + <code>up -d</code></td><td>yangi paket versiyasi</td></tr>
+    <tr><td>Resurs</td><td>Docker VM ning chegarasi</td><td>server resursi to‘liq</td></tr>
+    <tr><td>Diagnostika</td><td>qo‘shimcha qatlam (konteyner ichiga kirish)</td><td>to‘g‘ridan-to‘g‘ri, systemd</td></tr>
+    <tr><td>Qachon</td><td>o‘qish, sinov, tez stend</td><td>doimiy ish serveri (ko‘p jamoalarda)</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Ichkarisi — bir xil</h4><p>Docker image ham ichida aynan shu Omnibus paketni ishlatadi. Shuning uchun bu bo‘limda o‘rganganingiz — sozlama fayli, <code>gitlab-ctl</code>, <code>reconfigure</code> — 1-bo‘limdagi stendda ham shunday ishlaydi.</p></div><div class="card" data-n="2"><h4>Qaror — jamoaga bog‘liq</h4><p>Docker yaxshi biladigan jamoa konteynerni tanlaydi; oddiy Linux serverlarni boshqaradigan jamoa — paketni. Texnik jihatdan ikkalasi ham ishlaydi.</p></div></div>
+<div class="box info"><span class="lbl">Amaliyot — Linux VM da</span>Bugun Docker ishlatmaymiz. Akademiya serveridan alohida, toza Ubuntu VM beriladi (1-bo‘limdagi Docker VM emas — ikkita GitLab bitta VM ga sig‘maydi): <code>ssh &lt;login&gt;@&lt;VM IP&gt;</code> (Linux · 10-bo‘lim). Paketni o‘rnatish, sozlash va tekshirish — shu VM da. 3–6-bo‘limlar ham shu VM da davom etadi: bu sizning GitLab serveringiz.</div>
+<h3><small>2.2</small>GitLab ni o‘rnatishning beshta yo‘li</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Usul</th><th>Nima</th><th>Kimga</th></tr>
+    <tr><td>Omnibus paket</td><td>bitta server, hamma servis bir paketda</td><td>kichik va o‘rta jamoa; zaxira bilan 1 000–2 000 foydalanuvchigacha yetadi</td></tr>
+    <tr><td>Docker</td><td>shu paket, konteynerda</td><td>o‘qish, sinov, kichik jamoa</td></tr>
+    <tr><td>Helm chart (Kubernetes)</td><td>servislar alohida pod larda</td><td>Kubernetes jamoasi, katta kengayish</td></tr>
+    <tr><td>Reference architecture</td><td>servislar bir necha serverga ajratilgan, yuqori ishonchlilik (HA)</td><td>minglab foydalanuvchi; to‘xtash qabul qilinmaydi</td></tr>
+    <tr><td>GitLab.com (SaaS)</td><td>server yo‘q, GitLab o‘zi ishlatadi</td><td>operatsiya jamoasi yo‘q, kod bulutda bo‘lishi mumkin</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Gibrid</h4><p>Asosiy servislar Omnibus da, og‘ir qismlar (masalan, runner lar) esa Kubernetes da — ikki usul birga.</p></div><div class="card" data-n="2"><h4>Qoida</h4><p>Oddiy yo‘ldan boshlang. Murakkabligi bor usulni uni haqiqatan kerak qilgan yuk paydo bo‘lgandagina tanlang.</p></div></div>
+<div class="box info"><span class="lbl">Keyin</span>Bu jadval — 3-bo‘limdagi A6 topshiriq uchun asos: beshta kompaniya, beshta usul.</div>
+<h3><small>2.3</small>Omnibus paketni o‘rnatish: Ubuntu / Debian</h3>
+  <pre class="term" data-title="">
+# 1. Kerakli paketlar (Linux · 2-bo‘lim: apt)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates tzdata perl
+# 2. GitLab repo sini ulash
+$ curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh -o script.deb.sh
+$ less script.deb.sh            # oldin o‘qing!
+$ sudo bash script.deb.sh
+# 3. Paketni EXTERNAL_URL bilan o‘rnatish
+$ sudo EXTERNAL_URL="http://&lt;VM IP&gt;" apt install -y gitlab-ce=19.5.3-ce.0
+...
+gitlab Reconfigured!
+$ sudo cat /etc/gitlab/initial_root_password | grep Password</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Repo skripti</h4><p><code>script.deb.sh</code> GitLab ning paket repozitoriysi va imzo kalitini qo‘shadi. Internetdan olingan skriptni <code>| bash</code> bilan ko‘r-ko‘rona ishga tushirmang — avval yuklab o‘qing.</p></div><div class="card" data-n="2"><h4><code>EXTERNAL_URL</code></h4><p>Paket o‘rnatilayotganda manzilni muhit o‘zgaruvchisi bilan berasiz: u 1-bo‘limdagi <code>external_url</code> ga aylanadi. O‘rnatish oxirida GitLab o‘zini avtomatik sozlaydi.</p></div><div class="card" data-n="3"><h4>Versiyani qadang</h4><p><code>gitlab-ce=19.5.3-ce.0</code> — aniq versiya (1-bo‘limdagi qoida). Versiyasiz — repo dagi eng yangisi.</p></div></div>
+<div class="box info"><span class="lbl">Boshqa oilalar</span>RHEL / Rocky / Alma — <code>script.rpm.sh</code> va <code>dnf install gitlab-ce</code>. Qadamlar xuddi shunday.</div>
+<h3><small>2.4</small>Papkalar: paket qayerga nima qo‘yadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yo‘l</th><th>Ichida</th></tr>
+    <tr><td><code>/opt/gitlab</code></td><td>dastur: servislar, kutubxonalar, <code>gitlab-ctl</code> — yangilashda almashadi</td></tr>
+    <tr><td><code>/etc/gitlab</code></td><td>sozlamalar: <code>gitlab.rb</code>, sertifikatlar (<code>ssl/</code>), sirlar fayli</td></tr>
+    <tr><td><code>/var/opt/gitlab</code></td><td>ma’lumot: repo lar, baza, yuklanganlar</td></tr>
+    <tr><td><code>/var/log/gitlab</code></td><td>servis loglari</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ systemctl status gitlab-runsvdir
+● gitlab-runsvdir.service - GitLab Runit supervision process
+     Active: active (running) since Mon 2026-11-16 09:41:07 UTC
+$ sudo gitlab-ctl status gitaly
+run: gitaly: (pid 1203) 5210s; run: log: (pid 1202) 5210s</pre>
+<div class="cards"><div class="card" data-n="1"><h4>1-bo‘lim bilan bir xil yo‘llar</h4><p>1-bo‘limda uch volume aynan shu uch papkaga ulangan edi (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>). Paketda ular oddiy papkalar; dastur papkasi (<code>/opt/gitlab</code>) esa paket bilan keladi.</p></div><div class="card" data-n="2"><h4>Dastur — bir joyda, ma’lumot — boshqa joyda</h4><p>Shuning uchun GitLab ni yangilash ma’lumotga tegmaydi. Zaxira (3-bo‘lim) uchun muhim: nusxa olinadigan joylar shular.</p></div><div class="card" data-n="3"><h4><code>gitlab-runsvdir</code></h4><p>Paket o‘rnatilganda systemd da servis paydo bo‘ladi — u hamma ichki servislarni kuzatib turadi. Server qayta yonsa, GitLab shu orqali ko‘tariladi.</p></div></div>
+<h3><small>2.5</small><code>gitlab-ctl</code>: servislarni boshqarish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>gitlab-ctl status</code></td><td>servislar holati (1-bo‘lim)</td></tr>
+    <tr><td><code>gitlab-ctl tail [servis]</code></td><td>loglar (1-bo‘lim)</td></tr>
+    <tr><td><code>gitlab-ctl restart [servis]</code></td><td>to‘xtatib yana yoqish</td></tr>
+    <tr><td><code>gitlab-ctl stop [servis]</code></td><td>to‘xtatish</td></tr>
+    <tr><td><code>gitlab-ctl start [servis]</code></td><td>yoqish</td></tr>
+    <tr><td><code>gitlab-ctl hup [servis]</code></td><td>jarayonga HUP signali: sozlamani to‘xtamasdan qayta o‘qish (puma, nginx)</td></tr>
+    <tr><td><code>gitlab-ctl reconfigure</code></td><td>sozlama faylini qo‘llash (2.7)</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ sudo gitlab-ctl restart puma
+ok: run: puma: (pid 2210) 1s
+$ sudo gitlab-ctl stop sidekiq
+ok: down: sidekiq: 0s, normally up
+$ sudo gitlab-ctl start sidekiq
+ok: run: sidekiq: (pid 2302) 0s</pre>
+<div class="box bad"><span class="lbl">Diqqat</span><code>gitlab-ctl restart</code> (nom siz) — butun GitLab ni uzadi: foydalanuvchilar bir necha daqiqa kira olmaydi. Aniq servis nomini yozing.</div>
+<div class="box info"><span class="lbl">Odat</span><code>stop</code> dan keyin <code>start</code> ni unutmang: <code>down:</code> qolgan servis — «sahifa ishlamayapti» ning keng tarqalgan sababi.</div>
+<h3><small>2.6</small><code>/etc/gitlab/gitlab.rb</code>: GitLab ning markaziy sozlamasi</h3>
+  <pre class="term" data-title="">
+$ sudo grep -v '^#' /etc/gitlab/gitlab.rb | grep -v '^$'
+$ sudo grep -c '' /etc/gitlab/gitlab.rb
+3850
+$ sudo grep -n "external_url '" /etc/gitlab/gitlab.rb | head -1
+32:external_url 'http://10.0.0.15'</pre>
+  <pre class="term raw" data-title="Format — Ruby: kalit = qiymat">
+external_url 'https://gitlab.example.com'
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+gitlab_rails['gitlab_shell_ssh_port'] = 2222
+nginx['listen_port'] = 8929
+puma['worker_processes'] = 0
+sidekiq['concurrency'] = 10
+prometheus_monitoring['enable'] = false</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Deyarli hammasi — izoh</h4><p>Fayl minglab qator, lekin faol qatorlar — bir necha. Har bir sozlama default holatda <code>#</code> bilan yozilgan: izohni olib, qiymatni o‘zgartirasiz.</p></div><div class="card" data-n="2"><h4>Kalit tuzilishi</h4><p><code>servis['sozlama'] = qiymat</code>. <code>gitlab_rails</code> — ilova, <code>nginx</code> — veb-server, <code>puma</code>, <code>sidekiq</code> — 1-bo‘limdagi servislar.</p></div><div class="card" data-n="3"><h4>1-bo‘limdagi sozlamalar — shu yerda</h4><p><code>GITLAB_OMNIBUS_CONFIG</code> ichidagi qatorlar — aynan shu sintaksis. 1-bo‘limda ularni <code>compose.yaml</code> orqali bergan edingiz, serverda — shu faylga yozasiz. <code>external_url</code> ni paket o‘rnatilganda <code>EXTERNAL_URL</code> shu yerga yozib qo‘ygan.</p></div></div>
+<div class="box bad"><span class="lbl">Bir sozlama — bir joyda</span>Bir kalitni faylda ikki marta yozmang: oxirgisi ustun keladi va uni topish qiyin. Kalitni o‘zgartiring, takrorlamang.</div>
+<h3><small>2.7</small><code>reconfigure</code>: fayl o‘zgardi — reconfigure qo‘llaydi</h3>
+  <pre class="term" data-title="">
+$ sudo gitlab-ctl reconfigure
+[2026-11-17T09:30:12+00:00] INFO: Started Cinc Zero ...
+Recipe: gitlab::nginx
+  * template[/var/opt/gitlab/nginx/conf/gitlab-http.conf]
+      - update content in file ...
+  * runit_service[nginx] action restart (up to 0 time)
+Running handlers:
+Running handlers complete
+Infra Phase complete, 18/910 resources updated in 1 minute 3 seconds
+gitlab Reconfigured!</pre>
+<div class="flow"><div class="nd"><code>gitlab.rb</code><br><small>o‘zgartirdingiz</small></div><div class="ar">→</div><div class="nd on"><code>reconfigure</code></div><div class="ar">→</div><div class="nd">ichki fayllar<br><small>nginx.conf, gitlab.yml…</small></div><div class="ar">→</div><div class="nd">servislar<br><small>yangi sozlama</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Nega kerak</h4><p>Servislar <code>gitlab.rb</code> ni to‘g‘ridan-to‘g‘ri o‘qimaydi. <code>reconfigure</code> uni ichki konfiguratsiya fayllariga (nginx, ilova, baza) aylantiradi va o‘zgargan servislarni qayta ishga tushiradi.</p></div><div class="card" data-n="2"><h4>Bir necha marta ishlatsa ham xavfsiz</h4><p>Faqat farqni qo‘llaydi: o‘zgarmagan qismga tegmaydi. «Yangi sozlamadan keyin — reconfigure» — odat.</p></div><div class="card" data-n="3"><h4>Fayl o‘zgardi — lekin kuchga kirmadi</h4><p>Eng ko‘p sabab: <code>reconfigure</code> qilinmagan. Tekshirish: ichki fayl (misol — <code>gitlab.yml</code>) da yangi qiymat bormi.</p></div></div>
+<div class="box info"><span class="lbl">Kutish</span>1–3 daqiqa; vaqtincha 502 bo‘lishi mumkin. Tugamaguncha <code>Ctrl+C</code> bosmang.</div>
+<h3><small>2.8</small>Misol: vaqt zonasini o‘zgartirish — boshdan oxirigacha</h3>
+  <pre class="term" data-title="">
+# 1. Hozirgi holat
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone:
+# 2. Sozlamani qo‘shish
+$ echo "gitlab_rails['time_zone'] = 'Asia/Tashkent'" | sudo tee -a /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+$ sudo tail -1 /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+# 3. Qo‘llash
+$ sudo gitlab-ctl reconfigure
+gitlab Reconfigured!
+# 4. Isbot
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone: "Asia/Tashkent"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>4 qadam: ko‘rish → yozish → qo‘llash → isbotlash</h4><p>Har bir sozlamani shu tartibda o‘zgartiring. 4-qadamsiz «o‘zgardi» deb ayta olmaysiz.</p></div><div class="card" data-n="2"><h4><code>sudo</code> + <code>tee</code></h4><p><code>/etc/gitlab</code> ga faqat root yoza oladi. <code>sudo echo … &gt;&gt; fayl</code> ishlamaydi: yo‘naltirishni sizning shell ingiz bajaradi. Shuning uchun <code>| sudo tee -a</code> (Linux · 3-bo‘lim).</p></div><div class="card" data-n="3"><h4>Vaqt zonasi nimaga ta’sir qiladi</h4><p>Ilova vaqtlari (pipeline, loglar, jadvallar) shu zonada ko‘rsatiladi. Keyingi bo‘limlardagi jadval ishlari (6-bo‘lim) uchun muhim.</p></div></div>
+<div class="box info"><span class="lbl">Tartib</span>Tahrirlashni <code>sudo nano /etc/gitlab/gitlab.rb</code> bilan ham qilish mumkin — natija bir xil.</div>
+<h3><small>2.9</small>HTTPS: Let's Encrypt yoki o‘z sertifikat</h3>
+  <pre class="term raw" data-title="Avtomatik — Let's Encrypt">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = true
+letsencrypt['contact_emails'] = ['ops@example.com']</pre>
+  <pre class="term raw" data-title="O‘z sertifikat">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = false
+nginx['redirect_http_to_https'] = true
+nginx['ssl_certificate'] = "/etc/gitlab/ssl/gitlab.example.com.crt"
+nginx['ssl_certificate_key'] = "/etc/gitlab/ssl/gitlab.example.com.key"</pre>
+  <pre class="term" data-title="">
+$ sudo chmod 600 /etc/gitlab/ssl/gitlab.example.com.key
+$ sudo gitlab-ctl reconfigure
+$ curl -sI https://gitlab.example.com | head -1
+HTTP/2 302</pre>
+<div class="cards"><div class="card" data-n="1"><h4>https — avtomatik</h4><p><code>external_url</code> da <code>https://</code> yozsangiz, GitLab Let's Encrypt dan sertifikat oladi va yangilab turadi. Shart: domen ochiq internetdan ko‘rinsin, 80 va 443 portlar ochiq.</p></div><div class="card" data-n="2"><h4>Ichki tarmoq — o‘z sertifikat</h4><p>Internet siz serverda Let's Encrypt ishlamaydi: kompaniya sertifikatini <code>/etc/gitlab/ssl/</code> ga qo‘yib, <code>nginx['ssl_certificate']</code> ga yo‘l bering. Kalit ruxsati — <code>600</code> (Linux · 5-bo‘lim).</p></div><div class="card" data-n="3"><h4>Lab VM da — http</h4><p>IP manzil bilan ishlaydigan o‘quv VM uchun sertifikat olib bo‘lmaydi: http yetadi. Real serverda — albatta HTTPS.</p></div></div>
+<div class="box info"><span class="lbl">Esda tuting</span>https ga o‘tganda <code>external_url</code> va clone URL lari ham o‘zgaradi — mavjud git remote larni yangilash kerak bo‘ladi.</div>
+<h3><small>2.10</small>Production hajmi — lab VM dan boshqacha</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Foydalanuvchi</th><th>Taxminiy arxitektura</th></tr>
+    <tr><td>~ 1 000 gacha</td><td>bitta server — 8 vCPU, 16 GB RAM (Omnibus)</td></tr>
+    <tr><td>~ 2 000–3 000</td><td>bitta kuchli server yoki 2–3 serverga ajratish</td></tr>
+    <tr><td>3 000 dan ko‘p</td><td>reference architecture: servislar alohida, HA</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Eslatma</span>Raqamlar yo‘l-yo‘riq, rasmiy qiymat emas. Aniq hajm — GitLab hujjatidagi «Reference architectures» jadvalidan va o‘z yukingizdan kelib chiqib olinadi.</div>
+<div class="cards"><div class="card" data-n="1"><h4>Lab VM — o‘qish uchun</h4><p>Omnibus uchun minimum — 4 vCPU, 8 GB RAM, shu bir necha kishiga yetadi. 1-bo‘limdagi resurs tejash sozlamalari production da olib tashlanadi.</p></div><div class="card" data-n="2"><h4>Disk va I/O</h4><p>Repo lar va gitaly diskga bog‘liq: tez SSD. Sekin disk — sekin clone va push.</p></div><div class="card" data-n="3"><h4>Yuk kutiladigan joylar</h4><p>CI/CD runner lar GitLab serveridan alohida mashinada ishlaydi — ular resursni ko‘p yeydi (4-bo‘lim).</p></div></div>
+<h3><small>2.11</small>Sozlash va o‘rnatishdagi 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td><code>reconfigure</code> unutilgan: <code>gitlab.rb</code> tahrir — tamom</td><td>tahrir → reconfigure → tekshirish</td><td>Fayl o‘zgardi, servis eski sozlama bilan ishlayapti.</td></tr>
+    <tr><td>Izoh qoldirilgan: <code># gitlab_rails['time_zone'] = …</code></td><td><code>gitlab_rails['time_zone'] = …</code></td><td><code>#</code> bo‘lgan qator — izoh: GitLab uni ko‘rmaydi.</td></tr>
+    <tr><td>Ruby sintaksisi: <code>… = Asia/Tashkent</code></td><td><code>… = 'Asia/Tashkent'</code></td><td>Matn — tirnoq ichida. Xato bo‘lsa <code>reconfigure</code> qizil xabar bilan to‘xtaydi.</td></tr>
+    <tr><td><code>sudo</code> siz yozish: <code>echo "…" &gt;&gt; /etc/gitlab/gitlab.rb</code></td><td><code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code></td><td>Ruxsat rad etildi: yo‘naltirishni <code>sudo</code> emas, sizning shell ingiz bajaradi.</td></tr>
+    <tr><td><code>restart</code> ni nomsiz: <code>gitlab-ctl restart</code></td><td><code>gitlab-ctl restart puma</code></td><td>Butun GitLab uziladi; foydalanuvchilar ishdan chiqadi.</td></tr>
+    <tr><td>Skriptni ko‘r-ko‘rona: <code>curl … | sudo bash</code></td><td>yuklab → <code>less</code> → ishga tushirish</td><td>Root huquqi bilan o‘qilmagan kod — xavfli odat.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · akademiya serveridagi Ubuntu VM da · A2</h3>
+    <p>Skriptni VM ga yuboring: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, <code>ssh</code> bilan kiring. Bugun ham <code>gitlab-part1-lab.sh</code>, topshiriq A2 — lekin <code>--check A2</code> VM da ishga tushadi: u <code>/etc/gitlab/gitlab.rb</code> va <code>gitlab.yml</code> ni o‘zi o‘qiydi. 1-bo‘limdagi A1 stendi bu topshiriqqa kerak emas. Bu — 1-bo‘limdagi VM dan boshqa, toza VM; login va &lt;VM IP&gt; — ustozdan. O‘rnatish 5–10 daqiqa oladi: <code>apt</code> paketni yuklaydi (~1,3 GB; diskda kamida 10 GB bo‘sh joy kerak). Barcha buyruqlar — VM da, <code>sudo</code> bilan; <code>reconfigure</code> 1–2 daqiqa oladi. Tartib: <code>sudo gitlab-ctl status gitaly</code>, <code>./gitlab-part1-lab.sh --task A2</code>, <code>--check A2</code>.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="A2"><p>VM ga Omnibus paketni o‘rnating (<code>EXTERNAL_URL</code> — VM manzili). So‘ng <code>/etc/gitlab/gitlab.rb</code> fayliga <code>gitlab_rails['time_zone'] = 'Asia/Tashkent'</code> qatorini qo‘shing (izoh belgisisiz) va <code>sudo gitlab-ctl reconfigure</code> bajaring.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">2.3 — o‘rnatish; <code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code>; <code>sudo gitlab-ctl reconfigure</code>; tekshirish — <code>sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Keyin</span><code>systemctl status gitlab-runsvdir</code> va <code>sudo gitlab-ctl status</code> ni ko‘ring: hamma servis <code>run:</code> holatidami? <code>sudo gitlab-ctl restart puma</code> dan keyin <code>gitlab.rb</code> dagi qator joyidami? So‘ng ikkinchi sozlamani xuddi shu 4 qadam bilan ko‘rib chiqing: <code>gitlab_rails['gitlab_shell_ssh_port']</code> hozirgi qiymatini <code>grep</code> bilan ko‘ring, o‘zgartirmasdan qoldiring.</div>
+<h3><small>2.12</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. A2 ni isbotlang.</b> <code>./gitlab-part1-lab.sh --check A2</code> natijasi va <code>gitlab.rb</code> dagi yangi qator — guruhga.</li><li><b>2. Docker yoki paket.</b> O‘z jamoangiz (yoki kompaniya) uchun 5 jumlada: qaysi usul va nega? 2.1 va 2.2 jadvallaridan foydalaning.</li><li><b>3. O‘zingiz sinab ko‘ring.</b> <code>gitlab_rails['time_zone']</code> ni ataylab xato yozing (tirnoqsiz). <code>reconfigure</code> qanday xabar beradi? Tuzating va qayta bajaring.</li><li><code>sudo gitlab-ctl stop sidekiq</code> qiling, <code>sudo gitlab-ctl status</code> da <code>down:</code> ni ko‘ring, <code>start</code> bilan qaytaring.</li><li>Brauzerdan <code>http://&lt;VM IP&gt;</code> ga kiring: <code>root</code> bilan <code>/etc/gitlab/initial_root_password</code> dagi parol orqali tizimga kiring. Parolni darhol o‘zgartiring: fayl 24 soatdan keyingi birinchi <code>reconfigure</code> da o‘chiriladi.</li><li>HTTPS uchun <code>gitlab.rb</code> blokini o‘z domeningiz uchun yozing (joriy qilmasdan) va nimalar kerakligini sanab chiqing.</li></ul>
+<p class="later">Keyingi bo‘lim: boshqaruv — guruh va loyiha, push, zaxira nusxa va tiklash.</p>
+<h3><small>2.13</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>O‘rnatish (Ubuntu)</h5><dl><dt><code>curl … script.deb.sh -o …</code></dt><dd>repo skripti (avval o‘qing)</dd><dt><code>sudo bash script.deb.sh</code></dt><dd>repo ulash</dd><dt><code>sudo EXTERNAL_URL="http://…" apt install gitlab-ce=19.5.3-ce.0</code></dt><dd>paket</dd><dt><code>dnf install gitlab-ce</code></dt><dd>RHEL oilasi</dd></dl></div>
+    <div class="cs"><h5>Papkalar</h5><dl><dt><code>/opt/gitlab</code></dt><dd>dastur</dd><dt><code>/etc/gitlab</code></dt><dd>sozlamalar</dd><dt><code>/var/opt/gitlab</code></dt><dd>ma’lumot</dd><dt><code>/var/log/gitlab</code></dt><dd>loglar</dd><dt><code>systemctl status gitlab-runsvdir</code></dt><dd>asosiy servis</dd></dl></div>
+    <div class="cs"><h5>gitlab-ctl</h5><dl><dt><code>status</code> · <code>tail [servis]</code></dt><dd>holat · log</dd><dt><code>restart</code> · <code>stop</code> · <code>start [servis]</code></dt><dd>boshqaruv</dd><dt><code>hup [servis]</code></dt><dd>to‘xtamasdan qayta o‘qish</dd><dt><code>reconfigure</code></dt><dd><code>gitlab.rb</code> ni qo‘llash</dd></dl></div>
+    <div class="cs"><h5>gitlab.rb va HTTPS</h5><dl><dt><code>gitlab_rails['time_zone'] = '…'</code></dt><dd><code>servis['kalit'] = qiymat</code></dd><dt><code>external_url 'https://…'</code></dt><dd>HTTPS yoqiladi</dd><dt><code>letsencrypt['enable'] = true</code></dt><dd>avtomatik sertifikat</dd><dt><code>nginx['ssl_certificate']</code> · <code>…_key</code></dt><dd>o‘z sertifikat</dd><dt>tahrir → reconfigure → grep</dt><dd>4 qadam</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Docker yoki paket — GitLab ichida bir xil: servislar, <code>gitlab-ctl</code> va <code>gitlab.rb</code>. Sozlamani faylda o‘zgartirasiz, <code>reconfigure</code> bilan qo‘llaysiz va ichki fayldan tekshirasiz; HTTPS ham shu fayldan yoqiladi. <b>tahrir → reconfigure → tekshirish</b>; <code>restart</code> — servis nomi bilan; bir sozlama — bir joyda.</p></div>
+</section>
+
+<section class="sec" id="boshqaruv" data-n="03" data-sum="guruh, loyiha, rollar, token va SSH, gitlab-backup, gitlab-secrets.json, SMTP, yangilash">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>Boshqaruv: guruh, token, zaxira, yangilash</h2>
+    <p class="lead">2-bo‘limdagi server endi ish serveriga aylanadi: odamlar va loyihalar, ikki xil push, zaxira nusxa va xavfsiz yangilash. Guruh va loyiha yaratamiz, rollarni to‘g‘ri beramiz, kodni HTTP (token) va SSH orqali yuboramiz, zaxira olib tiklaymiz va <code>gitlab-secrets.json</code> ning nega alohida saqlanishini bilib olamiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–2-bo‘limlar: server, <code>gitlab-ctl</code>, <code>gitlab.rb</code>; Git moduli: <code>remote</code>, <code>push</code>; Linux moduli: <code>ssh-keygen</code>, <code>cp</code>, <code>chown</code></span><span class="chip new"><b>Yangi</b>guruh · loyiha · rollar, <code>glpat-</code> token, SSH kalit, <code>gitlab-backup</code>, <code>gitlab-secrets.json</code>, <code>gitlab-rake</code> / <code>gitlab-rails</code>, SMTP, upgrade path</span></div>
+  </div>
+<h3><small>3.1</small>Tuzilma va rollar: guruh → loyiha → foydalanuvchi</h3>
+<div class="flow"><div class="nd"><b>fba</b><br><small>guruh</small></div><div class="ar">→</div><div class="nd on"><b>hello</b><br><small>loyiha: fba/hello</small></div><div class="ar">→</div><div class="nd">repo<br><small>kod, MR, CI</small></div></div>
+<p>Manzil: <code>http://&lt;VM IP&gt;/fba/hello</code> — namespace (guruh) + loyiha nomi.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Rol</th><th>Nima qila oladi</th></tr>
+    <tr><td>Guest</td><td>ko‘radi, issue ochadi</td></tr>
+    <tr><td>Reporter</td><td>kodni o‘qiydi, clone</td></tr>
+    <tr><td>Developer</td><td>branch ga push, merge request</td></tr>
+    <tr><td>Maintainer</td><td>sozlamalar, himoyalangan branch larga push</td></tr>
+    <tr><td>Owner</td><td>guruhni boshqarish, o‘chirish</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Guruh — huquqning «idishi»</h4><p>Rol guruhga beriladi va ichidagi hamma loyihaga meros bo‘ladi. Jamoa — guruh; har bir odamga alohida loyiha uchun huquq berish — tartibsizlik.</p></div><div class="card" data-n="2"><h4>Eng kam huquq qoidasi</h4><p>Odamga kerak bo‘lgan eng past rolni bering. Ko‘pchilik uchun Developer yetadi; Owner — bir-ikki kishiga.</p></div><div class="card" data-n="3"><h4>Ko‘rinish (visibility)</h4><p><b>private</b> — faqat a’zolar; <b>internal</b> — serverdagi har bir akkaunt; <b>public</b> — hamma. Biz kod uchun private ni tanlaymiz.</p></div></div>
+<div class="box bad"><span class="lbl">Admin ≠ Owner</span><code>root</code> (admin) hamma narsani ko‘radi. Oddiy ishda esa oddiy akkaunt bilan ishlang — admin faqat server sozlash uchun.</div>
+<h3><small>3.2</small><code>fba</code> guruhi va <code>hello</code> loyihasi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qadam</th><th>Qayerda</th></tr>
+    <tr><td>1. Guruh</td><td>chap panel → Groups → New group → Create group: nom <code>fba</code>, visibility — Private</td></tr>
+    <tr><td>2. Loyiha</td><td>guruh ichida New project → Create blank project: nom <code>hello</code>, visibility — Private</td></tr>
+    <tr><td>3. README</td><td>«Initialize repository with a README» belgisini olib tashlang — repo bo‘sh bo‘lsin</td></tr>
+    <tr><td>4. A’zo</td><td>guruh → Manage → Members → Invite members: rolni tanlang</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ cd ~/gitlab-lab/hello &amp;&amp; git log --oneline | head -3
+64e516b  docs: endpointlar
+f0b2032  feat: hello servis
+$ git branch --show-current
+main</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Nega bo‘sh loyiha</h4><p>Lokal repo da tarix bor. GitLab da README yaratilsa, ikki xil tarix paydo bo‘ladi va push rad etiladi (Git moduli: non-fast-forward).</p></div><div class="card" data-n="2"><h4>Nomlar — URL ning qismi</h4><p><code>fba</code> va <code>hello</code> keyin clone URL ga kiradi: <code>fba/hello.git</code>. Nomni keyin o‘zgartirish — eski URL larni buzadi.</p></div><div class="card" data-n="3"><h4>Yangi loyihada ko‘rsatma</h4><p>Bo‘sh loyiha sahifasida tayyor buyruqlar: «Push an existing Git repository» — URL ni o‘sha yerdan nusxalang.</p></div></div>
+<div class="box bad"><span class="lbl">Esda tuting</span>Guruhni o‘chirish — ichidagi hamma loyihani o‘chirish. Bu amal GitLab da kechiktirilgan, lekin baribir xavfli.</div>
+<h3><small>3.3</small>Push: HTTP va token — parol emas, Personal Access Token</h3>
+  <pre class="term" data-title="">
+$ cd ~/gitlab-lab/hello
+$ git remote add origin http://&lt;VM IP&gt;/fba/hello.git
+$ git push -u origin main
+Username for 'http://&lt;VM IP&gt;': root
+Password for 'http://root@&lt;VM IP&gt;': glpat-xxxxxxxxxxxxxxxxxxxx
+Enumerating objects: 9, done.
+To http://&lt;VM IP&gt;/fba/hello.git
+ * [new branch]      main -&gt; main
+branch 'main' set up to track 'origin/main'.
+$ git remote -v
+origin  http://&lt;VM IP&gt;/fba/hello.git (fetch)
+origin  http://&lt;VM IP&gt;/fba/hello.git (push)</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Token yaratish</th><th></th></tr>
+    <tr><td>Qayerda</td><td>avatar → Edit profile → Access tokens → Add new token</td></tr>
+    <tr><td>Nom va muddat</td><td><code>laptop-push</code>, 30 kun</td></tr>
+    <tr><td>Scope</td><td><code>read_repository</code>, <code>write_repository</code></td></tr>
+    <tr><td>Ko‘rinishi</td><td><code>glpat-…</code> — faqat bir marta ko‘rsatiladi</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Nega parol emas</h4><p>Token — alohida, cheklangan va bekor qilsa bo‘ladigan «kalit». Chiqib ketsa — parolni emas, tokenni bekor qilasiz.</p></div><div class="card" data-n="2"><h4>Kerak bo‘lgan huquqnigina bering</h4><p>Faqat push uchun — <code>write_repository</code>. <code>api</code> scope — butun akkaunt nomidan ish qilish: kerak bo‘lmasa bermang.</p></div></div>
+<div class="box bad"><span class="lbl">Xavfsizlik</span>Token — parol kabi sir. Skript va remote URL iga (<code>http://root:glpat-…@…</code>) yozmang: u <code>git remote -v</code> da ochiq ko‘rinadi.</div>
+<h3><small>3.4</small>Push: SSH kalit va port 22</h3>
+  <pre class="term" data-title="">
+$ ssh-keygen -t ed25519 -C "bexruz@lab" -f ~/.ssh/gitlab_lab
+$ cat ~/.ssh/gitlab_lab.pub
+ssh-ed25519 AAAAC3Nza...  bexruz@lab
+# avatar → Edit profile → SSH Keys → Add new key
+$ ssh -T -i ~/.ssh/gitlab_lab git@&lt;VM IP&gt;
+Welcome to GitLab, @root!
+$ git remote set-url origin git@&lt;VM IP&gt;:fba/hello.git
+$ GIT_SSH_COMMAND="ssh -i ~/.ssh/gitlab_lab" git push
+Everything up-to-date</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>HTTP + token</th><th>SSH</th></tr>
+    <tr><td>Port</td><td>80 (http)</td><td>22</td></tr>
+    <tr><td>Kalit</td><td><code>glpat-…</code></td><td>ochiq kalit GitLab da</td></tr>
+    <tr><td>Muddat</td><td>bor (token)</td><td>yo‘q (kalit bekor qilinmaguncha)</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Port — serverning o‘zi</h4><p>Omnibus da git SSH orqali serverning oddiy <code>sshd</code> iga (port 22) keladi: <code>git</code> foydalanuvchisi, kalitlar — GitLab ning <code>authorized_keys</code> ida. Shuning uchun portsiz <code>git@host:fba/hello.git</code> ishlaydi. Maxsus port faqat 1-bo‘limdagi Docker stendda kerak edi.</p></div><div class="card" data-n="2"><h4><code>ssh -T</code> — tekshiruv</h4><p><code>Welcome to GitLab, @…</code> chiqsa — kalit va port to‘g‘ri. Xato bo‘lsa — <code>-v</code> bilan qaytaring.</p></div><div class="card" data-n="3"><h4>Kim tanlaydi</h4><p>Kundalik ishda — SSH (har safar kiritilmaydi). Avtomatlashtirish va qisqa muddatli kirish uchun — token.</p></div></div>
+<div class="box info"><span class="lbl">Kalitni himoyalang</span>Maxfiy kalit (<code>gitlab_lab</code>) hech qayerga yuborilmaydi; GitLab ga faqat <code>.pub</code>. Parol frazasi qo‘ying.</div>
+<h3><small>3.5</small>Zaxira nusxa: nimani oladi — va nimani olmaydi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th><code>gitlab-backup create</code></th><th></th></tr>
+    <tr><td><b>Zaxiraga kiradi</b></td><td>baza · repo lar · yuklanganlar · CI artifaktlari · LFS (<code>.tar</code> fayl: <code>/var/opt/gitlab/backups</code>)</td></tr>
+    <tr><td><b>Kirmaydi</b></td><td><code>gitlab.rb</code> · sirlar fayli · sertifikatlar (alohida nusxa: <code>/etc/gitlab</code>)</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Eng muhim</span><code>gitlab-secrets.json</code> — shifrlash kalitlari. Zaxira tiklangan, lekin bu fayl yo‘q — shifrlangan ma’lumotlar (tokenlar, 2FA, maxfiy o‘zgaruvchilar) o‘qib bo‘lmaydi.</div>
+<div class="cards"><div class="card" data-n="1"><h4>Nega ular ajratilgan</h4><p>Zaxira fayli saqlash joyiga (bulut, boshqa server) ketadi. Kalitlar shu faylda bo‘lsa, zaxirani qo‘lga kiritgan odam hamma sirni ochadi. Shuning uchun kalit — alohida, ehtiyotroq joyda.</p></div><div class="card" data-n="2"><h4>Sozlama ham alohida</h4><p><code>gitlab.rb</code> va sertifikatlar ham zaxiraga kirmaydi: ularning nusxasi — <code>/etc/gitlab</code> dan.</p></div><div class="card" data-n="3"><h4>Serverda — bir diskda</h4><p><code>/etc/gitlab</code> va zaxira fayli — bir serverning diskida. Disk ketsa, sirlar ham ketadi: nusxani serverdan tashqariga oling.</p></div></div>
+<h3><small>3.6</small>Zaxira olish: <code>gitlab-backup create</code></h3>
+  <pre class="term" data-title="">
+$ sudo gitlab-backup create
+2026-11-17 10:12:03 +0000 -- Dumping database ...
+2026-11-17 10:12:08 +0000 -- Dumping repositories ...
+2026-11-17 10:12:11 +0000 -- Creating backup archive: 1794823923_2026_11_17_19.5.3_gitlab_backup.tar ... done
+2026-11-17 10:12:12 +0000 -- Backup 1794823923_2026_11_17_19.5.3 is done.
+$ sudo ls -lh /var/opt/gitlab/backups
+-rw------- 1 git git 1.2M Nov 17 10:12 1794823923_2026_11_17_19.5.3_gitlab_backup.tar
+# sirlarni alohida nusxalang (so‘ng serverdan tashqariga ham)
+$ mkdir -p ~/gitlab-lab/backup
+$ sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/
+$ sudo chown $USER: ~/gitlab-lab/backup/gitlab-secrets.json
+$ ls ~/gitlab-lab/backup
+gitlab-secrets.json</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Fayl nomi qismi</th><th>Ma’nosi</th></tr>
+    <tr><td><code>1794823923</code></td><td>vaqt belgisi (unix)</td></tr>
+    <tr><td><code>2026_11_17</code></td><td>sana</td></tr>
+    <tr><td><code>19.5.3</code></td><td>GitLab versiyasi — tiklash shu versiyada</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Faqat keraklisi</h4><p><code>SKIP=artifacts</code> kabi parametr hajmni kamaytiradi. Nimani tashlab yuborganingizni yozib qo‘ying — tiklashda ular bo‘lmaydi.</p></div><div class="card" data-n="2"><h4>Jadval bo‘yicha</h4><p>Qo‘lda emas — jadval bilan (Linux · 9-bo‘lim: crontab yoki Linux · 11-bo‘lim: systemd taymer), va fayl boshqa joyga nusxalanadi.</p></div></div>
+<div class="box info"><span class="lbl">Tartib</span>Zaxira keyin yaratilgan loyihalarni o‘z ichiga olmaydi. Muhim o‘zgarishdan keyin yangi zaxira oling.</div>
+<h3><small>3.7</small>Tiklash: <code>gitlab-backup restore</code> — qadam-baqadam</h3>
+  <pre class="term" data-title="">
+# 1. Yozuvchi servislarni to‘xtating
+$ sudo gitlab-ctl stop puma
+$ sudo gitlab-ctl stop sidekiq
+# 2. Tiklash (fayl nomidan _gitlab_backup.tar ni olib tashlang)
+$ sudo gitlab-backup restore BACKUP=1794823923_2026_11_17_19.5.3
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:44 +0000 -- Restoring database ... done
+2026-11-17 10:20:49 +0000 -- Restoring repositories ... done
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:50 +0000 -- Restore task is done.
+# 3. Qaytarish va tekshirish
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-ctl restart
+$ sudo gitlab-rake gitlab:check SANITIZE=true</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Shartlar</h4><p>Bir xil GitLab versiyasi va nashri (CE → CE). Sirlar fayli joyida. Fayl <code>backups/</code> papkasida.</p></div><div class="card" data-n="2"><h4>Nega puma va sidekiq ni to‘xtatamiz</h4><p>Baza qayta yoziladi: tiklanayotgan paytda ilova yangi ma’lumot yozmasin. Boshqa servislar (postgresql) ishlab turadi.</p></div><div class="card" data-n="3"><h4>Natija — zaxira lahzasidagi holat</h4><p>Undan keyingi hamma narsa yo‘qoladi: yangi loyihalar, commit lar. Shuning uchun tiklash — oxirgi chora, zaxira — odat.</p></div></div>
+<div class="box bad"><span class="lbl">Tekshirib ko‘ring</span>Tiklanmagan zaxira — zaxira emas. Muntazam ravishda alohida muhitda <code>restore</code> ni sinang.</div>
+<h3><small>3.8</small>Zaxira strategiyasi: nusxa, joy va sinov</h3>
+<div class="cards"><div class="card nonum"><h4>3 nusxa</h4><p>Asl, ikkinchisi, uchinchisi. Bir nusxa — nusxa emas.</p></div><div class="card nonum"><h4>2 xil joy</h4><p>Server diski + boshqa saqlash (boshqa server yoki bulut). Server yonsa, zaxira ham yonmasin.</p></div><div class="card nonum"><h4>1 — serverdan tashqarida</h4><p>Kamida bitta nusxa boshqa joyda. <code>gitlab-secrets.json</code> — alohida va yanada ehtiyotroq.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Savol</th><th>Javob</th></tr>
+    <tr><td>Qanchalik tez-tez?</td><td>qancha ma’lumot yo‘qotishga chidaysiz (RPO): kuniga bir marta — eng ko‘p yo‘qotish: bir kun</td></tr>
+    <tr><td>Qancha saqlanadi?</td><td><code>gitlab_rails['backup_keep_time']</code> (soniya) — eski fayllarni o‘zi o‘chiradi</td></tr>
+    <tr><td>Qancha vaqtda tiklaymiz?</td><td>faqat sinov ko‘rsatadi (RTO): <code>restore</code> ni vaqt bilan o‘lchang</td></tr>
+    <tr><td>Kim javobgar?</td><td>aniq bir inson yoki jamoa: «hamma» — hech kim</td></tr>
+  </table></div>
+<h3><small>3.9</small>Tashxis: <code>gitlab-rake</code> va <code>gitlab-rails</code></h3>
+  <pre class="term" data-title="">
+$ sudo gitlab-rake gitlab:env:info
+System information
+Current User:   git
+Ruby Version:   3.3.12
+GitLab information
+Version:        19.5.3
+DB Adapter:     PostgreSQL
+URL:            http://&lt;VM IP&gt;
+SSH Clone URL:  git@&lt;VM IP&gt;:some-group/some-project.git
+$ sudo gitlab-rake gitlab:check SANITIZE=true
+Checking GitLab subtasks ...
+Checking GitLab Shell ...
+Internal API available: OK
+Checking Gitaly ...
+Gitaly: ... default ... OK
+$ sudo gitlab-rails console
+--------------------------------------------------------------------------------
+ Ruby:         ruby 3.3.12
+ GitLab:       19.5.3 (0d4c9a9a2fa) FOSS
+irb(main):001:0&gt; User.count
+=&gt; 1</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>gitlab-rake</code> — tayyor vazifalar</h4><p><code>gitlab:check</code> — umumiy tekshiruv, <code>gitlab:env:info</code> — versiya va muhit. Muammo haqida xabar yuborayotganda shu chiqish kerak bo‘ladi.</p></div><div class="card" data-n="2"><h4><code>gitlab-rails console</code></h4><p>Ilova ichida Ruby qobig‘i: foydalanuvchini topish, parolni tiklash. Kuchli va xavfli: yozish buyruqlari bazani to‘g‘ridan-to‘g‘ri o‘zgartiradi.</p></div></div>
+<div class="box bad"><span class="lbl">Qoida</span>Konsolda avval o‘qing (<code>User.count</code>), keyin yozing — va faqat zaxira bor bo‘lsa.</div>
+<h3><small>3.10</small>Pochta: SMTP — GitLab xat yuborishi uchun</h3>
+  <pre class="term raw" data-title="gitlab.rb">
+gitlab_rails['smtp_enable'] = true
+gitlab_rails['smtp_address'] = "smtp.example.com"
+gitlab_rails['smtp_port'] = 587
+gitlab_rails['smtp_user_name'] = "gitlab@example.com"
+gitlab_rails['smtp_password'] = "…"
+gitlab_rails['smtp_domain'] = "example.com"
+gitlab_rails['smtp_authentication'] = "login"
+gitlab_rails['smtp_enable_starttls_auto'] = true
+gitlab_rails['gitlab_email_from'] = "gitlab@example.com"</pre>
+  <pre class="term" data-title="">
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-rails console
+irb&gt; Notify.test_email('dev@example.com', 'Test', 'Salom').deliver_now</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Nima uchun</h4><p>Parolni tiklash, taklifnomalar, MR va pipeline bildirishnomalari — hammasi xat orqali. SMTP sozlanmasa — ular chiqmaydi.</p></div><div class="card" data-n="2"><h4>2-bo‘limdagi sxema</h4><p>Hammasi tanish: <code>gitlab.rb</code> → <code>reconfigure</code> → tekshirish. Tekshirish — test xat.</p></div></div>
+<div class="box bad"><span class="lbl">Sir</span><code>smtp_password</code> ni faylda ochiq qoldirmang: ruxsatni cheklang va faylni git ga solmang. O‘quv serverda SMTP sozlamaymiz.</div>
+<h3><small>3.11</small>Yangilash: bosqichma-bosqich, sakramasdan</h3>
+<div class="flow"><div class="nd">19.2<br><small>hozir</small></div><div class="ar">→</div><div class="nd on">19.3<br><small>to‘xtash nuqtasi</small></div><div class="ar">→</div><div class="nd">19.5.3<br><small>maqsad</small></div></div>
+<p><i>Upgrade path — shartli misol: haqiqiy yo‘lni vosita ko‘rsatadi.</i></p>
+  <pre class="term" data-title="">
+# 2-bo‘limdagi repo dan, aniq versiya bilan:
+$ sudo apt update
+$ sudo apt install gitlab-ce=19.5.3-ce.0
+$ sudo gitlab-rake gitlab:env:info | grep -m1 "^Version"
+Version:        19.5.3</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Yo‘l — majburiy</h4><p>Ba’zi versiyalarda to‘xtash shart: baza o‘zgarishlari ularsiz buziladi. Yo‘lni GitLab ning <b>Upgrade path</b> vositasi ko‘rsatadi: hozirgi va maqsad versiya.</p></div><div class="card" data-n="2"><h4>Oldin — zaxira, maintenance mode</h4><p>Admin Area → Settings → General → <b>Maintenance mode</b>: yozish to‘xtatiladi, foydalanuvchilar ogohlantiriladi. Avval zaxira — keyin yangilash.</p></div><div class="card" data-n="3"><h4>Keyin — background migrations</h4><p>Katta o‘zgarishlar fonda bajariladi. Admin Area → Monitoring → <b>Background migrations</b> da hammasi <code>finished</code> bo‘lmaguncha keyingi versiyaga o‘tmang.</p></div></div>
+<div class="box good"><span class="lbl">Qoida</span>Bitta qadam — bitta yangilash — bitta tekshiruv. 1-bo‘limdagi <code>latest</code> xatosining sababi shu: paketda ham versiyani aniq yozing.</div>
+<h3><small>3.12</small>Boshqaruvdagi 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Sirlar zaxirada emas: faqat <code>.tar</code> saqlanadi</td><td>+ <code>gitlab-secrets.json</code> alohida</td><td>Tiklangan GitLab da tokenlar va 2FA ishlamaydi.</td></tr>
+    <tr><td>Zaxira bir joyda: fayl — shu serverda</td><td>nusxa serverdan tashqarida</td><td>Server o‘lsa, zaxira ham yo‘qoladi.</td></tr>
+    <tr><td>Token remote URL da: <code>http://root:glpat-…@host/…</code></td><td>token — kredensial menejerida</td><td><code>git remote -v</code> sirni chiqarib beradi.</td></tr>
+    <tr><td>README bilan loyiha: README bor — push rad etildi</td><td>bo‘sh loyiha</td><td>Ikki xil tarix: non-fast-forward.</td></tr>
+    <tr><td>Hamma — Owner</td><td>eng past yetarli rol</td><td>Bitta xato — butun guruhning o‘chishi.</td></tr>
+    <tr><td>Versiyalarni sakrash: 19.2 → 19.5.3 darrov</td><td>upgrade path bo‘yicha</td><td>Baza migratsiyasi buziladi, orqaga yo‘l — zaxira.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · guruh, push, zaxira — o‘z GitLab serveringizda · A3–A6</h3>
+    <p>Hammasi — 2-bo‘limdagi VM da (git o‘rnatilgan bo‘lsin). Avval <code>./gitlab-part1-lab.sh --check A2</code> (Omnibus GitLab ishlayaptimi?), so‘ng <code>./gitlab-part1-lab.sh --setup A</code> — u <code>hello</code> repo, <code>a6</code> va <code>javoblar1.txt</code> ni yaratadi. Topshiriqlar zanjiri: A3 (loyiha) → A4 (zaxira) → A5★ (tiklash): har biri oldingisiga tayanadi. A6★ — qog‘ozda: serversiz beshta stsenariy va 2.2 jadvali. Tartib: <code>--task A3</code>, <code>--hint A3</code>, <code>--check A3</code>; butun blok — <code>--check A</code>.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="A3"><p>GitLab ga <code>root</code> bilan kiring. <code>fba</code> guruhini va unda <code>hello</code> loyihasini yarating (ikkalasi ham private, loyiha bo‘sh — README siz). <code>~/gitlab-lab/hello</code> repo sini unga push qiling: <code>main</code> branch, butun tarix bilan.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint">UI: Groups → New group → <code>fba</code>; New project → Create blank project, README belgisini olib tashlang; <code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code>; <code>git push -u origin main</code>; parol o‘rniga token (<code>write_repository</code>)</div></details></div>
+      <div class="task" data-id="A4"><p><code>hello</code> loyihasi yaratilgandan keyin <code>gitlab-backup create</code> bilan zaxira oling va <code>gitlab-secrets.json</code> ni <code>~/gitlab-lab/backup/</code> ga nusxalang. Zaxira fayli serverdagi <code>/var/opt/gitlab/backups/</code> da qoladi.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint"><code>sudo gitlab-backup create</code>; <code>sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/</code> va <code>sudo chown $USER: …</code> — sirlar zaxiraga kirmaydi</div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="A5"><p>Avval <code>fba</code> guruhida bo‘sh <code>after-backup</code> loyihasini yarating, keyin <code>fba/hello</code> ni o‘chiring. So‘ng A4 dagi zaxiradan tiklang. Natija: <code>fba/hello</code> o‘z tarixi va oldingi id si bilan qaytgan, <code>after-backup</code> esa yo‘q (u zaxiradan keyin yaratilgan edi).</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint">oldin <code>sudo gitlab-ctl stop puma</code> va <code>stop sidekiq</code>; <code>sudo gitlab-backup restore BACKUP=…</code> (nomdan <code>_gitlab_backup.tar</code> siz), <code>yes</code>; oxirida <code>sudo gitlab-ctl reconfigure</code> va <code>restart</code></div></details></div>
+      <div class="task" data-id="A6"><p><code>~/gitlab-lab/a6/stsenariylar.md</code> — beshta kompaniya. Har biri uchun GitLab ni qanday ishlatish kerak: <code>saas</code>, <code>omnibus</code>, <code>docker</code>, <code>hybrid</code>, <code>ha</code>. Javob: <code>~/gitlab-lab/javoblar1.txt</code> → <code>A6: a=… b=… c=… d=… e=…</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint">bitta server — <code>omnibus</code>; 3 000+ va to‘xtash yo‘q — <code>ha</code>; Kubernetes jamoasi — <code>hybrid</code>; ops jamoasi yo‘q — <code>saas</code>; o‘rganish — <code>docker</code></div></details></div>
+    </div>
+  </div>
+<h3><small>3.13</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ topshiriqlar.</b> A5, A6: <code>./gitlab-part1-lab.sh --check A</code>, keyin <code>--check all</code>. Natija — guruhga.</li><li><b>2. Ikki yo‘l bilan push.</b> <code>hello</code> ga HTTP + token va SSH bilan birining ketidan ikkinchisini qiling. Har birining afzalligini 2 jumlada yozing.</li><li><b>3. Yangilash mashqi.</b> Serveringizdagi GitLab versiyasini yozing: <code>sudo gitlab-rake gitlab:env:info</code>.</li><li>GitLab ning Upgrade path vositasida bitta eskiroq versiyadan maqsad versiyagacha yo‘lni chiqaring va qadamlarni daftarga yozing.</li><li>Rejani «qog‘ozda» yozing: zaxira → maintenance mode → yangilash → background migrations tekshiruvi → qaytarish yo‘li.</li><li>Qaysi qadamda nima xato ketishi mumkinligini va o‘sha holatda nima qilishni 5 qatorda yozing (restore — qayerdan?).</li></ul>
+<p class="later">Keyingi bo‘lim: CI/CD nazariyasi, Runner va birinchi pipeline — GitLab serveringiz endi kod ishga tushiradi (runner — alohida mashinada).</p>
+<h3><small>3.14</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Guruh va rollar</h5><dl><dt>Groups → New group → <code>fba</code></dt><dd>guruh</dd><dt>New project → Create blank project</dt><dd>bo‘sh repo</dd><dt>Guest · Reporter · Developer · Maintainer · Owner</dt><dd>past → yuqori</dd><dt>visibility: private · internal · public</dt><dd>kim ko‘radi</dd></dl></div>
+    <div class="cs"><h5>Push</h5><dl><dt><code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code></dt><dd>HTTP</dd><dt>Access tokens → <code>glpat-…</code> (<code>write_repository</code>)</dt><dd>parol o‘rnida</dd><dt><code>git@&lt;VM IP&gt;:fba/hello.git</code></dt><dd>SSH, port 22</dd><dt><code>ssh -T git@&lt;VM IP&gt;</code></dt><dd>tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Zaxira va tiklash</h5><dl><dt><code>sudo gitlab-backup create</code></dt><dd><code>.tar</code> yaratadi</dd><dt><code>sudo cp /etc/gitlab/gitlab-secrets.json …</code></dt><dd>sirlar — alohida</dd><dt><code>gitlab-ctl stop puma</code> · <code>stop sidekiq</code></dt><dd>tiklashdan oldin</dd><dt><code>gitlab-backup restore BACKUP=…</code></dt><dd>nomdan <code>_gitlab_backup.tar</code> siz</dd></dl></div>
+    <div class="cs"><h5>Tashxis va yangilash</h5><dl><dt><code>gitlab-rake gitlab:check SANITIZE=true</code></dt><dd>umumiy tekshiruv</dd><dt><code>gitlab-rake gitlab:env:info</code></dt><dd>versiya, muhit</dd><dt><code>gitlab-rails console</code></dt><dd>Ruby qobig‘i (ehtiyot)</dd><dt>upgrade path · maintenance mode</dt><dd>sakramasdan, zaxira bilan</dd><dt>background migrations → <code>finished</code></dt><dd>keyin keyingi qadam</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>GitLab server — odam, kod, zaxira. Guruh va rollar tartibni beradi, token va SSH — kodni xavfsiz yuboradi, zaxira va <code>gitlab-secrets.json</code> birga — ishonchli tiklashni, upgrade path va maintenance mode — xavfsiz yangilashni. Keyingi bosqich — shu loyiha ustida pipeline. <b>zaxira + gitlab-secrets.json</b>; eng past yetarli rol; yangilash — yo‘l bo‘yicha.</p></div>
+</section>
+
+<section class="sec" id="runner" data-n="04" data-sum="CI/CD, pipeline lug‘ati, DORA, gitlab-runner, glrt- token, config.toml, executor, .gitlab-ci.yml">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>CI/CD, Runner va birinchi pipeline</h2>
+    <p class="lead">«Menda ishlaydi» dan har push avtomatik tekshiriladigan tizimgacha — GitLab serverimiz endi kod ishga tushiradi. CI, Delivery va Deployment farqini bilamiz, pipeline lug‘atini o‘zlashtiramiz, jamoani DORA bilan o‘lchaymiz, alohida VM ga runner o‘rnatib ro‘yxatdan o‘tkazamiz va <code>hello</code> uchun birinchi uch bosqichli pipeline yozamiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–3-bo‘limlar: GitLab serveri, loyiha <code>fba/hello</code>, token; Linux moduli: <code>systemd</code>, <code>journalctl</code>, <code>apt</code></span><span class="chip new"><b>Yangi</b>CI · CD, pipeline · stage · job, DORA, <code>gitlab-runner</code>, <code>glrt-</code>, <code>config.toml</code>, executor, <code>.gitlab-ci.yml</code>, <code>artifacts</code></span></div>
+  </div>
+<h3><small>4.1</small>Muammo: CI/CD siz — juma kuni kechqurungi reliz</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Integratsiya do‘zaxi</h4><p>Har kim o‘z branch ida haftalab ishlaydi. Birlashtirish kuni — yuzlab konflikt va «kim buzdi?» savoli.</p></div><div class="card" data-n="2"><h4>Qo‘lda reliz</h4><p>SSH, <code>git pull</code>, <code>pip install</code>, qayta yoqish — har safar biroz boshqacha. Bitta qadam unutilsa, prod yiqiladi.</p></div><div class="card" data-n="3"><h4>Kech fikr-mulohaza</h4><p>Xato commit dan ikki hafta keyin, testerlar qo‘lida topiladi. Kim, qachon, nima uchun — hech kim eslamaydi.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Belgi</th><th>Natija</th></tr>
+    <tr><td>«Menda ishlaydi»</td><td>har muhitda har xil natija</td></tr>
+    <tr><td>Reliz — oyiga bir marta</td><td>katta, xavfli o‘zgarishlar</td></tr>
+    <tr><td>Testlar — «vaqt bo‘lsa»</td><td>xato prod da topiladi</td></tr>
+    <tr><td>Orqaga qaytarish — «qanday qilgan edik?»</td><td>uzoq to‘xtash</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">G‘oya</span>Har o‘zgarishni darhol, avtomatik va bir xil usulda yig‘ish, tekshirish va chiqarish. Shunda xato kichik va arzon bo‘ladi.</div>
+<h3><small>4.2</small>Uch daraja: CI → Continuous Delivery → Continuous Deployment</h3>
+<div class="flow"><div class="nd">commit<br><small>git push</small></div><div class="ar">→</div><div class="nd">build<br><small>yig‘ish</small></div><div class="ar">→</div><div class="nd">test<br><small>avtomatik</small></div><div class="ar">→</div><div class="nd">artifact<br><small>paket, hisobot</small></div><div class="ar">→</div><div class="nd on">staging<br><small>avtomatik</small></div><div class="ar">→</div><div class="nd">production?</div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Daraja</th><th>Nima avtomatik</th><th>Prod ga chiqish</th></tr>
+    <tr><td><b>CI</b> — Continuous Integration</td><td>har push da build va test; kuniga bir necha marta <code>main</code> ga birlashtirish</td><td>—</td></tr>
+    <tr><td><b>CD</b> — Continuous Delivery</td><td>CI + har o‘zgarish relizga tayyor artifact; staging ga avtomatik</td><td>inson tugmani bosadi</td></tr>
+    <tr><td><b>CD</b> — Continuous Deployment</td><td>yuqoridagilarning hammasi + prod ga ham avtomatik</td><td>testlar o‘tsa — darhol</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Muhim</span>Continuous Deployment — maqsad emas, tanlov. Bank va tibbiyotda ko‘pincha Delivery yetarli: prod ga chiqishni inson tasdiqlaydi.</div>
+<h3><small>4.3</small>Pipeline: o‘zgarishning yo‘li</h3>
+  <pre class="term raw" data-title="YAML">
+stages: [build, test, deploy]
+build:
+  stage: build
+  script: ["make build"]
+unit:                       # test stage — parallel
+  stage: test
+  script: ["make test"]
+lint:
+  stage: test
+  script: ["make lint"]
+deploy:
+  stage: deploy
+  script: ["./deploy.sh staging"]</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Stage lar — navbat bilan</h4><p><code>build</code> tugamaguncha <code>test</code> boshlanmaydi. Bir stage xato bilan tugasa, keyingilari ishlamaydi.</p></div><div class="card" data-n="2"><h4>Job lar — stage ichida parallel</h4><p><code>unit</code> va <code>lint</code> bir vaqtda ishlay oladi — runner da bir nechta job ga joy bo‘lsa (<code>concurrent</code>, 4.10).</p></div><div class="card" data-n="3"><h4>Fail fast</h4><p>Tez va arzon tekshiruvlar (lint, unit) — oldinda; sekin va qimmatlari (e2e, deploy) — oxirida.</p></div></div>
+<div class="box info"><span class="lbl">Tushuncha</span>Pipeline — kod bilan birga repo da turuvchi YAML fayl. U ham commit, ham review ga tushadi: «jarayon» ham kod.</div>
+<h3><small>4.4</small>Lug‘at: asosiy atamalar</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Atama</th><th>Nima</th><th>Misol</th></tr>
+    <tr><td><b>pipeline</b></td><td>bitta commit (yoki MR, teg) uchun ishga tushgan job lar to‘plami</td><td>#1482 · main · passed</td></tr>
+    <tr><td><b>stage</b></td><td>job lar guruhi; stage lar ketma-ket bajariladi</td><td>build, test, deploy</td></tr>
+    <tr><td><b>job</b></td><td>bitta vazifa: buyruqlar ketma-ketligi</td><td><code>unit: pytest -q</code></td></tr>
+    <tr><td><b>runner</b></td><td>job ni bajaradigan agent: GitLab dan alohida mashinadagi dastur</td><td><code>gitlab-runner</code> xizmati</td></tr>
+    <tr><td><b>executor</b></td><td>runner job ni qanday ishga tushirishi: bizda — runner mashinasining qobig‘ida</td><td><code>shell</code></td></tr>
+    <tr><td><b>artifact</b></td><td>job natijasi; keyingi job larga uzatiladi va yuklab olinadi</td><td><code>dist/</code>, <code>report.xml</code></td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Eslab qoling</span>GitLab serverining o‘zi job bajarmaydi — u faqat navbatni boshqaradi. Ishni runner qiladi. Runner yo‘q bo‘lsa, job lar <b>pending</b> holatida qoladi.</div>
+<h3><small>4.5</small>Qanday ishlaydi: <code>git push</code> dan yashil belgigacha</h3>
+<div class="flow"><div class="nd">dasturchi<br><small>git push</small></div><div class="ar">→</div><div class="nd on">GitLab<br><small>pipeline yaratadi</small></div><div class="ar">→</div><div class="nd">runner<br><small>«ish bormi?» (poll)</small></div><div class="ar">→</div><div class="nd">job<br><small>klon + script</small></div><div class="ar">→</div><div class="nd">GitLab<br><small>passed / failed</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>1. Trigger</h4><p>Push, merge request, teg yoki qo‘lda «Run pipeline».</p></div><div class="card" data-n="2"><h4>2. Reja</h4><p>GitLab YAML ni o‘qiydi va job lar ro‘yxatini tuzadi; ular navbatda <b>pending</b>.</p></div><div class="card" data-n="3"><h4>3. Bajarish</h4><p>Runner job ni o‘zi so‘rab oladi, o‘z ish papkasida repo ni klonlaydi va <code>script</code> ni yuritadi.</p></div><div class="card" data-n="4"><h4>4. Natija</h4><p>Exit code 0 — yashil. Boshqa — qizil va keyingi stage lar to‘xtaydi.</p></div></div>
+<h3><small>4.6</small>DORA: tezlik va barqarorlikni o‘lchash</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Metrika</th><th>Savol</th><th>Formula</th></tr>
+    <tr><td>Deployment frequency</td><td>qanchalik tez-tez prod ga chiqamiz?</td><td>deploy lar / hafta</td></tr>
+    <tr><td>Lead time for changes</td><td>commit dan prod gacha qancha vaqt?</td><td><code>deployed_at − commit_at</code> medianasi</td></tr>
+    <tr><td>Change failure rate</td><td>deploy larning necha foizi muammo beradi?</td><td>failed / barcha × 100</td></tr>
+    <tr><td>Time to restore (MTTR)</td><td>muammodan keyin qancha vaqtda tiklanamiz?</td><td>faqat failed: <code>restored_at − deployed_at</code> medianasi</td></tr>
+  </table></div>
+  <pre class="term raw" data-title="deploys.csv">
+deploy_id,commit_at,deployed_at,result,restored_at
+101,2026-09-07 09:00,2026-09-07 15:30,success,
+102,2026-09-08 11:00,2026-09-09 10:00,failed,2026-09-09 10:47</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Nega mediana</h4><p>Bitta 3 kunlik deploy o‘rtachani buzadi. Mediana «odatdagi» holatni ko‘rsatadi.</p></div><div class="card" data-n="2"><h4>Ikkalasi birga</h4><p>Tez, lekin tez-tez buziladigan jamoa yaxshi emas; sekin, lekin barqaror — ham. Kuchli jamoa ikkala o‘qda ham yaxshi.</p></div><div class="card" data-n="3"><h4>Jamoani emas, tizimni o‘lchang</h4><p>Metrika jarayonni yaxshilash uchun. Odamlarni jazolash uchun ishlatilsa, raqamlar chiroyli bo‘ladi, haqiqat esa yashirinadi.</p></div></div>
+<div class="box info"><span class="lbl">Manba</span>DevOps Research and Assessment (Google). Ma’lumot: Git (commit), CI/CD (deploy), incident tizimi (tiklanish).</div>
+<h3><small>4.7</small>Runner: kim va qayerda job ni bajaradi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Runner turi</th><th>Kim foydalanadi</th></tr>
+    <tr><td><b>Instance</b></td><td>butun serverdagi barcha loyihalar</td></tr>
+    <tr><td><b>Group</b></td><td>guruhdagi barcha loyihalar</td></tr>
+    <tr><td><b>Project</b></td><td>faqat shu loyiha — biz shuni tanlaymiz</td></tr>
+  </table></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Executor</th><th>Job qayerda ishlaydi</th></tr>
+    <tr><td><code>shell</code></td><td>runner turgan mashinaning o‘zida, qobiqda, <code>gitlab-runner</code> foydalanuvchisi nomidan — toza emas; oddiy va tez. Biz shuni tanlaymiz</td></tr>
+    <tr><td><code>kubernetes</code></td><td>har job — alohida pod (Kubernetes modulida)</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Pull modeli</h4><p>Runner GitLab ga o‘zi murojaat qiladi. Shuning uchun runner NAT ortida, boshqa tarmoqda ham ishlay oladi: unga kiruvchi ulanish kerak emas.</p></div><div class="card" data-n="2"><h4>Tag lar</h4><p>Runner ga tag beriladi (<code>shell</code>); job <code>tags:</code> bilan qaysi runner ga kerakligini aytadi. Mos runner yo‘q — job <b>pending</b>.</p></div><div class="card" data-n="3"><h4>Runner — alohida mashina</h4><p>Production da runner GitLab serveridan alohida turadi: u resursni ko‘p yeydi va o‘zi ham xavf manbai (u kodni ishga tushiradi). Bizda ham shunday: GitLab — bir VM da, runner — boshqasida.</p></div></div>
+<div class="box bad"><span class="lbl">Shell va xavfsizlik</span>Job kodi runner VM da to‘g‘ridan-to‘g‘ri ishlaydi. Faqat ishonchli kod (o‘z jamoangiz) uchun; runner foydalanuvchisiga <code>sudo</code> bermang; runner ni loyiha yoki guruhga bog‘lang.</div>
+<h3><small>4.8</small>Runner o‘rnatish: alohida VM da, apt paketidan</h3>
+  <pre class="term" data-title="">
+# runner VM da (ssh &lt;login&gt;@&lt;runner IP&gt;, Linux · 10-bo‘lim)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates git python3 python3-venv
+# repo — 2-bo‘limdagidek: yuklang, o‘qing, ishga tushiring
+$ curl -fsSL https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh -o script.deb.sh
+$ less script.deb.sh
+$ sudo bash script.deb.sh
+$ sudo apt install -y gitlab-runner
+$ gitlab-runner --version
+Version:      19.5.2
+$ systemctl status gitlab-runner --no-pager
+● gitlab-runner.service - GitLab Runner
+     Active: active (running)</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Paket — xizmat va foydalanuvchi</h4><p>Paket <code>gitlab-runner</code> foydalanuvchisini va systemd xizmatini o‘zi yaratadi (Linux · 11-bo‘lim). Job lar shu foydalanuvchi nomidan ishlaydi.</p></div><div class="card" data-n="2"><h4>Job uchun asboblar — shu VM da</h4><p>Shell executor da image yo‘q: job runner VM dagi dasturlardan foydalanadi. Shuning uchun <code>git</code> va <code>python3-venv</code> ni oldindan o‘rnatamiz.</p></div><div class="card" data-n="3"><h4>Versiya GitLab ga mos</h4><p>Runner va GitLab — bir xil minor versiyada (19.5). Aniq versiya kerak bo‘lsa: <code>apt-cache madison gitlab-runner</code>, keyin <code>apt install gitlab-runner=&lt;versiya&gt; gitlab-runner-helper-images=&lt;versiya&gt;</code> — ikkalasi bir xil (2-bo‘limdagi qoida).</p></div></div>
+<div class="box bad"><span class="lbl">Mashina</span>Runner VM — GitLab VM emas. Ikkalasi bir-birini tarmoqda ko‘rishi kerak: runner → GitLab, port 80.</div>
+<h3><small>4.9</small>Ro‘yxatdan o‘tkazish: token olish va <code>gitlab-runner register</code></h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qadam</th><th>Qayerda</th></tr>
+    <tr><td>1</td><td>loyiha <code>fba/hello</code> → Settings → CI/CD → Runners</td></tr>
+    <tr><td>2</td><td>New project runner → Tags: <code>shell</code> → Create runner</td></tr>
+    <tr><td>3</td><td>ekranda <code>glrt-…</code> token — bir marta</td></tr>
+    <tr><td>4</td><td>runner VM da token bilan <code>register</code> (pastda)</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ curl -sI http://&lt;GitLab IP&gt;/users/sign_in | head -1
+HTTP/1.1 200 OK
+$ sudo gitlab-runner register \
+    --non-interactive \
+    --url http://&lt;GitLab IP&gt; \
+    --token glrt-xxxxxxxxxxxxxxxxxxxx \
+    --executor shell
+Runner registered successfully.
+Configuration (with the authentication token) was saved in "/etc/gitlab-runner/config.toml"</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>glrt-</code> — runner tokeni</h4><p>3-bo‘limdagi <code>glpat-</code> shaxsiy token bilan adashtirmang: u akkaunt uchun, bu — bitta runner uchun.</p></div><div class="card" data-n="2"><h4>Avval — ulanishni tekshiring</h4><p><code>&lt;GitLab IP&gt;</code> — 2-bo‘limdagi server manzili (3-bo‘limdagi <code>&lt;VM IP&gt;</code>). <code>curl</code> 200 qaytarmasa — <code>register</code> ham yiqiladi: tarmoqni tuzating.</p></div><div class="card" data-n="3"><h4><code>sudo</code> va interaktiv emas</h4><p>Fayl <code>/etc/gitlab-runner/</code> da — yozish uchun root. <code>--non-interactive</code> va hamma qiymat flag da: savol chiqmaydi, skriptlash mumkin.</p></div></div>
+<div class="box good"><span class="lbl">Tekshirish</span>Loyihada Settings → CI/CD → Runners: runner yonida yashil nuqta — <b>online</b>.</div>
+<h3><small>4.10</small><code>config.toml</code>: url, concurrent, executor</h3>
+  <pre class="term" data-title="">
+$ sudo cat /etc/gitlab-runner/config.toml
+concurrent = 1
+[[runners]]
+  name = "runner-vm"           # runner VM hostname i
+  url = "http://&lt;GitLab IP&gt;"
+  token = "glrt-…"
+  executor = "shell"
+$ sudo systemctl restart gitlab-runner
+$ sudo journalctl -u gitlab-runner -n 5 --no-pager</pre>
+<div class="flow"><div class="nd">runner VM<br><small>url bilan GitLab ga</small></div><div class="ar">→</div><div class="nd on">GitLab VM<br><small>navbat va repo</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4><code>url</code> — runner dan GitLab ga</h4><p>Runner ham, repo ni klonlash ham shu manzil orqali: runner VM GitLab ni IP yoki nom bilan ko‘radi. <code>localhost</code> bu yerda ishlamaydi: u — runner VM ning o‘zi.</p></div><div class="card" data-n="2"><h4><code>concurrent</code> — bir vaqtdagi job lar</h4><p>1 — navbat bilan, bittadan. Parallel job lar kerak bo‘lsa oshiring, lekin VM ning CPU va RAM iga qarab.</p></div><div class="card" data-n="3"><h4>O‘zgartirdingiz — restart</h4><p>Fayl o‘zgargach xizmatni qayta yoqing; sabab yo‘q tuyulsa — <code>journalctl -u gitlab-runner</code> (Linux · 11-bo‘lim).</p></div></div>
+<div class="box info"><span class="lbl">Belgi</span>Job <code>Getting source…</code> da qotib qolsa — odatda <code>url</code> yoki tarmoq (runner VM → GitLab, port 80) noto‘g‘ri.</div>
+<h3><small>4.11</small>Birinchi pipeline: <code>hello</code> uchun <code>.gitlab-ci.yml</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+stages: [build, test, deploy]
+default:
+  tags: [shell]
+build:
+  stage: build
+  script:
+    - mkdir -p dist &amp;&amp; cp -r app dist/
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+test:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q
+deploy:
+  stage: deploy
+  script:
+    - echo "deploy — hozircha echo"</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Kalit</th><th>Nima</th></tr>
+    <tr><td><code>stages</code></td><td>stage lar tartibi</td></tr>
+    <tr><td><code>default</code></td><td>hamma job ga umumiy: <code>tags</code></td></tr>
+    <tr><td><code>stage</code></td><td>job qaysi stage da</td></tr>
+    <tr><td><code>script</code></td><td>buyruqlar ro‘yxati; birinchi xatoda job to‘xtaydi</td></tr>
+    <tr><td><code>tags</code></td><td>qaysi runner ishlatadi</td></tr>
+    <tr><td><code>artifacts</code></td><td><code>paths</code> — nima saqlanadi; <code>expire_in</code> — qancha</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4><code>default</code> — bir marta</h4><p>Har job ga <code>tags</code> yozish o‘rniga bir marta. Job o‘z qiymati bilan uni almashtira oladi.</p></div><div class="card" data-n="2"><h4>Artifact — build dan test ga</h4><p><code>dist/</code> keyingi stage dagi job lar uchun avtomatik yuklanadi va UI dan yuklab olinadi.</p></div></div>
+<div class="box bad"><span class="lbl">Shell — toza emas</span>Paketni tizimga emas, <code>.venv</code> ga o‘rnating (loyiha papkasida): global o‘rnatish runner VM ni ifloslaydi va job lar bir-biriga halaqit beradi.</div>
+<h3><small>4.12</small>Pipeline editor va log</h3>
+  <pre class="term raw" data-title="">
+Running with gitlab-runner 19.5.2 (66ad5002)
+  on runner-vm D0uS9Hpmr
+Preparing the "shell" executor
+Using Shell (bash) executor...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /home/gitlab-runner/builds/D0uS9Hpmr/0/fba/hello/.git/
+Executing "step_script" stage of the job script
+$ python3 -m venv .venv
+$ .venv/bin/pip install -r requirements.txt
+Successfully installed pytest-8.3.3
+$ .venv/bin/pytest -q
+..                                                    [100%]
+2 passed in 0.02s
+Job succeeded</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Pipeline editor</h4><p>Loyiha → Build → <b>Pipeline editor</b>: YAML ni brauzerda yozasiz, <b>Validate</b> xatoni ko‘rsatadi, <b>Visualize</b> — job lar sxemasini chizadi. <b>CI Lint</b> — shunchaki tekshiruv.</p></div><div class="card" data-n="2"><h4>Job logi — birinchi tashxis</h4><p>Pipeline → job ustiga bosing. Qizil qator — xato; undan yuqoridagi 10–20 qator — sabab. Birinchi xato chiqqan qatorni nusxalang.</p></div><div class="card" data-n="3"><h4>Pipeline holatlari</h4><p><b>pending</b> — runner kutilmoqda; <b>running</b>; <b>passed</b>; <b>failed</b>; <b>skipped</b>.</p></div></div>
+<div class="box info"><span class="lbl">Odat</span><code>.gitlab-ci.yml</code> ni push qilishdan oldin editor da <b>Validate</b> qiling — qizil pipeline tarixi tozaroq qoladi.</div>
+<h3><small>4.13</small>Serversiz tekshirish: simulyator — qaysi job qachon ishlaydi</h3>
+  <pre class="term" data-title="">
+$ ./gitlab-part2-lab.sh --setup C
+$ ./gitlab-part2-lab.sh --plan FAYL push:main
+Simulyatsiya · push main · FAYL
+  [stage-nomi]
+     • job-nomi
+  [stage-nomi]
+     • job-nomi   (stage lar tartibida, har stage dagi job lar)</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Nega kerak</h4><p>Haqiqiy GitLab ni kutmasdan YAML ni o‘qish va qaysi job lar ishlashini ko‘rish. Tezkor mashq uchun — C1, C2 shu bilan.</p></div><div class="card" data-n="2"><h4>Hodisa — argument</h4><p>Hozircha faqat <code>push:main</code> (<code>main</code> ga push). Boshqa hodisalarni keyingi bo‘limda ishlatamiz.</p></div><div class="card" data-n="3"><h4>Talab</h4><p><code>python3</code> va PyYAML. Yo‘q bo‘lsa — <code>sudo apt install -y python3 python3-yaml</code>.</p></div></div>
+<h3><small>4.14</small>Runner va pipeline da 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Job pending da turibdi: runner yo‘q yoki tag mos emas</td><td><code>tags: [shell]</code> = runner tagi</td><td>Settings → CI/CD → Runners: online mi? Tag lar mosmi?</td></tr>
+    <tr><td>Runner GitLab ni ko‘rmaydi: <code>url = http://localhost</code></td><td><code>url = http://&lt;GitLab IP&gt;</code></td><td><code>localhost</code> — runner VM ning o‘zi. Avval <code>curl</code> bilan tekshiring.</td></tr>
+    <tr><td>Tab bilan YAML: odatdagi Tab belgisi</td><td>faqat probel</td><td>YAML Tab ni qabul qilmaydi. Editor da Validate.</td></tr>
+    <tr><td>Noma’lum stage: <code>stage: tets</code></td><td><code>stage: test</code></td><td>Stage nomi <code>stages</code> ro‘yxatida bo‘lishi shart.</td></tr>
+    <tr><td>Runner VM tayyor emas: <code>git</code> / <code>python3-venv</code> yo‘q</td><td>asboblar oldindan o‘rnatilgan</td><td>Job <code>command not found</code> bilan yiqiladi: shell executor da image yo‘q.</td></tr>
+    <tr><td><code>glrt-</code> token ochiq: token chatda yoki repo da</td><td>faqat <code>config.toml</code> da</td><td>Token bilan kimdir runner nomidan job oladi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · C1–C2 (serversiz) va G1–G2 (runner VM + GitLab)</h3>
+    <p>Ikki skript — ikki rejim: <code>gitlab-part2-lab.sh</code> — GitLab siz, fayllar ustida (C); <code>gitlab-part3-lab.sh</code> — haqiqiy GitLab da (G): u GitLab VM da ishlaydi va runner ni GitLab API orqali tekshiradi. C uchun: <code>./gitlab-part2-lab.sh --setup C</code> (<code>~/gitlab-lab/ci: c1 … c9</code>), keyin <code>--task C1</code>. G uchun: avval <code>./gitlab-part1-lab.sh --check A3</code> (3-bo‘lim: <code>fba/hello</code> tayyor), so‘ng <code>./gitlab-part3-lab.sh --setup G</code> (<code>~/gitlab-lab/app_token.txt</code>), <code>--task G1</code>. Runner VM — ustozdan: alohida toza Ubuntu VM (login va &lt;runner IP&gt;); runner o‘rnatish — o‘sha VM da, <code>--check G1</code> — GitLab VM da. Tartib: <code>--task</code>, <code>--hint</code>, <code>--check</code>; blok — <code>--check C</code> va <code>--check G</code>.</p>
+    <p class="tasks-h">Bazaviy · serversiz</p>
+    <div class="tasks">
+      <div class="task" data-id="C1"><p><code>~/gitlab-lab/ci/c1/.gitlab-ci.yml</code> ni o‘qing. Unda nechta stage va nechta job bor? Javob: <code>~/gitlab-lab/javoblar2.txt</code> → <code>C1: &lt;stage lar&gt; &lt;job lar&gt;</code> (masalan <code>C1: 4 9</code>).</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C1</code></div><details><summary>Maslahat</summary><div class="hint"><code>stages:</code> ro‘yxatini sanang. Job — nuqta bilan boshlanmaydigan va <code>stages</code>, <code>default</code> kabi kalit so‘z bo‘lmagan har bir yuqori darajadagi kalit. <code>.node-cache</code> — shablon, job emas</div></details></div>
+      <div class="task" data-id="C2"><p><code>~/gitlab-lab/ci/c2/deploys.csv</code> — 4 haftalik deploy jurnali. To‘rtta DORA metrikasini hisoblang va <code>c2/dora.txt</code> ga yozing: haftasiga deploy lar soni, lead time (soat, mediana), change failure rate (%), MTTR (daqiqa, mediana).</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C2</code></div><details><summary>Maslahat</summary><div class="hint">Hafta — 4. Lead time: har qatorda <code>deployed_at − commit_at</code>, keyin mediana. failed / barcha × 100. MTTR — faqat failed lar. Format: <code>lead_time_hours = 20.5</code></div></details></div>
+    </div>
+    <p class="tasks-h">Bazaviy · runner VM + GitLab</p>
+    <div class="tasks">
+      <div class="task" data-id="G1"><p>Runner VM ga <code>gitlab-runner</code> paketini o‘rnating (repo skripti, <code>git</code> va <code>python3-venv</code> bilan). <code>fba/hello</code> uchun project runner yarating (tegi <code>shell</code>) va uni runner VM da <code>sudo gitlab-runner register</code> bilan ro‘yxatdan o‘tkazing: executor — shell. Runner GitLab da «online» bo‘lsin. <code>--check G1</code> — GitLab VM da.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint">4.8: <code>script.deb.sh</code> → <code>apt install gitlab-runner</code>; Settings → CI/CD → Runners → New project runner → <code>glrt-…</code>; <code>sudo gitlab-runner register --non-interactive --url http://&lt;GitLab IP&gt; --token glrt-… --executor shell</code>; <code>curl</code> bilan ulanishni tekshiring</div></details></div>
+      <div class="task" data-id="G2"><p><code>hello</code> ga <code>.gitlab-ci.yml</code> qo‘shing: stage lar <code>build</code>, <code>test</code>, <code>deploy</code>. <code>build</code> — <code>dist/</code> ga ilovani yig‘adi va artifact qiladi; <code>test</code> — pytest (<code>.venv</code> ichida); <code>deploy</code> — hozircha <code>echo</code>. <code>main</code> dagi pipeline «passed» bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint"><code>default: {tags: [shell]}</code>; <code>artifacts: {paths: [dist/], expire_in: 1 week}</code>; <code>python3 -m venv .venv</code> va <code>.venv/bin/pytest -q</code>. Job «pending» da qolsa — tag yoki runner (G1)</div></details></div>
+    </div>
+  </div>
+<h3><small>4.15</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. Bazaviy topshiriqlar.</b> C1–C2 (<code>--check C</code>) va G1–G2 (<code>--check G</code>) — natija guruhga.</li><li><b>2. Buzib ko‘ring.</b> <code>test</code> jobiga ataylab <code>exit 1</code> qo‘shing: pipeline qanday tugadi, <code>deploy</code> ishladimi? So‘ng <code>stage: tets</code> yozing — GitLab nima deydi? Ikkala holatni 3 jumlada tushuntiring.</li><li><b>3. Pipeline ni yaxshilang.</b> <code>test</code> ni ikkiga bo‘lib, <code>unit</code> va <code>lint</code> (<code>python -m pyflakes</code> yoki <code>ruff</code>) qiling: ikkalasi bir stage da va parallel ishlasinmi? Pipeline sxemasida ko‘ring.</li><li><code>build</code> dagi <code>expire_in</code> ni o‘zgartirib, artifact UI da qancha turishini kuzating.</li><li>Runner VM da <code>concurrent</code> ni 2 ga oshirib, <code>sudo systemctl restart gitlab-runner</code> qiling: <code>unit</code> va <code>lint</code> endi parallel ishlaydimi? Pipeline sxemasida va job vaqtlarida ko‘ring. VM resursi nimaga yetadi? Qaytaring.</li><li>C2 dagi hisobni o‘z loyihangiz uchun qiling: oxirgi 5 ta deploy sanasi va tiklash vaqtini taxminan yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: pipeline chuqurroq — qachon ishlash, sirlar, artifacts va cache.</p>
+<h3><small>4.16</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Tushunchalar</h5><dl><dt>CI · Delivery · Deployment</dt><dd>test · tayyor · avtomatik prod</dd><dt>pipeline → stage → job</dt><dd>stage — ketma-ket, job — parallel</dd><dt>runner · executor</dt><dd>kim · qanday</dd><dt>DORA</dt><dd>chastota · lead time · CFR · MTTR</dd></dl></div>
+    <div class="cs"><h5>Runner</h5><dl><dt><code>script.deb.sh</code> → <code>apt install gitlab-runner</code></dt><dd>paket</dd><dt>New project runner → <code>glrt-…</code></dt><dd>token</dd><dt><code>sudo gitlab-runner register --url … --token … --executor shell</code></dt><dd>ro‘yxatdan o‘tkazish</dd><dt><code>systemctl status gitlab-runner</code></dt><dd>xizmat</dd></dl></div>
+    <div class="cs"><h5>config.toml</h5><dl><dt><code>/etc/gitlab-runner/config.toml</code></dt><dd>sozlama</dd><dt><code>url = http://&lt;GitLab IP&gt;</code></dt><dd>runner → GitLab</dd><dt><code>concurrent = 1</code></dt><dd>bir vaqtdagi job lar</dd><dt><code>executor = "shell"</code> · <code>journalctl -u gitlab-runner</code></dt><dd>qanday · log</dd></dl></div>
+    <div class="cs"><h5>.gitlab-ci.yml</h5><dl><dt><code>stages: [build, test, deploy]</code></dt><dd>tartib</dd><dt><code>default: {tags: [shell]}</code></dt><dd>umumiy</dd><dt><code>stage:</code> · <code>script:</code> · <code>tags:</code></dt><dd>job</dd><dt><code>artifacts: {paths: [dist/], expire_in: 1 week}</code></dt><dd>natija</dd><dt>Pipeline editor → Validate</dt><dd>tekshiruv</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Push — pipeline — yashil belgi. GitLab navbatni boshqaradi, runner ishni bajaradi. Runner — alohida VM da, paketdan o‘rnatilgan systemd xizmati: u <code>glrt-</code> token bilan ro‘yxatdan o‘tadi, <code>url</code> orqali GitLab ga ulanadi va job larni shell da bajaradi; <code>.gitlab-ci.yml</code> esa jarayonning o‘zini kod sifatida tasvirlaydi. <b>runner — pull modeli</b>; runner VM → GitLab: <code>url</code>, port 80; pipeline — YAML, repo da.</p></div>
+</section>
+
+<section class="sec" id="pipeline" data-n="05" data-sum="rules, $CI_ o‘zgaruvchilari, when, workflow, needs, extends/include, variables masked/protected, cache">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>Pipeline chuqurroq: rules, variables, artifacts, cache</h2>
+    <p class="lead">Qachon ishlasin, nima uzatilsin, nima yashirilsin va nima tezlashtirilsin. Job larni hodisaga qarab tanlaymiz (<code>rules</code>, <code>workflow</code>), tartibni <code>needs</code> bilan tezlashtiramiz, takrorni <code>extends</code> bilan yo‘qotamiz, sirlarni masked / protected o‘zgaruvchilarda saqlaymiz va <code>cache</code> bilan <code>artifacts</code> ni farqlaymiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>4-bo‘lim: pipeline, stage, job, <code>.gitlab-ci.yml</code>, runner, <code>artifacts</code>; Git moduli: branch, teg, merge request</span><span class="chip new"><b>Yangi</b><code>rules</code>, <code>$CI_*</code>, <code>when</code>, <code>workflow</code>, <code>needs</code>, <code>extends</code> · <code>include</code>, <code>variables</code>, masked · protected, <code>cache</code></span></div>
+  </div>
+<h3><small>5.1</small>Hodisa va o‘zgaruvchilar: pipeline nima uchun yaratildi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th><code>$CI_PIPELINE_SOURCE</code></th><th>Qachon</th></tr>
+    <tr><td><code>push</code></td><td>branch yoki teg ga push</td></tr>
+    <tr><td><code>merge_request_event</code></td><td>merge request ochildi / yangilandi</td></tr>
+    <tr><td><code>schedule</code></td><td>jadval bo‘yicha (jadvalni 6-bo‘limda yaratamiz)</td></tr>
+    <tr><td><code>web</code></td><td>UI dan «Run pipeline»</td></tr>
+  </table></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tayyor o‘zgaruvchi</th><th>Qiymat</th></tr>
+    <tr><td><code>$CI_COMMIT_BRANCH</code></td><td>branch nomi (teg pipeline ida bo‘sh)</td></tr>
+    <tr><td><code>$CI_COMMIT_TAG</code></td><td>teg nomi (branch pipeline ida bo‘sh)</td></tr>
+    <tr><td><code>$CI_COMMIT_SHORT_SHA</code></td><td>commit ning 8 belgisi</td></tr>
+    <tr><td><code>$CI_PROJECT_DIR</code></td><td>repo klonlangan papka</td></tr>
+    <tr><td><code>$CI_OPEN_MERGE_REQUESTS</code></td><td>shu branch uchun ochiq MR lar</td></tr>
+  </table></div>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+test:
+  script:
+    - echo "$CI_PIPELINE_SOURCE"
+    - echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"</pre>
+  <pre class="term" data-title="">
+# job logida
+$ echo "$CI_PIPELINE_SOURCE"
+push
+$ echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"
+main / 4f2a9c1e</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Predefined — bepul</h4><p>GitLab har job ga o‘nlab <code>CI_</code> o‘zgaruvchisini beradi: sozlash shart emas, ular har pipeline da tayyor.</p></div><div class="card" data-n="2"><h4>Hodisa — qaror asosi</h4><p>Qaysi job qachon ishlashini aynan shu qiymatlar bilan hal qilamiz — keyingi bo‘limlarda.</p></div></div>
+<h3><small>5.2</small><code>rules</code>: job ni qachon qo‘shish</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+deploy-staging:
+  script: ["./deploy.sh staging"]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+lint:
+  script: ["ruff check ."]
+  rules:
+    - changes: ["**/*.py"]</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Operator</th><th>Ma’nosi</th></tr>
+    <tr><td><code>==</code> · <code>!=</code></td><td>teng / teng emas</td></tr>
+    <tr><td><code>=~</code> · <code>!~</code></td><td>regex ga mos / mos emas</td></tr>
+    <tr><td><code>&amp;&amp;</code> · <code>||</code></td><td>va / yoki</td></tr>
+    <tr><td><code>if: $VAR</code></td><td>o‘zgaruvchi bo‘sh emas</td></tr>
+    <tr><td><code>changes</code></td><td>shu fayllar o‘zgargan bo‘lsa</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Yuqoridan pastga, birinchi mos</h4><p>Qoidalar tartib bilan tekshiriladi; birinchi mos kelgani ishlaydi. Hech biri mos kelmasa — job qo‘shilmaydi.</p></div><div class="card" data-n="2"><h4><code>rules</code> yo‘q — hamma hodisada</h4><p>4-bo‘limdagi pipeline shunday edi: job har push da ishlardi. <code>rules</code> bu standartni toraytiradi.</p></div></div>
+<h3><small>5.3</small>Misol: qaysi job qaysi hodisada</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+deploy-prod:
+  script: ["./deploy.sh production"]
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual
+nightly-report:
+  script: ["./report.sh"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Hodisa</th><th>Ishlaydi</th></tr>
+    <tr><td>MR</td><td><code>test</code></td></tr>
+    <tr><td>push <code>main</code></td><td><code>test</code>, <code>deploy-staging</code></td></tr>
+    <tr><td>teg <code>v1.2.3</code></td><td><code>deploy-prod</code> — qo‘lda</td></tr>
+    <tr><td>jadval</td><td><code>nightly-report</code> — boshqa hech narsa</td></tr>
+    <tr><td>push <code>feature/x</code> (MR yo‘q)</td><td>hech narsa</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4><code>when: never</code> — istisno</h4><p>Jadval pipeline ida ham <code>$CI_COMMIT_BRANCH</code> = <code>main</code>! <code>test</code> ni ajratish uchun uni oldinroq <code>never</code> bilan qaytaramiz.</p></div><div class="card" data-n="2"><h4>Teg — regex</h4><p><code>=~ /^v\d+\.\d+\.\d+$/</code>: faqat <code>v1.2.3</code> ko‘rinishidagi teg. <code>v1.2</code> yoki <code>release-1</code> — mos emas.</p></div></div>
+<h3><small>5.4</small><code>when</code> va <code>allow_failure</code>: qo‘lda bosiladigan job va «yashil» pipeline</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th><code>when</code></th><th>Ma’nosi</th></tr>
+    <tr><td><code>on_success</code></td><td>oldingilar yaxshi bo‘lsa (standart)</td></tr>
+    <tr><td><code>manual</code></td><td>faqat ▶ tugma bosilganda</td></tr>
+    <tr><td><code>always</code></td><td>oldingilar yiqilsa ham</td></tr>
+    <tr><td><code>on_failure</code></td><td>faqat oldingi yiqilsa</td></tr>
+    <tr><td><code>never</code></td><td>umuman qo‘shilmaydi (<code>rules</code> da)</td></tr>
+    <tr><td><code>delayed</code></td><td>kechiktirilgan boshlash</td></tr>
+  </table></div>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+deploy-a:
+  script: ["./deploy.sh"]
+  when: manual            # allow_failure = true!
+deploy-b:
+  script: ["./deploy.sh"]
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual        # allow_failure = false</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Tuzoq</h4><p>Job darajasidagi <code>when: manual</code> da <code>allow_failure</code> standarti <b>true</b>: tugma bosilmasa ham pipeline «passed». <code>rules</code> ichidagi <code>when: manual</code> da — <b>false</b>: pipeline tugma bosilguncha tugamaydi.</p></div><div class="card" data-n="2"><h4>Prod uchun — ikkinchisi</h4><p>Production ga chiqish bosilmagan holda «yashil» ko‘rinmasligi kerak. Shuning uchun <code>deploy-prod</code> ni <code>rules</code> + <code>when: manual</code> bilan yozamiz.</p></div><div class="card" data-n="3"><h4><code>allow_failure: true</code></h4><p>Job yiqilsa ham pipeline davom etadi (sariq ogohlantirish). Majburiy bo‘lmagan tekshiruvlar uchun.</p></div></div>
+<h3><small>5.5</small><code>workflow</code>: ikki pipeline o‘rniga bitta</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Holat</th><th>Pipeline</th></tr>
+    <tr><td>MR ochildi</td><td>MR pipeline</td></tr>
+    <tr><td>MR ochiq branch ga push</td><td>yo‘q (dublikat emas)</td></tr>
+    <tr><td>MR siz branch ga push</td><td>branch pipeline</td></tr>
+    <tr><td>teg</td><td>teg pipeline</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Muammo</h4><p>MR ochiq branch ga push qilsangiz — ikkita pipeline: branch uchun va MR uchun. Resurs ikki baravar sarflanadi, natija chalkash.</p></div><div class="card" data-n="2"><h4><code>workflow:rules</code> — butun pipeline uchun</h4><p>Job dagi <code>rules</code> «qaysi job», <code>workflow:rules</code> esa «pipeline umuman kerakmi». Uni faylning boshiga bir marta yozasiz.</p></div><div class="card" data-n="3"><h4>Tartib muhim</h4><p>Ikkinchi qoida (<code>when: never</code>) uchinchisidan oldin turishi shart — aks holda branch qoidasi uni o‘zi qamrab oladi.</p></div></div>
+<div class="box info"><span class="lbl">Esda tuting</span>MR pipeline ida <code>$CI_COMMIT_BRANCH</code> bo‘sh. Shuning uchun <code>deploy</code> ning <code>main</code> shartini unga qo‘shib yozish shart emas — u ishga tushmaydi.</div>
+<h3><small>5.6</small><code>needs</code>: stage ni emas, job ni kutish</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+stages: [build, test, deploy]
+lint:
+  stage: test
+  needs: []                    # hech kimni kutmaydi
+  script: ["ruff check ."]
+build-api:
+  stage: build
+  script: ["…2 daqiqa"]
+build-web:
+  stage: build
+  script: ["…12 daqiqa"]
+test-api:
+  stage: test
+  needs: [build-api]
+  script: ["…3 daqiqa"]
+deploy-api:
+  stage: deploy
+  needs: [test-api]
+  script: ["…deploy"]</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Zanjir</th><th>Natija</th></tr>
+    <tr><td><code>build-web</code> 12 daq → <code>test-web</code></td><td>stage lar bilan: <code>deploy-api</code> shularni ham kutadi</td></tr>
+    <tr><td><code>build-api</code> 2 daq → <code>test-api</code> → <code>deploy-api</code></td><td><code>needs</code> bilan: faqat o‘z zanjirini kutadi</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Stage — keng kutish</h4><p>Stage lar bilan <code>deploy-api</code> sekin <code>build-web</code> ni ham kutadi (12 daqiqa). <code>needs</code> bilan — faqat o‘z zanjirini.</p></div><div class="card" data-n="2"><h4>DAG</h4><p>Job lar orasidagi bog‘liqlik «yo‘naltirilgan graf». <code>stages</code> saqlanadi (tartib va ko‘rinish uchun), lekin ishga tushirishni <code>needs</code> belgilaydi.</p></div></div>
+<div class="box bad"><span class="lbl">Qaramlik — xato qoldirmang</span><code>needs: [biuld]</code> — mavjud bo‘lmagan job: YAML rad etiladi.</div>
+<h3><small>5.7</small>Takrorni yo‘qotish: <code>extends</code> va <code>include</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+.deploy:                      # yashirin job (nuqta bilan)
+  stage: deploy
+  variables: {APP: shop}
+  script: ["./deploy.sh $APP $TARGET_ENV"]
+deploy-dev:
+  extends: .deploy
+  variables: {TARGET_ENV: dev}
+  rules: [{if: $CI_COMMIT_BRANCH}]
+deploy-prod:
+  extends: .deploy
+  variables: {TARGET_ENV: prod}
+  rules: [{if: $CI_COMMIT_TAG, when: manual}]
+include:
+  - local: ci/common.yml
+  - project: fba/ci-templates
+    file: python.yml</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Yashirin job — shablon</h4><p>Nuqta bilan boshlangan job (<code>.deploy</code>) pipeline da ishlamaydi. U faqat <code>extends</code> uchun «andoza».</p></div><div class="card" data-n="2"><h4>Birlashtirish qoidasi</h4><p>Xaritalar (<code>variables</code>) birlashadi; ro‘yxatlar (<code>script</code>) almashtiriladi. Natijani Pipeline editor da (<b>Full configuration</b>) ko‘ring.</p></div><div class="card" data-n="3"><h4><code>default</code> va <code>include</code></h4><p><code>default</code> — hamma job ga umumiy (4-bo‘lim). <code>include</code> — boshqa fayl yoki boshqa loyihadagi shablon: bitta joyda yozilib, ko‘p loyihada ishlatiladi.</p></div></div>
+<div class="box good"><span class="lbl">Qoida</span>Uch marta takror yozdingizmi — shablonga chiqaring. Natijaviy konfiguratsiya o‘zgarmasligi kerak.</div>
+<h3><small>5.8</small><code>variables</code>: sozlama va sirlar</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qayerda</th><th>Nima uchun</th></tr>
+    <tr><td><code>.gitlab-ci.yml</code> → <code>variables:</code></td><td>oddiy sozlama: versiya, papka. Hamma ko‘radi — repo da</td></tr>
+    <tr><td>Settings → CI/CD → Variables</td><td>sirlar: parol, token. Repo da emas</td></tr>
+    <tr><td>jadval, qo‘lda ishga tushirish</td><td>bir martalik qiymat</td></tr>
+  </table></div>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+variables:
+  APP_ENV: "staging"        # ochiq sozlama
+test:
+  script:
+    - echo "Muhit: $APP_ENV"
+    - test -n "$APP_TOKEN"           # sir — UI dan</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Parametr</th><th>Ta’siri</th></tr>
+    <tr><td><b>Masked</b></td><td>job logida qiymat <code>[MASKED]</code> deb chiqadi</td></tr>
+    <tr><td><b>Protected</b></td><td>faqat himoyalangan branch va teglardagi pipeline larga beriladi</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Masked talablari</h4><p>Qiymat bir qatorli, kamida 8 belgi, ruxsat etilgan belgilardan iborat. Aks holda GitLab uni masked qilib saqlamaydi.</p></div><div class="card" data-n="2"><h4>Protected — MR da bo‘sh</h4><p>Feature branch dagi yoki MR pipeline ida protected o‘zgaruvchi mavjud emas (bo‘sh). Prod sirlari faqat <code>main</code> va teglarda ishlaydi.</p></div></div>
+<div class="box bad"><span class="lbl">Masked — mukammal emas</span>Qiymat boshqacha ko‘rinishda (masalan, base64) chiqarilsa, niqob ishlamaydi. Sirning o‘zini hech qachon <code>echo</code> qilmang — natijasini (<code>sha256sum</code>) chiqaring.</div>
+<h3><small>5.9</small>Sirlar bilan ishlash: sirni emas, uning izini chiqaring</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+check-secret:
+  script:
+    - test -n "$APP_TOKEN"
+    - echo -n "$APP_TOKEN" | sha256sum
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+  <pre class="term" data-title="">
+$ echo -n "$APP_TOKEN" | sha256sum
+7d1a…c9e0  -
+$ echo "$APP_TOKEN"
+[MASKED]
+# lokal tekshiruv
+$ echo -n "$(cat ~/gitlab-lab/app_token.txt)" | sha256sum
+7d1a…c9e0  -</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>test -n</code> — borligini tekshirish</h4><p>O‘zgaruvchi bo‘sh bo‘lsa (protected, noto‘g‘ri nom) job darrov yiqiladi — jimgina davom etmaydi.</p></div><div class="card" data-n="2"><h4>Hash bilan solishtirish</h4><p><code>sha256sum</code> qiymatni oshkor qilmaydi, lekin to‘g‘ri sir uzatilganini isbotlaydi.</p></div><div class="card" data-n="3"><h4>Sirlar — loyiha sozlamasida</h4><p>Repo ga, <code>.gitlab-ci.yml</code> ga, MR tavsifiga yozilgan sir — oshkor bo‘lgan sir. Almashtiring (rotate).</p></div></div>
+<div class="box bad"><span class="lbl">Log ham ochiq</span>Job logini loyihaga kira oladiganlar ko‘radi. Maxfiy narsa logga tushmasligi kerak.</div>
+<h3><small>5.10</small><code>artifacts</code> bilan <code>cache</code> — ikki xil vazifa</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>artifacts</th><th>cache</th></tr>
+    <tr><td>Maqsad</td><td>natijani uzatish</td><td>tezlashtirish</td></tr>
+    <tr><td>Kafolat</td><td>bor — keyingi job olishi shart</td><td>yo‘q — bo‘lmasligi mumkin</td></tr>
+    <tr><td>Misol</td><td><code>dist/</code>, hisobot</td><td><code>node_modules/</code>, pip kesh</td></tr>
+    <tr><td>Yuklab olish</td><td>UI da bor</td><td>yo‘q</td></tr>
+    <tr><td>Kimga</td><td>shu pipeline ichida</td><td>keyingi pipeline larga ham</td></tr>
+  </table></div>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+build:
+  script: ["npm run build"]
+  cache:
+    key: {files: [package-lock.json]}
+    paths: [node_modules/]
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+    when: always</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Qoida</h4><p>«Keyingi job shunga muhtoj» — artifact. «Tezroq bo‘lsa yaxshi» — cache.</p></div><div class="card" data-n="2"><h4><code>cache:key:files</code></h4><p>Kesh kaliti fayl mazmunidan hisoblanadi: <code>package-lock.json</code> o‘zgarsa — yangi kesh, o‘zgarmasa — eskisi qayta ishlatiladi.</p></div><div class="card" data-n="3"><h4><code>artifacts</code> chuqurroq</h4><p><code>when: always</code> — job yiqilsa ham saqlaydi (test hisobotlari). <code>dependencies: []</code> — oldingi artifact larni olmaslik. <code>needs</code> bilan — faqat kerakli job dan.</p></div></div>
+<div class="box bad"><span class="lbl">Xato</span><code>node_modules/</code> ni artifact qilish — har job 400 MB yuklaydi; <code>dist/</code> ni cache qilish — deploy ba’zan bo‘sh <code>dist/</code> bilan chiqadi.</div>
+<h3><small>5.11</small><code>cache</code> amalda: pip kesh — ikkinchi pipeline tezroq</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+test:
+  cache:
+    key: {files: [requirements.txt]}
+    paths: [.cache/pip]
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q</pre>
+  <pre class="term raw" data-title="">
+# 1-pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+WARNING: Cache file does not exist
+Failed to extract cache
+Creating cache 0_requirements-34ade9f…-protected...
+Created cache
+# 2-pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+Successfully extracted cache
+Using cached pytest-8.3.3-py3-none-any.whl</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Yo‘l — loyiha ichida</h4><p>GitLab faqat <code>$CI_PROJECT_DIR</code> ichidagi yo‘lni keshlay oladi. Shuning uchun pip ning kesh papkasini <code>PIP_CACHE_DIR</code> bilan loyiha ichiga olamiz.</p></div><div class="card" data-n="2"><h4>Birinchi marta — «Created cache»</h4><p>Birinchi pipeline keshni yaratadi, ikkinchisi oladi: <code>Successfully extracted cache</code> — kesh ishlayapti.</p></div><div class="card" data-n="3"><h4>Kesh — runner bilan bog‘liq</h4><p>Standart holatda kesh runner mashinasida saqlanadi. Bir nechta runner da keng (taqsimlangan) kesh kerak bo‘ladi.</p></div></div>
+<div class="box good"><span class="lbl">Tekshirish</span>Build → Pipelines → Run pipeline (<code>main</code>): job logida <code>Successfully extracted cache</code> ni qidiring.</div>
+<h3><small>5.12</small>Tekshirish va tashxis: simulyator — <code>--plan</code> bilan <code>rules</code> ni sinash</h3>
+  <pre class="term" data-title="">
+$ F=~/gitlab-lab/ci/c5/.gitlab-ci.yml
+$ ./gitlab-part2-lab.sh --plan $F push:main
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login
+$ ./gitlab-part2-lab.sh --plan $F tag:v1.2.3
+$ ./gitlab-part2-lab.sh --plan $F schedule
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login:mr
+Simulyatsiya · push feature/login · …
+  (pipeline yaratilmaydi)</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Hodisa argumenti</th><th>Ma’nosi</th></tr>
+    <tr><td><code>mr</code></td><td>merge request pipeline</td></tr>
+    <tr><td><code>push:main</code></td><td><code>main</code> ga push</td></tr>
+    <tr><td><code>push:feature/x</code></td><td>branch ga push, MR yo‘q</td></tr>
+    <tr><td><code>push:feature/x:mr</code></td><td>branch ga push, MR ochiq</td></tr>
+    <tr><td><code>tag:v1.2.3</code></td><td>teg pipeline</td></tr>
+    <tr><td><code>schedule</code></td><td>jadval pipeline i</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Har hodisa — alohida sinov</span>Beshta hodisa, beshta natija: «kutilgan — olingan» ni daftarga yozib chiqing. <code>rules</code> xatosini haqiqiy GitLab da emas, shu yerda toping.</div>
+<h3><small>5.13</small>Pipeline sozlashdagi 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Prod — «yashil», lekin chiqmagan: job: <code>when: manual</code></td><td><code>rules: … when: manual</code></td><td>Job darajasida <code>allow_failure</code> standarti true.</td></tr>
+    <tr><td>Jadvalda ham <code>test</code> ishlaydi: <code>if: $CI_COMMIT_BRANCH == "main"</code></td><td>oldin: <code>schedule</code> → <code>when: never</code></td><td>Jadval pipeline ida ham <code>CI_COMMIT_BRANCH</code> bor.</td></tr>
+    <tr><td>Ikki pipeline: <code>workflow</code> yo‘q</td><td><code>workflow:rules</code></td><td>MR ochiq branch ga push — dublikat pipeline.</td></tr>
+    <tr><td>Sirni <code>echo</code> qilish: <code>echo "$APP_TOKEN"</code></td><td><code>echo -n … | sha256sum</code></td><td>Masked ishonchsiz: boshqa shaklda sir sizib chiqadi.</td></tr>
+    <tr><td>Protected — MR da bo‘sh: MR da prod sirini kutish</td><td>sirni faqat <code>main</code> va teglarda ishlating</td><td>Feature branch ga protected o‘zgaruvchi berilmaydi.</td></tr>
+    <tr><td>cache va artifact — almashgan: <code>dist/</code> — cache</td><td><code>dist/</code> — artifact; <code>node_modules/</code> — cache</td><td>Kesh kafolatsiz: deploy bo‘sh <code>dist/</code> bilan chiqishi mumkin.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · C3–C9 (serversiz) va G3–G5 (stendda)</h3>
+    <p>Ikki skript, ikki rejim. Serversiz — fayllar va simulyator: <code>~/gitlab-lab/ci</code> da <code>c1 … c9</code>, <code>./gitlab-part2-lab.sh --task C3</code>. Haqiqiy stend — 4-bo‘limdagi runner + <code>hello</code>: <code>./gitlab-part3-lab.sh --setup G</code> (sir), <code>--task G3</code>. Umumiy tartib: <code>./gitlab-part2-lab.sh --plan FAYL HODISA</code>, <code>--check C</code>, <code>./gitlab-part3-lab.sh --check G</code>. C3–C9 — har papkada tayyor <code>.gitlab-ci.yml</code>: tuzatasiz yoki to‘ldirasiz; haqiqiy GitLab shart emas. G3–G5 — <code>hello</code> da: 4-bo‘limdagi runner online, <code>main</code> da yashil pipeline bo‘lishi kerak (G1–G2). Avval simulyatorda sinang, keyin stendda: xato simulyatorda 1 soniyada topiladi, stendda — 1 daqiqada.</p>
+    <p class="tasks-h">Bazaviy · serversiz</p>
+    <div class="tasks">
+      <div class="task" data-id="C3"><p><code>~/gitlab-lab/ci/c3/.gitlab-ci.yml</code> yozing: stage lar <code>build</code>, <code>test</code>, <code>deploy</code>; barcha job lar uchun <code>tags: [shell]</code> (bir marta, <code>default:</code> da). <code>build</code> — <code>dist/</code> ni artifact qiladi (muddati bilan); <code>unit</code> va <code>lint</code> — <code>test</code> stage da parallel; <code>deploy</code> — faqat <code>main</code> branch da.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C3</code></div><details><summary>Maslahat</summary><div class="hint"><code>default:</code> → <code>tags: [shell]</code>; <code>artifacts:</code> → <code>paths</code>, <code>expire_in</code>; <code>rules:</code> → <code>- if: $CI_COMMIT_BRANCH == "main"</code>; sinash: <code>--plan … push:main</code> va <code>push:feature/login</code></div></details></div>
+      <div class="task" data-id="C4"><p><code>~/gitlab-lab/ci/c4/.gitlab-ci.yml</code> da 6 ta xato bor: GitLab uni qabul qilmaydi. Hammasini tuzating. Job larni o‘chirmang va nomlarini o‘zgartirmang.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C4</code></div><details><summary>Maslahat</summary><div class="hint">Avval YAML ning o‘zi: tabulyatsiya — YAML da taqiqlangan. Keyin: kalit nomlari (<code>artifacts</code>, <code>script</code>), stage nomi <code>stages:</code> dagidek, <code>needs</code> dagi job nomi, <code>if:</code> da taqqoslash — <code>==</code>. <code>--check C4</code> xatolarni birma-bir ko‘rsatadi</div></details></div>
+      <div class="task" data-id="C5"><p><code>~/gitlab-lab/ci/c5/.gitlab-ci.yml</code> ga <code>rules</code> qo‘shing: <code>test</code> — MR da va <code>main</code> ga push da; <code>package</code> — <code>main</code> da va har qanday teg da; <code>deploy-staging</code> — faqat <code>main</code> da, avtomatik; <code>deploy-prod</code> — faqat <code>v1.2.3</code> ko‘rinishidagi teg da, qo‘lda, va bosilmaguncha pipeline «passed» bo‘lmasin; <code>nightly-report</code> — faqat <code>schedule</code> da, <code>schedule</code> da boshqa hech narsa ishlamasin. Boshqa branch lar (<code>feature/login</code>) ga push — pipeline siz.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C5</code></div><details><summary>Maslahat</summary><div class="hint"><code>$CI_PIPELINE_SOURCE == "merge_request_event"</code> · <code>$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</code>; <code>schedule</code> da <code>CI_COMMIT_BRANCH=main</code> — <code>test</code> ni <code>when: never</code> bilan ajrating. Sinash: <code>--plan … schedule</code></div></details></div>
+      <div class="task" data-id="C6"><p><code>~/gitlab-lab/ci/c6/.gitlab-ci.yml</code> — monorepo. <code>api</code> qismi <code>web</code> ning sekin build ini kutmasin: <code>test-api</code> faqat <code>build-api</code> ni, <code>deploy-api</code> faqat <code>test-api</code> ni kutsin (web uchun ham xuddi shunday). <code>lint</code> pipeline boshlanishi bilan ishlasin. Stage lar o‘zgarmasin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C6</code></div><details><summary>Maslahat</summary><div class="hint"><code>needs: [build-api]</code>; <code>needs: []</code> — hech kimni kutmaydi. Sinash: <code>--plan … push:main</code> (needs ustunda ko‘rinadi)</div></details></div>
+    </div>
+    <p class="tasks-h">Bazaviy · stendda</p>
+    <div class="tasks">
+      <div class="task" data-id="G3"><p><code>~/gitlab-lab/app_token.txt</code> dagi qiymatni loyihaga <code>APP_TOKEN</code> CI/CD variable qilib qo‘shing: masked va protected. Pipeline dagi bir job tokenning o‘zini emas, uning <code>sha256</code> summasini chiqarsin. Job logida token ochiq ko‘rinmasin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G3</code></div><details><summary>Maslahat</summary><div class="hint">Settings → CI/CD → Variables → Add variable: Key <code>APP_TOKEN</code>, Visibility «Masked», «Protect variable» ✓. Job da: <code>echo -n "$APP_TOKEN" | sha256sum</code>. <code>main</code> himoyalangan (standart)</div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab · serversiz</p>
+    <div class="tasks">
+      <div class="task" data-id="C7"><p><code>~/gitlab-lab/ci/c7/.gitlab-ci.yml</code> dagi uchta deploy job deyarli bir xil. Umumiy qismni yashirin shablonga (<code>.deploy</code>) chiqaring va <code>extends</code> bilan ishlating. Natijaviy konfiguratsiya (<code>extends</code> dan keyin) aslidan farq qilmasin, fayl esa kamida 30% qisqarsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C7</code></div><details><summary>Maslahat</summary><div class="hint"><code>.deploy:</code> — yashirin job. <code>variables</code> xaritalari birlashadi, ro‘yxatlar (<code>script</code>) — almashtiriladi. Har job da: <code>extends: .deploy</code> va o‘zi farq qiladigan qismi</div></details></div>
+      <div class="task" data-id="C8"><p><code>~/gitlab-lab/ci/c8/.gitlab-ci.yml</code> ga <code>workflow: rules</code> yozing: MR uchun — MR pipeline; MR ochiq branch ga push — pipeline siz (dublikat yo‘q); MR siz branch — branch pipeline; teg — teg pipeline. <code>test</code> va <code>build</code> barcha shu pipeline larda ishlasin, <code>deploy</code> — faqat <code>main</code> da.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C8</code></div><details><summary>Maslahat</summary><div class="hint">MR hodisasi → ha; <code>$CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS</code> → <code>when: never</code>; <code>$CI_COMMIT_BRANCH</code> → ha; teg uchun alohida qoida. Sinash: <code>--plan … push:feature/login:mr</code></div></details></div>
+      <div class="task" data-id="C9"><p><code>~/gitlab-lab/ci/c9/.gitlab-ci.yml</code> da cache va artifact joyini almashtirib qo‘yishgan. Tuzating: <code>node_modules/</code> — cache (kaliti <code>package-lock.json</code> dan, install, build, test da); <code>dist/</code> — <code>build</code> ning artifact i (muddati bilan), <code>deploy</code> uni <code>needs</code> orqali olsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part2-lab.sh --check C9</code></div><details><summary>Maslahat</summary><div class="hint"><code>cache: {key: {files: [package-lock.json]}, paths: [node_modules/]}</code> — uni shablonga (<code>.npm-cache</code>) chiqarib, <code>extends</code> bilan uchala job ga bering</div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab · stendda</p>
+    <div class="tasks">
+      <div class="task" data-id="G4"><p>Yangi branch da o‘zgarish qiling va MR oching. MR uchun pipeline ishlasin va «passed» bo‘lsin, unda <code>deploy</code> bo‘lmasin. MR ochiq turganda branch ga yana push qiling: yangi MR pipeline bo‘lsin, alohida branch pipeline esa yaratilmasin (dublikat yo‘q). <code>main</code> va teg pipeline lari avvalgidek ishlayversin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G4</code></div><details><summary>Maslahat</summary><div class="hint">C8 (simulyator) dagi <code>workflow: rules</code>. <code>deploy</code> ga: <code>rules: [{if: '$CI_COMMIT_BRANCH == "main"'}]</code>. MR ni avval oching, keyin branch ga yana push qiling</div></details></div>
+      <div class="task" data-id="G5"><p><code>test</code> job dagi <code>pip install</code> har safar internetdan yuklamasin: pip cache ni GitLab cache ga saqlang (kaliti <code>requirements.txt</code> dan). <code>main</code> pipeline ini qayta ishga tushiring — job logida «Successfully extracted cache» chiqishi kerak.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G5</code></div><details><summary>Maslahat</summary><div class="hint"><code>variables: {PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"}</code> va <code>cache: {key: {files: [requirements.txt]}, paths: [.cache/pip]}</code>. Birinchi pipeline keshni yaratadi, ikkinchisi oladi</div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Tekshiring</span>Feature branch da yangi pipeline ishga tushiring: <code>APP_TOKEN</code> shu yerda bo‘shmi? Nega? Natijani 2 jumlada yozing.</div>
+<h3><small>5.14</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ topshiriqlar.</b> C7–C9 (<code>--check C</code>) va G4–G5 (<code>--check G</code>), keyin <code>--check all</code>. Natija — guruhga.</li><li><b>2. allow_failure sinovi.</b> <code>deploy-prod</code> ni ikki xil yozing (job darajasida va <code>rules</code> ichida <code>when: manual</code>). <code>--plan</code> da farqini ko‘ring va 3 jumlada tushuntiring.</li><li><b>3. needs va include.</b> <code>hello</code> da <code>test</code> ni <code>unit</code> va <code>lint</code> ga ajrating; <code>deploy</code> ni <code>needs: [unit]</code> bilan <code>lint</code> ni kutmasdan ishlating. Pipeline sxemasida qanday o‘zgardi?</li><li>Umumiy qismni (<code>default</code>, <code>.python</code> shablon) <code>ci/common.yml</code> ga chiqaring va <code>include: local:</code> bilan ulang.</li><li>Ikkinchi loyiha <code>fba/ci-templates</code> yarating va shablonni <code>include: project:</code> bilan <code>hello</code> ga ulang.</li><li>Pipeline editor dagi <b>Full configuration</b> da <code>extends</code> va <code>include</code> dan keyingi natijaviy YAML ni daftarga ko‘chiring.</li></ul>
+<p class="later">Keyingi bo‘lim: reliz artefakti va paket registry, SSH orqali deploy, environment lar, qo‘lda production deploy, jadval va oraliq loyiha.</p>
+<h3><small>5.15</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Hodisa va o‘zgaruvchilar</h5><dl><dt><code>$CI_PIPELINE_SOURCE</code></dt><dd>push · merge_request_event · schedule · web</dd><dt><code>$CI_COMMIT_BRANCH</code> · <code>$CI_COMMIT_TAG</code></dt><dd>branch · teg</dd><dt><code>$CI_COMMIT_SHORT_SHA</code> · <code>$CI_PROJECT_DIR</code></dt><dd>8 belgi · papka</dd><dt><code>$CI_OPEN_MERGE_REQUESTS</code></dt><dd>ochiq MR lar</dd></dl></div>
+    <div class="cs"><h5>rules va when</h5><dl><dt><code>rules: [{if: '$VAR == "x"'}]</code></dt><dd>birinchi mos</dd><dt><code>=~ /^v\d+\.\d+\.\d+$/</code></dt><dd>regex</dd><dt><code>when: manual · never · always · on_failure</code></dt><dd>qachon</dd><dt><code>allow_failure: true</code></dt><dd>yiqilsa ham davom</dd><dt><code>workflow: rules:</code></dt><dd>pipeline kerakmi</dd></dl></div>
+    <div class="cs"><h5>Tuzilma</h5><dl><dt><code>needs: [job]</code> · <code>needs: []</code></dt><dd>DAG</dd><dt><code>.shablon:</code> + <code>extends: .shablon</code></dt><dd>takrorsiz</dd><dt><code>include: local · project</code></dt><dd>boshqa fayl</dd><dt><code>default:</code></dt><dd>hamma job ga</dd></dl></div>
+    <div class="cs"><h5>Sirlar va tezlik</h5><dl><dt>Variables: masked · protected</dt><dd><code>[MASKED]</code> · faqat main/teg</dd><dt><code>echo -n "$X" | sha256sum</code></dt><dd>sirning izi</dd><dt><code>cache: {key: {files: […]}, paths: […]}</code></dt><dd>tezlashtirish</dd><dt><code>artifacts: {paths, expire_in, when}</code></dt><dd>natija</dd><dt><code>PIP_CACHE_DIR</code></dt><dd>pip kesh papkasi</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Kerakli job — kerakli vaqtda, sir — yashirin. <code>rules</code> va <code>workflow</code> pipeline ni hodisaga moslaydi, <code>needs</code> uni tezlashtiradi, <code>extends</code> takrorni yo‘qotadi. Sirlar masked / protected o‘zgaruvchilarda, natija — <code>artifacts</code> da, tezlik — <code>cache</code> da. <b>rules — birinchi mos</b>; prod — <code>rules</code> + manual; artifact — kafolat, cache — tezlik.</p></div>
+</section>
+
+<section class="sec" id="deploy" data-n="06" data-sum="Package Registry, semver, prod VM, systemd, sudoers, SSH deploy, environments, rollback, schedule, oraliq loyiha">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Reliz, paket registry va deploy</h2>
+    <p class="lead">Kod — paket — registry — production: pipeline endi mahsulotni haqiqiy serverga yetkazib beradi. Reliz artefaktini versiyalab Package Registry ga yuklaymiz, prod serverni systemd va eng kam huquq bilan tayyorlaymiz, SSH orqali deploy va rollback yozamiz, environment va qo‘lda production sozlaymiz, jadval pipeline yaratamiz va butun zanjirni oraliq loyihada birlashtiramiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–5-bo‘limlar: GitLab, runner, pipeline, <code>rules</code>, variables; Linux moduli: <code>useradd</code>, <code>systemd</code>, <code>ssh</code>, crontab; Git moduli: teg</span><span class="chip new"><b>Yangi</b>Package Registry, <code>JOB-TOKEN</code>, sha · semver, <code>sudoers</code>, SSH deploy, <code>environment</code>, rollback, <code>schedule</code>, oraliq loyiha</span></div>
+  </div>
+<h3><small>6.1</small>Maqsad: kod → paket → registry → deploy</h3>
+<div class="flow"><div class="nd">push / teg<br><small>hodisa</small></div><div class="ar">→</div><div class="nd">test<br><small>5-bo‘lim</small></div><div class="ar">→</div><div class="nd">package<br><small>hello.tar.gz</small></div><div class="ar">→</div><div class="nd on">registry<br><small>hello/1.0.0</small></div><div class="ar">→</div><div class="nd">prod VM<br><small>systemd</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Bir marta yig‘ing</h4><p>Paket bitta yig‘iladi va aynan o‘sha fayl prod ga chiqadi. Prod da qayta yig‘ish — «testda ishlagan, prod da yo‘q» ning manbai.</p></div><div class="card" data-n="2"><h4>Versiya — izlanadigan</h4><p><b>sha</b> — har commit uchun; <b>semver</b> (<code>1.0.0</code>) — reliz uchun. «Hozirgi eng yangisi» ga deploy qilinmaydi: aniq versiya.</p></div><div class="card" data-n="3"><h4>Prod — odam qarori</h4><p>Paket tayyor bo‘ladi — avtomatik; production ga chiqish qo‘lda tasdiqlanadi (Continuous Delivery, 4-bo‘lim).</p></div></div>
+<h3><small>6.2</small>CI artefakti — vaqtinchalik; paket — reliz</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>CI artefakti (4-bo‘lim)</th><th>Package Registry</th></tr>
+    <tr><td>Nima uchun</td><td>job lar orasida uzatish, natijani ko‘rish</td><td>reliz fayllarini saqlash va tarqatish</td></tr>
+    <tr><td>Muddat</td><td><code>expire_in</code> — o‘chib ketadi</td><td>o‘zingiz o‘chirmaguncha turadi</td></tr>
+    <tr><td>Nomi</td><td>pipeline va job ga bog‘liq</td><td>paket nomi + versiya + fayl nomi</td></tr>
+    <tr><td>Kim oladi</td><td>keyingi stage dagi job lar</td><td>istalgan job, server yoki odam (token bilan)</td></tr>
+    <tr><td>Qachon</td><td>ichki ish: <code>dist/</code></td><td>chiqarilgan relizlar: <code>hello 1.0.0</code></td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Nega alohida saqlash</h4><p>Rollback uchun eski reliz doim topilishi kerak. Artefakt muddati tugasa, qaytish yo‘li ham yo‘qoladi.</p></div><div class="card" data-n="2"><h4>Generic paket</h4><p>GitLab har tur fayl uchun «generic» paket turini beradi: arxiv, binar. Tur-maxsus registry lar (deb, pypi …) ham bor — biz eng sodda turini olamiz.</p></div></div>
+<div class="box good"><span class="lbl">Qoida</span>Reliz bir marta yuklanadi va o‘zgarmaydi. Xato topilsa — yangi versiya.</div>
+<h3><small>6.3</small>Package Registry: faylni yuklash va olish — <code>curl</code> + <code>JOB-TOKEN</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+package:
+  stage: package
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - '[ -n "$VERSION" ] || VERSION="0.0.0-$CI_COMMIT_SHORT_SHA"'
+    - tar czf hello.tar.gz -C dist app
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN"
+        --upload-file hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</pre>
+  <pre class="term" data-title="">
+{"message":"201 Created"}
+# olish (boshqa job yoki mashinada)
+$ curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz \
+    "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/1.0.0/hello.tar.gz"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>URL — paket manzili</h4><p><code>…/packages/generic/&lt;nom&gt;/&lt;versiya&gt;/&lt;fayl&gt;</code>. <code>$CI_API_V4_URL</code> va <code>$CI_PROJECT_ID</code> — GitLab tayyor o‘zgaruvchilari (5-bo‘lim).</p></div><div class="card" data-n="2"><h4><code>JOB-TOKEN</code></h4><p>Joriy job uchun vaqtinchalik kalit: job tugasa — yaroqsiz. Shaxsiy <code>glpat-</code> token (3-bo‘lim) kerak emas va repo ga sir tushmaydi.</p></div><div class="card" data-n="3"><h4><code>--fail</code></h4><p>HTTP xatoda <code>curl</code> noldan farqli kod bilan chiqadi — job qizil bo‘ladi. Usiz 403 ham «muvaffaqiyat» ko‘rinadi.</p></div></div>
+<div class="box bad"><span class="lbl">YAML tuzog‘i</span>Ikki nuqta yoki <code>"</code> bor qator — bitta tirnoq ichida: <code>'…'</code>, aks holda YAML uni noto‘g‘ri o‘qiydi.</div>
+<h3><small>6.4</small>Versiyalar: qaysi versiya qaysi hodisada</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Hodisa</th><th>Paket versiyasi</th></tr>
+    <tr><td>push <code>main</code></td><td><code>0.0.0-4f2a9c1e</code> — <code>$CI_COMMIT_SHORT_SHA</code> bilan</td></tr>
+    <tr><td>teg <code>v1.0.0</code></td><td><code>1.0.0</code> — <code>v</code> siz</td></tr>
+    <tr><td>MR, branch</td><td>yig‘ilmaydi</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ git tag v1.0.0
+$ git push origin v1.0.0
+# job ichida
+$ VERSION="${CI_COMMIT_TAG#v}"
+$ echo "$VERSION"
+1.0.0</pre>
+<div class="cards"><div class="card" data-n="1"><h4>sha — har commit</h4><p>Qaysi kod qaysi paketda ekanini aniq ko‘rsatadi. <code>main</code> ning har pipeline i yangi, takrorlanmas versiya yaratadi.</p></div><div class="card" data-n="2"><h4>Semver — reliz uchun</h4><p>Teg <code>v1.0.0</code> → paket <code>1.0.0</code>. <code>${CI_COMMIT_TAG#v}</code> — qobiqning «boshidan <code>v</code> ni kes» operatsiyasi.</p></div><div class="card" data-n="3"><h4>Versiya — o‘zgarmas</h4><p>Bir marta chiqqan <code>1.0.0</code> ni qayta yozmang. Xato topilsa — yangi teg: <code>v1.0.1</code>.</p></div></div>
+<div class="box info"><span class="lbl">Esda tuting</span>Teg pipeline ida <code>$CI_COMMIT_BRANCH</code> bo‘sh, <code>$CI_COMMIT_TAG</code> to‘liq — 5-bo‘limdagi qoida. Natijani GitLab da ko‘rish: Deploy → Package registry.</div>
+<h3><small>6.5</small>Prod VM (1): kim nima qila oladi</h3>
+  <pre class="term" data-title="">
+# prod VM da (ssh, sudo bilan; Linux · 5-bo‘lim: useradd, chown)
+$ sudo useradd --system --home-dir /opt/hello --shell /usr/sbin/nologin hello
+$ sudo useradd --create-home --shell /bin/bash deploy
+$ sudo mkdir -p /opt/hello/releases
+$ sudo chown deploy: /opt/hello /opt/hello/releases
+# CI kaliti: runner VM da bir martalik juft
+$ ssh-keygen -t ed25519 -N "" -C "gitlab-ci" -f ~/deploy_key
+# ochiq qismi — prod VM ga
+$ sudo mkdir -p -m 700 /home/deploy/.ssh
+$ echo "ssh-ed25519 AAAA… gitlab-ci" | sudo tee -a /home/deploy/.ssh/authorized_keys
+$ sudo chown -R deploy: /home/deploy/.ssh
+$ sudo chmod 600 /home/deploy/.ssh/authorized_keys</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Ikki foydalanuvchi — ikki vazifa</h4><p><code>hello</code> — ilova ishlaydi (kirish yo‘q, <code>nologin</code>); <code>deploy</code> — CI kiradi va fayllarni qo‘yadi. Ilova o‘z fayllarini o‘zgartira olmaydi.</p></div><div class="card" data-n="2"><h4>Kalit — faqat CI uchun</h4><p>Alohida ed25519 juft, parolsiz (CI parol kirita olmaydi) va faqat <code>deploy</code> ga. Ochiq qismi serverda; yopiq qismi — GitLab da (6.7).</p></div><div class="card" data-n="3"><h4>Papkalar</h4><p><code>/opt/hello/releases/&lt;versiya&gt;</code> — har reliz alohida papkada; <code>/opt/hello/current</code> — hozirgi relizga ishora (6.8).</p></div></div>
+<div class="box bad"><span class="lbl">root bilan kirmang</span>CI uchun alohida cheklangan foydalanuvchi. Kalit chiqib ketsa — zarar shu foydalanuvchi huquqi bilan chegaralanadi.</div>
+<h3><small>6.6</small>Prod VM (2): <code>systemd</code> — <code>hello.service</code> va bitta ruxsat: <code>sudoers</code></h3>
+  <pre class="term" data-title="">
+$ sudo tee /etc/systemd/system/hello.service &lt;&lt;'EOF'
+[Unit]
+Description=FBA hello
+After=network.target
+[Service]
+User=hello
+WorkingDirectory=/opt/hello/current
+EnvironmentFile=/opt/hello/current/hello.env
+ExecStart=/usr/bin/python3 -m app.server
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable hello
+$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello' | sudo tee /etc/sudoers.d/hello
+$ sudo chmod 440 /etc/sudoers.d/hello
+$ sudo visudo -c</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Unit — Linux · 11-bo‘lim dan</h4><p><code>WorkingDirectory</code> — <code>current</code> symlink; <code>EnvironmentFile</code> — versiyani o‘sha reliz papkasidan oladi. Symlink almashadi — ilova yangi relizni ko‘radi.</p></div><div class="card" data-n="2"><h4><code>sudoers</code> — faqat bitta buyruq</h4><p><code>deploy</code> parolsiz faqat <code>systemctl restart hello</code> ni bajara oladi. <code>NOPASSWD: ALL</code> — <code>deploy</code> ga root bering degani.</p></div><div class="card" data-n="3"><h4><code>visudo -c</code> — tekshiruv</h4><p><code>sudoers</code> xatosi — <code>sudo</code> butunlay ishlamay qolishi. Faylni yozgach doim sintaksisni tekshiring.</p></div></div>
+<div class="box good"><span class="lbl">Eng kam huquq</span>3-bo‘limdagi eng kam huquq qoidasi shu yerda amalda: CI faqat kerakli ishni qila oladi, boshqasini — yo‘q.</div>
+<h3><small>6.7</small>CI dan SSH: kalit va host kaliti — GitLab variable larida</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Variable</th><th>Turi va himoya</th><th>Qiymat</th></tr>
+    <tr><td><code>SSH_PRIVATE_KEY</code></td><td>File · protected</td><td><code>~/deploy_key</code> ning butun matni</td></tr>
+    <tr><td><code>SSH_KNOWN_HOSTS</code></td><td>Variable</td><td><code>ssh-keyscan</code> chiqishi</td></tr>
+    <tr><td><code>PROD_HOST</code></td><td>Variable</td><td>prod VM manzili</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+$ ssh-keyscan &lt;prod IP&gt;
+&lt;prod IP&gt; ssh-ed25519 AAAAC3Nza…
+# tekshiruv: runner VM da, kalit bilan prod ga kirib ko‘ring
+$ ssh -i ~/deploy_key deploy@&lt;prod IP&gt; hostname
+# so‘ng yopiq kalitni tarixdan o‘chiring
+$ rm ~/deploy_key ~/deploy_key.pub</pre>
+<div class="cards"><div class="card" data-n="1"><h4>File turi</h4><p>GitLab qiymatni vaqtinchalik faylga yozadi, o‘zgaruvchida — shu fayl yo‘li. SSH kaliti aynan fayl bo‘lishi kerak. Maskalab bo‘lmaydi — protected qiling (5-bo‘lim). Teg pipeline ida ishlashi uchun <code>v*</code> teglarni ham himoyalang: Settings → Repository → Protected tags. Kalit matni oxirida yangi qator bilan tugasin.</p></div><div class="card" data-n="2"><h4><code>known_hosts</code> — man-in-the-middle dan</h4><p><code>ssh-keyscan</code> serverning ochiq kalitini beradi. Uni oldindan variable ga qo‘yamiz: CI «ishonamanmi?» deb so‘ramaydi va soxta serverga ulanmaydi. <code>StrictHostKeyChecking=no</code> yozmang.</p></div><div class="card" data-n="3"><h4>Kalit — qayerda qolmaydi</h4><p>Yopiq kalit faqat GitLab variable ida. Repo da, chatda, VM da qolmasin: yuqoridagi <code>rm</code> shu uchun.</p></div></div>
+<h3><small>6.8</small>Deploy job: registry dan olish → serverga yuborish → ulash</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+deploy-prod:
+  stage: deploy
+  needs: [package]
+  before_script:
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" &gt;&gt; ~/.ssh/known_hosts
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+    - scp -i "$SSH_PRIVATE_KEY" hello.tar.gz deploy@$PROD_HOST:/tmp/hello-$VERSION.tar.gz
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "VERSION=$VERSION bash -s" &lt; deploy.sh</pre>
+  <pre class="term raw" data-title="deploy.sh — repo da, prod VM da bajariladi">
+set -e
+R=/opt/hello/releases/$VERSION
+mkdir -p $R &amp;&amp; tar xzf /tmp/hello-$VERSION.tar.gz -C $R
+echo "APP_VERSION=$VERSION" &gt; $R/hello.env
+ln -sfn $R /opt/hello/current
+sudo systemctl restart hello</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Manba — registry</h4><p>Deploy faqat registry dagi paketni oladi — test qilingan fayl bilan bir xil. <code>needs: [package]</code> — paket yuklangach boshlanadi.</p></div><div class="card" data-n="2"><h4><code>ln -sfn</code> — almashtirish</h4><p>Yangi reliz o‘z papkasida tayyor; <code>current</code> symlink bir lahzada unga o‘tadi. Eski reliz papkasi qoladi — rollback shu.</p></div></div>
+<div class="box info"><span class="lbl"><code>chmod 600</code> va <code>sudo</code></span>SSH ochiq huquqli kalitni rad etadi. <code>sudo</code> — faqat <code>systemctl restart hello</code> (6.6); boshqasi ishlamasligi kerak.</div>
+<h3><small>6.9</small>Environments va qo‘lda production: <code>environment</code> va <code>when: manual</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+deploy-prod:
+  # … 6.8 dagi stage, needs, script
+  environment:
+    name: production
+    url: http://&lt;prod IP&gt;:8000
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+  <pre class="term" data-title="">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0
+# prod VM da (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ systemctl status hello --no-pager | head -3
+● hello.service - FBA hello
+     Active: active (running)</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Environment — nom + manzil</h4><p>Job <code>environment: name:</code> bilan ishlasa, GitLab shu muhitga yangi <b>Deployment</b> yozadi: qaysi commit, kim, qachon. Ko‘rinadi: Operate → Environments.</p></div><div class="card" data-n="2"><h4>Tugma — ▶</h4><p>Teg pipeline ida <code>deploy-prod</code> «manual» turadi. <code>rules</code> ichidagi <code>when: manual</code> (5-bo‘lim) pipeline ni tugatmaydi — prod chiqmaganini darrov ko‘rasiz.</p></div><div class="card" data-n="3"><h4>Nom — barqaror</h4><p><code>production</code> ni keyin <code>prod</code> ga o‘zgartirsangiz, ikki alohida muhit va ajralgan tarix paydo bo‘ladi.</p></div></div>
+<div class="box good"><span class="lbl">Tekshirish</span><code>curl</code> — yangi versiya javob beryaptimi; Environments da yangi Deployment bormi; <code>systemctl status hello</code> — active.</div>
+<h3><small>6.10</small>Rollback: orqaga qaytish — eski versiyani qayta chiqarish</h3>
+  <pre class="term" data-title="">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0                # xato topildi
+# 1-yo‘l: eski deployment ni qayta ishga tushirish
+Operate → Environments → production → Deployments
+   #12 v1.1.0 (hozir)   #11 v1.0.0 → ↻ Re-deploy
+# 2-yo‘l: prod VM da symlink ni qaytarish (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ ls /opt/hello/releases
+1.0.0  1.1.0
+$ sudo -u deploy ln -sfn /opt/hello/releases/1.0.0 /opt/hello/current
+$ sudo systemctl restart hello
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Rollback — oldingi reliz</h4><p>Eski <code>1.0.0</code> serverda papka sifatida ham, registry da paket sifatida ham turibdi: qayta yig‘ish shart emas.</p></div><div class="card" data-n="2"><h4>Yoki — oldinga tuzatish</h4><p>Tezkor tuzatish bor bo‘lsa — yangi teg <code>v1.1.1</code>. Ikkala yo‘l uchun ham eski relizlar saqlanishi shart.</p></div></div>
+<div class="box bad"><span class="lbl">Bog‘liqlik</span>Kod rollback qilinadi, lekin ma’lumotlar bazasi migratsiyasi — alohida muammo. Orqaga qaytariladigan o‘zgarishlar yozing. Eski reliz papkalarini oyiga bir tozalang.</div>
+<h3><small>6.11</small>Jadval (<code>schedule</code>): har kuni 02:00</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon</th><th>Qiymat</th></tr>
+    <tr><td>Qayerda</td><td>Build → Pipeline schedules → New schedule</td></tr>
+    <tr><td>Interval</td><td><code>0 2 * * *</code> — har kuni 02:00</td></tr>
+    <tr><td>Cron timezone</td><td><code>Asia/Tashkent</code></td></tr>
+    <tr><td>Target branch</td><td><code>main</code></td></tr>
+    <tr><td>▶ Play</td><td>darhol bir marta ishga tushirish</td></tr>
+  </table></div>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+nightly:
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip list --outdated
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+package:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main"
+# deploy va deploy-prod ga ham shu birinchi qoida</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Cron maydoni</th><th>Ma’nosi</th></tr>
+    <tr><td><code>0 2 * * *</code></td><td>daqiqa soat kun oy hafta kuni</td></tr>
+    <tr><td><code>*/15 * * * *</code></td><td>har 15 daqiqada</td></tr>
+    <tr><td><code>0 9 * * 1</code></td><td>dushanba 09:00</td></tr>
+  </table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Linux dagi bilan bir xil</h4><p>Cron yozuvi — Linux moduli (9-bo‘lim) dagi crontab dagi shakl. Farqi — GitLab uni vaqt zonasi bilan hisoblaydi.</p></div><div class="card" data-n="2"><h4>Jadvalda — kam ish</h4><p>Tungi pipeline da paket va deploy ishlamasin: <code>when: never</code> (5-bo‘lim). Faqat tekshiruv: testlar, eskirgan paketlar, xavfsizlik.</p></div></div>
+<h3><small>6.12</small>Diagnostika: pipeline yiqildi — tekshiruv tartibi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Alomat</th><th>Qayerga qarash</th></tr>
+    <tr><td>job <b>pending</b></td><td>runner online mi; tag lar mosmi (4-bo‘lim)</td></tr>
+    <tr><td><code>Getting source</code> da qotadi</td><td>runner da <code>url</code> va tarmoq (4-bo‘lim)</td></tr>
+    <tr><td>paket yuklash: 401 / 403 / 404</td><td><code>JOB-TOKEN</code> sarlavhasi; URL dagi nom, versiya; <code>--fail</code> bormi</td></tr>
+    <tr><td><code>Permission denied (publickey)</code></td><td><code>authorized_keys</code>, huquqlar; <code>SSH_PRIVATE_KEY</code> — File, <code>chmod 600</code></td></tr>
+    <tr><td><code>Host key verification failed</code></td><td><code>SSH_KNOWN_HOSTS</code> — <code>ssh-keyscan</code> chiqishi, to‘g‘ri manzil</td></tr>
+    <tr><td><code>sudo: a password is required</code></td><td><code>sudoers.d/hello</code>: buyruq yo‘li va argumentlar aynan mosmi</td></tr>
+    <tr><td>job o‘zgaruvchisi bo‘sh</td><td>protected? branch / teg himoyalanganmi (5-bo‘lim)</td></tr>
+  </table></div>
+  <pre class="term" data-title="">
+# runner VM
+$ sudo journalctl -u gitlab-runner -n 20 --no-pager
+# GitLab VM
+$ sudo gitlab-ctl tail puma
+# prod VM
+$ systemctl status hello --no-pager
+$ journalctl -u hello -n 20 --no-pager
+$ curl -s http://localhost:8000/health
+ok</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Yuqoridan pastga</h4><p>Pipeline → job logi → runner logi → GitLab logi → prod VM. Har qadamda «aynan nima ko‘rsatadi?» ni yozib boring.</p></div><div class="card" data-n="2"><h4>Odat</h4><p>Xato matnini nusxalang, taxmin qilmang. Birinchi qizil qator — odatda haqiqiy sabab.</p></div></div>
+<h3><small>6.13</small>Deploy zanjiridagi 6 ta xato</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Har muhitga alohida build: prod da qayta yig‘ish</td><td>bitta paket, hamma joyga — o‘sha</td><td>Test qilingan va chiqqan fayl bir xil bo‘lishi shart.</td></tr>
+    <tr><td>Fayllar ustiga yozish: <code>/opt/hello</code> — yangi fayllar eskisi ustiga</td><td><code>releases/&lt;versiya&gt;</code> + <code>current</code></td><td>Yarim yozilgan deploy — buzilgan ilova; rollback — imkonsiz.</td></tr>
+    <tr><td>Versiya qayta yoziladi: <code>v1.0.0</code> ni force bilan almashtirish</td><td>yangi teg <code>v1.0.1</code></td><td>Bir xil versiya — ikki xil fayl: izlanuvchanlik yo‘qoladi.</td></tr>
+    <tr><td>Prod avtomatik: tasdiqsiz — teg bilan darrov prod</td><td><code>when: manual</code></td><td>Bir xato teg — darrov ishlab turgan xizmat buziladi.</td></tr>
+    <tr><td>Hamma narsaga sudo: <code>deploy ALL=(ALL) NOPASSWD: ALL</code></td><td>faqat <code>systemctl restart hello</code></td><td>CI kaliti chiqsa — server to‘liq qo‘lga tushadi.</td></tr>
+    <tr><td>Kalit repo da: <code>deploy_key</code> — repo yoki chatda</td><td>File variable, protected</td><td>Kalitni almashtiring: eski kalit hamma joyda qoladi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · G6–G8 ★ — runner, registry va prod VM</h3>
+    <p>Uch VM: GitLab VM (2–3-bo‘lim), runner VM (4-bo‘lim), prod VM — bu bo‘limda yangi: ilova shu yerda ishlaydi (toza Ubuntu, <code>python3</code> bor; login va &lt;prod IP&gt; — ustozdan; <code>sudo -v</code> bilan tekshiring). GitLab VM da: <code>./gitlab-part3-lab.sh --check G</code> (G1–G5 o‘tganmi?), <code>--task G6</code>. Zanjir: G6 → G7 — avval paket registry ga, keyin undan deploy; G8 — alohida. Bu bo‘limda hamma topshiriq ★: darsda birgalikda G6 ni yozamiz, G7–G8 va oraliq loyiha — uyda. Modul oxirida tozalash (GitLab VM da): <code>./gitlab-part3-lab.sh --clean</code>.</p>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="G6"><p>Pipeline <code>hello</code> ilovasini <code>hello.tar.gz</code> qilib yig‘sin va GitLab Package Registry ga yuklasin: paket nomi <code>hello</code>; <code>main</code> da — versiya <code>0.0.0-$CI_COMMIT_SHORT_SHA</code>, <code>vX.Y.Z</code> teg da — <code>X.Y.Z</code> («v» siz). <code>v1.0.0</code> tegini yarating va push qiling.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G6</code></div><details><summary>Maslahat</summary><div class="hint"><code>stages</code> ga <code>package</code> qo‘shing; <code>tar czf hello.tar.gz -C dist app</code>; <code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file … "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"</code>; <code>VERSION=${CI_COMMIT_TAG#v}</code>; <code>git tag v1.0.0 &amp;&amp; git push origin v1.0.0</code></div></details></div>
+      <div class="task" data-id="G7"><p>Prod VM ni tayyorlang (<code>deploy</code> va <code>hello</code> foydalanuvchilari, <code>hello.service</code>, sudoers, CI kaliti) va <code>SSH_PRIVATE_KEY</code> (File, protected), <code>SSH_KNOWN_HOSTS</code>, <code>PROD_HOST</code> variable larini kiriting; <code>v*</code> teglarni himoyalang (Settings → Repository → Protected tags). <code>deploy-prod</code> job: faqat <code>vX.Y.Z</code> teg pipeline ida, faqat qo‘lda (tugma bosilmaguncha pipeline tugallanmasin), <code>environment: production</code> (url — <code>http://&lt;prod IP&gt;:8000</code>), paketni registry dan olib prod VM ga qo‘yadi va <code>hello</code> xizmatini qayta ishga tushiradi. <code>v1.0.0</code> uchun deploy qiling.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G7</code></div><details><summary>Maslahat</summary><div class="hint">6.5–6.8. <code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> — <code>rules</code> ichidagi <code>when: manual</code> da <code>allow_failure</code> standarti false. <code>needs: [package]</code>; <code>deploy.sh</code> repo da; eski deploy (<code>echo</code>) job ni <code>deploy-prod</code> ga aylantiring. Tegni qayta yaratish: <code>git tag -d v1.0.0</code>; <code>git push origin :v1.0.0</code>. Prod VM da: <code>systemctl status hello</code>, <code>journalctl -u hello</code></div></details></div>
+      <div class="task" data-id="G8"><p><code>main</code> uchun pipeline schedule yarating: har kuni 02:00, vaqt zonasi <code>Asia/Tashkent</code>. Schedule pipeline ida faqat <code>nightly</code> job (masalan, <code>pip list --outdated</code>) va testlar ishlasin — paket yuklash va deploy emas. Schedule ni «Play» bilan bir marta ishga tushiring, pipeline «passed» bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G8</code></div><details><summary>Maslahat</summary><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly: rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code>; <code>package</code>, <code>deploy</code> va <code>deploy-prod</code> ga birinchi qoida — schedule + <code>when: never</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Keyin</span>Tayyor pipeline da barcha hodisani ketma-ket sinab ko‘ring: MR, <code>main</code>, teg, jadval. Har birida qaysi job lar ishlaganini jadvalga yozing — bu oraliq loyihaning asosi.</div>
+<h3><small>6.14</small>Oraliq loyiha: o‘z ilovangiz — o‘z CI/CD da</h3>
+<div class="box info"><span class="lbl">Vazifa</span>O‘z kichik ilovangizni (masalan, <code>hello</code> ga yangi endpoint va test qo‘shib) GitLab ga ko‘chiring va butun yo‘lni pipeline ga yozing: test — paket — registry — SSH orqali prod VM ga deploy. Muddat — 1 hafta, 100 ball.</div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Hodisa</th><th>Pipeline da nima</th></tr>
+    <tr><td>Merge request</td><td>lint + test (dublikatsiz)</td></tr>
+    <tr><td><code>main</code> ga push</td><td>test + paket (<code>0.0.0-sha</code>) registry ga</td></tr>
+    <tr><td>Teg <code>vX.Y.Z</code></td><td>paket (<code>X.Y.Z</code>) + qo‘lda production</td></tr>
+    <tr><td>Jadval</td><td>tungi tekshiruv (deploy siz)</td></tr>
+  </table></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Mezon</th><th>Ball</th></tr>
+    <tr><td>MR pipeline (lint + test, <code>workflow</code>)</td><td>20</td></tr>
+    <tr><td><code>main</code>: test + paket registry da</td><td>20</td></tr>
+    <tr><td>Teg: semver paket + qo‘lda production + environment</td><td>20</td></tr>
+    <tr><td>Jadval pipeline i</td><td>10</td></tr>
+    <tr><td>Sirlar: masked / protected; repo da sir yo‘q; sudoers — bitta buyruq</td><td>10</td></tr>
+    <tr><td>README: pipeline sxemasi, prod VM tayyorlash tartibi</td><td>10</td></tr>
+    <tr><td>★ Rollback mashqi (hujjatlangan, sinalgan)</td><td>10</td></tr>
+    <tr><td><b>Jami</b></td><td><b>100</b></td></tr>
+  </table></div>
+<h3><small>6.15</small>Oraliq loyiha: nima topshiriladi va qanday tekshiriladi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Topshirish</h4><p>Loyiha havolasi (<code>fba/…</code>), <code>.gitlab-ci.yml</code>, <code>deploy.sh</code>, <code>README.md</code>, pipeline skrinshotlari: MR, <code>main</code>, teg, jadval. Package Registry dagi versiyalar ro‘yxati.</p></div><div class="card" data-n="2"><h4>Himoya</h4><p>3–5 daqiqa: teg yarating, pipeline ni ko‘rsating, qo‘lda deploy bosing va <code>curl</code> bilan natijani isbotlang; keyin rollback.</p></div><div class="card" data-n="3"><h4>Yo‘l xaritasi</h4><p>1) pipeline ning bitta job i; 2) MR; 3) <code>main</code> + paket; 4) prod VM; 5) teg + qo‘lda deploy; 6) jadval; 7) sirlar; 8) README. Har bosqichdan keyin — commit.</p></div></div>
+<div class="box bad"><span class="lbl">Esda tuting</span>Pipeline <code>main</code> da qizil bo‘lsa — bu birinchi tuzatiladigan narsa. Sirlar repo da bo‘lsa, ball yarmi kamayadi: ularni almashtiring.</div>
+<h3><small>6.16</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ topshiriqlar.</b> G6–G8: <code>./gitlab-part3-lab.sh --check G</code>, keyin <code>--check all</code> (uchala lab skripti). Natija — guruhga.</li><li><b>2. Rollback sinovi.</b> <code>v1.0.1</code> ni ataylab buzuq qilib chiqaring, keyin Re-deploy orqali <code>1.0.0</code> ga qayting. So‘ng xuddi shuni prod VM da <code>ln -sfn</code> bilan qiling. Har qadamda <code>curl</code> natijasini yozib boring. Avval <code>--check G7</code> ni o‘tkazing: rollback dan keyin u <code>1.0.0</code> ni talab qiladi.</li><li><b>3. Oraliq loyiha (100 ball).</b> Ilovangizni GitLab ga ko‘chiring: <code>.gitlab-ci.yml</code> ni bosqichma-bosqich yozing (6.15 dagi yo‘l xaritasi).</li><li>Sirlarni masked / protected o‘zgaruvchilarga chiqaring; repo da hech qanday sir qolmasin.</li><li><code>README.md</code> ga pipeline sxemasini, prod VM tayyorlash va rollback tartibini yozing.</li><li>MR, <code>main</code>, teg va jadval pipeline larining skrinshotlarini to‘plang va guruhga topshiring.</li></ul>
+<p class="later">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</p>
+<h3><small>6.17</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Paket va versiya</h5><dl><dt><code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file …</code></dt><dd>yuklash</dd><dt><code>$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/&lt;v&gt;/…</code></dt><dd>manzil</dd><dt><code>${CI_COMMIT_TAG#v}</code></dt><dd><code>v1.0.0</code> → <code>1.0.0</code></dd><dt><code>0.0.0-$CI_COMMIT_SHORT_SHA</code></dt><dd><code>main</code> uchun</dd></dl></div>
+    <div class="cs"><h5>Prod VM</h5><dl><dt><code>useradd</code> · <code>deploy</code> + <code>hello</code></dt><dd>ikki foydalanuvchi</dd><dt><code>/opt/hello/releases/&lt;v&gt;</code> + <code>current</code></dt><dd><code>ln -sfn</code></dd><dt><code>hello.service</code> · <code>systemctl daemon-reload</code></dt><dd>xizmat</dd><dt><code>deploy ALL=(root) NOPASSWD: …</code> · <code>visudo -c</code></dt><dd>bitta ruxsat</dd></dl></div>
+    <div class="cs"><h5>CI dan SSH va deploy</h5><dl><dt><code>SSH_PRIVATE_KEY</code> (File) · <code>SSH_KNOWN_HOSTS</code></dt><dd>variable lar</dd><dt><code>ssh-keyscan &lt;IP&gt;</code></dt><dd>host kaliti</dd><dt><code>environment: {name: production, url: …}</code></dt><dd>muhit</dd><dt><code>rules: [{if: …, when: manual}]</code> · <code>needs: [package]</code></dt><dd>qo‘lda ▶</dd></dl></div>
+    <div class="cs"><h5>Jadval va diagnostika</h5><dl><dt>Build → Pipeline schedules</dt><dd><code>0 2 * * *</code> · <code>Asia/Tashkent</code></dd><dt><code>if: $CI_PIPELINE_SOURCE == "schedule"</code></dt><dd>faqat jadvalda</dd><dt><code>journalctl -u gitlab-runner</code> · <code>-u hello</code></dt><dd>runner · ilova logi</dd><dt>Operate → Environments → Re-deploy</dt><dd>rollback</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Kod hodisadan production gacha — bitta pipeline da. Paket bir marta yig‘iladi, sha yoki semver versiya bilan Package Registry ga tushadi va aynan o‘sha fayl SSH orqali prod serverga qo‘yiladi: yangi reliz papkasi, <code>current</code> symlink, systemd qayta ishga tushiradi. Production — qo‘lda tasdiq bilan, rollback — eski relizga qaytish; jadval kechasi tekshiradi. GitLab moduli shu bilan yakunlanadi: o‘z serverlaringizda to‘liq CI/CD zanjiri. <b>Bir paket — hamma joyga</b>; prod — odam qarori; CI — eng kam huquq.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · GitLab</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>
