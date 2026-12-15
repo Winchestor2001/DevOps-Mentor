@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IaC · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-modul="iac">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · IaC</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>IaC · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · to‘liq material</div>
+  <h1>IaC — Terraform va Ansible</h1>
+  <div class="sub">Infratuzilma kod sifatida: Terraform bilan VM yaratish, state, modullar va CI; Ansible bilan serverni sozlash; Terraform + Ansible zanjiri</div>
+  <div class="goal"><b>Modul maqsadi:</b> infratuzilmani qo‘lda emas, kod bilan boshqarish: Terraform (provider, resource, variable, output, <code>for_each</code>) bilan Proxmox da VM yaratish; state ni GitLab da saqlab qulflash; kodni modullarga ajratib, CI da xavfsiz ishlatish; Ansible (inventory, playbook, role, template, handler, Vault) bilan VM ichini sozlash; Terraform inventory ni o‘zi yozadigan to‘liq zanjirni yig‘ish va tozalash.</div>
+  <div class="chips"><span>Terraform · HCL</span><span>provider · resource</span><span>init · plan · apply · destroy</span><span>variable · output · for_each</span><span>state · lock · import · drift</span><span>module · workspace · CI</span><span>Ansible · inventory · playbook</span><span>role · template · handler · Vault</span><span>OpenTofu</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>iac-part1-lab.sh</code> … <code>iac-part5-lab.sh</code>, <code>ansible-part1-lab.sh</code>, <code>ansible-part2-lab.sh</code> (kurs repozitoriysida <code>DevOps-UZB/IaC/lab/</code>). Terraform lablari Proxmox stendida; <code>--target local</code> — stendsiz mashq (<code>local_file</code>). Topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (terminal, SSH, huquqlar), Git moduli (<code>.gitignore</code>) va GitLab moduli (loyiha, token, runner — remote state va CI uchun). Lab uchun: Proxmox stendi (mentor beradi) yoki faqat lokal muhit.</div>
+<div class="box bad"><span class="lbl">Diqqat</span>Lab VM lari stend resursi: har lab tugagach <code>terraform destroy</code> qiling. Istisno — 2-bo‘limdagi web va db VM lar: ular Ansible bo‘limlarida (5–6) kerak, shuning uchun u yerda <code>destroy</code> qilmang.</div>
+
+<section class="sec first" id="terraform" data-n="01" data-sum="IaC, Terraform, HCL, provider, resource, desired state, init, plan, apply, destroy, lock fayl, local rejim">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>Infrastructure as Code va Terraform asoslari</h2>
+    <p class="lead">Virtual mashinani (VM) tugma bosib emas, kod bilan yaratish: Terraform ning to‘rt buyrug‘i — <code>init</code>, <code>plan</code>, <code>apply</code>, <code>destroy</code> — va ularning ma’nosi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Linux moduli (terminal, env o‘zgaruvchi, <code>export</code>); Git moduli (<code>.gitignore</code>, nega sir repoga tushmaydi); kurs lab muhiti (VM + SSH)</span><span class="chip new"><b>Yangi</b>IaC, HCL, provider, resource, desired state, <code>terraform init / plan / apply / destroy</code>, lock fayl, <code>clone</code>, <code>local_file</code></span></div>
+  </div>
+<h3><small>1.1</small>Infratuzilma — kod sifatida</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Konsol orqali</h4><p>Proxmox veb-interfeysida tugma bosib yaratiladi. Hech kim yozmaydi, takrorlash qiyin, dev va prod farq qiladi.</p></div><div class="card" data-n="2"><h4>Kod orqali</h4><p>Fayl ichida yoziladi, git da saqlanadi, ko‘rib chiqiladi, istalgan payt qayta yaratiladi. Dev va prod bir xil.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>HCL</td><td>Terraform tili. Bloklar: <code>provider</code>, <code>resource</code>.</td></tr>
+    <tr><td>Provider</td><td>Platforma bilan ulanish (plagin, <code>init</code> yuklab oladi). Bizda — Proxmox.</td></tr>
+    <tr><td>Resource</td><td>Bitta infratuzilma elementi (bizda — VM).</td></tr>
+    <tr><td>Desired state</td><td>Kodda yozilgan holat. Terraform haqiqiy holatni shunga keltiradi: <i>nima</i> kerak — siz yozasiz, <i>qanday</i> — Terraform.</td></tr>
+  </table></div>
+<h3><small>1.2</small>Provider — kod ichida, kalit — env da</h3>
+  <pre class="term" data-title="provider.tf">
+terraform {
+  required_providers {
+    proxmox = {
+      source  = "bpg/proxmox"
+      version = "0.125.2"
+    }
+  }
+}
+provider "proxmox" {}</pre>
+  <pre class="term" data-title="kirish ma’lumotlari — env orqali">
+$ export PROXMOX_VE_ENDPOINT="https://&lt;PVE IP&gt;:8006/"
+$ export PROXMOX_VE_API_TOKEN="&lt;user&gt;@pve!&lt;token-id&gt;=&lt;secret&gt;"
+$ export PROXMOX_VE_INSECURE="true"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Versiya aniq</h4><p><code>0.125.2</code> — provider versiyasi qulflangan. <code>provider "proxmox" {}</code> bo‘sh: manzil va token kodda emas, env dan olinadi.</p></div><div class="card bad" data-n="2"><h4>Token — sir</h4><p>Parol o‘rniga API token (huquqi faqat o‘z pool ingizda). <code>.tf</code> ga yozmang, git ga qo‘shmang. <code>INSECURE</code> — stenddagi o‘z-o‘zidan imzolangan sertifikat uchun.</p></div></div>
+<h3><small>1.3</small>Birinchi resource — VM</h3>
+  <pre class="term" data-title="main.tf">
+resource "proxmox_virtual_environment_vm" "app" {
+  name      = "iac-t1"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9100
+  clone {
+    vm_id = 9000
+  }
+  agent {
+    enabled = false
+  }
+}</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon</th><th>Nima</th></tr>
+    <tr><td><code>app</code></td><td>kod ichidagi ism (Proxmox ga bog‘liq emas)</td></tr>
+    <tr><td><code>name</code></td><td>Proxmox da ko‘rinadigan nom</td></tr>
+    <tr><td><code>node_name</code></td><td>qaysi serverda (node)</td></tr>
+    <tr><td><code>pool_id</code></td><td>VM tushadigan pool; huquq shu bilan cheklangan</td></tr>
+    <tr><td><code>vm_id</code></td><td>VMID; har o‘quvchiga alohida diapazon</td></tr>
+    <tr><td><code>clone</code></td><td>mentor tayyorlagan shablondan nusxa (<code>vm_id</code> — shablon raqami)</td></tr>
+    <tr><td><code>agent</code></td><td>hozircha <code>false</code>: apply agent javobini kutmasin</td></tr>
+  </table></div>
+<h3><small>1.4</small>Ish oqimi: init → plan → apply → destroy</h3>
+<div class="flow"><div class="nd">init<br><small>provider yuklash</small></div><div class="ar">→</div><div class="nd on">plan<br><small>nima o‘zgaradi</small></div><div class="ar">→</div><div class="nd">apply<br><small>bajarish</small></div><div class="ar">→</div><div class="nd">destroy<br><small>hammasini o‘chirish</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>terraform init</code></td><td>provider ni yuklaydi, <code>.terraform.lock.hcl</code> yozadi</td></tr>
+    <tr><td><code>terraform plan</code></td><td>nima o‘zgarishini ko‘rsatadi, hech narsa qilmaydi</td></tr>
+    <tr><td><code>terraform apply</code></td><td>o‘zgarishni bajaradi (tasdiq so‘raydi)</td></tr>
+    <tr><td><code>terraform destroy</code></td><td>yaratilgan hamma resursni o‘chiradi</td></tr>
+  </table></div>
+  <pre class="term" data-title="plan natijasi">
+  # proxmox_virtual_environment_vm.app will be created
+  + resource "proxmox_virtual_environment_vm" "app" {
+      + name    = "iac-t1"
+      + vm_id   = 9100
+      # (boshqa maydonlar qisqartirildi)
+    }
+Plan: 1 to add, 0 to change, 0 to destroy.</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>+</code> <code>~</code> <code>-</code></h4><p><code>+</code> yaratiladi, <code>~</code> o‘zgaradi, <code>-</code> o‘chiriladi.</p></div><div class="card" data-n="2"><h4>Lock fayl</h4><p><code>.terraform.lock.hcl</code> provider versiyasini qulflaydi — git da saqlang. Ikkinchi <code>plan</code> — <code>No changes</code>.</p></div></div>
+<div class="box bad"><span class="lbl">Qoida</span><code>apply</code> dan oldin <code>plan</code> ni o‘qing. O‘qimasangiz, prod da VM o‘chib ketishi mumkin.</div>
+<h3><small>1.5</small>Proxmox siz mashq: local_file</h3>
+  <pre class="term" data-title="local rejim">
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "2.9.1"
+    }
+  }
+}
+resource "local_file" "app" {
+  filename = "${path.module}/app.txt"
+  content  = "salom"
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Bir xil oqim</h4><p><code>init → plan → apply → destroy</code>. Faqat resurs VM emas, fayl.</p></div><div class="card" data-n="2"><h4>Qachon kerak</h4><p>Stendga kira olmasangiz yoki oqimni tez mashq qilmoqchi bo‘lsangiz. Lab: <code>--target local</code>.</p></div></div>
+<h3><small>1.6</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Tokenni <code>.tf</code> ga yozish</td><td><code>export PROXMOX_VE_API_TOKEN=…</code></td><td><code>.tf</code> git ga tushadi — sir oshkor bo‘ladi.</td></tr>
+    <tr><td><code>plan</code> ni o‘qimay <code>apply</code></td><td>avval <code>plan</code> dagi <code>-</code> va <code>~</code> larni ko‘ring</td><td>Kutilmagan o‘chirish yoki qayta yaratish.</td></tr>
+    <tr><td>Lock faylni <code>.gitignore</code> ga qo‘shish</td><td><code>.terraform.lock.hcl</code> ni git da saqlash</td><td>Jamoa bir xil provider versiyasini olsin.</td></tr>
+    <tr><td>Provider versiyasini ko‘rsatmaslik</td><td><code>version = "0.125.2"</code></td><td>Yangi versiya kodni buzishi mumkin.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · T1–T5 — birinchi VM: init → plan → apply → destroy</h3>
+    <p>Skript: <code>iac-part1-lab.sh</code>. Muhit: <code>~/.fba-iac.env</code> ga mentor bergan qiymatlarni yozing (namuna — <code>.env.example</code>), so‘ng <code>./iac-part1-lab.sh --setup T</code> — <code>~/iac-lab/t1</code> va <code>provider.tf</code> tayyor bo‘ladi. VMID — diapazoningiz boshi (<code>PVE_VMID_BASE</code>). Stendsiz — har buyruqqa (<code>--setup</code> ga ham) <code>--target local</code> qo‘shing, resurs — <code>local_file</code> (1.5).</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="T1"><p><code>~/iac-lab/t1/main.tf</code> ga VM resource yozing (<code>app</code>): shablondan clone, o‘z node, pool va VMID.</p><div class="chk">TEKSHIRISH <code>./iac-part1-lab.sh --check T1</code></div><details><summary>Maslahat</summary><div class="hint"><code>resource "proxmox_virtual_environment_vm" "app" { … }</code></div></details></div>
+      <div class="task" data-id="T2"><p><code>init</code> bajarilgan — <code>.terraform.lock.hcl</code> bor.</p><div class="chk">TEKSHIRISH <code>./iac-part1-lab.sh --check T2</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform init</code> (papka: <code>~/iac-lab/t1</code>)</div></details></div>
+      <div class="task" data-id="T3"><p><code>apply</code> bajarilgan — VM Proxmox da haqiqatan yaratilgan.</p><div class="chk">TEKSHIRISH <code>./iac-part1-lab.sh --check T3</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform plan</code> → <code>terraform apply</code></div></details></div>
+      <div class="task" data-id="T4"><p>Ikkinchi <code>plan</code> — <code>No changes</code>: o‘zgarish yo‘q.</p><div class="chk">TEKSHIRISH <code>./iac-part1-lab.sh --check T4</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform plan</code></div></details></div>
+      <div class="task" data-id="T5"><p>Oxirida <code>destroy</code> — VM o‘chirilgan (lab tugadi).</p><div class="chk">TEKSHIRISH <code>./iac-part1-lab.sh --check T5</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform destroy</code></div></details></div>
+    </div>
+  </div>
+<h3><small>1.7</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> VM ga <code>description = "…"</code> qo‘shing, <code>plan</code> da <code>~</code> ni ko‘ring.</li><li><b>2. Tushuncha.</b> Qo‘lda yaratilgan VM kodda bo‘lmasa, <code>plan</code> da nima ko‘rinadi? Bir gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: o‘zgaruvchilar, chiqishlar, data source, locals, takroriy resurslar.</p>
+<h3><small>1.8</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Oqim</h5><dl><dt><code>terraform init</code></dt><dd>provider + lock fayl</dd><dt><code>terraform plan</code></dt><dd>ko‘rish, o‘zgartirmaydi</dd><dt><code>terraform apply</code></dt><dd>bajarish</dd><dt><code>terraform destroy</code></dt><dd>hammasini o‘chirish</dd></dl></div>
+    <div class="cs"><h5>Bloklar</h5><dl><dt><code>provider "proxmox" {}</code></dt><dd>bo‘sh — kalit env da</dd><dt><code>resource "tur" "ism" { … }</code></dt><dd>bitta element</dd><dt><code>clone { vm_id = … }</code></dt><dd>shablondan nusxa</dd></dl></div>
+    <div class="cs"><h5>Env</h5><dl><dt><code>PROXMOX_VE_ENDPOINT</code></dt><dd>Proxmox manzili</dd><dt><code>PROXMOX_VE_API_TOKEN</code></dt><dd>token (sir)</dd><dt><code>PROXMOX_VE_INSECURE</code></dt><dd>o‘z imzoli sertifikat</dd></dl></div>
+    <div class="cs"><h5>Belgilar</h5><dl><dt><code>+</code> · <code>~</code> · <code>-</code></dt><dd>yaratiladi · o‘zgaradi · o‘chiriladi</dd><dt><code>.terraform.lock.hcl</code></dt><dd>git da saqlang</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>IaC — infratuzilma kodda. Terraform — desired state. Provider — Proxmox bilan ulanish, kalit env da. Resource — bitta VM. Oqim: <code>init → plan → apply → destroy</code>. Lock fayl versiyani qulflaydi.</p></div>
+</section>
+<section class="sec" id="variables" data-n="02" data-sum="variable, tfvars, locals, data source, output, for_each, count, cloud-init, initialization, ipv4_addresses">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>O‘zgaruvchi, chiqish va takror</h2>
+    <p class="lead">Bir xil kodni turli qiymatlar bilan ishlatish; kerakli ma’lumotni (VM ning IP si) chiqarish; faylni o‘qish; bir nechta VM ni xavfsiz yaratish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: provider, <code>resource</code>, <code>clone</code>, <code>init / plan / apply</code>, <code>local_file</code>, token env da; Linux: SSH kalit juftligi</span><span class="chip new"><b>Yangi</b><code>variable</code>, <code>terraform.tfvars</code>, <code>locals</code>, <code>data</code>, <code>output</code>, <code>terraform output</code>, <code>for_each</code>, <code>count</code>, cloud-init (<code>initialization</code>), <code>ipv4_addresses</code></span></div>
+  </div>
+<h3><small>2.1</small>Kirish qiymatlari: variable va tfvars</h3>
+  <pre class="term" data-title="variables.tf">
+variable "pool" {
+  type    = string
+  default = "student01"
+}
+variable "vmid_base" {
+  type = number
+}
+resource "proxmox_virtual_environment_vm" "app" {
+  pool_id = var.pool
+  vm_id   = var.vmid_base
+  # ...
+}</pre>
+  <pre class="term" data-title="terraform.tfvars">
+node         = "pve1"
+pool         = "student01"
+template_id  = 9000
+vmid_base    = 9100
+ssh_key_file = "/home/ubuntu/.ssh/id_ed25519.pub"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>type va manba</h4><p><code>string</code>, <code>number</code>, <code>bool</code>, <code>list(...)</code>, <code>set(...)</code>. Qiymat: <code>default</code>, <code>-var</code>, <code>terraform.tfvars</code>, <code>TF_VAR_*</code>.</p></div><div class="card bad" data-n="2"><h4>tfvars — sir emas</h4><p>Terraform <code>terraform.tfvars</code> ni o‘zi o‘qiydi: kod bitta, qiymatlar — har o‘quvchida o‘zining. Token bu yerda bo‘lmaydi — u env da (1-bo‘lim).</p></div></div>
+<h3><small>2.2</small>Locals, data va output</h3>
+  <pre class="term" data-title="locals va data">
+locals {
+  prefix = "iac-${var.pool}"
+  vms    = { web = 1, db = 2 }
+}   # ishlatilishi: local.vms
+data "local_file" "ssh_key" {
+  filename = var.ssh_key_file
+}   # data.local_file.ssh_key.content</pre>
+  <pre class="term" data-title="output">
+output "web_ip" {
+  value = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+}
+$ terraform output web_ip
+$ terraform output -raw web_ip
+$ terraform output -json</pre>
+<div class="cards"><div class="card" data-n="1"><h4>variable / locals</h4><p><code>variable</code> — tashqaridan kiradi. <code>locals</code> — kod ichida hisoblanadi.</p></div><div class="card" data-n="2"><h4>resource / data</h4><p><code>resource</code> — Terraform yaratadi. <code>data</code> — faqat o‘qiydi: fayl, node ro‘yxati, boshqa loyiha natijasi.</p></div><div class="card" data-n="3"><h4>output</h4><p>IP kodda yozilmaydi: <code>apply</code> dan keyin Proxmox dan olinadi. Keyin shu IP boshqa vositaga beriladi.</p></div></div>
+<h3><small>2.3</small>Bir nechta VM: for_each va count</h3>
+  <pre class="term" data-title="for_each — kalit bo‘yicha">
+resource "proxmox_virtual_environment_vm" "vm" {
+  for_each  = local.vms
+  name      = "iac-${each.key}"
+  node_name = var.node
+  pool_id   = var.pool
+  vm_id     = var.vmid_base + each.value
+  clone {
+    vm_id = var.template_id
+  }
+  # agent va initialization — keyingi bo‘limda
+}</pre>
+  <pre class="term" data-title="count — indeks bo‘yicha">
+resource "local_file" "note" {
+  count    = 3
+  filename = "${path.module}/note-${count.index}.txt"
+  content  = "n"
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>for_each</h4><p>Har VM o‘z kaliti bilan: <code>vm["web"]</code>, <code>vm["db"]</code>. <code>local.vms</code> dan birini olib tashlasangiz — faqat shu VM o‘chadi.</p></div><div class="card bad" data-n="2"><h4>count — xavfli</h4><p>Ro‘yxat o‘rtasidan element olinsa, indekslar siljiydi — keyingi hamma resurs qayta yaratiladi (VM da: o‘chirish). Nom kerak bo‘lsa — <code>for_each</code>; oddiy «N ta nusxa» — <code>count</code>.</p></div></div>
+<h3><small>2.4</small>Cloud-init: VM ga kirish va IP</h3>
+  <pre class="term" data-title="VM ichida">
+  agent {
+    enabled = true
+  }
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+<div class="cards"><div class="card" data-n="1"><h4>initialization</h4><p>VM birinchi yoqilganda foydalanuvchi va ssh kalitini o‘rnatadi (cloud-init). IP — DHCP dan.</p></div><div class="card" data-n="2"><h4>agent = true</h4><p>Terraform agent orqali VM ning <code>ipv4_addresses</code> ini bilib oladi (<code>[1][0]</code> — birinchi tarmoq kartasi).</p></div></div>
+<h3><small>2.5</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Qiymatlarni kodga qattiq yozish</td><td><code>variable</code> + <code>terraform.tfvars</code></td><td>Kod bitta, qiymat har o‘quvchida o‘zining.</td></tr>
+    <tr><td>Tokenni <code>terraform.tfvars</code> ga yozish</td><td>token — env da</td><td>tfvars git ga tushishi mumkin.</td></tr>
+    <tr><td>Nomli VM lar uchun <code>count</code></td><td><code>for_each</code></td><td>Ro‘yxat o‘zgarsa indekslar siljiydi.</td></tr>
+    <tr><td>IP ni kodga qo‘lda yozish</td><td><code>output</code> dan olish</td><td>VM qayta yaratilsa DHCP IP o‘zgaradi.</td></tr>
+    <tr><td>Ssh kalit faylini yangi qator bilan o‘qish</td><td><code>trimspace(…)</code></td><td>Oxiridagi bo‘sh qator kalitni buzadi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · T6–T10 — variable, data, for_each, count, output</h3>
+    <p>Skript: <code>iac-part2-lab.sh</code>. Papka: <code>~/iac-lab/t2</code>. Local rejimda (<code>--target local</code>): <code>variable vmid_base</code>, <code>ssh_key_file</code>; <code>for_each</code> — <code>vm-web.txt</code>, <code>vm-db.txt</code>; <code>count</code> — <code>note-0.txt</code>; <code>output "first_file"</code>. Cloud-init va IP — faqat Proxmox rejimida.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="T6"><p><code>variable</code> bloklari: <code>node</code>, <code>pool</code>, <code>template_id</code>, <code>vmid_base</code>, <code>ssh_key_file</code>. Resursda <code>var.*</code> ishlating.</p><div class="chk">TEKSHIRISH <code>./iac-part2-lab.sh --check T6</code></div><details><summary>Maslahat</summary><div class="hint"><code>variable "node" { type = string }</code></div></details></div>
+      <div class="task" data-id="T7"><p><code>data "local_file" "ssh_key"</code> va <code>locals</code> da <code>vms = { web = 1, db = 2 }</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part2-lab.sh --check T7</code></div><details><summary>Maslahat</summary><div class="hint"><code>data.local_file.ssh_key.content</code></div></details></div>
+      <div class="task" data-id="T8"><p>VM resource <code>"vm"</code> — <code>for_each = local.vms</code>, <code>vm_id = var.vmid_base + each.value</code>, <code>initialization</code>, agent yoqilgan.</p><div class="chk">TEKSHIRISH <code>./iac-part2-lab.sh --check T8</code></div><details><summary>Maslahat</summary><div class="hint"><code>keys = [trimspace(data.local_file.ssh_key.content)]</code></div></details></div>
+      <div class="task" data-id="T9"><p><code>count = 2</code> bilan <code>local_file "note"</code>: <code>note-${count.index}.txt</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part2-lab.sh --check T9</code></div><details><summary>Maslahat</summary><div class="hint"><code>count.index</code></div></details></div>
+      <div class="task" data-id="T10"><p><code>output "web_ip"</code> yozing va <code>apply</code> bajaring: ikkala VM yaratilgan, IP chiqadi.</p><div class="chk">TEKSHIRISH <code>./iac-part2-lab.sh --check T10</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform apply</code>, keyin <code>terraform output web_ip</code> (papka: <code>~/iac-lab/t2</code>)</div></details></div>
+    </div>
+  </div>
+<div class="box bad"><span class="lbl">Diqqat</span>Bu bo‘limda <code>destroy</code> qilmang — web va db VM lar keyingi bo‘limlarda kerak bo‘ladi.</div>
+<h3><small>2.6</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>local.vms</code> ga <code>app = 3</code> qo‘shing — <code>plan</code> da faqat bitta <code>+</code> bo‘lsin; <code>-var pool=...</code> bilan farqni yozing.</li><li><b>2. Tushuncha.</b> O‘rtadagi elementni olib tashlaganda <code>count</code> va <code>for_each</code> nima qiladi? Ikki gapda.</li></ul>
+<p class="later">Keyingi bo‘lim: state fayl, remote state (GitLab), lock, import, drift.</p>
+<h3><small>2.7</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Qiymat</h5><dl><dt><code>variable "x" { type = string }</code></dt><dd>kirish; <code>var.x</code></dd><dt><code>terraform.tfvars</code></dt><dd>qiymatlar fayli</dd><dt><code>locals { … }</code></dt><dd>ichki nom; <code>local.x</code></dd></dl></div>
+    <div class="cs"><h5>Data va output</h5><dl><dt><code>data "tur" "ism" { … }</code></dt><dd>mavjudni o‘qish</dd><dt><code>output "x" { value = … }</code></dt><dd>natija</dd><dt><code>terraform output -raw x</code></dt><dd>skript uchun toza qiymat</dd></dl></div>
+    <div class="cs"><h5>Takror</h5><dl><dt><code>for_each = local.vms</code></dt><dd><code>each.key</code>, <code>each.value</code></dd><dt><code>count = N</code></dt><dd><code>count.index</code></dd></dl></div>
+    <div class="cs"><h5>Cloud-init</h5><dl><dt><code>initialization { … }</code></dt><dd>foydalanuvchi, kalit, IP</dd><dt><code>ipv4_addresses[1][0]</code></dt><dd>VM ning IP si (agent bilan)</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p><code>variable</code> — tashqi kirish (qiymatlar tfvars da). <code>locals</code> — ichki nom. <code>data</code> — mavjudni o‘qish. <code>output</code> — natija (VM ning IP si). <code>for_each</code> — kalit bo‘yicha ko‘plik; <code>count</code> — indeks bo‘yicha, ehtiyot bo‘ling. <code>initialization</code> + agent — VM ga kirish va IP.</p></div>
+</section>
+<section class="sec" id="state" data-n="03" data-sum="state, terraform.tfstate, remote state (GitLab backend http), lock, force-unlock, state list/show/rm, import, drift">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>State — Terraform xotirasi</h2>
+    <p class="lead">State nima ekanini tushunish; uni GitLab da saqlab, qulflash; qo‘lda yaratilgan VM ni Terraform ga olish va farqni (drift) aniqlash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–2-bo‘limlar: <code>plan / apply / destroy</code>, <code>resource</code>, <code>variable</code>; GitLab moduli: loyiha va shaxsiy token (<code>api</code> scope)</span><span class="chip new"><b>Yangi</b><code>terraform.tfstate</code>, <code>terraform state list / show / rm</code>, <code>backend "http"</code>, <code>lock_address</code>, <code>TF_HTTP_*</code>, <code>-migrate-state</code>, <code>force-unlock</code>, <code>terraform import</code>, drift</span></div>
+  </div>
+<h3><small>3.1</small>Terraform nimani «eslab» qoladi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Kod</h4><p>Siz xohlagan holat (desired state).</p></div><div class="card" data-n="2"><h4>State</h4><p>Yaratilgan resurslar va ID lari (VMID): <code>terraform.tfstate</code>.</p></div><div class="card" data-n="3"><h4>Haqiqat</h4><p>Proxmox dagi hozirgi holat.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Variant</th><th>Qayerda</th><th>Muammo</th></tr>
+    <tr><td>Local</td><td><code>terraform.tfstate</code> — kompyuterda</td><td>jamoada bir xil state yo‘q</td></tr>
+    <tr><td>Remote (GitLab)</td><td>GitLab loyihasida — hamma uchun bitta</td><td>ikki kishi bir vaqtda <code>apply</code> qilishi mumkin → lock kerak</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Xato</span>State faylni qo‘lda tahrirlash yoki git ga qo‘shish — ichida ma’lumot bor, xavfsiz joyda saqlang. Remote state ham, lock ham bizning Omnibus GitLab da (GitLab moduli).</div>
+<h3><small>3.2</small>Remote state: backend "http" — GitLab</h3>
+  <pre class="term" data-title="backend.tf">
+terraform {
+  backend "http" {
+    address        = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3"
+    lock_address   = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    unlock_address = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    lock_method    = "POST"
+    unlock_method  = "DELETE"
+  }
+}</pre>
+  <pre class="term" data-title="kirish — env orqali">
+$ export TF_HTTP_USERNAME="&lt;GitLab foydalanuvchi&gt;"
+$ export TF_HTTP_PASSWORD="glpat-..."
+$ terraform init -migrate-state</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Migratsiya</h4><p><code>terraform init -migrate-state</code> — local state GitLab ga ko‘chadi. Backend blokida <code>var.*</code> ishlamaydi; <code>t3</code> — state nomi.</p></div><div class="card bad" data-n="2"><h4>Token env da</h4><p>GitLab moduli dagi token (<code>api</code> scope, boshqa ishga ishlatmang). Backend blokiga yozmang — <code>.tf</code> git ga tushadi.</p></div><div class="card" data-n="3"><h4>Lock</h4><p>Ikkinchi <code>apply</code> rad etiladi: <code>Error acquiring the state lock</code>. Qotib qolsa — <code>terraform force-unlock &lt;ID&gt;</code>, faqat boshqa hech kim ishlamayotganiga ishonch hosil qilib. <i>Who / Created</i> — avval shu odamdan so‘rang.</p></div></div>
+<h3><small>3.3</small>State ni ko‘rish va tozalash</h3>
+  <pre class="term" data-title="state buyruqlari">
+$ terraform state list
+proxmox_virtual_environment_vm.app
+$ terraform state show proxmox_virtual_environment_vm.app
+$ terraform state rm proxmox_virtual_environment_vm.app</pre>
+<div class="box info"><span class="lbl">Eslatma</span><code>state rm</code> faqat state dan chiqaradi — VM Proxmox da ishlab turaveradi.</div>
+<h3><small>3.4</small>Import: qo‘lda yaratilgan VM ni olish</h3>
+  <pre class="term" data-title="import — ikki qadam">
+# 1) kodda resource
+resource "proxmox_virtual_environment_vm" "legacy" {
+  name      = "iac-legacy"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9109
+  memory {
+    dedicated = 1536
+  }
+}
+# 2) state ga qo‘shish: node/VMID
+$ terraform import proxmox_virtual_environment_vm.legacy pve1/9109</pre>
+<div class="box info"><span class="lbl">Qoida</span><code>import</code> faqat state ga yozadi. Kod VM ning haqiqiy sozlamasiga mos bo‘lsin: <code>plan</code> da <code>-</code> yoki «replace» chiqsa <code>apply</code> qilmang — kodni tuzating.</div>
+<h3><small>3.5</small>Drift: kimdir qo‘lda o‘zgartirdi</h3>
+  <pre class="term" data-title="drift ni aniqlash">
+$ terraform plan -detailed-exitcode
+# exit code 0 — farq yo‘q, 2 — farq bor (~ memory)</pre>
+<div class="box info"><span class="lbl">Drift</span>Kimdir Proxmox da VM xotirasini o‘zgartirdi. Tuzatish: kodni yangilash yoki <code>apply</code> bilan haqiqatni kodga qaytarish.</div>
+<h3><small>3.6</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td><code>terraform.tfstate</code> ni git ga qo‘shish</td><td>remote state (GitLab); <code>.gitignore</code></td><td>State ichida VM ma’lumotlari va ba’zan sirlar bor.</td></tr>
+    <tr><td>Token ni <code>backend</code> blokiga yozish</td><td><code>TF_HTTP_PASSWORD</code> env da</td><td><code>.tf</code> git ga tushadi.</td></tr>
+    <tr><td>Lock qotganda darrov <code>force-unlock</code></td><td>avval <i>Who / Created</i> dagi odamdan so‘rash</td><td>Boshqa <code>apply</code> hali ishlayotgan bo‘lishi mumkin.</td></tr>
+    <tr><td><code>import</code> dan keyin <code>plan</code> ni o‘qimaslik</td><td>kodni VM ga moslab, <code>No changes</code> gacha</td><td>Aks holda <code>apply</code> VM ni o‘zgartiradi yoki qayta yaratadi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · T11–T15 — remote state, import, drift</h3>
+    <p>Skript: <code>iac-part3-lab.sh</code>. Muhit: <code>~/.fba-iac.env</code> ga <code>GITLAB_URL</code>, <code>GITLAB_PROJECT_ID</code>, <code>TF_HTTP_USERNAME</code>, <code>TF_HTTP_PASSWORD</code>; <code>source ~/.fba-iac.env</code>. <code>./iac-part3-lab.sh --setup T</code> — <code>~/iac-lab/t3</code>, <code>app</code> VM va «qo‘lda yaratilgan» <code>iac-legacy</code> tayyor; backend manzilini chop etadi. GitLab da state uchun alohida loyiha oching — ID loyiha sahifasida. Lab faqat Proxmox + GitLab bilan ishlaydi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="T11"><p>Hozircha local state: <code>init</code> va <code>apply</code> — <code>app</code> VM yaratilsin. <code>terraform state list</code> da <code>app</code> ko‘rinsin.</p><div class="chk">TEKSHIRISH <code>./iac-part3-lab.sh --check T11</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform init</code> → <code>terraform apply</code> → <code>terraform state list</code></div></details></div>
+      <div class="task" data-id="T12"><p><code>backend "http"</code> yozing (state nomi <code>t3</code>) va <code>terraform init -migrate-state</code> bajaring.</p><div class="chk">TEKSHIRISH <code>./iac-part3-lab.sh --check T12</code></div><details><summary>Maslahat</summary><div class="hint">manzil: <code>--setup</code> chop etgan; <code>source ~/.fba-iac.env</code></div></details></div>
+      <div class="task" data-id="T13"><p>State endi GitLab da: <code>terraform state list</code> <code>app</code> ni ko‘rsatadi.</p><div class="chk">TEKSHIRISH <code>./iac-part3-lab.sh --check T13</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform state show proxmox_virtual_environment_vm.app</code></div></details></div>
+      <div class="task" data-id="T14"><p>«Qo‘lda yaratilgan» VM <code>iac-legacy</code> ni import qiling: resource <code>legacy</code> + <code>terraform import</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part3-lab.sh --check T14</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform import proxmox_virtual_environment_vm.legacy &lt;node&gt;/&lt;VMID&gt;</code></div></details></div>
+      <div class="task" data-id="T15"><p>Drift: Proxmox da VM xotirasini o‘zgartiring, <code>plan</code> farqni ko‘rsatsin, <code>apply</code> qaytarsin. Kod va VM xotirasi mos.</p><div class="chk">TEKSHIRISH <code>./iac-part3-lab.sh --check T15</code></div><details><summary>Maslahat</summary><div class="hint">Proxmox: VM → Hardware → Memory; keyin <code>plan</code>, <code>apply</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Lab tugagach</span><code>terraform destroy</code> — <code>app</code> va <code>legacy</code> o‘chadi. 2-bo‘limdagi web/db ga tegmaydi (boshqa papka va state).</div>
+<h3><small>3.7</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> Ikki terminalda bir vaqtda <code>apply</code>: ikkinchisi qulf xatosini ko‘rsatsin, ID ni yozib oling.</li><li><b>2. Tushuncha.</b> Local state ni git ga qo‘shish nega xavfli? Bir gapda.</li></ul>
+<p class="later">Keyingi bo‘lim: modullar, muhitlar (dev/stage), workspaces, Terraform ni CI da.</p>
+<h3><small>3.8</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>State</h5><dl><dt><code>terraform state list</code></dt><dd>resurslar ro‘yxati</dd><dt><code>terraform state show &lt;manzil&gt;</code></dt><dd>bittasining tafsiloti</dd><dt><code>terraform state rm &lt;manzil&gt;</code></dt><dd>faqat state dan chiqarish</dd></dl></div>
+    <div class="cs"><h5>Remote</h5><dl><dt><code>backend "http" { … }</code></dt><dd>GitLab state</dd><dt><code>terraform init -migrate-state</code></dt><dd>local → remote</dd><dt><code>TF_HTTP_USERNAME</code> · <code>TF_HTTP_PASSWORD</code></dt><dd>kirish, env da</dd></dl></div>
+    <div class="cs"><h5>Lock</h5><dl><dt><code>Error acquiring the state lock</code></dt><dd>boshqa apply ketmoqda</dd><dt><code>terraform force-unlock &lt;ID&gt;</code></dt><dd>oxirgi chora</dd></dl></div>
+    <div class="cs"><h5>Import va drift</h5><dl><dt><code>terraform import &lt;manzil&gt; &lt;node&gt;/&lt;VMID&gt;</code></dt><dd>mavjud VM ni state ga</dd><dt><code>terraform plan -detailed-exitcode</code></dt><dd>0 — farq yo‘q, 2 — farq bor</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>State — resurs xaritasi. Remote (GitLab) — jamoa uchun; token env da. Lock parallel <code>apply</code> ni to‘xtatadi (<code>force-unlock</code> — oxirgi chora). Import — mavjud VM ni state ga olish. Drift — <code>plan</code> bilan aniqlanadi.</p></div>
+</section>
+<section class="sec" id="modullar" data-n="04" data-sum="module, required_providers modulda, muhitlar (dev/stage/prod), workspace, fmt, validate, Terraform CI da (validate → plan → qo‘lda apply)">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>Modullar, muhitlar va CI</h2>
+    <p class="lead">Kodni qayta ishlatiladigan modulga ajratish; bir xil VM kodini dev va stage uchun ajratib qo‘yish; Terraform ni CI pipeline da xavfsiz ishlatish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–3-bo‘limlar: <code>resource</code>, <code>variable</code>, <code>output</code>, <code>for_each</code>, remote state va lock; GitLab moduli: <code>.gitlab-ci.yml</code>, runner, masked / protected variable</span><span class="chip new"><b>Yangi</b><code>module</code>, <code>source = "./modules/…"</code>, muhit usullari, <code>terraform workspace</code>, <code>terraform fmt</code>, <code>terraform validate</code>, <code>plan -out</code></span></div>
+  </div>
+<h3><small>4.1</small>Modul: qayta ishlatiladigan kod bloki</h3>
+  <pre class="term" data-title="modul tuzilishi">
+modules/vm/
+  main.tf       resource "proxmox_virtual_environment_vm" "this"
+  variables.tf  variable "name", "vm_id", "node", "pool", "template_id"
+  outputs.tf    output "vm_id"
+
+# modules/vm/main.tf ning boshi:
+terraform {
+  required_providers {
+    proxmox = {
+      source = "bpg/proxmox"
+    }
+  }
+}</pre>
+  <pre class="term" data-title="ildiz main.tf — modulni chaqirish">
+module "dev" {
+  source      = "./modules/vm"
+  name        = "iac-dev"
+  vm_id       = var.vmid_base + 6
+  node        = var.node
+  pool        = var.pool
+  template_id = var.template_id
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Kirish — ichki — chiqish</h4><p><code>variable</code> — modul nimani qabul qiladi, <code>resource</code> — ichida nima yaratiladi, <code>output</code> — nimani qaytaradi.</p></div><div class="card bad" data-n="2"><h4>Provider qoidasi</h4><p>Modulda <code>provider</code> blok yozmang — u ildizda. Lekin <code>required_providers</code> da <code>source</code> shart: aks holda <code>hashicorp/proxmox</code> qidiriladi va xato. Versiya — faqat ildizda.</p></div></div>
+<h3><small>4.2</small>Muhitlar: dev, stage, prod</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Usul</th><th>Qanday</th><th>Afzallik / xavf</th></tr>
+    <tr><td>Modul + kod</td><td>har muhit uchun <code>module</code> chaqiruvi</td><td>aniq, kod takrorlanadi</td></tr>
+    <tr><td>Workspaces</td><td>bitta kod, alohida state</td><td>oddiy, lekin xato muhitga ketishi mumkin</td></tr>
+    <tr><td>Papka</td><td><code>envs/dev</code>, <code>envs/prod</code></td><td>eng xavfsiz, prod alohida</td></tr>
+  </table></div>
+  <pre class="term" data-title="workspace buyruqlari">
+$ terraform workspace list
+* default
+$ terraform workspace new prod
+$ terraform workspace select prod
+$ terraform workspace show</pre>
+<div class="box bad"><span class="lbl">Xato</span>Prod workspace da ekanligingizni tekshirmay <code>apply</code> qilish — VM lar o‘chishi mumkin. Har doim <code>terraform workspace show</code> ni ko‘ring. Prod uchun ko‘pincha alohida papka va state; workspaces — kichik farqli muhitlar uchun.</div>
+<h3><small>4.3</small>apply dan oldin tekshirish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>terraform fmt -check</code></td><td>format to‘g‘rimi (faqat tekshiradi)</td></tr>
+    <tr><td><code>terraform validate</code></td><td>sintaksis va bog‘liqliklar (Proxmox ga bormaydi)</td></tr>
+    <tr><td><code>terraform plan</code></td><td>Proxmox bilan solishtirib, o‘zgarishni ko‘rsatadi</td></tr>
+  </table></div>
+<h3><small>4.4</small>Terraform ni CI da</h3>
+  <pre class="term" data-title=".gitlab-ci.yml">
+stages: [validate, plan, apply]
+validate:
+  stage: validate
+  script:
+    - terraform fmt -check
+    - terraform init -backend=false
+    - terraform validate
+plan:
+  stage: plan
+  script:
+    - terraform init
+    - terraform plan -out=tfplan
+  artifacts:
+    paths: [tfplan]
+apply:
+  stage: apply
+  when: manual
+  script:
+    - terraform apply tfplan</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Apply — qo‘lda</h4><p><code>when: manual</code>; plan artefakt: <code>apply</code> aynan ko‘rilgan planni bajaradi. Runner toza papkada ishlaydi — state faqat remote (3-bo‘lim).</p></div><div class="card bad" data-n="2"><h4>Token</h4><p><code>.gitlab-ci.yml</code> ga yozmang: CI/CD variables (<code>PROXMOX_VE_ENDPOINT</code>, <code>PROXMOX_VE_API_TOKEN</code>) — masked, protected. Runner VM da <code>terraform</code> bor va Proxmox ga yetib boradi.</p></div></div>
+<h3><small>4.5</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Modulda <code>required_providers</code> yo‘q</td><td><code>source = "bpg/proxmox"</code></td><td><code>hashicorp/proxmox</code> qidiriladi — init xatosi.</td></tr>
+    <tr><td>Modulda <code>provider</code> blok va versiya</td><td>provider — faqat ildizda</td><td>Bir necha joyda versiya ziddiyat beradi.</td></tr>
+    <tr><td>Prod uchun ham workspace</td><td>alohida papka va state</td><td>Xato muhitga <code>apply</code> qilish xavfi.</td></tr>
+    <tr><td>CI da <code>apply</code> avtomatik</td><td><code>when: manual</code></td><td>Plan ni odam ko‘rib tasdiqlasin.</td></tr>
+    <tr><td>Planni artefakt qilmaslik</td><td><code>plan -out=tfplan</code> + <code>artifacts</code></td><td>Aks holda <code>apply</code> ko‘rilganidan boshqa narsa qilishi mumkin.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · T16–T20 — modul, workspace, fmt, validate, CI</h3>
+    <p>Skript: <code>iac-part4-lab.sh</code>. <code>./iac-part4-lab.sh --setup T</code> — <code>~/iac-lab/t4</code>, <code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code> tayyor. Labda: module, workspace, fmt, validate, plan/apply (local state); pipeline faqat <code>.gitlab-ci.yml</code> + <code>validate</code> bilan tekshiriladi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="T16"><p><code>modules/vm/</code> ichida <code>variables.tf</code>, <code>outputs.tf</code> (<code>vm_id</code>) va <code>main.tf</code> (VM <code>"this"</code>, <code>required_providers</code>).</p><div class="chk">TEKSHIRISH <code>./iac-part4-lab.sh --check T16</code></div><details><summary>Maslahat</summary><div class="hint">kirish: <code>name</code>, <code>vm_id</code>, <code>node</code>, <code>pool</code>, <code>template_id</code></div></details></div>
+      <div class="task" data-id="T17"><p>Ildiz <code>main.tf</code> da ikki modul chaqiruvi: <code>dev</code> va <code>stage</code> (<code>source = "./modules/vm"</code>), keyin <code>init</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part4-lab.sh --check T17</code></div><details><summary>Maslahat</summary><div class="hint"><code>vm_id = var.vmid_base + 6</code> (dev), <code>+ 7</code> (stage)</div></details></div>
+      <div class="task" data-id="T18"><p><code>prod</code> workspace yarating, <code>workspace show</code> da ko‘ring, <code>default</code> ga qayting.</p><div class="chk">TEKSHIRISH <code>./iac-part4-lab.sh --check T18</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform workspace new prod</code>, keyin <code>select default</code></div></details></div>
+      <div class="task" data-id="T19"><p><code>default</code> workspace da <code>apply</code> — dev va stage VM lari yaratilsin.</p><div class="chk">TEKSHIRISH <code>./iac-part4-lab.sh --check T19</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform workspace select default &amp;&amp; terraform apply</code></div></details></div>
+      <div class="task" data-id="T20"><p><code>~/iac-lab/t4/.gitlab-ci.yml</code>: <code>validate</code> va <code>plan</code> joblari, <code>fmt -check</code>; token kodda yo‘q; <code>terraform validate</code> o‘tadi.</p><div class="chk">TEKSHIRISH <code>./iac-part4-lab.sh --check T20</code></div><details><summary>Maslahat</summary><div class="hint">4.4 dagi pipeline ga o‘xshash</div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Lab tugagach</span><code>default</code> workspace da <code>terraform destroy</code> — dev va stage VM lari o‘chadi.</div>
+<h3><small>4.6</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>envs/prod</code> papka yarating, u ham modulni chaqirsin; workspace va papka farqini yozing.</li><li><b>2. Tushuncha.</b> CI da planni artefakt qilib saqlash nega muhim? Bir gapda.</li></ul>
+<p class="later">Keyingi bo‘lim: Ansible — serverni ichidan sozlash (host — Terraform yaratgan VM).</p>
+<h3><small>4.7</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Modul</h5><dl><dt><code>module "ism" { source = "./modules/vm" … }</code></dt><dd>chaqiruv</dd><dt><code>variables.tf</code> · <code>main.tf</code> · <code>outputs.tf</code></dt><dd>modul ichi</dd><dt><code>required_providers</code> + <code>source</code></dt><dd>modulda ham shart</dd></dl></div>
+    <div class="cs"><h5>Workspace</h5><dl><dt><code>terraform workspace list / new / select / show</code></dt><dd>muhitlar; <code>show</code> ni tekshiring</dd></dl></div>
+    <div class="cs"><h5>Tekshiruv</h5><dl><dt><code>terraform fmt -check</code></dt><dd>format</dd><dt><code>terraform validate</code></dt><dd>sintaksis</dd><dt><code>terraform plan -out=tfplan</code></dt><dd>plan ni saqlash</dd></dl></div>
+    <div class="cs"><h5>CI</h5><dl><dt><code>validate → plan → apply</code></dt><dd>uch bosqich</dd><dt><code>when: manual</code></dt><dd>apply — qo‘lda</dd><dt>masked + protected</dt><dd>token shu yerda</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Modul — <code>variable</code>, <code>resource</code>, <code>output</code>; <code>required_providers</code> modulda ham kerak. Muhit — modul chaqiruvi, workspace yoki papka. <code>fmt</code> va <code>validate</code> — <code>apply</code> dan oldin. CI — <code>validate → plan →</code> (qo‘lda) <code>apply</code>; token — masked variable.</p></div>
+</section>
+<section class="sec" id="ansible" data-n="05" data-sum="Ansible, agentsiz, inventory, ad-hoc (-m, -b), playbook, module (file, copy, apt, command), idempotency (changed=0)">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>Ansible asoslari</h2>
+    <p class="lead">Serverlarni SSH orqali boshqarish; bir nechta serverga bir xil sozlamani qo‘llash; playbook yozib, uni qayta-qayta xavfsiz ishga tushirish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Linux moduli: SSH, <code>sudo</code>, fayl va katalog huquqlari (<code>0755</code>); 2-bo‘lim: <code>terraform output</code>, cloud-init ssh kalit; YAML — shu bo‘limda ko‘rasiz</span><span class="chip new"><b>Yangi</b>Ansible (agentsiz), <code>inventory</code>, <code>ansible -m</code> (ad-hoc), <code>-b</code>, <code>ansible-playbook</code>, task, module, idempotency (<code>changed=0</code>)</span></div>
+  </div>
+<h3><small>5.1</small>Serverni tashqaridan sozlash — kimga: inventory</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Agentsiz</h4><p>Serverga hech narsa o‘rnatilmaydi — faqat SSH va Python.</p></div><div class="card" data-n="2"><h4>Konfiguratsiya</h4><p>Paket, fayl, foydalanuvchi, servis — serverning ichki holati.</p></div><div class="card" data-n="3"><h4>Terraform bilan</h4><p>Terraform — resurs yaratadi (VM). Ansible — ichini sozlaydi. Odatda birga (keyingi bo‘lim).</p></div></div>
+  <pre class="term" data-title="inventory.ini">
+[web]
+academy1 ansible_host=203.0.113.10 ansible_user=ubuntu
+[db]
+academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
+[all:vars]
+ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
+<div class="box info"><span class="lbl">Qoida</span>Buyruq guruh (<code>[web]</code>, <code>[db]</code>) bo‘yicha yuboriladi. Parol inventory ga emas — kalit bilan. Manzil — Terraform bergan: <code>terraform output web_ip</code> (2-bo‘lim); foydalanuvchi — cloud-init dagi <code>ubuntu</code>.</div>
+<h3><small>5.2</small>Ad-hoc: bitta buyruq</h3>
+  <pre class="term" data-title="ad-hoc">
+$ ansible -i inventory.ini web -m ping
+$ ansible -i inventory.ini web -m command -a "uptime"
+$ ansible -i inventory.ini web -b -m copy \
+    -a "content=salom dest=/tmp/x.txt"</pre>
+<div class="box info"><span class="lbl">Flaglar</span><code>-m</code> — module (<code>ping</code>, <code>command</code>, <code>copy</code>); <code>-b</code> — become, root huquqi (sudo). Ad-hoc — tezkor tekshiruv; takrorlanadigan ish — playbook ga.</div>
+<h3><small>5.3</small>Playbook: vazifalar ro‘yxati (YAML)</h3>
+  <pre class="term" data-title="site.yml">
+- hosts: web
+  become: true
+  tasks:
+    - name: Katalog bor bo‘lsin
+      ansible.builtin.file:
+        path: /tmp/fido-app
+        state: directory
+        mode: "0755"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>hosts</h4><p>qaysi guruhga qo‘llanadi.</p></div><div class="card" data-n="2"><h4>task</h4><p>bitta ish, bitta module.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Module</th><th>Nima qiladi</th></tr>
+    <tr><td><code>ansible.builtin.file</code></td><td>fayl / katalog, ruxsat</td></tr>
+    <tr><td><code>ansible.builtin.copy</code></td><td>nusxalash yoki matn yozish</td></tr>
+    <tr><td><code>ansible.builtin.apt</code></td><td>Debian / Ubuntu paketlari</td></tr>
+    <tr><td><code>ansible.builtin.command</code></td><td>oxirgi chora — holatni bilmaydi</td></tr>
+  </table></div>
+<h3><small>5.4</small>Idempotency: ikkinchi marta — o‘zgarish yo‘q</h3>
+  <pre class="term" data-title="ikki marta ishga tushirish">
+$ ansible-playbook -i inventory.ini site.yml
+... changed=1 ...
+$ ansible-playbook -i inventory.ini site.yml
+... changed=0 ...</pre>
+<div class="box info"><span class="lbl">Qoida</span>Playbook holatga keltiradi, buyruq bajarmaydi. Ikkinchi ishga tushirish <code>changed=0</code> bo‘lishi kerak.</div>
+<div class="box bad"><span class="lbl">Xato</span><code>command</code> / <code>shell</code> ni hamma joyda ishlatish — idempotency buziladi. Mos module bor bo‘lsa — uni tanlang.</div>
+<h3><small>5.5</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Parolni inventory ga yozish</td><td>ssh kalit (<code>ansible_ssh_private_key_file</code>)</td><td>Inventory git ga tushishi mumkin.</td></tr>
+    <tr><td>Root huquq kerak, <code>-b</code> / <code>become</code> yo‘q</td><td><code>-b</code> yoki <code>become: true</code></td><td><code>apt</code>, <code>/etc</code> ga yozish root talab qiladi.</td></tr>
+    <tr><td>Hamma ishga <code>command</code></td><td><code>file</code>, <code>copy</code>, <code>apt</code></td><td><code>command</code> har safar «changed» deydi.</td></tr>
+    <tr><td>Playbook ikkinchi marta <code>changed≠0</code></td><td>holatni tasvirlovchi module</td><td>Idempotent emas — kutilmagan o‘zgarish.</td></tr>
+    <tr><td>VM IP si o‘zgardi, inventory eski</td><td><code>terraform output web_ip</code> bilan yangilash</td><td>DHCP IP VM qayta yaratilganda o‘zgaradi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · A1–A5 — inventory, ad-hoc, playbook, idempotency</h3>
+    <p>Skript: <code>ansible-part1-lab.sh</code>. Lab hosti — 2-bo‘limda yaratilgan <code>web</code> VM; IP — <code>~/iac-lab/t2</code> da <code>terraform output web_ip</code>, uni <code>~/ansible-lab/inventory.ini</code> ga yozasiz. VM yo‘q bo‘lsa — 2-bo‘limga qaytib <code>apply</code>: lab VM ni yaratmaydi, faqat ulanishni tekshiradi. Ssh kalit — 2-bo‘limdagi kalit jufti (<code>~/.ssh/id_ed25519</code>).</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="A1"><p><code>~/ansible-lab/inventory.ini</code> da <code>[web]</code> guruhi bor (host — Terraform VM ning IP si), VM ulanadi: <code>ansible web -m ping</code>.</p><div class="chk">TEKSHIRISH <code>./ansible-part1-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint">IP: <code>terraform output web_ip</code> (<code>~/iac-lab/t2</code>); <code>academy1 ansible_host=… ansible_user=ubuntu</code></div></details></div>
+      <div class="task" data-id="A2"><p>Ad-hoc bilan VM da <code>/tmp/fido-a2.txt</code> fayli <code>salom</code> matni bilan yaratilsin.</p><div class="chk">TEKSHIRISH <code>./ansible-part1-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint"><code>ansible web -m copy -a "content=salom dest=/tmp/fido-a2.txt"</code></div></details></div>
+      <div class="task" data-id="A3"><p><code>site.yml</code> playbook: <code>/tmp/fido-a3</code> katalogi <code>file</code> module bilan yaratilsin.</p><div class="chk">TEKSHIRISH <code>./ansible-part1-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint"><code>ansible.builtin.file</code>, <code>state: directory</code></div></details></div>
+      <div class="task" data-id="A4"><p><code>site.yml</code> ni ikki marta ishga tushiring: ikkinchisida <code>changed=0</code>.</p><div class="chk">TEKSHIRISH <code>./ansible-part1-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint"><code>ansible-playbook -i inventory.ini site.yml</code> (ikki marta)</div></details></div>
+      <div class="task" data-id="A5"><p>Playbook ga <code>ansible.builtin.copy</code> bilan <code>/tmp/fido-a5.txt</code> qo‘shing: matn <code>hello-ansible</code>.</p><div class="chk">TEKSHIRISH <code>./ansible-part1-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint"><code>copy</code> module, <code>content:</code> maydoni</div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">Lab tugagach</span><code>/tmp/fido-*</code> fayllarni VM dan o‘chiring (<code>ansible web -b -m file -a "path=… state=absent"</code>).</div>
+<h3><small>5.6</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>apt</code> module bilan <code>curl</code> ni o‘rnating; ikkinchi marta <code>changed=0</code> bo‘lsin.</li><li><b>2. Tushuncha.</b> <code>command</code> module nega idempotent emas? Bir gapda.</li></ul>
+<p class="later">Keyingi bo‘lim: rollar, shablonlar (Jinja2), handlerlar, Ansible Vault, Terraform + Ansible birga.</p>
+<h3><small>5.7</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Inventory</h5><dl><dt><code>[web]</code> · <code>[db]</code></dt><dd>guruhlar</dd><dt><code>ansible_host</code> · <code>ansible_user</code></dt><dd>manzil va foydalanuvchi</dd><dt><code>[all:vars]</code></dt><dd>hamma uchun umumiy</dd></dl></div>
+    <div class="cs"><h5>Ad-hoc</h5><dl><dt><code>ansible -i inventory.ini web -m ping</code></dt><dd>ulanishni tekshirish</dd><dt><code>-m</code> · <code>-a</code> · <code>-b</code></dt><dd>module · argument · root</dd></dl></div>
+    <div class="cs"><h5>Playbook</h5><dl><dt><code>ansible-playbook -i inventory.ini site.yml</code></dt><dd>ishga tushirish</dd><dt><code>hosts</code> · <code>become</code> · <code>tasks</code></dt><dd>kimga · root · nima</dd></dl></div>
+    <div class="cs"><h5>Module</h5><dl><dt><code>file</code> · <code>copy</code> · <code>apt</code></dt><dd>holatni biladi</dd><dt><code>command</code></dt><dd>oxirgi chora</dd><dt><code>changed=0</code></dt><dd>idempotency belgisi</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Inventory — kimga. Ad-hoc — tezkor buyruq. Playbook — takrorlanadigan holat. Module — mos ish. Idempotency — ikkinchi ishga tushirish o‘zgarishsiz.</p></div>
+</section>
+<section class="sec" id="rollar" data-n="06" data-sum="role, template (Jinja2), handler (notify), group_vars, Ansible Vault, Terraform + Ansible (templatefile)">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Rollar, shablonlar va sirlar</h2>
+    <p class="lead">Playbook ni qayta ishlatiladigan rollarga ajratish; konfiguratsiyani shablondan yaratish; sirlarni shifrlab saqlash; Terraform va Ansible ni birga ishlatish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>5-bo‘lim: inventory, playbook, module (<code>file</code>, <code>copy</code>), idempotency; 2-bo‘lim: <code>output</code>, <code>ipv4_addresses</code>; 1-bo‘lim: <code>local_file</code>; 4-bo‘lim: CI</span><span class="chip new"><b>Yangi</b>role, <code>template</code> (Jinja2, <code>.j2</code>), handler (<code>notify</code>), <code>group_vars</code>, <code>ansible-vault</code>, <code>templatefile</code></span></div>
+  </div>
+<h3><small>6.1</small>Role: playbook — qayta ishlatiladigan bo‘laklarga</h3>
+  <pre class="term" data-title="role tuzilishi">
+roles/webapp/
+  tasks/main.yml        vazifalar
+  templates/app.conf.j2 shablon
+  handlers/main.yml     handler (notify bilan)
+  defaults/main.yml     standart o‘zgaruvchilar</pre>
+<div class="box info"><span class="lbl">Eslatma</span><code>site.yml</code> da endi faqat <code>roles: [webapp]</code>. Boshlash uchun skelet: <code>ansible-galaxy role init webapp</code> (yoki qo‘lda papkalar).</div>
+<h3><small>6.2</small>Template va Jinja2</h3>
+  <pre class="term" data-title="templates/app.conf.j2">
+app={{ app_name }}
+host={{ inventory_hostname }}
+port={{ app_port | default(8080) }}</pre>
+<div class="box info"><span class="lbl">Jinja2</span><code>{{ }}</code> — o‘zgaruvchi; <code>inventory_hostname</code> — inventory dagi nom; <code>default(…)</code> — zaxira qiymat.</div>
+<h3><small>6.3</small>Handler: faqat o‘zgarganda</h3>
+  <pre class="term" data-title="tasks/main.yml va handlers/main.yml">
+# tasks/main.yml
+- name: Konfiguratsiya
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /tmp/fido-app.conf
+  notify: yozuv yangilandi
+# handlers/main.yml
+- name: yozuv yangilandi
+  ansible.builtin.copy:
+    content: "handler ran\n"
+    dest: /tmp/fido-handler.log</pre>
+<div class="box info"><span class="lbl">Qoida</span>Handler faqat <code>changed</code> bo‘lganda ishlaydi, bir ishga tushirishda bir marta. Servisni qayta yuklash uchun shu yerda <code>service</code> module.</div>
+<h3><small>6.4</small>O‘zgaruvchilar manbai</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Joy</th><th>Ustuvorlik</th></tr>
+    <tr><td><code>defaults/main.yml</code></td><td>eng past — standart</td></tr>
+    <tr><td><code>group_vars/web/</code></td><td>inventory guruhi uchun</td></tr>
+    <tr><td><code>-e</code> (extra vars)</td><td>eng yuqori — buyruq qatorida</td></tr>
+  </table></div>
+<h3><small>6.5</small>Ansible Vault: sirlarni shifrlash</h3>
+  <pre class="term" data-title="vault">
+$ ansible-vault create group_vars/web/vault.yml
+vault_app_secret: "..."
+$ ansible-vault view group_vars/web/vault.yml</pre>
+<div class="cards"><div class="card bad" data-n="1"><h4>Xato</h4><p>Parolni oddiy matn faylda yoki gitda saqlash.</p></div><div class="card" data-n="2"><h4>Vault</h4><p>Fayl AES-256 bilan shifrlanadi; parol — <code>.vault_pass</code> (gitga emas). Nomlash: shifrlangani <code>vault_*</code>, ishlatadigani <code>app_secret: "{{ vault_app_secret }}"</code>.</p></div></div>
+<h3><small>6.6</small>Terraform + Ansible: bir zanjir</h3>
+<div class="flow"><div class="nd">Terraform<br><small>VM yaratadi, IP chiqadi</small></div><div class="ar">→</div><div class="nd on">inventory<br><small>IP shu yerga yoziladi</small></div><div class="ar">→</div><div class="nd">Ansible<br><small>serverni sozlaydi</small></div></div>
+  <pre class="term" data-title="inventory.tftpl va main.tf">
+# inventory.tftpl
+[web]
+academy1 ansible_host=${web_ip} ansible_user=ubuntu
+[db]
+academy2 ansible_host=${db_ip} ansible_user=ubuntu
+# main.tf (2-bo‘limdagi papkada)
+resource "local_file" "inventory" {
+  filename = "${path.module}/inventory.ini"
+  content = templatefile("${path.module}/inventory.tftpl", {
+    web_ip = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+    db_ip  = proxmox_virtual_environment_vm.vm["db"].ipv4_addresses[1][0]
+  })
+}</pre>
+<div class="box info"><span class="lbl">Qoida</span><code>templatefile</code> — shablon + qiymatlar. <code>apply</code> dan keyin <code>inventory.ini</code> tayyor; VM qayta yaratilsa IP o‘zgaradi — fayl ham yangilanadi (5-bo‘limda IP ni qo‘lda yozgan edingiz). Ikkalasi bitta CI pipeline da bo‘lishi mumkin (4-bo‘lim).</div>
+<h3><small>6.7</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Konfiguratsiyani <code>copy</code> bilan qattiq yozish</td><td><code>template</code> + <code>.j2</code></td><td>Har serverga moslangan fayl kerak.</td></tr>
+    <tr><td>Handler ni oddiy task qilib yozish</td><td><code>notify</code> + handler</td><td>Handler faqat o‘zgarganda ishlaydi.</td></tr>
+    <tr><td><code>.vault_pass</code> ni gitga qo‘shish</td><td><code>.gitignore</code> da</td><td>Parol ochiq bo‘lsa, shifrlash ma’nosiz.</td></tr>
+    <tr><td>Shifrlanmagan sirni <code>group_vars</code> da qoldirish</td><td><code>vault_*</code> shifrlangan faylda</td><td>Git tarixida qolib ketadi.</td></tr>
+    <tr><td>Inventory ni qo‘lda yangilash</td><td><code>templatefile</code> bilan Terraform yozsin</td><td>VM qayta yaratilsa IP o‘zgaradi — qo‘lda unutiladi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · A6–A11 — role, template, handler, Vault, Terraform inventory</h3>
+    <p>Skript: <code>ansible-part2-lab.sh</code>. Sinaladi: rol tuzilishi, template natijasi, handler, Vault, Terraform yozgan inventory bilan ping. Talab: 2-bo‘limdagi VM lar ishlab turibdi va <code>inventory.ini</code> (5-bo‘lim) tayyor. Vault paroli lab tomonidan yaratiladi (<code>~/ansible-lab/.vault_pass</code>).</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="A6"><p><code>roles/webapp/</code> tuzilishi: <code>tasks/main.yml</code>, <code>templates/app.conf.j2</code>, <code>handlers/main.yml</code>.</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint"><code>ansible-galaxy role init webapp</code> yoki qo‘lda</div></details></div>
+      <div class="task" data-id="A7"><p>Shablon serverda <code>/tmp/fido-app.conf</code> ga yoziladi: <code>app=fido</code>, <code>host=&lt;inventory nomi&gt;</code>.</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A7</code></div><details><summary>Maslahat</summary><div class="hint"><code>template</code> module, <code>inventory_hostname</code></div></details></div>
+      <div class="task" data-id="A8"><p>Handler ishga tushgan: serverda <code>/tmp/fido-handler.log</code> bor, matni <code>handler ran</code> (konfiguratsiya o‘zgarganda <code>notify</code>).</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A8</code></div><details><summary>Maslahat</summary><div class="hint"><code>notify:</code> va <code>handlers/main.yml</code></div></details></div>
+      <div class="task" data-id="A9"><p><code>site.yml</code> da <code>webapp</code> roli chaqirilgan va playbook xatosiz o‘tadi.</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A9</code></div><details><summary>Maslahat</summary><div class="hint"><code>hosts: web</code>, <code>roles: [webapp]</code></div></details></div>
+      <div class="task" data-id="A10"><p><code>group_vars/web/vault.yml</code> shifrlangan: <code>vault_app_secret</code> bor, <code>.vault_pass</code> bilan ochiladi.</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A10</code></div><details><summary>Maslahat</summary><div class="hint"><code>ansible-vault create group_vars/web/vault.yml</code></div></details></div>
+      <div class="task" data-id="A11"><p><code>~/iac-lab/t2</code> da Terraform <code>inventory.ini</code> ni o‘zi yozsin (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>); <code>ansible -i</code> shu fayl bilan <code>ping</code> o‘tsin.</p><div class="chk">TEKSHIRISH <code>./ansible-part2-lab.sh --check A11</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform apply</code>, keyin <code>ansible -i ~/iac-lab/t2/inventory.ini web -m ping</code></div></details></div>
+    </div>
+  </div>
+<h3><small>6.8</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>nginx</code> ni <code>apt</code> bilan o‘rnating, <code>app.conf.j2</code> dan nginx konfiguratsiyasi yarating; o‘zgarganda handler bilan qayta yuklang.</li><li><b>2. Tushuncha.</b> <code>vault_app_secret</code> gitga tushib qolsa nima qilish kerak? Ikki gapda.</li></ul>
+<p class="later">Keyingi bo‘lim: Proxmox da shablon VM, statik IP, OpenTofu va yakuniy lab.</p>
+<h3><small>6.9</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Role</h5><dl><dt><code>roles/&lt;ism&gt;/tasks · templates · handlers · defaults</code></dt><dd>tuzilish</dd><dt><code>roles: [webapp]</code></dt><dd>playbook da chaqirish</dd><dt><code>ansible-galaxy role init webapp</code></dt><dd>skelet</dd></dl></div>
+    <div class="cs"><h5>Template va handler</h5><dl><dt><code>{{ o‘zgaruvchi }}</code> · <code>| default(…)</code></dt><dd>Jinja2</dd><dt><code>notify: nom</code></dt><dd>handler ni chaqirish</dd></dl></div>
+    <div class="cs"><h5>Vault</h5><dl><dt><code>ansible-vault create / view / edit</code></dt><dd>shifrlangan fayl</dd><dt><code>vault_*</code> → <code>"{{ vault_* }}"</code></dt><dd>nomlash qoidasi</dd><dt><code>.vault_pass</code></dt><dd>gitga emas</dd></dl></div>
+    <div class="cs"><h5>Terraform → inventory</h5><dl><dt><code>templatefile(yo‘l, { … })</code></dt><dd>shablon + qiymat</dd><dt><code>local_file</code></dt><dd><code>inventory.ini</code> yozadi</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Role — papka tuzilishi. Template — Jinja2 bilan serverga moslangan fayl. Handler — faqat o‘zgarganda. Vault — sirlarni shifrlash. Terraform yaratadi va inventory yozadi, Ansible sozlaydi.</p></div>
+</section>
+<section class="sec" id="yakuniy" data-n="07" data-sum="shablon VM (proxmox_download_file, template = true), statik IP (address + gateway), OpenTofu, yakuniy lab: Terraform + GitLab state + Ansible, tozalash">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 07</div>
+    <h2>Shablon, statik IP va yakuniy lab</h2>
+    <p class="lead">Shablon VM qayerdan kelishini bilish; VM ga statik IP berish; Terraform o‘rniga OpenTofu ni ishlata olish; butun zanjirni — yaratish, sozlash, tozalash — birga bajarish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–4-bo‘limlar: <code>resource</code>, <code>clone</code>, <code>for_each</code>, <code>initialization</code>, remote state (GitLab), <code>destroy</code>; 5–6-bo‘limlar: inventory, role, template, handler, <code>templatefile</code></span><span class="chip new"><b>Yangi</b><code>proxmox_download_file</code>, <code>template = true</code>, statik IP (<code>address</code> + <code>gateway</code>), OpenTofu (<code>tofu</code>), yakuniy lab</span></div>
+  </div>
+<h3><small>7.1</small>Shablon qayerdan keladi</h3>
+  <pre class="term" data-title="cloud image → shablon VM">
+resource "proxmox_download_file" "ubuntu" {
+  content_type = "import"
+  datastore_id = "local"
+  node_name    = "pve1"
+  url          = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+  file_name    = "noble-server-cloudimg-amd64.qcow2"
+}
+resource "proxmox_virtual_environment_vm" "template" {
+  name      = "ubuntu-template"
+  node_name = "pve1"
+  vm_id     = 9000
+  template  = true
+  started   = false
+  disk {
+    datastore_id = "local-lvm"
+    import_from  = proxmox_download_file.ubuntu.id
+    interface    = "scsi0"
+  }
+}</pre>
+<div class="box info"><span class="lbl">Eslatma</span>Shablonni mentor bergan; kod — qanday yaratilishini ko‘rsatish uchun (datastore va huquqlar stendga bog‘liq). Packer bilan ham yig‘iladi — kursda o‘tilmaydi.</div>
+<h3><small>7.2</small>DHCP o‘rniga statik IP</h3>
+  <pre class="term" data-title="initialization — statik">
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "192.168.10.51/24"
+        gateway = "192.168.10.1"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+<div class="box info"><span class="lbl">address / gateway</span>IP/maska va chiqish eshigi. <code>for_each</code> da har VM ga o‘z manzili (<code>.51</code>, <code>.52</code>).</div>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>DHCP</th><th>Statik</th></tr>
+    <tr><td>Qulaylik</td><td>manzil boshqarish kerak emas</td><td>inventory va DNS oldindan tayyor</td></tr>
+    <tr><td>IP</td><td>VM yoqilgach; agent orqali bilinadi</td><td>kodda yozilgan</td></tr>
+    <tr><td>Xavf</td><td>VM qayta yaratilsa IP o‘zgaradi</td><td>manzillar urilishi, qo‘lda hisob</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Labda</span>DHCP: IP ni <code>output</code> dan olamiz, <code>inventory.ini</code> ni Terraform yozadi. Statik IP — prod uchun.</div>
+<h3><small>7.3</small>OpenTofu: Terraform ning ochiq muqobili</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Terraform</th><th>OpenTofu</th></tr>
+    <tr><td>Buyruq</td><td><code>terraform</code></td><td><code>tofu</code></td></tr>
+    <tr><td>Kod</td><td><code>.tf</code> (HCL)</td><td>xuddi shu <code>.tf</code></td></tr>
+    <tr><td>Provider</td><td><code>bpg/proxmox</code></td><td>shu provider</td></tr>
+    <tr><td>Litsenziya</td><td>BSL (HashiCorp)</td><td>MPL, Linux Foundation</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">O‘tish</span><code>tofu init</code> → <code>tofu plan</code> → <code>tofu apply</code>, kod o‘zgarmaydi. State ni bitta vosita boshqarsin — aralashtirmang.</div>
+<h3><small>7.4</small>Butun zanjir</h3>
+<div class="flow"><div class="nd">Terraform<br><small>2 VM + GitLab state</small></div><div class="ar">→</div><div class="nd">inventory<br><small>Terraform yozadi</small></div><div class="ar">→</div><div class="nd on">Ansible<br><small>nginx roli</small></div><div class="ar">→</div><div class="nd">destroy<br><small>tozalash</small></div></div>
+<h3><small>7.5</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Statik IP lar ikki VM da bir xil</td><td>har VM ga o‘z manzili</td><td>Manzillar urilishi — tarmoq ishlamaydi.</td></tr>
+    <tr><td>Bitta state ni <code>terraform</code> va <code>tofu</code> bilan aralash boshqarish</td><td>bitta vosita tanlang</td><td>State formati va versiya ziddiyati.</td></tr>
+    <tr><td><code>destroy</code> ni F1–F3 dan oldin</td><td>avval zanjirni tugating, so‘ng tozalang</td><td>Ansible sozlaydigan VM yo‘q bo‘lib qoladi.</td></tr>
+    <tr><td>Token ni kodga yozish</td><td>env (<code>PROXMOX_*</code>, <code>TF_HTTP_*</code>)</td><td>Kod git ga tushadi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Yakuniy lab · F1–F4 — yaratish, sozlash, tozalash</h3>
+    <p>Skript: <code>iac-part5-lab.sh</code>. Zanjir: F1 Terraform (2 VM, state — GitLab) → F2 <code>inventory.ini</code> → F3 Ansible nginx → F4 <code>destroy</code>. <code>./iac-part5-lab.sh --setup F</code> — <code>~/iac-lab/final</code> (<code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>, <code>ansible.cfg</code>), VMID va backend manzilini chop etadi. Env: <code>~/.fba-iac.env</code> (Proxmox, <code>GITLAB_URL</code>, <code>TF_HTTP_*</code>); state nomi — <code>final</code>. 2-bo‘limdagi VM larni <code>destroy</code> qilish shart emas (VMID lar boshqa) — pool da joy yetarli bo‘lsin.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="F1"><p>Terraform: ikki VM (<code>web1</code>, <code>web2</code>), state — GitLab (<code>backend "http"</code>, nomi <code>final</code>), <code>output web1_ip</code> va <code>web2_ip</code>. <code>apply</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part5-lab.sh --check F1</code></div><details><summary>Maslahat</summary><div class="hint"><code>for_each</code>, <code>vm_id = var.vmid_base + each.value</code> (20 va 21); <code>agent</code> + <code>initialization</code></div></details></div>
+      <div class="task" data-id="F2"><p>Terraform <code>inventory.ini</code> ni yozsin (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>): <code>[web]</code> da ikkala VM; <code>ansible web -m ping</code> ikkalasiga o‘tsin.</p><div class="chk">TEKSHIRISH <code>./iac-part5-lab.sh --check F2</code></div><details><summary>Maslahat</summary><div class="hint">6.6 dagi <code>templatefile</code> namunasiga o‘xshash</div></details></div>
+      <div class="task" data-id="F3"><p>Ansible: <code>nginx</code> roli (<code>apt</code>, template <code>index.html.j2</code> da <code>{{ inventory_hostname }}</code>, handler) va <code>site.yml</code>. Ikkala VM da sahifa ochiladi; qayta ishga tushirishda <code>changed=0</code>.</p><div class="chk">TEKSHIRISH <code>./iac-part5-lab.sh --check F3</code></div><details><summary>Maslahat</summary><div class="hint">avval playbook ni bir marta ishga tushiring (<code>become: true</code>); <code>curl http://&lt;IP&gt;/</code> bilan ham tekshiring</div></details></div>
+      <div class="task" data-id="F4"><p>Tozalash: <code>terraform destroy</code> — ikkala VM o‘chirilgan, GitLab dagi state da VM qolmagan.</p><div class="chk">TEKSHIRISH <code>./iac-part5-lab.sh --check F4</code></div><details><summary>Maslahat</summary><div class="hint"><code>terraform destroy</code> (faqat F1–F3 dan keyin)</div></details></div>
+    </div>
+  </div>
+<h3><small>7.6</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> F1 kodida <code>tofu init</code> va <code>tofu plan</code> ni ishga tushiring (Terraform bilan <code>apply</code> qilingan bo‘lsa — <code>No changes</code>); farq bo‘lsa, yozing.</li><li><b>2. Tushuncha.</b> Nega <code>inventory.ini</code> ni qo‘lda emas, Terraform dan hosil qilish yaxshi? Ikki gapda.</li></ul>
+<p class="later">Keyingi modul: Kubernetes.</p>
+<h3><small>7.7</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Shablon</h5><dl><dt><code>proxmox_download_file</code></dt><dd>cloud image yuklash</dd><dt><code>template = true</code></dt><dd>VM — shablon</dd></dl></div>
+    <div class="cs"><h5>Statik IP</h5><dl><dt><code>address = "…/24"</code></dt><dd>IP va maska</dd><dt><code>gateway = "…"</code></dt><dd>chiqish eshigi</dd></dl></div>
+    <div class="cs"><h5>OpenTofu</h5><dl><dt><code>tofu init · plan · apply</code></dt><dd>xuddi shu kod</dd><dt>bitta state — bitta vosita</dt><dd>aralashtirmang</dd></dl></div>
+    <div class="cs"><h5>Zanjir</h5><dl><dt>Terraform → inventory → Ansible → destroy</dt><dd>yaratish, sozlash, tozalash</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Modul xulosasi</div><p>Terraform (provider, resource, variable, output, <code>for_each</code>, module) VM yaratadi; state — GitLab da, lock bilan; Ansible (inventory, role, template, handler, Vault) ichini sozlaydi; Terraform inventory ni o‘zi yozadi. Shablon — mentor yoki kod bilan; OpenTofu — shu kodning muqobil vositasi. Hammasi — git da, takrorlanadi.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · IaC</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>
