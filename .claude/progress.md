@@ -10,7 +10,7 @@
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: TODO oxirida: site/kirish/index.html:96 dagi «Eslatma» (Monitoring/DevSecOps keyin qo‘shiladi) ni olib tashlash/yangilash; Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
-- 2026-12-15 Sayt: kirill varianti — brauzerda lotin⇄kirill (assets/yozuv.js + keep-latin.js, header tugmasi, localStorage `fba:yozuv`), 8 modul + glossary; reviewer 3 medium tuzatildi; Lotin flash tuzatildi (head da `yz-wait` + css visibility, 1.5 s fallback); ochiq: «конвеер» imlosi (1448e91; flash tuzatmasi uncommitted)
+- 2026-12-15 Sayt: kirill varianti — brauzerda lotin⇄kirill (assets/yozuv.js + keep-latin.js, header tugmasi, localStorage `fba:yozuv`), 8 modul + glossary; reviewer 3 medium tuzatildi; Lotin flash tuzatildi (head da `yz-wait` + css visibility, 1.5 s fallback); «конвейер» imlosi tuzatildi, uncommitted (1448e91; flash tuzatmasi uncommitted)
 - 2026-12-15 Sayt: termin tooltip — assets/glossary.js (4+49 atama, `from` bo'lim filtri), site.js 2b blok, css; reviewer 6 medium tuzatildi; haqiqiy brauzerda touch/klaviatura sinalmagan (97ecc46)
 - 2026-12-15 Git moduli o'quv sayti namunasi (site/) — 10 bo'lim, lotin; reviewer: 2 medium tuzatildi; UX review: headless Chrome vizual tekshiruv, 2 nuqson tuzatildi (kartochka raqami, ʻ glif) (97ecc46)
 - 2026-12-11 IaC decklari qisqartirildi — 7 deck 11–16 → 9/8/7/7/7/7/6 slayd (latn+cyrl PDF qayta yigʻildi), lab/*.sh va div.task oʻzgarmadi (T20/F2 hint dagi slayd raqamidan tashqari); overflow yoʻq, checker ✓ latn+cyrl, reviewer tuzatildi (uncommitted)

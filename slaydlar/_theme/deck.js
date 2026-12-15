@@ -114,6 +114,7 @@ window.uzCyrl = function (text, keep) {
       if ((lo === "o" || lo === "g") && /[ʻ‘'`]/.test(nx)) { put(lo === "o" ? "ў" : "ғ"); i++; continue; }
       if (lo === "s" && nlo === "h") { put("ш"); i++; continue; }
       if (lo === "c" && nlo === "h") { put("ч"); i++; continue; }
+      if (lo === "y" && nlo === "e" && /[aeiou]/i.test(w[i - 1] || "")) { put("й"); continue; } // konveyer → конвейер (unli + ye)
       if (lo === "y" && "oaue".includes(nlo) && nlo && !/[ʻ‘'`]/.test(w[i + 2] || "")) {
         put({ o: "ё", a: "я", u: "ю", e: "е" }[nlo]); i++; continue;
       }
