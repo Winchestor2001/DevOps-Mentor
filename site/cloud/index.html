@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud (AWS) · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-modul="cloud">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · Cloud (AWS)</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>Cloud · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud (AWS) · to‘liq material</div>
+  <h1>Cloud (AWS)</h1>
+  <div class="sub">Hisob va ruxsat, server, tarmoq, saqlash, yuklama va DNS, boshqariladigan servislar, serverless va xabarlar</div>
+  <div class="goal"><b>Modul maqsadi:</b> AWS da xavfsiz va nazorat ostida ishlash: IAM va budjet; EC2 server va unga kirish; o‘z VPC tarmog‘i (public / private subnet); S3 va zaxira nusxalar; yuklama balansi, Auto Scaling va DNS; RDS, DynamoDB, Secrets Manager va CloudWatch; Lambda, SQS/SNS va arxitekturani Well-Architected bo‘yicha baholash. Har bir resursni yaratish — va lab tugagach o‘chirish.</div>
+  <div class="chips"><span>region · AZ</span><span>IAM · MFA · budjet</span><span>EC2 · key pair · Security Group</span><span>VPC · subnet · IGW · NAT</span><span>S3 · versioning · lifecycle</span><span>ALB · Auto Scaling</span><span>Route 53 · CloudFront</span><span>RDS · DynamoDB</span><span>Secrets Manager · CloudWatch</span><span>Lambda · SQS · SNS</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>cloud-part1-lab.sh</code> … <code>cloud-part7-lab.sh</code> (kurs repozitoriysida <code>DevOps-UZB/Cloud/lab/</code>). Ikki muhit: <code>--target local</code> (LocalStack, pul yo‘q) va <code>--target aws</code> (haqiqiy hisob, Free Tier). Topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (terminal, fayl, huquqlar), Docker moduli (konteyner — LocalStack uchun) va Git moduli (<code>.gitignore</code>). Lab uchun: AWS hisobi (Free Tier) yoki faqat lokal muhit (Docker bor kompyuter).</div>
+<div class="box bad"><span class="lbl">Diqqat</span>Haqiqiy AWS da resurs ishlab turganda pul yechiladi. Har lab tugagach yaratganingizni o‘chiring, 1-bo‘limdagi budjet ogohlantirishisiz <code>--target aws</code> bilan ishlamang.</div>
+
+<section class="sec first" id="iam" data-n="01" data-sum="bulut, region va AZ, shared responsibility, IAM, policy, MFA, billing va budjet, aws configure, LocalStack">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>Bulut asoslari va IAM</h2>
+    <p class="lead">AWS da resurs yaratishdan oldin — kim nima qila olishini va pul qayerga ketishini hal qilamiz. Bulut qanday tashkil etilgan (region, zona), kim nimaga javob beradi, IAM bilan foydalanuvchi va ruxsatlarni sozlash, budjet bilan xarajatni cheklash, so‘ng terminaldan <code>aws</code> bilan kirish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Linux moduli: terminal, fayllar, huquqlar (eng kam imtiyoz g‘oyasi); Docker moduli: <code>docker run</code>, port; Git moduli: <code>.gitignore</code></span><span class="chip new"><b>Yangi</b>region va AZ, shared responsibility, IAM (user, group, role, policy, MFA), access key, billing, budjet, <code>aws configure</code>, <code>aws sts get-caller-identity</code>, <code>aws iam</code>, <code>aws budgets</code>, LocalStack</span></div>
+  </div>
+<h3><small>1.1</small>Bulut nima: serverni boshqa birov ushlab turadi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Ijara</h4><p>Serverni sotib olmaysiz — kerak bo‘lganda ijaraga olasiz, kerak bo‘lmasa qaytarasiz.</p></div><div class="card" data-n="2"><h4>Elastiklik</h4><p>Yuklama oshsa — resurs qo‘shiladi, kamaysa — kamayadi. To‘lov — ishlatilgan vaqt uchun.</p></div><div class="card" data-n="3"><h4>Tarmoq miqyosi</h4><p>Dunyo bo‘ylab datacenter lar. Bitta tugma bilan boshqa mintaqada resurs yaratish mumkin.</p></div></div>
+<div class="box info"><span class="lbl">Akademiyada</span>Ikki muhit: lokal server (LocalStack, MinIO) va haqiqiy AWS. Buyruqlar ikkalasida bir xil — farq faqat lab skriptidagi <code>--target local|aws</code> da.</div>
+<h3><small>1.2</small>Region va Availability Zone</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Ma’nosi</th></tr>
+    <tr><td>Region</td><td>geografik hudud (masalan, Frankfurt, Singapur). Har bir region — mustaqil</td></tr>
+    <tr><td>Availability Zone (AZ)</td><td>regiondagi alohida datacenter guruhi. Bitta regionda bir necha AZ bor</td></tr>
+    <tr><td>Edge location</td><td>kontentni foydalanuvchiga yaqin keshlash nuqtasi (CDN — 5-bo‘limda)</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Tipik xato</span>Hamma resursni bitta AZ ga qo‘yish — shu zona uzilsa, servis ham to‘xtaydi.</div>
+<h3><small>1.3</small>Shared responsibility: kim nimaga javob beradi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Provayder (AWS)</h4><p>Datacenter, serverlar, tarmoq uskunasi, virtualizatsiya qatlami — «bulut ichidagi» xavfsizlik.</p></div><div class="card" data-n="2"><h4>Siz (mijoz)</h4><p>Ma’lumot, IAM foydalanuvchilari, ruxsatlar, OS yamoqlari, ilova konfiguratsiyasi — «bulutdagi» xavfsizlik.</p></div></div>
+<div class="box info"><span class="lbl">Qoida</span>O‘zingiz ochgan S3 bucket ochiq qolsa — bu sizning xatoyingiz, AWS niki emas.</div>
+<h3><small>1.4</small>IAM: kim, nima qila oladi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>User</td><td>bitta odam yoki dastur uchun doimiy hisob</td></tr>
+    <tr><td>Group</td><td>userlar to‘plami — ruxsat guruhga beriladi</td></tr>
+    <tr><td>Policy</td><td>JSON hujjat: <code>Allow</code> / <code>Deny</code>, qaysi amal, qaysi resurs</td></tr>
+    <tr><td>Role</td><td>vaqtinchalik ruxsat — user yoki servis «kiyib oladi»</td></tr>
+    <tr><td>Access key</td><td>CLI va API uchun kalit juftligi — maxfiy, sirlar qatoriga kiradi</td></tr>
+  </table></div>
+  <pre class="term" data-title="user va policy ulash">
+$ aws iam create-user --user-name lab-ali
+$ aws iam attach-user-policy --user-name lab-ali \
+    --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess</pre>
+<div class="box info"><span class="lbl">Eng kam imtiyoz</span>Faqat kerakli amal, faqat kerakli resurs (Linux moduli dagi huquq g‘oyasi bilan bir xil). Root hisobni kundalik ishga ishlatmang.</div>
+<h3><small>1.5</small>Policy qanday o‘qiladi</h3>
+  <pre class="term raw" data-title="policy.json">
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:ListBucket"],
+    "Resource": ["arn:aws:s3:::fido-reports", "arn:aws:s3:::fido-reports/*"]
+  }]
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Effect</h4><p><code>Allow</code> yoki <code>Deny</code>. <code>Deny</code> har doim ustun.</p></div><div class="card" data-n="2"><h4>Action</h4><p>Qaysi amal: <code>servis:amal</code> shaklida.</p></div><div class="card" data-n="3"><h4>Resource</h4><p>ARN — qaysi aniq resurs. <code>*</code> — hammasi (xavfli).</p></div></div>
+<h3><small>1.6</small>Hisobni himoya qilish: root va MFA</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Root hisob</h4><p>Hisob egasi. Faqat boshlang‘ich sozlash va billing uchun. Unga MFA majburiy.</p></div><div class="card" data-n="2"><h4>MFA</h4><p>Parol + bir martalik kod. Root va har bir admin user uchun yoqing.</p></div><div class="card bad" data-n="3"><h4>Access key</h4><p>Root access key yaratmang. Kalit GitHub yoki chatga tushsa — darhol bekor qiling.</p></div></div>
+<h3><small>1.7</small>Billing va budjet: xarajatni nazorat qilish</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Billing</h4><p>Qancha va nimaga sarflanganini ko‘rsatadi. Har kuni tekshiring.</p></div><div class="card" data-n="2"><h4>Budjet</h4><p>Oylik chegara (masalan, $5). Chegaraga yaqinlashganda email ogohlantirish keladi.</p></div><div class="card" data-n="3"><h4>Free Tier</h4><p>Bir qator xizmatlar cheklangan miqdorda bepul. Chegaradan o‘tsangiz — to‘lov.</p></div></div>
+<div class="box good"><span class="lbl">Majburiy</span>Lab boshlanishidan oldin budjet ogohlantirishini yoqing. Bu 1-bo‘lim bajarilishi shartlaridan biri.</div>
+<h3><small>1.8</small>CLI: terminaldan AWS ga kirish</h3>
+  <pre class="term" data-title="aws configure">
+$ aws configure
+AWS Access Key ID [None]: AKIA…
+AWS Secret Access Key [None]: ****
+Default region name [None]: eu-central-1
+Default output format [None]: json
+$ aws sts get-caller-identity
+{
+    "UserId": "AIDA…",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/ali"
+}</pre>
+<div class="box info"><span class="lbl">Kalit qayerda</span>Kalit <code>~/.aws/credentials</code> da saqlanadi — bu fayl gitga tushmasin (<code>.gitignore</code> ga qo‘shing).</div>
+<div class="box info"><span class="lbl">Keyingi qadam</span><code>aws sts get-caller-identity</code> — «men kimman?» savoliga javob: hisob raqami (<code>Account</code>) va user (<code>Arn</code>). Har lab dan oldin shuni tekshiring — noto‘g‘ri hisobda ishlab qo‘ymaslik uchun.</div>
+<h3><small>1.9</small>Lokal muhit: LocalStack</h3>
+  <pre class="term" data-title="LocalStack">
+$ ./cloud-part1-lab.sh --setup C        # LocalStack ni o‘zi ishga tushiradi
+$ export AWS_PROFILE=fba-lab AWS_ENDPOINT_URL=http://127.0.0.1:4566
+$ aws sts get-caller-identity
+$ ./cloud-part1-lab.sh --target local --check C1</pre>
+<div class="box info"><span class="lbl">Profil</span><code>--setup C</code> konteyner <code>cloudlab-ls</code> ni (LocalStack 3.8, <code>127.0.0.1:4566</code>) ishga tushiradi va lab uchun alohida <code>fba-lab</code> profilini <code>~/cloud-lab/aws/</code> da yaratadi — <code>~/.aws</code> ga tegmaydi. Qo‘lda yozadigan buyruqlaringiz LocalStack ga ketishi uchun yuqoridagi <code>export</code> ni har yangi terminalda bajaring. Bo‘lmasa buyruq haqiqiy AWS ga yuboriladi.</div>
+<div class="cards"><div class="card" data-n="1"><h4>Nima</h4><p>LocalStack — AWS API ni lokal emulyatsiya qiladi. Haqiqiy hisob va pul kerak emas.</p></div><div class="card" data-n="2"><h4>Cheklov</h4><p>Hamma xizmat to‘liq emas. Ayrim xatti-harakat — faqat haqiqiy AWS da ko‘rinadi.</p></div></div>
+<h3><small>1.10</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Hamma resurs bitta AZ da</td><td>kamida ikki AZ</td><td>Zona uzilsa, servis ham to‘xtaydi.</td></tr>
+    <tr><td>Kundalik ish root hisobdan</td><td>alohida admin user + MFA</td><td>Root — cheklab bo‘lmaydigan hisob: kaliti chiqsa, hammasi ketadi.</td></tr>
+    <tr><td>Root yoki user kaliti kodda, <code>.env</code> da, gitda</td><td><code>~/.aws/credentials</code> + <code>.gitignore</code></td><td>Kalit ochiq repoga tushsa, avtomatik skanerlar daqiqalarda topadi.</td></tr>
+    <tr><td>Policy da <code>"Resource": "*"</code> va <code>"Action": "*"</code></td><td>aniq amal va aniq ARN</td><td>Bir xato — butun hisob ochiladi.</td></tr>
+    <tr><td>Budjet siz boshlash</td><td>avval budjet, keyin resurs</td><td>Unutilgan resurs oy oxirida kutilmagan hisob keltiradi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · C1–C5 — hisob, IAM va budjet</h3>
+    <p>Skript: <code>cloud-part1-lab.sh</code>. Muhitni bir marta tayyorlang: <code>./cloud-part1-lab.sh --setup C</code> (LocalStack va <code>~/cloud-lab</code> papkasi). Topshiriq matni — <code>--task C1</code>, maslahat — <code>--hint C1</code>, tekshirish — <code>--check C1</code> (standart <code>--target local</code>). C4 (budjet) — faqat <code>--target aws</code>. Hammasini boshidan boshlash: <code>--reset</code>. Keyingi bo‘limlarning lablari ham shu LocalStack ga tayanadi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="C1"><p>Hisob ulanganmi: <code>sts get-caller-identity</code> natijasidagi <code>Account</code> ni <code>~/cloud-lab/javoblar1.txt</code> ga <code>C1: &lt;Account&gt;</code> deb yozing.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --target local --check C1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws sts get-caller-identity</code></div></details></div>
+      <div class="task" data-id="C2"><p>Default region <code>eu-central-1</code>.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --target local --check C2</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws configure get region --profile fba-lab</code></div></details></div>
+      <div class="task" data-id="C3"><p>IAM user <code>lab-ali</code> yaratilgan, unga faqat <code>ReadOnlyAccess</code> policy.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --target local --check C3</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-user</code>, <code>attach-user-policy</code>; tekshirish: <code>aws iam list-attached-user-policies --user-name lab-ali</code></div></details></div>
+      <div class="task" data-id="C4"><p>Budjet <code>lab-budget</code> — oylik <code>$5</code> chegara.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --target aws --check C4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws budgets create-budget --account-id &lt;ACCOUNT&gt; --budget file://budget.json</code> (<code>BudgetLimit</code> 5 USD, <code>TimeUnit</code> MONTHLY; faqat <code>--target aws</code>)</div></details></div>
+      <div class="task" data-id="C5"><p><code>~/cloud-lab/c5/policy.json</code> ni o‘qing (1.5 dagi kabi tuzilma): <code>Resource</code> ichida <code>*</code> bormi? Javobni <code>~/cloud-lab/javoblar1.txt</code> ga <code>C5: ha</code> yoki <code>C5: yoq</code> deb yozing.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --check C5</code></div><details><summary>Maslahat</summary><div class="hint">policy ning <code>Resource</code> qatorini qarang</div></details></div>
+    </div>
+  </div>
+<h3><small>1.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> MFA yoqing, root access key yo‘qligini tekshiring, ikkinchi user yarating (<code>lab-dev</code>), unga <code>Group</code> orqali ruxsat bering.</li><li><b>2. Policy o‘qish.</b> O‘z repongizda <code>.gitignore</code> ga <code>.aws/</code> va <code>*.pem</code> qo‘shing, nega kerakligini bir gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: EC2 — serverlar, AMI, key pair, Security Group, user data, EBS.</p>
+<h3><small>1.12</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>CLI va kirish</h5><dl><dt><code>aws configure</code></dt><dd>kalit, region, format</dd><dt><code>aws configure get region</code></dt><dd>joriy region</dd><dt><code>aws sts get-caller-identity</code></dt><dd>men kimman</dd><dt><code>~/.aws/credentials</code></dt><dd>kalit fayli (gitga emas)</dd></dl></div>
+    <div class="cs"><h5>IAM</h5><dl><dt><code>aws iam list-attached-user-policies --user-name …</code></dt><dd>userga ulangan policy</dd><dt>user · group · role · policy</dt><dd>kim · to‘plam · vaqtincha · ruxsat</dd><dt><code>Effect</code> · <code>Action</code> · <code>Resource</code></dt><dd><code>Deny</code> ustun</dd></dl></div>
+    <div class="cs"><h5>Xarajat</h5><dl><dt><code>aws budgets create-budget</code></dt><dd>oylik chegara</dd><dt>Billing · Free Tier</dt><dd>har kuni tekshiring</dd></dl></div>
+    <div class="cs"><h5>Lokal</h5><dl><dt><code>--endpoint-url=http://localhost:4566</code></dt><dd>LocalStack ga</dd><dt><code>--target local|aws</code></dt><dd>lab muhiti</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Bulutda avval IAM, keyin resurs. Region va AZ — joylashuv; shared responsibility — kim nimaga javob beradi; IAM — kim nima qila oladi (eng kam imtiyoz, <code>Deny</code> ustun, MFA); budjet — xarajat chegarasi; root — kundalik ishga emas. Kalit — maxfiy sir.</p></div>
+</section>
+
+<section class="sec" id="ec2" data-n="02" data-sum="EC2, AMI, instance turi, hayot sikli, key pair, SSH, Security Group, user data, EBS, xarajat">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>EC2 — serverlar</h2>
+    <p class="lead">AWS da virtual server yaratish, unga xavfsiz kirish va boshlang‘ich sozlash berish, diskni ulash. Server — «ijara»: ishlab turganda pul yechiladi, shuning uchun hayot siklini va nima uchun to‘lanishini bilish shart.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: <code>aws configure</code>, region, IAM user, <code>aws sts get-caller-identity</code>; Linux moduli: terminal, fayl, <code>chmod</code>, <code>ssh</code></span><span class="chip new"><b>Yangi</b>EC2 instance (<code>run-instances</code>, <code>describe-instances</code>, <code>terminate-instances</code>), AMI, instance turi, key pair, Security Group, <code>--user-data</code>, EBS (<code>create-volume</code>, <code>attach-volume</code>), <code>--tag-specifications</code></span></div>
+  </div>
+<h3><small>2.1</small>EC2 nima: virtual server bir necha daqiqada</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Instance</h4><p>Ishlayotgan virtual mashina. Har birining o‘z IP manzili va ID si bor (<code>i-…</code>).</p></div><div class="card" data-n="2"><h4>AMI</h4><p>Boshlang‘ich disk tasviri: OS va oldindan o‘rnatilgan dasturlar. Undan instance nusxa ko‘chiradi.</p></div><div class="card" data-n="3"><h4>Instance turi</h4><p>CPU va RAM miqdori, masalan <code>t3.micro</code>. Soatlik narx turga bog‘liq.</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>Serverni «ijara» deb o‘ylang: u ishlab turganda pul yechiladi. Kerak bo‘lmasa — to‘xtating yoki o‘chiring.</div>
+<h3><small>2.2</small>Hayot sikli: instance holatlari</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Holat</th><th>Ma’nosi</th><th>Pul</th></tr>
+    <tr><td>pending / running</td><td>ishga tushyapti / ishlayapti</td><td>ha</td></tr>
+    <tr><td>stopped</td><td>to‘xtatilgan, disk saqlangan</td><td>faqat disk uchun</td></tr>
+    <tr><td>terminated</td><td>butunlay o‘chirilgan, qaytarib bo‘lmaydi</td><td>yo‘q</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Tipik xato</span>«To‘xtatdim» deb o‘ylab, aslida <code>terminate</code> qilish — ma’lumot yo‘qoladi.</div>
+<h3><small>2.3</small>Key pair va SSH: serverga kalit bilan kirish</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Public key</h4><p>AWS instance ichiga qo‘yadi. Parol o‘rniga ishlatiladi.</p></div><div class="card" data-n="2"><h4>Private key (.pem)</h4><p>Faqat sizda qoladi. Bir marta yuklab olinadi — qayta olib bo‘lmaydi.</p></div><div class="card bad" data-n="3"><h4>Xavf</h4><p><code>.pem</code> ni gitga yoki chatga tashlamang.</p></div></div>
+  <pre class="term" data-title="SSH bilan kirish">
+$ chmod 400 ~/cloud-lab/keys/lab-key.pem
+$ ssh -i ~/cloud-lab/keys/lab-key.pem ec2-user@&lt;PUBLIC_IP&gt;</pre>
+<div class="box info"><span class="lbl">Eslatma</span><code>chmod 400</code> — faqat egasi o‘qisin (Linux moduli dagi huquqlar). <code>ssh</code> ulanish qanday ishlashini Linux moduli to‘liq tushuntirgan.</div>
+<h3><small>2.4</small>Security Group: virtual firewall</h3>
+  <pre class="term" data-title="Security Group yaratish">
+$ aws ec2 create-security-group --group-name lab-sg --description "lab"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Inbound</h4><p>Ichkariga kim kira oladi. Standart: hech kim — faqat ruxsat berilganlar.</p></div><div class="card" data-n="2"><h4>Outbound</h4><p>Tashqariga chiqish. Standart: hammasi ruxsat.</p></div><div class="card" data-n="3"><h4>Stateful</h4><p>Ruxsat berilgan ulanishning javobi avtomatik o‘tadi.</p></div></div>
+  <pre class="term" data-title="port 22 — faqat o‘z IP dan">
+$ aws ec2 authorize-security-group-ingress --group-id sg-XXXX --protocol tcp --port 22 --cidr 203.0.113.10/32</pre>
+<div class="box bad"><span class="lbl">Xato</span>Port 22 ni <code>0.0.0.0/0</code> ga ochish — butun internet SSH urinishi qiladi. Faqat o‘z IP ni yozing (<code>/32</code> — bitta manzil).</div>
+<h3><small>2.5</small>Instance buyruqlari: yaratish, ko‘rish, o‘chirish</h3>
+  <pre class="term" data-title="AMI ni topish">
+$ aws ec2 describe-images --owners amazon --query 'Images[0].ImageId' --output text</pre>
+  <pre class="term" data-title="instance hayot sikli">
+$ aws ec2 run-instances --image-id ami-XXXX --instance-type t3.micro \
+    --key-name lab-key --security-group-ids sg-XXXX --count 1 \
+    --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=lab-web}]'
+$ aws ec2 describe-instances --filters Name=tag:Name,Values=lab-web \
+    --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+$ aws ec2 terminate-instances --instance-ids i-XXXX</pre>
+<div class="box info"><span class="lbl">Qoida</span><code>--tag-specifications</code> bilan nomlang: keyin <code>describe-instances</code> da topish oson, 7-bo‘limda xarajatni ham shu teg bilan ajratamiz.</div>
+<h3><small>2.6</small>User data: birinchi ishga tushirishda avtomatik skript</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Nima</h4><p>Instance birinchi marta yoqilganda bir marta ishlaydigan skript (root huquqida).</p></div><div class="card bad" data-n="2"><h4>Ogohlantirish</h4><p>User data ni hamma instance ichidan o‘qishi mumkin. Parol va kalitni unga yozmang.</p></div></div>
+  <pre class="term" data-title="boot.sh">
+$ cat boot.sh
+#!/bin/bash
+echo "salom" &gt; /home/ec2-user/salom.txt
+$ aws ec2 run-instances ... --user-data file://boot.sh</pre>
+<h3><small>2.7</small>EBS: disk — instance dan alohida</h3>
+<div class="cards"><div class="card" data-n="1"><h4>EBS volume</h4><p>Blok disk. Instance o‘chsa ham saqlanib qoladi (agar o‘chirish belgilanmagan bo‘lsa).</p></div><div class="card bad" data-n="2"><h4>AZ qoidasi</h4><p>Volume va instance bir xil Availability Zone da bo‘lishi shart. Aks holda ulab bo‘lmaydi.</p></div></div>
+  <pre class="term" data-title="volume yaratish va ulash">
+$ aws ec2 create-volume --availability-zone eu-central-1a --size 1 \
+    --tag-specifications 'ResourceType=volume,Tags=[{Key=Name,Value=lab-data}]'
+$ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/sdf</pre>
+<h3><small>2.8</small>Xarajat: qaysi resurs pul yechadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Resurs</th><th>Qachon pul yechiladi</th></tr>
+    <tr><td>Instance (running)</td><td>soatlik, turiga qarab</td></tr>
+    <tr><td>EBS volume</td><td>yaratilgan vaqtdan, to‘xtatilsa ham</td></tr>
+    <tr><td>Public IP</td><td>ayrim tariflarda — doim ishlatiladigan IP uchun</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Qoida</span>Lab tugagach: <code>terminate-instances</code> va <code>delete-volume</code>. Budjet ogohlantirishi (1-bo‘lim) hali ham ishlaydi.</div>
+<h3><small>2.9</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>Instance, key pair, Security Group qoidalari, teglar, user data saqlanishi, volume ulash.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Haqiqiy SSH ulanish, user data ning haqiqatan ishlashi, AMI ro‘yxati (LocalStack da nomlar haqiqiydan farq qiladi).</p></div></div>
+<div class="box info"><span class="lbl">Shuning uchun</span>Lab faqat <b>API holatini</b> tekshiradi. Haqiqiy serverga ulanishni AWS da (<code>--target aws</code>) qo‘lda sinang.</div>
+<h3><small>2.10</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td><code>terminate</code> ni «to‘xtatish» deb o‘ylash</td><td>avval holatni tekshiring</td><td>Terminated qaytmaydi; disk ham, ma’lumot ham ketadi.</td></tr>
+    <tr><td>Port 22 — <code>0.0.0.0/0</code></td><td>faqat o‘z IP: <code>…/32</code></td><td>Butun internet parol/kalit tanlashga urinadi.</td></tr>
+    <tr><td><code>.pem</code> gitda yoki chatda; huquq ochiq</td><td><code>chmod 400</code>, <code>.gitignore</code></td><td>Kalitga ega har kim serverga kiradi; <code>ssh</code> ham ochiq huquqli kalitni rad etadi.</td></tr>
+    <tr><td>User data ga parol yoki kalit</td><td>sirni 6-bo‘limdagi Secrets Manager ga</td><td>User data instance ichidan hamma uchun o‘qiladi.</td></tr>
+    <tr><td>Volume va instance turli AZ da</td><td>bir xil AZ</td><td>EBS faqat o‘z zonasiga ulanadi.</td></tr>
+    <tr><td>Lab tugadi — instance va volume qoldi</td><td><code>terminate-instances</code> + <code>delete-volume</code></td><td>Unutilgan resurs har soat pul yechadi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · E1–E5 — key pair, Security Group, instance, user data, EBS</h3>
+    <p>Skript: <code>cloud-part2-lab.sh</code>. Birinchi marta: <code>./cloud-part2-lab.sh --setup E</code>. Barcha tekshirishlar <code>--target local</code> da (API holati); haqiqiy SSH ni AWS da qo‘lda sinang.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="E1"><p>Key pair <code>lab-key</code> yarating. Private key ni <code>~/cloud-lab/keys/lab-key.pem</code> ga saqlang.</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws ec2 create-key-pair --key-name lab-key --query KeyMaterial --output text &gt; ~/cloud-lab/keys/lab-key.pem</code></div></details></div>
+      <div class="task" data-id="E2"><p>Security Group <code>lab-sg</code>: port 22 faqat <code>203.0.113.10/32</code> dan ochiq (<code>0.0.0.0/0</code> emas).</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E2</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws ec2 create-security-group</code>, keyin <code>authorize-security-group-ingress</code></div></details></div>
+      <div class="task" data-id="E3"><p><code>lab-web</code> nomli instance ishga tushiring (<code>lab-key</code>, <code>lab-sg</code>, <code>t3.micro</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E3</code></div><details><summary>Maslahat</summary><div class="hint"><code>--tag-specifications</code> bilan <code>Name=lab-web</code></div></details></div>
+      <div class="task" data-id="E4"><p><code>lab-boot</code> nomli instance yarating, unga <code>~/cloud-lab/e4/boot.sh</code> ni user data sifatida bering.</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E4</code></div><details><summary>Maslahat</summary><div class="hint"><code>--user-data file://…/boot.sh</code></div></details></div>
+      <div class="task" data-id="E5"><p>1 GiB EBS volume <code>lab-data</code> yarating va <code>lab-web</code> ga <code>/dev/sdf</code> sifatida ulang (bir AZ da).</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-volume</code>, keyin <code>attach-volume</code></div></details></div>
+    </div>
+  </div>
+<h3><small>2.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>boot.sh</code> ga <code>nginx</code> o‘rnatish buyrug‘ini qo‘shing. Haqiqiy AWS da ishga tushirib, brauzerda tekshiring.</li><li><b>2. Xavf.</b> Port 22 ni <code>0.0.0.0/0</code> ga ochish nima uchun xavfli? Bir gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: VPC — subnet, route table, Internet Gateway, NAT gateway.</p>
+<h3><small>2.12</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Instance</h5><dl><dt><code>aws ec2 run-instances --image-id … --instance-type t3.micro --key-name … --security-group-ids …</code></dt><dd>yaratish</dd><dt><code>aws ec2 describe-instances --filters Name=tag:Name,Values=…</code></dt><dd>ko‘rish</dd><dt><code>aws ec2 terminate-instances --instance-ids …</code></dt><dd>o‘chirish</dd></dl></div>
+    <div class="cs"><h5>Kirish</h5><dl><dt><code>aws ec2 create-key-pair --key-name …</code></dt><dd>kalit juftligi</dd><dt><code>chmod 400 …pem</code> · <code>ssh -i … ec2-user@IP</code></dt><dd>ulanish</dd><dt><code>aws ec2 authorize-security-group-ingress … --cidr IP/32</code></dt><dd>port 22 — faqat o‘z IP</dd></dl></div>
+    <div class="cs"><h5>Boot va disk</h5><dl><dt><code>--user-data file://boot.sh</code></dt><dd>birinchi skript (sirsiz)</dd><dt><code>aws ec2 create-volume --availability-zone … --size 1</code></dt><dd>disk</dd><dt><code>aws ec2 attach-volume --volume-id … --instance-id … --device /dev/sdf</code></dt><dd>ulash (bir AZ)</dd></dl></div>
+    <div class="cs"><h5>Holat va pul</h5><dl><dt>running → pul; stopped → faqat disk</dt><dd>terminated — qaytmaydi</dd><dt><code>--tag-specifications</code></dt><dd>nomlash</dd><dt><code>delete-volume</code></dt><dd>lab tugagach</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Instance AMI dan yaratiladi; kirish — key pair bilan, SSH port faqat o‘z IP dan. User data — birinchi ishga tushirish skripti (sirsiz). EBS — alohida disk, bir AZ da. Terminated qaytmaydi, lab tugagach resurslarni o‘chiring.</p></div>
+</section>
+
+<section class="sec" id="vpc" data-n="03" data-sum="VPC, CIDR, subnet public/private, route table, Internet Gateway, NAT gateway, tarmoqni yig‘ish tartibi">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>VPC — xususiy tarmoq</h2>
+    <p class="lead">AWS da izolyatsiyalangan tarmoq qurish: ochiq (public) va yopiq (private) subnetlarni ajratish, trafikni route table orqali boshqarish, Internetga ikki xil yo‘l — Internet Gateway va NAT gateway.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: region va AZ, <code>aws configure</code>; 2-bo‘lim: EC2 instance, Security Group, teglar (<code>--tag-specifications</code>)</span><span class="chip new"><b>Yangi</b>VPC (<code>create-vpc</code>), CIDR (qisqa), subnet (public / private), route table, Internet Gateway, NAT gateway, <code>allocate-address</code></span></div>
+  </div>
+<h3><small>3.1</small>VPC: sizning izolyatsiyalangan tarmog‘ingiz</h3>
+<div class="cards"><div class="card" data-n="1"><h4>VPC</h4><p>Hisob ichidagi virtual tarmoq. Region darajasida — bitta VPC bir necha AZ ni qamraydi.</p></div><div class="card" data-n="2"><h4>Default VPC</h4><p>AWS har bir regionda oldindan yaratadi. Ishlab chiqarishda o‘z VPC ingizni yarating.</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>2-bo‘limdagi <code>lab-sg</code> default VPC da edi. Endi o‘z tarmog‘imizni quramiz.</div>
+<h3><small>3.2</small>CIDR: IP diapazoni (qisqa)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yozuv</th><th>Ma’nosi</th><th>IP soni</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td>VPC uchun butun diapazon</td><td>65 536</td></tr>
+    <tr><td><code>10.0.1.0/24</code></td><td>subnet uchun qism</td><td>256 (AWS 5 tasini band qiladi)</td></tr>
+    <tr><td><code>203.0.113.10/32</code></td><td>bitta aniq IP (2-bo‘limdagi port 22 qoidasi)</td><td>1</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Qoida</span><code>/16</code> — katta, <code>/24</code> — kichik. Raqam qancha katta bo‘lsa, diapazon shuncha kichik. Bu — qisqa tanishuv; tarmoqning o‘zi alohida katta mavzu.</div>
+<h3><small>3.3</small>Subnet: VPC ning bir qismi, bitta AZ da</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Public subnet</h4><p>Route table da Internet Gateway ga yo‘l bor. Web serverlar shu yerda.</p></div><div class="card bad" data-n="2"><h4>Private subnet</h4><p>Internetga to‘g‘ridan-to‘g‘ri yo‘l yo‘q. Ma’lumotlar bazasi shu yerda.</p></div></div>
+<div class="box info"><span class="lbl">Qoida</span>Subnet ni bitta AZ ga bog‘laysiz. Ishonchlilik uchun har xil AZ larda kamida ikkitasini yarating.</div>
+<h3><small>3.4</small>Route table: trafik qayerga ketadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Destination</th><th>Target</th><th>Ma’nosi</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td><code>local</code></td><td>VPC ichida — doim bor</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>igw-…</code></td><td>Internetga — public subnet</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>nat-…</code></td><td>Internetga, faqat chiqish — private subnet</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Qoida</span>Route table — subnet ga bog‘lanadi. Bitta subnet — bitta route table.</div>
+<h3><small>3.5</small>Internet Gateway: VPC ni Internetga ulash</h3>
+  <pre class="term" data-title="IGW va default route">
+$ aws ec2 create-internet-gateway --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=lab-igw}]'
+$ aws ec2 attach-internet-gateway --internet-gateway-id igw-XXXX --vpc-id vpc-XXXX
+$ aws ec2 create-route --route-table-id rtb-XXXX --destination-cidr-block 0.0.0.0/0 --gateway-id igw-XXXX</pre>
+<div class="box info"><span class="lbl">Eslatma</span>IGW o‘zi yetarli emas: subnet ichidagi resursga ham public IP kerak, aks holda Internet yo‘q.</div>
+<h3><small>3.6</small>NAT gateway: private subnet dan chiqish</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Nima qiladi</h4><p>Private subnet dagi resurslar Internetga chiqadi (yangilash, paket), lekin Internetdan ularga kirib bo‘lmaydi.</p></div><div class="card bad" data-n="2"><h4>Narxi</h4><p>Haqiqiy AWS da NAT soatlik narxda turadi. Lab tugagach — <code>delete-nat-gateway</code> qiling.</p></div></div>
+  <pre class="term" data-title="NAT gateway">
+$ aws ec2 allocate-address --domain vpc
+$ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-XXXX</pre>
+<h3><small>3.7</small>Tarmoq qanday yig‘iladi</h3>
+<div class="flow"><div class="nd">VPC<br><small>10.0.0.0/16</small></div><div class="ar">→</div><div class="nd">subnetlar<br><small>public · private</small></div><div class="ar">→</div><div class="nd">IGW<br><small>ulash</small></div><div class="ar">→</div><div class="nd on">route table<br><small>yo‘l + bog‘lash</small></div><div class="ar">→</div><div class="nd">NAT<br><small>public subnetda</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qadam</th><th>Buyruq</th></tr>
+    <tr><td>1. VPC</td><td><code>create-vpc</code> (10.0.0.0/16)</td></tr>
+    <tr><td>2. Subnetlar</td><td><code>create-subnet</code> (public va private)</td></tr>
+    <tr><td>3. IGW</td><td><code>create-internet-gateway</code>, <code>attach-internet-gateway</code></td></tr>
+    <tr><td>4. Route table</td><td><code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></td></tr>
+    <tr><td>5. NAT</td><td><code>allocate-address</code>, <code>create-nat-gateway</code></td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Tartib muhim</span>IGW VPC ga ulanmasdan route ishlamaydi; NAT public subnetda bo‘lishi kerak.</div>
+<h3><small>3.8</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>VPC, subnetlar, IGW, route table qoidalari, NAT gateway yaratilishi va holati.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Haqiqiy trafik: NAT orqali Internetga chiqish va NAT ning haqiqiy narxi.</p></div></div>
+<div class="box info"><span class="lbl">Shuning uchun</span>Lab API holatini tekshiradi. NAT narxini va trafikni haqiqiy AWS da (<code>--target aws</code>) qo‘lda sinang.</div>
+<h3><small>3.9</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Ikkala subnet bitta AZ da</td><td>turli AZ larda</td><td>Zona uzilsa, butun tarmoq to‘xtaydi.</td></tr>
+    <tr><td>IGW yaratilgan, lekin VPC ga ulanmagan</td><td><code>attach-internet-gateway</code> keyin <code>create-route</code></td><td>Ulanmagan IGW ga route yo‘nalmaydi.</td></tr>
+    <tr><td>Route bor, resursda public IP yo‘q</td><td>public IP / Elastic IP</td><td>IGW o‘zi yetarli emas.</td></tr>
+    <tr><td>NAT ni private subnetda yaratish</td><td>NAT — public subnetda</td><td>NAT o‘zi Internetga IGW orqali chiqadi.</td></tr>
+    <tr><td>Veb server private subnetda public IP bilan</td><td>DB — private, veb — public</td><td>Private subnet ga tashqaridan yo‘l ochish — izolyatsiyani buzadi.</td></tr>
+    <tr><td>Lab tugadi — NAT va EIP qoldi</td><td><code>delete-nat-gateway</code>, manzilni bo‘shating</td><td>NAT soatlik pul oladi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · V1–V5 — VPC, subnet, IGW, NAT, route</h3>
+    <p>Skript: <code>cloud-part3-lab.sh</code>. Tekshirishlar — <code>--target local</code>. Zanjir: V1 → V2 → V3 (IGW + public route) → V4 (NAT) → V5 (private route). Har biri oldingisining resursidan foydalanadi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="V1"><p>VPC <code>lab-vpc</code> — CIDR <code>10.0.0.0/16</code>.</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code> + teg <code>Name=lab-vpc</code></div></details></div>
+      <div class="task" data-id="V2"><p>Subnetlar: <code>lab-public</code> (<code>10.0.1.0/24</code>) va <code>lab-private</code> (<code>10.0.2.0/24</code>) — turli AZ larda.</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V2</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-subnet --vpc-id … --availability-zone …</code></div></details></div>
+      <div class="task" data-id="V3"><p>IGW <code>lab-igw</code> VPC ga ulansin; <code>lab-public-rt</code> da <code>0.0.0.0/0 → igw</code>, subnet <code>lab-public</code> ga bog‘lansin.</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V3</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-internet-gateway</code>, <code>attach-internet-gateway</code>, <code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></div></details></div>
+      <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> <code>lab-public</code> subnetda (EIP bilan).</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V4</code></div><details><summary>Maslahat</summary><div class="hint"><code>allocate-address --domain vpc</code>, keyin <code>create-nat-gateway</code></div></details></div>
+      <div class="task" data-id="V5"><p><code>lab-private-rt</code> da <code>0.0.0.0/0 → nat</code>, subnet <code>lab-private</code> ga bog‘lansin.</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V5</code></div><details><summary>Maslahat</summary><div class="hint">route target: <code>--nat-gateway-id</code></div></details></div>
+    </div>
+  </div>
+<h3><small>3.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-web</code> instance ni <code>lab-public</code> subnetga ko‘chiring (yangi instance yarating), SG ni <code>lab-vpc</code> ga moslang.</li><li><b>2. Tushuncha.</b> Private subnet da veb server nega public IP olmasligi kerak? Bir gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: S3 — bucket, obyekt, versioning, lifecycle, policy.</p>
+<h3><small>3.11</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Tarmoq</h5><dl><dt><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code></dt><dd>VPC</dd><dt><code>aws ec2 create-subnet --vpc-id … --cidr-block … --availability-zone …</code></dt><dd>subnet</dd></dl></div>
+    <div class="cs"><h5>Internet</h5><dl><dt><code>create-internet-gateway</code> · <code>attach-internet-gateway</code></dt><dd>IGW va ulash</dd><dt><code>create-route-table</code> · <code>create-route</code> · <code>associate-route-table</code></dt><dd>yo‘l va bog‘lash</dd></dl></div>
+    <div class="cs"><h5>NAT</h5><dl><dt><code>aws ec2 allocate-address --domain vpc</code></dt><dd>Elastic IP</dd><dt><code>aws ec2 create-nat-gateway --subnet-id … --allocation-id …</code></dt><dd>public subnetda</dd><dt><code>delete-nat-gateway</code></dt><dd>lab tugagach</dd></dl></div>
+    <div class="cs"><h5>CIDR</h5><dl><dt><code>/16</code> → <code>/24</code> → <code>/32</code></dt><dd>katta → kichik → bitta IP</dd><dt><code>0.0.0.0/0</code></dt><dd>«hamma joy»</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>VPC — izolyatsiya; subnet — bitta AZ; route table — trafik yo‘li; IGW — ikki tomonlama Internet (public subnet); NAT — faqat chiqish (private subnet). Tartib: VPC → subnet → IGW → route → NAT. Lab tugagach NAT ni o‘chiring.</p></div>
+</section>
+
+<section class="sec" id="s3" data-n="04" data-sum="S3 bucket, obyekt, versioning, lifecycle, bucket policy, Block Public Access, EBS snapshot, AWS Backup">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>S3 va zaxira nusxalar</h2>
+    <p class="lead">S3 bucket ni xavfsiz sozlash, ma’lumotni versiyalash va eskirgan obyektlarni avtomatik o‘chirish; diskning snapshot zaxirasini olish va markazlashgan zaxira (AWS Backup) tushunchasi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: IAM, policy JSON (<code>Effect</code> / <code>Action</code> / <code>Resource</code>), ARN; 2-bo‘lim: EBS volume (<code>lab-data</code>), teglar</span><span class="chip new"><b>Yangi</b>S3 bucket, obyekt (<code>aws s3</code> / <code>aws s3api</code>), versioning, lifecycle, bucket policy (<code>aws:SecureTransport</code>), Block Public Access, EBS snapshot (<code>create-snapshot</code>), AWS Backup (tushuncha)</span></div>
+  </div>
+<h3><small>4.1</small>S3 nima: obyekt saqlash — fayl tizimi emas</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Bucket</h4><p>Obyektlar konteyneri. Nomi butun AWS dunyosida yagona bo‘lishi kerak.</p></div><div class="card" data-n="2"><h4>Obyekt</h4><p>Fayl va uning metama’lumoti. «Papka» — faqat nom ichidagi belgi (<code>tmp/a.txt</code>).</p></div><div class="card" data-n="3"><h4>Mustahkamlik</h4><p>Ma’lumot bir necha AZ ga nusxalanadi. Diskdek bitta joyda emas.</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>S3 ga ulanish — 1-bo‘limdagi IAM orqali. Policy dagi <code>arn:aws:s3:::bucket</code> qatori — bucket ARN.</div>
+<h3><small>4.2</small>Asosiy buyruqlar: bucket yaratish va fayl yuklash</h3>
+  <pre class="term" data-title="bucket va obyekt">
+$ aws s3 mb s3://lab-reports-123456789012
+$ aws s3 cp report.txt s3://lab-reports-123456789012/report.txt
+$ aws s3 ls s3://lab-reports-123456789012/
+$ aws s3api head-bucket --bucket lab-reports-123456789012</pre>
+<div class="box info"><span class="lbl">Qoida</span>Bucket nomiga hisob ID sini qo‘shing — boshqa hisoblar bilan nom to‘qnashmasin. <code>aws s3</code> — qulay (<code>cp</code>, <code>ls</code>), <code>aws s3api</code> — sozlamalar uchun (versioning, policy, lifecycle).</div>
+<h3><small>4.3</small>Versioning: har bir o‘zgarish — yangi versiya</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Yoqish</h4><p>Bir marta yoqiladi. Keyin o‘chirish ham eski versiyani yo‘q qilmaydi — «delete marker» qo‘yiladi.</p></div><div class="card bad" data-n="2"><h4>Xarajat</h4><p>Har versiya joy egallaydi. Versioning yoqilgan bucket da lifecycle bilan birga ishlating.</p></div></div>
+  <pre class="term" data-title="versioning">
+$ aws s3api put-bucket-versioning --bucket lab-reports-123456789012 \
+    --versioning-configuration Status=Enabled</pre>
+<h3><small>4.4</small>Lifecycle: eskirgan obyektlarni avtomatik o‘chirish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qoida elementi</th><th>Ma’nosi</th></tr>
+    <tr><td><code>Filter.Prefix</code></td><td>qaysi obyektlarga — masalan <code>tmp/</code></td></tr>
+    <tr><td><code>Expiration.Days</code></td><td>necha kundan keyin o‘chadi</td></tr>
+    <tr><td><code>Status</code></td><td><code>Enabled</code> bo‘lsa ishlaydi</td></tr>
+  </table></div>
+  <pre class="term" data-title="lifecycle qoidasi">
+$ aws s3api put-bucket-lifecycle-configuration --bucket lab-reports-123456789012 \
+    --lifecycle-configuration '{"Rules":[{"ID":"tmp-expire","Status":"Enabled",
+      "Filter":{"Prefix":"tmp/"},"Expiration":{"Days":7}}]}'</pre>
+<h3><small>4.5</small>Bucket policy: bucket ga kim kira oladi</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Ochiq bucket</h4><p>Policy da <code>Principal: *</code> + <code>Allow</code> — hamma o‘qiy oladi. Ko‘p sizib chiqishlar shu xatodan.</p></div><div class="card" data-n="2"><h4>Himoya</h4><p><code>aws:SecureTransport: false</code> bo‘lsa — <code>Deny</code>. Faqat HTTPS ga ruxsat.</p></div></div>
+  <pre class="term raw" data-title="bucket policy">
+{ "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+  "Resource": ["arn:aws:s3:::lab-reports-123456789012",
+               "arn:aws:s3:::lab-reports-123456789012/*"],
+  "Condition": {"Bool": {"aws:SecureTransport": "false"}} }</pre>
+<div class="box info"><span class="lbl">Eslatma</span><code>Deny</code> har doim <code>Allow</code> dan ustun (1-bo‘lim). Shuning uchun bu qoida boshqa ruxsatlarni ham bekor qila oladi.</div>
+<h3><small>4.6</small>Public access: ochiq bucket — eng keng tarqalgan xato</h3>
+<div class="box bad"><span class="lbl">Xato</span>«Test uchun» ochilgan bucket da mijoz ma’lumoti. Himoya: <b>Block Public Access</b> ni hamma bucketda yoqing.</div>
+<div class="box info"><span class="lbl">Qoida</span>Ochiq kerak bo‘lsa — faqat aniq obyektlar, CDN orqali (5-bo‘lim).</div>
+<h3><small>4.7</small>Snapshot: EBS diskning nusxasi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Snapshot</h4><p>Disk holatining nusxasi. O‘sha volume dan yangi volume yoki AMI yaratish mumkin.</p></div><div class="card" data-n="2"><h4>Inkremental</h4><p>Birinchi snapshot — to‘liq; keyingilari faqat o‘zgargan bloklar.</p></div></div>
+  <pre class="term" data-title="snapshot">
+$ aws ec2 create-snapshot --volume-id vol-XXXX \
+    --tag-specifications 'ResourceType=snapshot,Tags=[{Key=Name,Value=lab-snap}]'</pre>
+<h3><small>4.8</small>AWS Backup: markazlashgan zaxira (tushuncha)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Backup plan</td><td>qachon va qancha saqlash jadvali</td></tr>
+    <tr><td>Backup vault</td><td>zaxiralar saqlanadigan joy (shifrlangan)</td></tr>
+    <tr><td>Resource assignment</td><td>qaysi resurs (EBS, RDS, S3…) zaxiralanadi</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Eslatma</span>AWS Backup ni LocalStack da sinab bo‘lmaydi — shu sababli labda yo‘q. Haqiqiy AWS konsolida sinab ko‘ring.</div>
+<h3><small>4.9</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>Bucket, versioning, lifecycle, bucket policy, snapshot yaratish.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>AWS Backup, S3 ning haqiqiy chidamliligi va narxi, Block Public Access ning haqiqiy ta’siri.</p></div></div>
+<h3><small>4.10</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Bucket nomi umumiy: <code>reports</code></td><td>nomga hisob ID: <code>lab-reports-&lt;ID&gt;</code></td><td>Bucket nomi butun AWS da yagona — band bo‘lishi mumkin.</td></tr>
+    <tr><td>Test uchun bucket ni ochiq qoldirish</td><td>Block Public Access hamma joyda</td><td>Ma’lumot sizib chiqishining eng keng tarqalgan yo‘li.</td></tr>
+    <tr><td>Versioning bor, lifecycle yo‘q</td><td>eski versiyalarga ham muddat</td><td>Versiyalar yig‘ilib, hisob oshadi.</td></tr>
+    <tr><td>Lifecycle da <code>Status</code> yozilmagan / <code>Disabled</code></td><td><code>Enabled</code></td><td>Qoida mavjud, lekin ishlamaydi.</td></tr>
+    <tr><td>Policy da faqat <code>Allow</code>, HTTP ham ochiq</td><td><code>Deny</code> + <code>aws:SecureTransport</code></td><td>Shifrlanmagan so‘rovlar tarmoqda ko‘rinadi.</td></tr>
+    <tr><td>Snapshot ni «zaxira strategiyasi» deb hisoblash</td><td>jadval + saqlash muddati (AWS Backup)</td><td>Qo‘lda olingan bitta nusxa — rejaga o‘xshamaydi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3>
+    <p>Skript: <code>cloud-part4-lab.sh</code> (<code>--setup B</code> — muhitni tekshiradi). B5 uchun 2-bo‘limdagi <code>lab-data</code> volume kerak. AWS Backup labda yo‘q.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="B1"><p>Bucket <code>lab-reports-&lt;HISOB_ID&gt;</code> yarating (nomi yagona bo‘lsin).</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws s3 mb s3://lab-reports-…</code></div></details></div>
+      <div class="task" data-id="B2"><p>Shu bucketda versioning yoqilgan (<code>Enabled</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B2</code></div><details><summary>Maslahat</summary><div class="hint"><code>put-bucket-versioning</code></div></details></div>
+      <div class="task" data-id="B3"><p><code>tmp/</code> prefiksli obyektlar 7 kundan keyin o‘chsin (lifecycle, <code>Enabled</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B3</code></div><details><summary>Maslahat</summary><div class="hint"><code>put-bucket-lifecycle-configuration</code></div></details></div>
+      <div class="task" data-id="B4"><p>Bucket policy: HTTPS bo‘lmagan so‘rovlarni <code>Deny</code> qiling (<code>aws:SecureTransport</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B4</code></div><details><summary>Maslahat</summary><div class="hint"><code>put-bucket-policy --policy file://…</code></div></details></div>
+      <div class="task" data-id="B5"><p><code>lab-data</code> (2-bo‘lim, E5) volume ning snapshot i <code>lab-snap</code> nomi bilan.</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-snapshot --volume-id …</code>, teg <code>Name=lab-snap</code></div></details></div>
+    </div>
+  </div>
+<h3><small>4.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>report.txt</code> ni ikki marta yuklang, keyin eski versiyani tiklang (delete marker ni o‘chirib).</li><li><b>2. Tushuncha.</b> Snapshot va AWS Backup nimasi bilan farq qiladi? Ikki gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: ELB va Auto Scaling, Route 53, CloudFront.</p>
+<h3><small>4.12</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Bucket va obyekt</h5><dl><dt><code>aws s3 mb s3://…</code></dt><dd>bucket</dd><dt><code>aws s3 cp f s3://…/f</code> · <code>aws s3 ls s3://…</code></dt><dd>yuklash · ro‘yxat</dd><dt><code>aws s3api head-bucket --bucket …</code></dt><dd>bor-yo‘qligi</dd></dl></div>
+    <div class="cs"><h5>Sozlama</h5><dl><dt><code>put-bucket-versioning … Status=Enabled</code></dt><dd>tarix</dd><dt><code>put-bucket-lifecycle-configuration</code></dt><dd>eskirganini o‘chirish</dd><dt><code>put-bucket-policy --policy file://…</code></dt><dd>Deny + HTTPS</dd></dl></div>
+    <div class="cs"><h5>Zaxira</h5><dl><dt><code>aws ec2 create-snapshot --volume-id …</code></dt><dd>disk nusxasi</dd><dt>Backup plan · vault · assignment</dt><dd>AWS Backup</dd></dl></div>
+    <div class="cs"><h5>Xavfsizlik</h5><dl><dt>Block Public Access</dt><dd>hamma bucketda</dd><dt><code>Principal: *</code> + <code>Allow</code></dt><dd>ochiq — xavfli</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Bucket nomi yagona; versioning — o‘zgarishlar tarixi; lifecycle — eskirganini o‘chirish; bucket policy — <code>Deny</code> bilan faqat HTTPS; Block Public Access — ochiq qolishdan himoya. Snapshot — diskning nusxasi, AWS Backup — markazlashgan jadval.</p></div>
+</section>
+
+<section class="sec" id="yuklama" data-n="05" data-sum="ALB, listener, target group, health check, Auto Scaling, Route 53, DNS yozuv turlari, CloudFront">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>Yuklama, DNS va CDN</h2>
+    <p class="lead">Trafikni bir nechta serverga taqsimlash; serverlar sonini yuklamaga qarab avtomatik boshqarish; domen nomini ulash va kontentni foydalanuvchiga yaqinlashtirish. Bu bo‘limning ko‘p qismi lokal muhitda sinalmaydi — haqiqiy AWS kerak.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2-bo‘lim: EC2 instance, Security Group, teglar; 3-bo‘lim: VPC, public / private subnet, route table, IGW, NAT</span><span class="chip new"><b>Yangi</b>Application Load Balancer (<code>aws elbv2</code>: listener, target group, health check), Auto Scaling group (<code>aws autoscaling</code>: min / desired / max, launch template), Route 53 (<code>aws route53</code>: hosted zone, yozuv, health check), CloudFront (<code>aws cloudfront</code> — tushuncha)</span></div>
+  </div>
+<h3><small>5.1</small>Yuklama balansi: trafik bir nechta serverga</h3>
+<div class="cards"><div class="card" data-n="1"><h4>ALB</h4><p>Application Load Balancer — HTTP/HTTPS, yo‘l va sarlavhaga qarab yo‘naltiradi.</p></div><div class="card" data-n="2"><h4>NLB</h4><p>Network Load Balancer — TCP/UDP, juda tez, IP darajasida. Bu bo‘limda ALB bilan cheklanamiz.</p></div><div class="card" data-n="3"><h4>Internal</h4><p>Faqat VPC ichidan kiriladi — private subnet dagi backend uchun.</p></div></div>
+<div class="box info"><span class="lbl">Qoida</span>ALB kamida <b>ikki AZ</b> da bo‘lishi shart. Shuning uchun ikki subnetda yaratiladi.</div>
+<h3><small>5.2</small>Listener va target group: kim qabul qiladi, kimga yuboradi</h3>
+<div class="flow"><div class="nd">mijoz</div><div class="ar">→</div><div class="nd on">ALB<br><small>listener :80 / :443</small></div><div class="ar">→</div><div class="nd">target group<br><small>serverlar to‘plami</small></div><div class="ar">→</div><div class="nd">instance lar<br><small>health check dan o‘tganlar</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Listener</td><td>ALB qaysi port (80/443) da eshitadi va nima qiladi</td></tr>
+    <tr><td>Target group</td><td>serverlar to‘plami — instance yoki IP</td></tr>
+    <tr><td>Health check</td><td>target ga <code>/health</code> so‘rovi; javob yomon bo‘lsa — trafik yuborilmaydi</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Tipik xato</span>Health check yo‘lini noto‘g‘ri qo‘yish — hamma serverlar «sog‘lom emas» deb belgilanadi va sayt ishlamaydi.</div>
+  <pre class="term" data-title="target group va ALB">
+$ aws elbv2 create-target-group --name lab-tg --protocol HTTP --port 80 --vpc-id vpc-XXXX
+$ aws elbv2 create-load-balancer --name lab-alb --scheme internal \
+    --subnets subnet-PUBLIC subnet-PRIVATE --security-groups sg-XXXX</pre>
+<h3><small>5.3</small>Auto Scaling: serverlar soni yuklamaga qarab</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Launch template</h4><p>Yangi server qanday yaratilishi: AMI, tur, SG, user data (2-bo‘limdagi kabi).</p></div><div class="card" data-n="2"><h4>Min / Desired / Max</h4><p>Eng kam, hozirgi va eng ko‘p server soni. Desired — avtomatik o‘zgaradi.</p></div><div class="card" data-n="3"><h4>Scaling policy</h4><p>CPU oshsa — qo‘shadi, tushsa — kamaytiradi.</p></div></div>
+  <pre class="term" data-title="launch template">
+$ aws ec2 create-launch-template --launch-template-name lab-lt \
+    --launch-template-data '{"ImageId":"ami-XXXX","InstanceType":"t3.micro"}'</pre>
+  <pre class="term" data-title="Auto Scaling group">
+$ aws autoscaling create-auto-scaling-group --auto-scaling-group-name lab-asg \
+    --launch-template LaunchTemplateName=lab-lt,Version=1 \
+    --min-size 1 --max-size 2 --desired-capacity 1 \
+    --vpc-zone-identifier subnet-XXXX --target-group-arns arn:aws:elasticloadbalancing:…</pre>
+<h3><small>5.4</small>Route 53: domen nomini IP yoki ALB ga ulash</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yozuv turi</th><th>Qachon ishlatiladi</th></tr>
+    <tr><td><code>A</code></td><td>domen → IPv4 manzil</td></tr>
+    <tr><td><code>CNAME</code></td><td>domen → boshqa domen (masalan, ALB DNS nomi)</td></tr>
+    <tr><td>Alias</td><td>AWS resursi (ALB, CloudFront) ga — AWS ichida, bepul so‘rov</td></tr>
+  </table></div>
+  <pre class="term" data-title="hosted zone va yozuv">
+$ aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1
+$ aws route53 change-resource-record-sets --hosted-zone-id Z123 --change-batch file://record.json</pre>
+<div class="box info"><span class="lbl">Eslatma</span>Hosted zone — domen uchun yozuvlar konteyneri. Haqiqiy domen uchun NS yozuvlarini registratorda sozlash kerak.</div>
+<h3><small>5.5</small>Route 53 health check: sog‘lom bo‘lmagan manzilni chiqarib tashlash</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Health check</h4><p>Route 53 manzilga muntazam so‘rov yuboradi. Javob yomon bo‘lsa — manzil «sog‘lom emas» deb belgilanadi.</p></div><div class="card" data-n="2"><h4>TTL</h4><p>Qisqa TTL (60 s) — o‘zgarish tez tarqaladi, lekin so‘rovlar ko‘p bo‘ladi.</p></div></div>
+  <pre class="term" data-title="health check">
+$ aws route53 create-health-check --caller-reference hc-1 \
+    --health-check-config Type=HTTP,FullyQualifiedDomainName=www.lab.example.test,Port=80,ResourcePath=/health</pre>
+<h3><small>5.6</small>CloudFront: CDN — kontentni foydalanuvchiga yaqin</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Edge location</h4><p>Dunyo bo‘ylab kesh serverlari. Foydalanuvchi eng yaqinidan oladi.</p></div><div class="card" data-n="2"><h4>Origin</h4><p>Asl manba: ALB, S3 bucket yoki boshqa server.</p></div><div class="card bad" data-n="3"><h4>S3 ochiq emas</h4><p>S3 bucket ni CloudFront orqali ulang (OAC), bucket ni ochiq qilmang (4-bo‘lim).</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>CloudFront ni bu labda sinamaymiz: LocalStack bepulida yo‘q, va u haqiqiy AWS da tarqatish (distribution) yaratishni talab qiladi.</div>
+<h3><small>5.7</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>Route 53: hosted zone, yozuv (CNAME), health check.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>ALB, target group, Auto Scaling, CloudFront — ular faqat haqiqiy AWS da (<code>--target aws</code>).</p></div></div>
+<div class="box info"><span class="lbl">Shuning uchun</span>Lab ikki qismga bo‘lingan: L1–L3 lokalda, L4–L5 faqat AWS da. Lokalda L4–L5 «o‘tkazib yuborildi» deb ko‘rinadi.</div>
+<h3><small>5.8</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>ALB bitta subnet / AZ da</td><td>kamida ikki AZ</td><td>AWS ALB ni bitta AZ da yaratishga ruxsat bermaydi, va ishonchlilik ham yo‘q.</td></tr>
+    <tr><td>Health check yo‘li ilovada yo‘q (<code>/health</code> — 404)</td><td>ilova javob beradigan yo‘l</td><td>Hamma target «unhealthy» — sayt ishlamaydi.</td></tr>
+    <tr><td><code>--min-size 1 --max-size 100</code> «ehtiyot uchun»</td><td>aniq, kichik chegara</td><td>Xato yoki hujumda server soni va hisob nazoratsiz o‘sadi.</td></tr>
+    <tr><td>Tashqi domen uchun registratorda NS sozlanmagan</td><td>hosted zone NS larini registratorga kiriting</td><td>Route 53 yozuvlari tashqaridan ko‘rinmaydi.</td></tr>
+    <tr><td>Uzun TTL, keyin manzilni o‘zgartirish</td><td>o‘zgartirishdan oldin TTL ni qisqartiring</td><td>Eski manzil keshda uzoq qoladi.</td></tr>
+    <tr><td>Lab tugadi — ALB va ASG qoldi</td><td>avval ASG, keyin ALB ni o‘chiring</td><td>Ikkalasi ham soatlik pul oladi.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · L1–L5 — Route 53 (lokal), ALB va Auto Scaling (AWS)</h3>
+    <p>Skript: <code>cloud-part5-lab.sh</code> (<code>--setup L</code>). L1–L3 — <code>--target local</code>; L4–L5 — faqat <code>--target aws</code>. L4–L5 uchun 3-bo‘limdagi <code>lab-public</code> va <code>lab-private</code> subnetlar (AWS da) kerak.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="L1"><p>Hosted zone <code>lab.example.test</code> yarating.</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target local --check L1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1</code></div></details></div>
+      <div class="task" data-id="L2"><p><code>www.lab.example.test</code> — CNAME, TTL 60, qiymat ALB DNS nomi (<code>…elb.amazonaws.com</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target local --check L2</code></div><details><summary>Maslahat</summary><div class="hint"><code>change-resource-record-sets</code>, <code>UPSERT</code></div></details></div>
+      <div class="task" data-id="L3"><p><code>www.lab.example.test</code> uchun HTTP health check: yo‘l <code>/health</code>, port 80.</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target local --check L3</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-health-check --health-check-config Type=HTTP,…</code></div></details></div>
+      <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — <code>lab-public</code> va <code>lab-private</code> subnetlarida (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target aws --check L4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></details></div>
+      <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, target group <code>lab-tg</code> ga ulangan (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target aws --check L5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></details></div>
+    </div>
+  </div>
+<h3><small>5.9</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-asg</code> ga CPU ga asoslangan scaling policy qo‘shing (target 50%). Haqiqiy AWS da sinab ko‘ring.</li><li><b>2. Tushuncha.</b> Health check nega kerak? Load balancer bo‘lmasa nima bo‘ladi? Ikki gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: RDS, DynamoDB, Secrets Manager, CloudWatch.</p>
+<h3><small>5.10</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>ALB</h5><dl><dt><code>aws elbv2 create-load-balancer --scheme internal</code></dt><dd>ikki subnet / AZ</dd><dt>listener · target group · health check</dt><dd>qabul · maqsad · sog‘lomlik</dd></dl></div>
+    <div class="cs"><h5>Auto Scaling</h5><dl><dt><code>aws autoscaling create-auto-scaling-group</code></dt><dd><code>--min-size</code> · <code>--max-size</code> · <code>--target-group-arns</code></dd><dt>launch template</dt><dd>yangi server shabloni</dd></dl></div>
+    <div class="cs"><h5>Route 53</h5><dl><dt><code>aws route53 create-hosted-zone</code></dt><dd>domen zonasi</dd><dt><code>change-resource-record-sets</code></dt><dd>yozuv (A / CNAME / Alias)</dd><dt><code>aws route53 create-health-check</code></dt><dd>manzil tekshiruvi</dd></dl></div>
+    <div class="cs"><h5>CDN</h5><dl><dt>CloudFront: origin + edge</dt><dd>kesh</dd><dt>S3 origin — OAC, bucket yopiq</dt><dd>ochmang</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>ALB — ikki AZ, listener, target group, health check. Auto Scaling — min / desired / max va policy. Route 53 — domen yozuvlari va health check. CloudFront — kesh va origin. ALB, ASG va CloudFront faqat haqiqiy AWS da sinaladi — tugagach o‘chiring.</p></div>
+</section>
+
+<section class="sec" id="servislar" data-n="06" data-sum="RDS, Multi-AZ, DynamoDB, Secrets Manager, CloudWatch logs, retention, alarm">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Boshqariladigan servislar</h2>
+    <p class="lead">Ma’lumotlar bazasini o‘zingiz o‘rnatmasdan boshqarish (RDS, DynamoDB); sirlarni kodda saqlamaslik (Secrets Manager); ilova holatini log va alarm bilan kuzatish (CloudWatch).</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: IAM policy; 2-bo‘lim: EC2, Security Group, teglar; 3-bo‘lim: VPC, private subnet; 5-bo‘lim: ALB va health check (tushuncha)</span><span class="chip new"><b>Yangi</b>RDS (<code>aws rds</code>: Multi-AZ, backup, private), DynamoDB (<code>aws dynamodb</code>: table, item, partition key), Secrets Manager (<code>aws secretsmanager</code>), CloudWatch (<code>aws logs</code>: log group, retention; <code>aws cloudwatch</code>: metric alarm)</span></div>
+  </div>
+<h3><small>6.1</small>Boshqariladigan servis: kim nimani boshqaradi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Variant</th><th>Siz nima qilasiz</th><th>AWS nima qiladi</th></tr>
+    <tr><td>EC2 + o‘z DB</td><td>OS, patch, backup, replikatsiya</td><td>faqat serverni</td></tr>
+    <tr><td>RDS</td><td>schema va ilova</td><td>OS, patch, backup, failover</td></tr>
+    <tr><td>DynamoDB</td><td>jadval va kalit</td><td>serverlar yo‘q — hammasi boshqariladi</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Eslatma</span>Kichik jamoa uchun boshqariladigan servis — odatda arzon va xavfsizroq. Lekin narx va cheklovlarni hisoblash kerak.</div>
+<h3><small>6.2</small>RDS: boshqariladigan relyatsion baza</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Engine</h4><p>PostgreSQL, MySQL va boshqalar. Ilovangizdagi SQLAlchemy shu bazaga ulanadi.</p></div><div class="card" data-n="2"><h4>Multi-AZ</h4><p>Ikkinchi AZ da kutish nusxasi. Asosiy AZ uzilsa — avtomatik failover.</p></div><div class="card bad" data-n="3"><h4>Public</h4><p>Bazani Internetga ochmang: <code>--no-publicly-accessible</code>, private subnet.</p></div></div>
+  <pre class="term" data-title="RDS instance">
+$ aws rds create-db-instance --db-instance-identifier lab-db \
+    --db-instance-class db.t3.micro --engine postgres --allocated-storage 20 \
+    --master-username labadmin --manage-master-user-password --no-publicly-accessible</pre>
+<div class="box info"><span class="lbl">Eslatma</span>Parolni buyruqda yozmang: <code>--manage-master-user-password</code> uni Secrets Manager ga o‘zi qo‘yadi.</div>
+<h3><small>6.3</small>DynamoDB: kalit-qiymat va hujjat bazasi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Table</h4><p>Serverlarsiz. Har bir element — kalit bilan (partition key) aniqlanadi.</p></div><div class="card" data-n="2"><h4>PAY_PER_REQUEST</h4><p>So‘rov uchun to‘lov. Kichik va noaniq yuklama uchun qulay.</p></div></div>
+  <pre class="term" data-title="DynamoDB">
+$ aws dynamodb create-table --table-name lab-orders \
+    --attribute-definitions AttributeName=id,AttributeType=S \
+    --key-schema AttributeName=id,KeyType=HASH --billing-mode PAY_PER_REQUEST
+$ aws dynamodb put-item --table-name lab-orders \
+    --item '{"id":{"S":"o1"},"total":{"N":"9"}}'</pre>
+<div class="box info"><span class="lbl">Cheklov</span>DynamoDB da JOIN va murakkab so‘rov yo‘q. Ma’lumotni qanday o‘qishni oldindan loyihalashtiring.</div>
+<h3><small>6.4</small>Secrets Manager: sirlarni kodda saqlamang</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Xato</h4><p>Parol <code>.env</code> yoki kodda, gitga tushadi.</p></div><div class="card" data-n="2"><h4>Yechim</h4><p>Secret — Secrets Manager da. Ilova IAM role orqali oladi, rotatsiya avtomatik.</p></div></div>
+  <pre class="term" data-title="secret">
+$ aws secretsmanager create-secret --name lab/db \
+    --secret-string '{"username":"app","password":"…"}'
+$ aws secretsmanager get-secret-value --secret-id lab/db</pre>
+<div class="box info"><span class="lbl">Eslatma</span>Secret ni o‘qish — IAM ruxsat (1-bo‘lim). <code>secretsmanager:GetSecretValue</code> ni faqat kerakli secret ga bering.</div>
+<h3><small>6.5</small>CloudWatch logs: loglar bir joyda</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Log group</td><td>bir ilova yoki servis loglari</td></tr>
+    <tr><td>Log stream</td><td>bitta instance yoki konteyner oqimi</td></tr>
+    <tr><td>Retention</td><td>necha kun saqlanadi (standart — cheksiz, narx!)</td></tr>
+  </table></div>
+  <pre class="term" data-title="log group va retention">
+$ aws logs create-log-group --log-group-name /lab/app
+$ aws logs put-retention-policy --log-group-name /lab/app --retention-in-days 7</pre>
+<div class="box bad"><span class="lbl">Xato</span>Retention ni qo‘ymaslik — loglar yillab yig‘iladi va hisob oshadi.</div>
+<h3><small>6.6</small>CloudWatch alarm: metrika chegarasi — ogohlantirish</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Metrika</h4><p>Masalan, RDS da <code>CPUUtilization</code> — har 5 daqiqada.</p></div><div class="card" data-n="2"><h4>Alarm</h4><p>80% dan oshsa — holat ALARM. Xabar yuborish — 7-bo‘limdagi SNS bilan ulanadi.</p></div></div>
+  <pre class="term" data-title="metric alarm">
+$ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
+    --namespace AWS/RDS --metric-name CPUUtilization --dimensions Name=DBInstanceIdentifier,Value=lab-db \
+    --statistic Average --period 300 --threshold 80 \
+    --comparison-operator GreaterThanThreshold --evaluation-periods 1</pre>
+<h3><small>6.7</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>DynamoDB table va element, Secrets Manager secret, CloudWatch log group va retention.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>RDS (umuman yo‘q), CloudWatch metric alarm (LocalStack da xato qaytaradi).</p></div></div>
+<div class="box info"><span class="lbl">Shuning uchun</span>RDS va alarm faqat <code>--target aws</code> da tekshiriladi. RDS ni yaratish 10–15 daqiqa va pul oladi.</div>
+<h3><small>6.8</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>RDS public, <code>0.0.0.0/0</code> ga ochiq</td><td><code>--no-publicly-accessible</code>, private subnet</td><td>Baza internetdan to‘g‘ridan-to‘g‘ri hujumga ochiladi.</td></tr>
+    <tr><td>Parol buyruqda: <code>--master-user-password …</code></td><td><code>--manage-master-user-password</code></td><td>Parol shell tarixiga va loglarga tushadi.</td></tr>
+    <tr><td>Parol <code>.env</code> yoki kodda</td><td>Secrets Manager + IAM role</td><td>Git tarixida abadiy qoladi.</td></tr>
+    <tr><td>DynamoDB ga relyatsion sxema o‘ylab kirish</td><td>avval o‘qish usullarini loyihalash</td><td>JOIN yo‘q — keyin o‘zgartirish qimmat.</td></tr>
+    <tr><td>Log group da retention yo‘q</td><td><code>put-retention-policy</code></td><td>Cheksiz saqlash — hisob o‘sadi.</td></tr>
+    <tr><td>Lab tugadi — <code>lab-db</code> qoldi</td><td>o‘chiring (<code>delete-db-instance</code>)</td><td>RDS soatlik pul oladi; snapshotlar ham.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · D1–D6 — DynamoDB, Secrets Manager, log; RDS va alarm (AWS)</h3>
+    <p>Skript: <code>cloud-part6-lab.sh</code> (<code>--setup D</code>). D1–D4 — <code>--target local</code>; D5 va D6 — faqat <code>--target aws</code> (RDS 10–15 daqiqa oladi va pul turadi — tugagach o‘chiring).</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="D1"><p>DynamoDB table <code>lab-orders</code>: kalit <code>id</code> (S), PAY_PER_REQUEST.</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target local --check D1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws dynamodb create-table</code></div></details></div>
+      <div class="task" data-id="D2"><p><code>lab-orders</code> ga <code>id=o1</code>, <code>total=9</code> elementini yozing.</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target local --check D2</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws dynamodb put-item</code></div></details></div>
+      <div class="task" data-id="D3"><p>Secret <code>lab/db</code> — JSON da <code>username</code> va <code>password</code> kalitlari bilan.</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target local --check D3</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws secretsmanager create-secret --secret-string</code></div></details></div>
+      <div class="task" data-id="D4"><p>Log group <code>/lab/app</code> — retention 7 kun.</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target local --check D4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws logs put-retention-policy</code></div></details></div>
+      <div class="task" data-id="D5"><p>RDS PostgreSQL <code>lab-db</code>: <code>db.t3.micro</code>, public emas (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target aws --check D5</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws rds create-db-instance --no-publicly-accessible</code></div></details></div>
+      <div class="task" data-id="D6"><p><code>lab-db</code> CPU uchun alarm <code>lab-db-cpu</code>, chegara 80% (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target aws --check D6</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws cloudwatch put-metric-alarm --namespace AWS/RDS</code></div></details></div>
+    </div>
+  </div>
+<h3><small>6.9</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-db</code> ni o‘chirganda final snapshot olinishini sozlang (<code>--final-db-snapshot-identifier</code>). Haqiqiy AWS da sinab ko‘ring va tugatgach o‘chiring.</li><li><b>2. Tushuncha.</b> DynamoDB va RDS ni qaysi holatda tanlaysiz? Ikki gapda yozing.</li></ul>
+<p class="later">Keyingi bo‘lim: Lambda, SQS/SNS, ECS/EKS (umumiy), Well-Architected va xarajat.</p>
+<h3><small>6.10</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>RDS</h5><dl><dt><code>aws rds create-db-instance --engine postgres … --no-publicly-accessible</code></dt><dd>private baza</dd><dt><code>--manage-master-user-password</code></dt><dd>parol Secrets Manager da</dd></dl></div>
+    <div class="cs"><h5>DynamoDB</h5><dl><dt><code>aws dynamodb create-table … --billing-mode PAY_PER_REQUEST</code></dt><dd>jadval</dd><dt><code>aws dynamodb put-item --item '{…}'</code></dt><dd>element</dd></dl></div>
+    <div class="cs"><h5>Sirlar</h5><dl><dt><code>aws secretsmanager create-secret --name … --secret-string …</code></dt><dd>yaratish</dd><dt><code>aws secretsmanager get-secret-value --secret-id …</code></dt><dd>o‘qish (IAM bilan)</dd></dl></div>
+    <div class="cs"><h5>Kuzatuv</h5><dl><dt><code>aws logs create-log-group</code> · <code>put-retention-policy</code></dt><dd>log va muddat</dd><dt><code>aws cloudwatch put-metric-alarm</code></dt><dd>chegara → ALARM</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>RDS — relyatsion baza, private, Multi-AZ. DynamoDB — kalit bilan element, serverlarsiz. Secrets Manager — sir kodda emas, IAM bilan olinadi. CloudWatch — log retention va alarm. Boshqariladigan servis — kam ish, lekin narx va cheklov hisobi kerak.</p></div>
+</section>
+
+<section class="sec" id="serverless" data-n="07" data-sum="Lambda, execution role, SQS, SNS, fan-out, ECS va EKS, Well-Architected, Cost Explorer, teg, tozalash">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 07</div>
+    <h2>Serverless, xabarlar va xarajat</h2>
+    <p class="lead">Serversiz kod ishga tushirish (Lambda), servislarni xabarlar orqali bog‘lash (SQS, SNS), konteyner servislari bilan tanishuv (ECS, EKS), arxitekturani Well-Architected ustunlari bo‘yicha baholash va xarajatni nazorat qilish. Modul yakuni.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: IAM role, policy, budjet; 2-bo‘lim: EC2, teglar; 3-bo‘lim: VPC, subnet; 5-bo‘lim: ALB, Auto Scaling; 6-bo‘lim: DynamoDB, CloudWatch logs</span><span class="chip new"><b>Yangi</b>Lambda (<code>aws lambda</code>: function, trigger, runtime, execution role), SQS (<code>aws sqs</code>: queue, visibility timeout), SNS (<code>aws sns</code>: topic, subscription, fan-out), ECS va EKS (tanishtirish), Well-Architected (6 ustun), Cost Explorer, teglar bo‘yicha xarajat</span></div>
+  </div>
+<h3><small>7.1</small>Lambda: server yo‘q — faqat funksiya</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Function</h4><p>Bitta vazifa uchun kod (Python, Node…). Har chaqiruvda ishga tushadi.</p></div><div class="card" data-n="2"><h4>Trigger</h4><p>Nima chaqiradi: API Gateway, S3 yuklash, SQS xabari, cron jadval.</p></div><div class="card" data-n="3"><h4>Narx</h4><p>Chaqiruv soni va ishlagan vaqt (ms) uchun. Kod ishlamasa — pul yo‘q.</p></div></div>
+<div class="box info"><span class="lbl">Cheklov</span>Timeout (15 daqiqagacha) va xotira (MB) sozlanadi. Uzoq jarayon uchun Lambda emas, EC2 yoki ECS.</div>
+<h3><small>7.2</small>Lambda role: funksiya qanday ruxsat oladi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Execution role</h4><p>Funksiya nomidan ishlovchi IAM role (1-bo‘limdagi kabi). Logga yozish uchun minimal ruxsat.</p></div><div class="card bad" data-n="2"><h4>Xato</h4><p>Role ga <code>*</code> ruxsat berish — funksiya buzilsa, hisobni butunlay ochadi.</p></div></div>
+  <pre class="term" data-title="role va kod arxivi">
+$ aws iam create-role --role-name lab-lambda-role \
+    --assume-role-policy-document file://trust.json   # Principal: lambda.amazonaws.com
+$ zip h.zip h.py   # h.py ichida def handler(event, context): …</pre>
+  <pre class="term" data-title="Lambda funksiya">
+$ aws lambda create-function --function-name lab-fn --runtime python3.12 \
+    --role arn:aws:iam::123456789012:role/lab-lambda-role \
+    --handler h.handler --zip-file fileb://h.zip</pre>
+<h3><small>7.3</small>SQS: navbat — xabarlar sekin qayta ishlanadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Queue</td><td>xabarlar navbati. Yuboruvchi va qabul qiluvchi bir-birini bilmaydi</td></tr>
+    <tr><td>Visibility timeout</td><td>xabar qayta ishlanayotganda boshqalarga ko‘rinmaydi</td></tr>
+    <tr><td>Dead-letter queue</td><td>necha marta xato bersa — shu yerga</td></tr>
+  </table></div>
+  <pre class="term" data-title="SQS">
+$ aws sqs create-queue --queue-name lab-jobs
+$ aws sqs send-message --queue-url https://…/lab-jobs --message-body "hello"</pre>
+<h3><small>7.4</small>SNS: bitta xabar — ko‘p obunachi (fan-out)</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Topic</h4><p>Xabar nashr qilinadigan kanal. Obunachilar — SQS, Lambda, email, HTTP.</p></div><div class="card" data-n="2"><h4>Fan-out</h4><p>Bitta topic → bir nechta SQS navbat. Har biri o‘z tezligida ishlaydi.</p></div></div>
+  <pre class="term" data-title="SNS va obuna">
+$ aws sns create-topic --name lab-alerts
+$ aws sns subscribe --topic-arn arn:aws:sns:…:lab-alerts --protocol sqs \
+    --notification-endpoint arn:aws:sqs:…:lab-jobs
+$ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
+<div class="box info"><span class="lbl">Eslatma</span>SNS xabarni saqlamaydi — obunachi yo‘q bo‘lsa, u yo‘qoladi. Muhim xabar uchun SNS → SQS ulanishini ishlating. 6-bo‘limdagi CloudWatch alarm ham xabarni shu SNS topic ga yuborishi mumkin.</div>
+<h3><small>7.5</small>ECS va EKS: konteynerlarni AWS da yuritish (tanishtirish)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Servis</th><th>Nima</th><th>Qachon</th></tr>
+    <tr><td>ECS</td><td>AWS ning o‘z konteyner orkestratori</td><td>oddiyroq, AWS ichida</td></tr>
+    <tr><td>EKS</td><td>boshqariladigan Kubernetes</td><td>K8s bilan ishlash kerak bo‘lsa</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Eslatma</span>Bu yerda faqat tanishtirish. Konteynerlar — Docker modulida o‘rgangansiz; Kubernetes — keyingi modullarda chuqur o‘rganiladi. ECS/EKS ni labda sinab bo‘lmaydi (LocalStack bepulida yo‘q).</div>
+<h3><small>7.6</small>Well-Architected: arxitekturani baholash — 6 ustun</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Operational excellence</h4><p>Kod bilan boshqarish, log va monitoring.</p></div><div class="card" data-n="2"><h4>Security</h4><p>IAM, shifrlash, eng kam imtiyoz (1, 4-bo‘limlar).</p></div><div class="card" data-n="3"><h4>Reliability</h4><p>Multi-AZ, backup, health check (3, 5, 6-bo‘limlar).</p></div><div class="card" data-n="4"><h4>Performance</h4><p>To‘g‘ri turdagi resurs, CDN, kesh (5-bo‘lim).</p></div><div class="card" data-n="5"><h4>Cost optimization</h4><p>Ishlatilmayotgan resursni o‘chirish, to‘g‘ri tur.</p></div><div class="card" data-n="6"><h4>Sustainability</h4><p>Resursni kamroq ishlatish — energiya va xarajat.</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>AWS Well-Architected Tool — konsolda bepul. Har bir ustun bo‘yicha 2–3 savolga javob bering.</div>
+<h3><small>7.7</small>Xarajat: pulni qayerdan ko‘rish va kamaytirish</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Cost Explorer</h4><p>Xarajat servis va teg bo‘yicha. Oylik tendensiya.</p></div><div class="card" data-n="2"><h4>Tag</h4><p><code>Name</code>, <code>Env</code>, <code>Owner</code> — xarajatni kimga yozishni bilish.</p></div><div class="card" data-n="3"><h4>Budjet</h4><p>1-bo‘lim va C4: ogohlantirish — birinchi himoya.</p></div></div>
+<div class="box good"><span class="lbl">Qoida</span>Lab tugagach: EC2, EBS, NAT, RDS, snapshot — hammasini o‘chiring. Hisob tozaligi — xarajat nazorati.</div>
+<h3><small>7.8</small>LocalStack nimani sinamaydi</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Sinaladi</h4><p>SQS navbat, SNS topic va SQS ga obuna, topic dan navbatga xabar yetishi.</p></div><div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Lambda (funksiya ishga tushmaydi), ECS va EKS (umuman yo‘q), Well-Architected va Cost Explorer.</p></div></div>
+<h3><small>7.9</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Lambda role ga <code>Action: *</code></td><td>faqat kerakli amal va resurs</td><td>Funksiya buzilsa — butun hisob ochiladi.</td></tr>
+    <tr><td>Uzoq jarayonni Lambda da yurgizish</td><td>EC2 / ECS</td><td>15 daqiqalik timeout.</td></tr>
+    <tr><td>Muhim xabar uchun faqat SNS</td><td>SNS → SQS</td><td>SNS xabarni saqlamaydi; obunachi yo‘q bo‘lsa — yo‘qoladi.</td></tr>
+    <tr><td>Resurs tegsiz</td><td><code>Name</code>, <code>Env</code>, <code>Owner</code></td><td>Xarajatni kimga yozishni bilib bo‘lmaydi.</td></tr>
+    <tr><td>Lab tugadi, resurslar qoldi</td><td>hammasini ro‘yxatlab o‘chirish</td><td>Unutilgan EC2, NAT, RDS, EBS, snapshot — har oy hisob.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Lab · F1–F4 — SQS, SNS (lokal), Lambda (AWS)</h3>
+    <p>Skript: <code>cloud-part7-lab.sh</code> (<code>--setup F</code>). F1–F3 — <code>--target local</code>; F4 — faqat <code>--target aws</code> (Lambda lokalda ishga tushmaydi). ECS/EKS va Well-Architected labda yo‘q.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="F1"><p>SQS queue <code>lab-jobs</code> yarating.</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target local --check F1</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws sqs create-queue --queue-name lab-jobs</code></div></details></div>
+      <div class="task" data-id="F2"><p>SNS topic <code>lab-alerts</code> yarating va uni <code>lab-jobs</code> navbatiga obuna qiling.</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target local --check F2</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws sns create-topic</code>, keyin <code>subscribe --protocol sqs</code></div></details></div>
+      <div class="task" data-id="F3"><p>SNS ga xabar yuboring — <code>lab-jobs</code> da kamida 1 ta xabar paydo bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target local --check F3</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></details></div>
+      <div class="task" data-id="F4"><p>Execution role bilan Lambda <code>lab-fn</code> (python3.12) yarating (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target aws --check F4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></details></div>
+    </div>
+  </div>
+<h3><small>7.10</small>Uy vazifasi va modul yakuni</h3>
+<ul class="dots"><li><b>1. ★ Well-Architected.</b> 1–6-bo‘limlardagi <code>lab-web</code> / <code>lab-db</code> / <code>lab-vpc</code> arxitekturasini 6 ustun bo‘yicha baholang: har birida bitta kuchli va bitta zaif tomon.</li><li><b>2. Yakuniy.</b> Hisobingizdagi barcha <code>lab-*</code> resursni ro‘yxatlang va har birini o‘chirish buyrug‘ini yozing.</li></ul>
+<p class="later">Keyingi modul: IaC — Infrastructure as Code. Bu moduldagi resurslarni kod bilan yaratish.</p>
+<h3><small>7.11</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Lambda</h5><dl><dt><code>aws lambda create-function --function-name … --runtime python3.12 --role … --handler … --zip-file fileb://…</code></dt><dd>funksiya</dd><dt>execution role</dt><dd>minimal ruxsat</dd></dl></div>
+    <div class="cs"><h5>SQS</h5><dl><dt><code>aws sqs create-queue --queue-name …</code></dt><dd>navbat</dd><dt><code>aws sqs send-message --queue-url … --message-body …</code></dt><dd>xabar</dd></dl></div>
+    <div class="cs"><h5>SNS</h5><dl><dt><code>aws sns create-topic --name …</code></dt><dd>kanal</dd><dt><code>aws sns subscribe --protocol sqs --notification-endpoint …</code></dt><dd>obuna</dd><dt><code>aws sns publish --topic-arn … --message …</code></dt><dd>nashr</dd></dl></div>
+    <div class="cs"><h5>Xarajat</h5><dl><dt>Cost Explorer · teglar</dt><dd>servis va teg bo‘yicha</dd><dt>EC2 · EBS · NAT · RDS · snapshot</dt><dd>lab tugagach o‘chiring</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Lambda — serversiz funksiya, minimal role bilan. SQS — navbat, SNS — fan-out; muhim xabar uchun SNS → SQS. ECS/EKS — konteyner servislari (tanishtirish). Well-Architected — 6 ustun bo‘yicha baholash. Cloud moduli: IAM → EC2 → VPC → S3 → yuklama → ma’lumot → xabar. Har bir resursni o‘chirishni unutmang.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · Cloud (AWS)</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>
