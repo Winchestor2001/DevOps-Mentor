@@ -1,12 +1,6 @@
 # Progress
 ## Active
-### Sayt: kirill varianti — in progress
-- Goal: 8 ta sayt sahifasi (kirish…kubernetes) + glossary uchun kirill; arxitektura: ALOHIDA sahifa YOʻQ — brauzerda runtime transliteratsiya (assets/yozuv.js: uzCyrl + KEEP_LATIN, slaydlar/_theme/deck.js dagidan), header da «Лотин/Кирилл» tugmasi, localStorage `fba:yozuv`
-- Steps: [x] 1 yozuv.js+keep+tugma / [x] 2 pilot Git / [x] 3 8 modul tekshiruvi (harness: toggle+qaytish, ц-detektor 0 xato) / [x] 4 reviewer (3 medium tuzatildi) / [ ] 5 commit+push (foydalanuvchi tasdiqi kutilmoqda), Actions yashil
-- Next: commit+push so‘rash. Ochiq (past): Lotin flash (yozuv.js body oxirida), konveyer/«конвеер» imlosi
-- Files: site/assets/{yozuv.js,keep-latin.js,site.css,site.js}, site/*/index.html (script tag), site/README.md
-- Notes: kod/pre/kbd/.lat ga tegilmaydi, pre.term ichida faqat .cm izohlar; data-title/data-sum attributlar ham; kirill glifi Plex da bor
-### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — in progress
+### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — paused (Monitoring/DevSecOps materiali kutilmoqda)
 - Goal: har modul uchun site/<modul>/index.html (bitta to'liq sahifa, dars raqamisiz, lotin) — foydalanuvchi qarori: tartib shu, avtomatik o'tish (modullar orasida to'xtamaydi, oxirida 1 qator hisobot), push faqat origin=Winchestor2001/DevOps-Mentor main
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol
 - Manba: HTML — slaydlar/{Docker,GitLab,Cloud,IaC,Kubernetes}/*.html; faqat PDF — Linux (DevOps-UZB/Linux/latn, pdftotext), Kirish (DevOps-UZB/devops_intro_latn.pdf); lablar DevOps-UZB/<Modul>/lab/*.sh (OBFUSKATSIYA — decode qilma, ID ni slayddan ol)
@@ -16,6 +10,7 @@
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: TODO oxirida: site/kirish/index.html:96 dagi «Eslatma» (Monitoring/DevSecOps keyin qo‘shiladi) ni olib tashlash/yangilash; Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
+- 2026-12-15 Sayt: kirill varianti — brauzerda lotin⇄kirill (assets/yozuv.js + keep-latin.js, header tugmasi, localStorage `fba:yozuv`), 8 modul + glossary; reviewer 3 medium tuzatildi; Lotin flash tuzatildi (head da `yz-wait` + css visibility, 1.5 s fallback); ochiq: «конвеер» imlosi (1448e91; flash tuzatmasi uncommitted)
 - 2026-12-15 Sayt: termin tooltip — assets/glossary.js (4+49 atama, `from` bo'lim filtri), site.js 2b blok, css; reviewer 6 medium tuzatildi; haqiqiy brauzerda touch/klaviatura sinalmagan (97ecc46)
 - 2026-12-15 Git moduli o'quv sayti namunasi (site/) — 10 bo'lim, lotin; reviewer: 2 medium tuzatildi; UX review: headless Chrome vizual tekshiruv, 2 nuqson tuzatildi (kartochka raqami, ʻ glif) (97ecc46)
 - 2026-12-11 IaC decklari qisqartirildi — 7 deck 11–16 → 9/8/7/7/7/7/6 slayd (latn+cyrl PDF qayta yigʻildi), lab/*.sh va div.task oʻzgarmadi (T20/F2 hint dagi slayd raqamidan tashqari); overflow yoʻq, checker ✓ latn+cyrl, reviewer tuzatildi (uncommitted)

@@ -247,3 +247,7 @@ code.tip{border-bottom:1.5px dotted var(--orange)}
   body{background:#fff}
   pre.term{white-space:pre-wrap}
 }
+
+/* Kirill tanlangan boʻlsa, oʻgirish tugaguncha sahifa yashirin (Lotin flash oldini oladi). JS ishlamasa — 1.5 s dan keyin ochiladi. */
+html.yz-wait body{visibility:hidden;animation:yz-show 0s 1.5s forwards}
+@keyframes yz-show{to{visibility:visible}}

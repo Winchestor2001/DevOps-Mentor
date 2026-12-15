@@ -145,5 +145,5 @@
   const q = new URLSearchParams(location.search).get("yozuv");
   const want = q === "cyrl" ? true : q === "latn" ? false : get() === "cyrl";
   paintBtn();
-  if (want) apply(true, false);
+  try { if (want) apply(true, false); } finally { root.classList.remove("yz-wait"); }
 })();
