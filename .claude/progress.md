@@ -1,5 +1,11 @@
 # Progress
 ## Active
+### Sayt: kirill varianti — in progress
+- Goal: 8 ta sayt sahifasi (kirish…kubernetes) + glossary uchun kirill; arxitektura: ALOHIDA sahifa YOʻQ — brauzerda runtime transliteratsiya (assets/yozuv.js: uzCyrl + KEEP_LATIN, slaydlar/_theme/deck.js dagidan), header da «Лотин/Кирилл» tugmasi, localStorage `fba:yozuv`
+- Steps: [x] 1 yozuv.js+keep+tugma / [x] 2 pilot Git / [x] 3 8 modul tekshiruvi (harness: toggle+qaytish, ц-detektor 0 xato) / [x] 4 reviewer (3 medium tuzatildi) / [ ] 5 commit+push (foydalanuvchi tasdiqi kutilmoqda), Actions yashil
+- Next: commit+push so‘rash. Ochiq (past): Lotin flash (yozuv.js body oxirida), konveyer/«конвеер» imlosi
+- Files: site/assets/{yozuv.js,keep-latin.js,site.css,site.js}, site/*/index.html (script tag), site/README.md
+- Notes: kod/pre/kbd/.lat ga tegilmaydi, pre.term ichida faqat .cm izohlar; data-title/data-sum attributlar ham; kirill glifi Plex da bor
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — in progress
 - Goal: har modul uchun site/<modul>/index.html (bitta to'liq sahifa, dars raqamisiz, lotin) — foydalanuvchi qarori: tartib shu, avtomatik o'tish (modullar orasida to'xtamaydi, oxirida 1 qator hisobot), push faqat origin=Winchestor2001/DevOps-Mentor main
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol

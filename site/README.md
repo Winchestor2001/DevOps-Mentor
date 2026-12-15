@@ -24,3 +24,10 @@ Barcha yoʻllar nisbiy (`../assets/…`), shuning uchun repo nomi ostida ham ish
 - Mentor rejimi: yuqoridagi tugma — «Bugun oʻtiladi» belgilari (localStorage)
 
 Manba slaydlar (`slaydlar/`), PDF va lab skriptlari oʻzgarmaydi.
+
+## Lotin ⇄ kirill
+Sahifalar lotinda yoziladi (yagona manba). Header dagi «Кирилл / Lotin» tugmasi matnni brauzerda kirillga oʻgiradi (qayta yuklamasdan; tanlov `localStorage` da, `?yozuv=cyrl|latn` bilan majburan ham boʻladi).
+- `assets/yozuv.js` — oʻgirish: text node lar, `data-title`/`data-sum`/`data-tip` kabi attributlar, dinamik qoʻshilgan matn (MutationObserver); original saqlanadi, «Lotin» ga qaytish toʻliq.
+- Oʻgirilmaydi: `code`, `kbd`, `pre` (faqat `.cm` izohlar va «Nusxa» tugmasi oʻgiriladi), `.lat`, `keep-latin.js` dagi texnik atamalar (`commit`, `Docker` …); lotincha atama + qoʻshimcha — `commit’дан`.
+- `assets/keep-latin.js` — **avtomatik**: `python3 -I tools/site_keep.py` (deck ro‘yxati + saytdagi kod tokenlari + glossary). Qoʻlda tahrir qilmang: oʻzbekcha soʻz lotincha qolib ketsa — `REMOVE`ga, inglizcha atama kirillga oʻtib ketsa — `EXTRA`ga qoʻshing (skript ichida) va qayta ishga tushiring.
+- Yangi modul/matn qoʻshilganda skriptni qayta ishga tushiring.

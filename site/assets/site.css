@@ -227,6 +227,8 @@ a.mod:hover{border-color:var(--navy)}
   .task::before{top:7px}
   .card{padding-left:48px}
   .btn span.lbl{display:none}
+  .top{padding:0 12px;gap:8px}
+  #yozuvBtn{padding:6px 9px}
 }
 /* termin tooltip */
 .tip{border-bottom:1.5px dotted var(--orange);cursor:help;text-decoration:none}
