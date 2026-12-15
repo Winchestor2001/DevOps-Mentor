@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 3 — State: remote backend, lock, import, drift · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1 — resource (VM), init/plan/apply/destroy; IaC · Dars 2 — variable, locals, output; GitLab · Dars 2 (Omnibus VM, GitLab manzili), Dars 3 (loyiha yaratish, glpat- token); Linux — curl
+     Yangi (shu darsda): state fayl, local va remote state (backend "http" — GitLab), state lock (lock_address), terraform state list/show/rm, terraform import (VM), migrate-state, force-unlock, TF_HTTP_USERNAME / TF_HTTP_PASSWORD, drift (plan orqali)
+     Eslatma: modullar va workspaces 4-darsda. -->
+<body data-modul="IaC" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 3 · 2 soat</div>
+  <h1>State — Terraform xotirasi</h1>
+  <div class="sub">local va remote state, lock, import, drift</div>
+  <div class="goal"><b>Bob maqsadi:</b> state nima ekanini tushunish; uni GitLab da saqlab, qulflash; qoʻlda yaratilgan VM ni Terraform ga olish va farqni (drift) aniqlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>state</span><span>backend http</span><span>lock</span><span>import</span><span>drift</span><span>lab</span></div>
+  <div class="date">IaC · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · State</div>
+  <h2>Terraform nimani «eslab» qoladi</h2>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>Kod</h4><p>Siz xohlagan holat (<span class="lat">desired</span> state).</p></div>
+    <div class="card" data-n="2"><h4>State</h4><p>Yaratilgan resurslar va ID lari (<span class="lat">VMID</span>): <code>terraform.tfstate</code>.</p></div>
+    <div class="card" data-n="3"><h4>Haqiqat</h4><p><span class="lat">Proxmox</span> dagi hozirgi holat.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Variant</th><th>Qayerda</th><th>Muammo</th></tr>
+    <tr><td>Local</td><td><code>terraform.tfstate</code> — kompyuterda</td><td>jamoada bir xil state yoʻq</td></tr>
+    <tr><td>Remote (GitLab)</td><td>GitLab loyihasida — hamma uchun bitta</td><td>ikki kishi bir vaqtda apply qilishi mumkin → lock kerak</td></tr>
+  </table>
+  <div class="box bad"><b>Xato:</b> state faylni qoʻlda tahrirlash yoki git ga qoʻshish — ichida maʼlumot bor, xavfsiz joyda saqlang. Remote state ham, lock ham bizning Omnibus GitLab da (GitLab · Dars 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Remote state va lock</div>
+  <h2>Remote state: <code>backend "http"</code> — GitLab</h2>
+  <div class="row">
+    <pre class="term">terraform {
+  backend "http" {
+    address        = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3"
+    lock_address   = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    unlock_address = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    lock_method    = "POST"
+    unlock_method  = "DELETE"
+  }
+}
+
+export TF_HTTP_USERNAME="&lt;GitLab foydalanuvchi&gt;"
+export TF_HTTP_PASSWORD="glpat-..."</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Migratsiya</h4><p><code>terraform init -migrate-state</code> — local state GitLab ga koʻchadi. Backend blokida <code>var.*</code> ishlamaydi; <code>t3</code> — state nomi.</p></div>
+      <div class="card bad" data-n="2"><h4>Token env da</h4><p>GitLab · Dars 3 dagi token (<code>api</code> scope, boshqa ishga ishlatmang). Backend blokiga yozmang — <code>.tf</code> git ga tushadi.</p></div>
+      <div class="card" data-n="3"><h4>Lock</h4><p>Ikkinchi <code>apply</code> rad etiladi: <i>Error acquiring the state lock</i>. Qotib qolsa — <code>terraform force-unlock &lt;ID&gt;</code>, faqat boshqa hech kim ishlamayotganiga ishonch hosil qilib. <code>Who</code>/<code>Created</code> — avval shu odamdan soʻrang.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · State buyruqlari, import, drift</div>
+  <h2>State ni koʻrish, import, drift</h2>
+  <div class="row">
+    <pre class="term">$ terraform state list
+proxmox_virtual_environment_vm.app
+$ terraform state show proxmox_virtual_environment_vm.app
+$ terraform state rm proxmox_virtual_environment_vm.app
+
+# import: 1) kodda resource
+resource "proxmox_virtual_environment_vm" "legacy" {
+  name      = "iac-legacy"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9109
+  memory {
+    dedicated = 1536
+  }
+}
+# 2) state ga qoʻshish: node/VMID
+$ terraform import proxmox_virtual_environment_vm.legacy pve1/9109</pre>
+    <div class="col">
+      <div class="card bad" data-n="1"><h4>state rm</h4><p>Faqat state dan chiqaradi — VM <span class="lat">Proxmox</span> da ishlab turaveradi.</p></div>
+      <div class="card" data-n="2"><h4>import</h4><p>Faqat state ga yozadi. Kod VM ning haqiqiy sozlamasiga mos boʻlsin: <code>plan</code> da <code>-</code> yoki «<span class="lat">replace</span>» chiqsa <code>apply</code> qilmang — kodni tuzating.</p></div>
+      <div class="card" data-n="3"><h4>Drift</h4><p>Kimdir <span class="lat">Proxmox</span> da VM xotirasini oʻzgartirdi. <code>terraform plan -detailed-exitcode</code>: 0 — farq yoʻq, 2 — farq bor (<code>~ memory</code>). Tuzatish: kodni yangilash yoki <code>apply</code> bilan qaytarish.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T11–T13</span></div>
+  <h2>IaC · Dars 3 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Muhit</span><code>~/.fba-iac.env</code> ga: <code>GITLAB_URL</code>, <code>GITLAB_PROJECT_ID</code>, <code>TF_HTTP_USERNAME</code>, <code>TF_HTTP_PASSWORD</code>; <code>source ~/.fba-iac.env</code>. <code>./iac-part3-lab.sh --setup T</code> — <code>~/iac-lab/t3</code>, app VM va «qoʻlda yaratilgan» <code>iac-legacy</code>; backend manzilini chop etadi. GitLab da state uchun alohida loyiha oching — ID loyiha sahifasida (<code>GITLAB_PROJECT_ID</code>). Lab faqat <span class="lat">Proxmox</span> + GitLab bilan ishlaydi.</div>
+  <div class="tasks">
+    <div class="task" data-id="T11"><p>Hozircha local state: <code>init</code> va <code>apply</code> — app VM yaratilsin. <code>terraform state list</code> da app koʻrinsin.</p><div class="chk"><code>./iac-part3-lab.sh --check T11</code></div><div class="hint"><code>terraform init</code> → <code>terraform apply</code> → <code>terraform state list</code></div></div>
+    <div class="task" data-id="T12"><p><code>backend "http"</code> yozing (state nomi <code>t3</code>) va <code>terraform init -migrate-state</code> bajaring.</p><div class="chk"><code>./iac-part3-lab.sh --check T12</code></div><div class="hint">manzil: <code>--setup</code> chop etgan; <code>source ~/.fba-iac.env</code></div></div>
+    <div class="task" data-id="T13"><p>State endi GitLab da: <code>terraform state list</code> app ni koʻrsatadi.</p><div class="chk"><code>./iac-part3-lab.sh --check T13</code></div><div class="hint"><code>terraform state show proxmox_virtual_environment_vm.app</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T14–T15</span></div>
+  <h2>IaC · Dars 3 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T14"><p>«Qoʻlda yaratilgan» VM <code>iac-legacy</code> ni import qiling: resource <code>legacy</code> + <code>terraform import</code>.</p><div class="chk"><code>./iac-part3-lab.sh --check T14</code></div><div class="hint"><code>terraform import proxmox_virtual_environment_vm.legacy &lt;node&gt;/&lt;VMID&gt;</code></div></div>
+    <div class="task" data-id="T15"><p>Drift: <span class="lat">Proxmox</span> da VM xotirasini oʻzgartiring, <code>plan</code> farqni koʻrsatsin, <code>apply</code> qaytarsin. Kod va VM xotirasi mos.</p><div class="chk"><code>./iac-part3-lab.sh --check T15</code></div><div class="hint"><span class="lat">Proxmox</span>: VM → Hardware → Memory; keyin <code>plan</code>, <code>apply</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>terraform destroy</code> — <code>app</code> va <code>legacy</code> oʻchadi. Dars 2 dagi <code>web</code>/<code>db</code> ga tegmaydi (boshqa papka va state).</div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> Ikki terminalda bir vaqtda <code>apply</code>: ikkinchisi qulf xatosini koʻrsatsin, <code>ID</code> ni yozib oling. <b>2.</b> Local state ni git ga qoʻshish nega xavfli? Bir gapda.</div>
+  <div class="box">Keyingi dars: modullar, muhitlar (dev/stage), <span class="lat">workspaces</span>, Terraform ni CI da.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 3 · Xulosa</div>
+  <h2>State — jamoa xotirasi</h2>
+  <div class="box">State — resurs xaritasi. Remote GitLab — jamoa uchun; token env da. Lock — parallel apply ni toʻxtatadi (<code>force-unlock</code> — oxirgi chora). Import — mavjud VM ni state ga olish. Drift — <code>plan</code> bilan aniqlanadi.</div>
+</section>
+
+
+</body>
+</html>

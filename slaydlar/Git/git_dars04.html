@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 4 — Xatoni bekor qilish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): reset (--soft/--mixed/--hard), revert, reflog, restore --source, clean, branch (-v, -m, --merged, -d/-D), switch vs checkout, branch nomlash
+     Kerak boʻladi: Git · Dars 1 (add, commit, restore, amend), Git · Dars 2 (branch, switch), Git · Dars 3 (log, show, diff, SHA) -->
+<body data-modul="Git" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 4 · 2 soat</div>
+  <h1>Xatoni bekor qilish</h1>
+  <div class="sub"><code>reset</code>, <code>revert</code>, <code>reflog</code> va branchlar bilan ishlash</div>
+  <div class="goal"><b>Bob maqsadi:</b> Har qanday xatodan xavfsiz qaytish: commit qilinmagan, commit qilingan va push qilingan oʻzgarishlar uchun toʻgʻri vosita. Branchlarni yaratish, nomlash va tozalash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>qaror xaritasi</span><span><code>reset --soft/--mixed/--hard</code></span><span><code>revert</code></span><span><code>reflog</code></span><span><code>restore --source</code></span><span><code>git branch</code></span><span>nomlash</span><span>reset vs revert</span><span>lab</span></div>
+  <div class="date">Git · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Qaror xaritasi</div>
+  <h2>Nimani bekor qilyapsiz?</h2>
+  <table class="tbl">
+    <tr><th>Holat</th><th>Vosita</th><th>Tarix oʻzgaradimi?</th></tr>
+    <tr><td>Fayldagi saqlanmagan oʻzgarish</td><td><code>git restore fayl</code> ⚠</td><td>yoʻq · oʻzgarish yoʻqoladi</td></tr>
+    <tr><td><code>git add</code> qilingan, lekin kerak emas</td><td><code>git restore --staged f</code></td><td>yoʻq</td></tr>
+    <tr><td>Oxirgi commit xabari / fayli xato (push qilinmagan)</td><td><code>git commit --amend</code></td><td>ha — faqat lokal</td></tr>
+    <tr><td>Oxirgi N commit keraksiz yoki birlashtirish kerak</td><td><code>git reset --soft HEAD~N</code></td><td>ha — faqat lokal</td></tr>
+    <tr><td>Commit push qilingan (boshqalar ham oldi)</td><td><code>git revert SHA</code></td><td>yoʻq — yangi commit</td></tr>
+    <tr><td>Faylning eski versiyasi kerak</td><td><code>git restore --source=REV fayl</code></td><td>yoʻq</td></tr>
+  </table>
+  <div class="box bad"><span class="lbl">Oltin qoida</span>push qilingan tarix qayta yozilmaydi — faqat revert.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Git reset</div>
+  <h2>Uch rejim — uch xil chuqurlik</h2>
+  <table class="tbl">
+    <tr><th>Rejim</th><th>HEAD</th><th>Index</th><th>Working tree</th></tr>
+    <tr><td><code>--soft</code></td><td>oʻzgaradi</td><td>saqlanadi</td><td>saqlanadi</td></tr>
+    <tr><td><code>--mixed</code></td><td>oʻzgaradi</td><td>oʻzgaradi</td><td>saqlanadi</td></tr>
+    <tr><td><code>--hard</code></td><td>oʻzgaradi</td><td>oʻzgaradi</td><td>yoʻqoladi ⚠</td></tr>
+  </table>
+  <pre class="term">
+$ git reset --soft HEAD~1     # staged saqlanadi
+$ git reset HEAD~1            # = --mixed
+$ git reset --hard HEAD~1     # ⚠
+$ git reset fayl.txt          # unstage</pre>
+  <div class="box"><code>git reset &lt;commit&gt;</code> — HEAD (va branch) koʻrsatilgan commitga siljiydi: «keyingi» commitlar hech qaysi branchda qolmaydi, lekin reflog da hali bor.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Reset amalda</div>
+  <h2>Squash va «raskommit»</h2>
+  <pre class="term">
+$ git log --oneline
+d4 wip 3
+c3 wip 2
+b2 wip 1
+a1 feat: base
+$ git reset --soft HEAD~3
+$ git status -s
+A  search.py
+ M README.md
+$ git commit -m "feat: search"
+$ git log --oneline
+e5 feat: search
+a1 feat: base</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--soft — squash</h4><p>«wip», «fix typo», «asd» larni bitta maʼnoli commitga yigʻish.</p></div>
+    <div class="card" data-n="2"><h4>--mixed — qayta boʻlish</h4><p>Bitta katta commitni bir nechta kichik, mantiqiy commitlarga ajratish: <code>reset HEAD~1</code>, keyin <code>add -p</code>.</p></div>
+    <div class="card bad" data-n="3"><h4>Faqat lokal</h4><p>Bu commitlar hali push qilinmagan boʻlishi shart. Aks holda — revert.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · --hard</div>
+  <h2>Eng xavfli rejim</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Nima yoʻqoladi</h4><p>Commit qilinmagan barcha oʻzgarishlar kuzatilayotgan fayllarda. Git da hech qachon saqlanmagan — reflog ham qaytarmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Nima qoladi</h4><p>Untracked fayllar (<code>??</code>). Ularni <code>git clean -fd</code> oʻchiradi — avval <code>git clean -n</code> (quruq sinov).</p></div>
+    <div class="card" data-n="3"><h4>Qachon mumkin</h4><p>«Tajriba muvaffaqiyatsiz — hammasini tashlayman» yoki serverda deploy papkasini toza holatga keltirish.</p></div>
+  </div>
+  <pre class="term">
+$ git status -s                 # avval
+ M app.py
+ M config.env
+?? local.txt
+$ git diff &gt; /tmp/backup.patch   # zaxira
+$ git reset --hard HEAD
+$ git status -s
+?? local.txt</pre>
+  <div class="box bad">Deploy serverida <code>git reset --hard origin/main</code> — qoʻlda qilingan «tezkor tuzatish»larni jimgina oʻchiradi. Avval <code>git status</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Git revert</div>
+  <h2>Bekor qilish — yangi commit bilan</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Oddiy</h4><p><code>reset --hard HEAD~1</code> — <code>c</code> tarixdan chiqdi. <code>revert</code> esa <code>c</code> ning teskarisini yangi commit qilib qoʻshadi.</p></div>
+    <div class="card" data-n="2"><h4>Oʻrtadagi commit</h4><p>Revert oʻrtadagi commitni ham bekor qila oladi — keyingi commitlarga tegmaydi. Konflikt boʻlsa Git toʻxtaydi (konfliktlar — Dars 5 da).</p></div>
+  </div>
+  <pre class="term">
+$ git revert 3f2a1c9 --no-edit
+[main 7c1d…] Revert "fix: bad timeout"
+$ git revert --no-commit HEAD~1 HEAD~2
+$ git commit -m "revert: parser (incident 42)"
+$ git revert --abort          # konflikt boʻlsa</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Reset vs revert</div>
+  <h2>Qaysi birini tanlash</h2>
+  <table class="tbl">
+    <tr><th></th><th><code>reset</code></th><th><code>revert</code></th></tr>
+    <tr><td>Nima qiladi</td><td>branchni orqaga suradi</td><td>teskari oʻzgarishli yangi commit qoʻshadi</td></tr>
+    <tr><td>Tarix</td><td>qayta yoziladi (SHA lar yoʻqoladi)</td><td>saqlanadi — kim va nega bekor qilgani koʻrinadi</td></tr>
+    <tr><td>Push qilingan commit</td><td>❌ hamkasblarda tarix ziddiyati, undan keyingilar ham ketadi</td><td>✅ oddiy</td></tr>
+    <tr><td>Oʻrtadagi commit</td><td>❌ majburiy yuborish kerak</td><td>✅ faqat oʻsha commit</td></tr>
+    <tr><td>Qachon</td><td>lokal tozalash, squash, «raskommit»</td><td>main / prod dagi xato, incident</td></tr>
+  </table>
+  <div class="box good">Prod incident: avval revert (tez, xavfsiz) → servis tiklandi → keyin xotirjam tuzatish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Git reflog</div>
+  <h2>Git ning «qora qutisi»</h2>
+  <pre class="term">
+$ git reset --hard HEAD~2          # voy!
+$ git reflog
+3c4d5e6 HEAD@{0}: reset: moving to HEAD~2
+9f8e7d6 HEAD@{1}: commit: feat: payment webhook
+1a2b3c4 HEAD@{2}: commit: feat: refunds
+3c4d5e6 HEAD@{3}: commit: feat: payment
+$ git reset --hard HEAD@{1}        # qaytdi
+$ git reflog show feature/pay      # branch jurnali</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima yoziladi</h4><p>HEAD ning har harakati: commit, reset, switch, rebase, merge. Faqat lokal — remote da yoʻq.</p></div>
+    <div class="card" data-n="2"><h4>Qancha saqlanadi</h4><p>Odatda 90 kun (<code>gc.reflogExpire</code>), branchga yetib boʻlmaydiganlari — 30 kun.</p></div>
+    <div class="card" data-n="3"><h4>Oʻchirilgan branch</h4><p><code>git branch -D</code> dan keyin: reflog dan oxirgi SHA → <code>git branch nom SHA</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Eski versiya</div>
+  <h2>Bitta faylni oʻtmishdan olish</h2>
+  <pre class="term">
+$ git log --oneline -- nginx.conf
+$ git restore --source=HEAD~3 nginx.conf
+$ git diff --staged             # boʻsh: restore WD ga yozadi
+$ git diff nginx.conf
+$ git commit -am "fix: restore nginx.conf"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--source</h4><p>Istalgan revision: <code>HEAD~3</code>, <code>v1.0</code>, SHA, boshqa branch.</p></div>
+    <div class="card" data-n="2"><h4>--staged --worktree</h4><p>Faylni indeksga ham, WD ga ham bir vaqtda qaytarish.</p></div>
+    <div class="card" data-n="3"><h4>Oʻchirilgan fayl</h4><p><code>git log --oneline -- eski.py</code> → oʻchirgan commit; <code>git restore --source=SHA^ eski.py</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git branch</div>
+  <h2>Branchlar bilan kundalik amallar</h2>
+  <pre class="term">
+$ git branch -v
+  feature/search 41ab0c2 feat: search
+* main           9c2e94e fix: negative qty
+$ git branch -m Feature-Login feature/login
+$ git branch --merged main
+  fix/typo
+* main
+$ git branch -d feature/search
+error: the branch 'feature/search' is not fully merged.
+$ git branch -D feature/search     # ⚠ majburan</pre>
+  <table class="tbl">
+    <tr><th>Buyruq</th><th>Nima</th></tr>
+    <tr><td><code>git branch</code> / <code>-v</code></td><td>roʻyxat / oxirgi commit bilan</td></tr>
+    <tr><td><code>git branch -m eski yangi</code></td><td>qayta nomlash</td></tr>
+    <tr><td><code>--merged</code> / <code>--no-merged</code></td><td>qoʻshilgan / qoʻshilmagan</td></tr>
+    <tr><td><code>-d</code> / <code>-D</code></td><td>xavfsiz / majburiy oʻchirish</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Nomlash</div>
+  <h2>Branch nomi — jamoa kelishuvi</h2>
+  <table class="tbl">
+    <tr><th>Prefiks</th><th>Qachon</th><th>Misol</th></tr>
+    <tr><td><code>feature/</code></td><td>yangi imkoniyat</td><td><code>feature/payment-webhook</code></td></tr>
+    <tr><td><code>fix/</code></td><td>oddiy xato</td><td><code>fix/login-timeout</code></td></tr>
+    <tr><td><code>hotfix/</code></td><td>prod dagi shoshilinch xato</td><td><code>hotfix/1.4.1-db-pool</code></td></tr>
+    <tr><td><code>chore/</code>, <code>docs/</code></td><td>infratuzilma, hujjat</td><td><code>chore/ci-cache</code></td></tr>
+    <tr><td><code>release/</code></td><td>reliz tayyorlash</td><td><code>release/2.0</code></td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Qoidalar</h4><p>Kichik harflar, <code>-</code> bilan; boʻshliq, katta harf, kirill yoʻq. Task raqami: <code>feature/SHOP-42-cart</code>.</p></div>
+    <div class="card" data-n="2"><h4>Qisqa umr</h4><p>Branch — 1–3 kun. Uzoq yashagan branch = katta konflikt.</p></div>
+    <div class="card" data-n="3"><h4>Tozalik</h4><p>Qoʻshilgan branchlarni oʻchiring: <code>git branch --merged main</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Switch vs checkout</div>
+  <h2>Bitta buyruq — bitta vazifa</h2>
+  <table class="tbl">
+    <tr><th>Vazifa</th><th>Zamonaviy (Git 2.23+)</th><th>Eski usul</th></tr>
+    <tr><td>Branchga oʻtish</td><td><code>git switch main</code></td><td><code>git checkout main</code></td></tr>
+    <tr><td>Yaratib oʻtish</td><td><code>git switch -c fix/x</code></td><td><code>git checkout -b fix/x</code></td></tr>
+    <tr><td>Commitga (detached)</td><td><code>git switch --detach a1b2</code></td><td><code>git checkout a1b2</code></td></tr>
+    <tr><td>Fayl oʻzgarishini tashlash</td><td><code>git restore f</code></td><td><code>git checkout -- f</code></td></tr>
+    <tr><td>Faylni boshqa revisiondan</td><td><code>git restore --source=v1.0 f</code></td><td><code>git checkout v1.0 -- f</code></td></tr>
+  </table>
+  <div class="box"><code>checkout</code> hali ishlaydi va eski qoʻllanmalarda koʻp uchraydi — lekin bitta buyruq ham branch, ham fayl bilan ishlagani uchun xato qilish oson. Darsda — <code>switch</code> / <code>restore</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Bekor qilishda 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>git reset --hard HEAD~1</code>; majburiy yuborish</td><td>Hamkasblar tarixi buziladi.</td><td><code>git revert HEAD</code>; keyin yuborish</td></tr>
+    <tr><td><code>git reset --hard HEAD~3</code></td><td>3 commitdagi ish ham yoʻqoladi.</td><td><code>git reset --soft HEAD~3</code></td></tr>
+    <tr><td><code>git reset --hard</code> (# <code>local.txt</code> ketadi deb)</td><td>Qoʻshilmagan ish yoʻqoladi.</td><td><code>git clean -n</code>; <code>git clean -fd</code> — reset untracked ga tegmaydi</td></tr>
+    <tr><td><code>git revert HEAD~2 HEAD~1</code> (konflikt)</td><td>Yangidan eskiga bekor qilish xavfsizroq.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
+    <tr><td><code>git branch -D $(git branch)</code></td><td>Branchlar yoʻqoladi.</td><td><code>git branch --merged main</code> | …-d</td></tr>
+    <tr><td>reflog ni unutish: <code>rm -rf repo</code>; qayta boshlash</td><td>«Yoʻqolgan» commit hali 90 kun bor.</td><td><code>git reflog</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ ./git-part2-lab.sh --setup R
+✓ ~/git-lab/unstage (R1)   ✓ ~/git-lab/squash (R2)
+✓ ~/git-lab/dirty (R3)     ✓ ~/git-lab/revert (R4)
+✓ ~/git-lab/oldver (R5)    ✓ ~/git-lab/lost (R6)
+✓ ~/git-lab/branches (R7–R9)  ✓ ~/git-lab/incident (R10)
+$ ./git-part2-lab.sh --task R1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Har topshiriq — alohida repo</h4><p>Bir topshiriqdagi xato boshqasiga taʼsir qilmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Buzib qoʻydingizmi?</h4><p><code>--setup R</code> — barcha R repolarini qayta yaratadi. Avval reflog bilan oʻzingiz tiklab koʻring!</p></div>
+    <div class="card" data-n="3"><h4>Tekshirish</h4><p><code>--check R</code> — tarix, fayllar va branchlar holati.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">R1–R5</span></div>
+  <h2>Git · Dars 4 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="R1"><p><code>unstage</code>: <code>b.txt</code> ni <code>git reset</code> bilan indeksdan chiqaring, <code>a.txt</code> staged qolsin.</p><div class="chk"><code>./git-part2-lab.sh --check R1</code></div><div class="hint"><code>git reset b.txt</code></div></div>
+    <div class="task" data-id="R2"><p><code>squash</code>: 3 ta wip → bitta <code>feat: search</code>, mazmun oʻzgarmasin.</p><div class="chk"><code>./git-part2-lab.sh --check R2</code></div><div class="hint"><code>git reset --soft HEAD~3</code></div></div>
+    <div class="task" data-id="R3"><p><code>dirty</code>: barcha oʻzgarishlarni tashlang, <code>local.txt</code> qolsin.</p><div class="chk"><code>./git-part2-lab.sh --check R3</code></div><div class="hint"><code>git reset --hard HEAD</code></div></div>
+    <div class="task" data-id="R4"><p><code>revert</code>: oʻrtadagi <code>fix: bad timeout</code> ni bekor qiling.</p><div class="chk"><code>./git-part2-lab.sh --check R4</code></div><div class="hint"><code>git revert SHA --no-edit</code></div></div>
+    <div class="task" data-id="R5"><p><code>oldver</code>: <code>nginx.conf</code> ← <code>HEAD~3</code>, commit <code>fix: restore nginx.conf</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R5</code></div><div class="hint"><code>git restore --source=HEAD~3 …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">R6–R10</span> ★</div>
+  <h2>Git · Dars 4 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="R6 ★"><p><code>lost</code>: <code>main</code> ni <code>feat: payment webhook</code> ga qaytaring.</p><div class="chk"><code>./git-part2-lab.sh --check R6</code></div><div class="hint"><code>git reflog</code>, <code>git reset --hard HEAD@{n}</code></div></div>
+    <div class="task" data-id="R7 ★"><p><code>branches</code>: oʻchirilgan <code>feature/pay</code> ni tiklang.</p><div class="chk"><code>./git-part2-lab.sh --check R7</code></div><div class="hint">reflog da <code>feat: refund</code> → <code>git branch feature/pay SHA</code></div></div>
+    <div class="task" data-id="R8 ★"><p><code>branches</code>: <code>main</code> ga qoʻshilgan branchlarni oʻchiring, qolganlari qolsin.</p><div class="chk"><code>./git-part2-lab.sh --check R8</code></div><div class="hint"><code>git branch --merged main</code>, <code>-d</code></div></div>
+    <div class="task" data-id="R9 ★"><p><code>Feature-Login</code> → <code>feature/login</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R9</code></div><div class="hint"><code>git branch -m</code></div></div>
+    <div class="task" data-id="R10 ★"><p><code>incident</code>: 2 ta parser commitini bitta commit bilan bekor qiling.</p><div class="chk"><code>./git-part2-lab.sh --check R10</code></div><div class="hint"><code>git revert --no-commit …</code>, <code>git commit</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 4 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — R6–R10: <code>./git-part2-lab.sh --check R</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Oʻzingizni sinang</b> — dotfiles da: 3 ta commit qiling → <code>reset --hard HEAD~3</code> → reflog bilan qaytaring. Buyruqlar va <code>git reflog</code> chiqishini saqlang. Nega <code>reset</code> emas?</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: «incident» runbook</b> — holat: <code>main</code> ga yuborilgan <code>feat: new cache</code> prod ni sekinlashtirdi. <code>runbook-rollback.md</code> yozing: qaysi buyruqlar, qaysi tartibda. <code>shop</code> repoda amalda bajaring: <code>feat(basket): save for later</code> ni revert qiling, xabariga sababni qoʻshing. <code>git log --oneline -5</code> va <code>git show --stat HEAD</code> chiqishini runbook ga qoʻshing.</p></div>
+  </div>
+  <div class="box">Bonus: <code>git revert</code> ni <code>git log --grep</code> bilan topib ishlatadigan <code>rollback.sh "xabar"</code> skripti.</div>
+  <div class="box">Keyingi dars: branchlarni birlashtirish — merge, konfliktlar, stash, cherry-pick, bisect.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 4</div>
+  <h2>Bekor qilish va branchlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Reset</h5><dl>
+      <dt><code>git reset --soft HEAD~3</code></dt><dd>squash</dd>
+      <dt><code>git reset HEAD~1</code></dt><dd>commit → WD</dd>
+      <dt><code>git reset --hard HEAD</code></dt><dd>WD ni tashlash ⚠</dd>
+      <dt><code>git clean -n / -fd</code></dt><dd>untracked</dd></dl></div>
+    <div class="cs"><h5>Revert va reflog</h5><dl>
+      <dt><code>git revert SHA</code></dt><dd>xavfsiz bekor qilish</dd>
+      <dt><code>git revert --abort</code></dt><dd>toʻxtatish</dd>
+      <dt><code>git reflog</code></dt><dd>HEAD jurnali</dd>
+      </dl></div>
+    <div class="cs"><h5>Fayllar</h5><dl>
+      <dt><code>git restore f</code></dt><dd>WD ni tashlash ⚠</dd>
+      <dt><code>git restore --staged f</code></dt><dd>unstage</dd>
+      <dt><code>git restore --source=REV f</code></dt><dd>eski versiya</dd>
+      <dt><code>git commit --amend</code></dt><dd>oxirgi commit</dd></dl></div>
+    <div class="cs"><h5>Branchlar</h5><dl>
+      <dt><code>git branch -v</code></dt><dd>roʻyxat</dd>
+      <dt><code>git switch -c nom</code></dt><dd>yaratish</dd>
+      <dt><code>git branch -m a b</code></dt><dd>qayta nomlash</dd>
+      <dt><code>git branch --merged main</code></dt><dd>qoʻshilganlar</dd>
+      <dt><code>git branch -d / -D</code></dt><dd>oʻchirish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Dars 4 · Xulosa</div>
+  <h2>Git da deyarli hech narsa yoʻqolmaydi</h2>
+  <div class="box">Lokal tarixni <code>reset</code> bilan tartibga keltiring, push qilinganini faqat <code>revert</code> bilan bekor qiling. <code>reflog</code> — har qanday xatodan keyin birinchi qadam. Branchlar — arzon: qisqa yashasin, aniq nomlansin, qoʻshilgach oʻchirilsin.</div>
+  <div class="box">lokal → reset · push qilingan → revert · voy! → reflog</div>
+</section>
+
+</body>
+</html>

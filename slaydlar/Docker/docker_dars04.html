@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 4 — Dockerfile · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  .cache{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-family:var(--mono);font-size:8.5px}
+  .cache h6{font-family:var(--sans);font-size:9px;color:var(--navy);margin-bottom:5px}
+  .cache .l{display:flex;justify-content:space-between;align-items:center;background:var(--chip);border:1px solid #c9d8ec;border-radius:4px;padding:3px 7px;margin-bottom:3px;color:var(--navy)}
+  .cache .l i{font-style:normal;font-weight:600;color:var(--good-t)}
+  .cache .l.ch{background:#fff3ec;border-color:var(--orange)}.cache .l.ch i,.cache .l.re i{color:var(--orange)}
+  .cache .l.re{background:#fff}
+  .ms{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}
+  .ms .st{border:1px dashed #9aa7b8;border-radius:8px;padding:8px 10px;font-size:8.5px;color:var(--muted);min-height:96px}
+  .ms .st.f{border:1px solid var(--navy);background:var(--chip)}
+  .ms .st b{display:block;font-family:var(--mono);font-size:9.5px;color:var(--navy);margin-bottom:3px}
+  .ms .v{display:inline-block;margin-top:8px;border:1.5px solid var(--orange);color:var(--orange);background:#fff3ec;border-radius:5px;padding:3px 10px;font-family:var(--mono);font-weight:600}
+</style>
+</head>
+<!-- Yangi (shu darsda): Dockerfile, docker commit (nega yoʻq), docker build (-t, -f, --build-arg, --target, --no-cache, --pull, --progress, --check), build context,
+     FROM, WORKDIR, COPY, ADD, RUN (shell/exec), ENV, ARG, EXPOSE, USER, LABEL, CMD, ENTRYPOINT, --entrypoint, -P, kesh, .dockerignore, multi-stage, HEALTHCHECK, hadolint
+     Kerak boʻladi: Docker · Dars 1 (USER ns, root), Dars 2 (stop, 137, B8, -e, -p, logs, inspect -f, ps --format), Dars 3 (qatlamlar, history, tag, push, registry:3), Linux (useradd, apt/dnf), Git (.gitignore) -->
+<body data-modul="Docker" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 4 · 2 soat</div>
+  <h1>Dockerfile</h1>
+  <div class="sub">Image ni kod bilan tasvirlash: takrorlanadigan, tez va xavfsiz build</div>
+  <div class="goal"><b>Bob maqsadi:</b> image yigʻilishini kod bilan yozish — har safar bir xil natija, tez qayta build va root siz ishga tushish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>FROM</code></span><span><code>RUN</code></span><span><code>COPY</code></span><span><code>WORKDIR</code></span><span><code>ENV</code> / <code>ARG</code></span><span><code>EXPOSE</code></span><span><code>USER</code></span><span><code>CMD</code> vs <code>ENTRYPOINT</code></span><span>kesh</span><span><code>.dockerignore</code></span><span>multi-stage</span><span>lab</span></div>
+  <div class="date">Docker · Dars 4 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega Dockerfile</div>
+  <h2>docker commit emas, Dockerfile</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -it --name tmp python:3.12-slim bash
+root@3f1c…:/# pip install aiohttp &amp;&amp; vi /app/app.py   # qoʻlda…
+$ docker commit tmp shop:qolda      # kim, nima qildi — nomaʼlum</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>docker commit</code></th><th>Dockerfile</th></tr>
+        <tr><td>Takrorlash</td><td>qoʻlda, har safar boshqacha</td><td>har safar bir xil</td></tr>
+        <tr><td>Git, MR review</td><td>yoʻq — «qora quti»</td><td>kod kabi: diff, review</td></tr>
+        <tr><td>Avtomatik yigʻish</td><td>mumkin emas</td><td><code>docker build</code> — bitta buyruq</td></tr>
+        <tr><td>Xavfsizlik patch</td><td>hammasini qaytadan qoʻlda</td><td>base ni oʻzgartirib, qayta build</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Dockerfile — retsept</h4><p>Matnli fayl: qaysi base image, qanday paketlar, qaysi fayllar, qanday ishga tushadi.</p></div>
+      <div class="card" data-n="2"><h4>Git da yashaydi</h4><p>Dockerfile oʻzgarishi MR da review qilinadi. Keyinchalik CI uni avtomatik yigʻib, registry ga yuboradi (GitLab moduli).</p></div>
+      <div class="card" data-n="3"><h4>Docker · Dars 2 dan eslatma</h4><p>Konteyner ichidagi oʻzgarishlar konteyner bilan birga yoʻqoladi. Doimiy oʻzgarish — faqat Dockerfile orqali.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Birinchi Dockerfile</div>
+  <h2>aiohttp ilovasi uchun birinchi Dockerfile</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="~/docker-lab/df/Dockerfile">
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8080
+CMD ["python", "app.py"]</pre>
+      <pre class="term raw" data-title="app.py (parcha)"><span class="k">from</span> aiohttp <span class="k">import</span> web
+
+<span class="k">async def</span> index(request):
+    <span class="k">return</span> web.json_response(
+        {"status": "ok", "version": APP_VERSION})</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ docker build -t shop:1.0 .
+[+] Building 14.2s (10/10) FINISHED
+ => [internal] load build context
+ => => transferring context: 2.05kB
+ => [2/5] WORKDIR /app
+ => [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ => exporting to image
+$ docker run -d --name shop -p 8080:8080 shop:1.0
+$ curl -s localhost:8080/
+{"status": "ok", "version": "dev"}</pre>
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>build context</b><i>. (papka) — Dockerfile + fayllar</i></div><div class="ar w" data-l="yuboriladi"></div>
+          <div class="nd on"><b>BuildKit</b><i>dockerd ichida</i></div><div class="ar w" data-l="qatlamlar"></div>
+          <div class="nd or"><b>image</b><i>shop:1.0</i></div>
+        </div>
+      </div>
+      <p class="note">Build context — <code>docker build</code> ga berilgan papka ( <code>.</code> ). Undagi hamma narsa BuildKit ga yuboriladi; <code>COPY</code> faqat context ichidan oladi.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · FROM, WORKDIR, COPY, RUN</div>
+  <h2>Asosiy toʻrt instruksiya</h2>
+  <table class="tbl">
+    <tr><th>Instruksiya</th><th>Nima qiladi</th><th>Qatlam</th><th>Eslatma</th></tr>
+    <tr><td><code>FROM python:3.12-slim</code></td><td>base image ni tanlaydi</td><td>base qatlamlari</td><td><code>latest</code> emas; <code>python:3.12</code> (~1 GB, gcc bilan) emas — slim</td></tr>
+    <tr><td><code>WORKDIR /app</code></td><td>ishchi papka (boʻlmasa yaratadi)</td><td>kichik</td><td><code>RUN cd /app</code> ishlamaydi — keyingi <code>RUN</code> yana <code>/</code> dan boshlanadi</td></tr>
+    <tr><td><code>COPY requirements.txt .</code></td><td>context dan image ga fayl</td><td>ha</td><td><code>.</code> — <code>WORKDIR</code> ga nisbatan</td></tr>
+    <tr><td><code>ADD</code></td><td><code>COPY</code> + tar ochish + URL</td><td>ha</td><td>faqat tar/URL kerak boʻlsa; sukut boʻyicha — <code>COPY</code></td></tr>
+    <tr><td><code>RUN pip install …</code></td><td>build vaqtida buyruq</td><td>ha</td><td>natija (fayllar) qatlamga yoziladi</td></tr>
+  </table>
+  <div class="row" style="grid-template-columns:1.4fr 1fr">
+    <pre class="term df">
+RUN apt-get update &amp;&amp; apt-get install -y curl      # shell-forma: sh -c "…"
+RUN ["pip", "install", "--no-cache-dir", "aiohttp"]  # exec-forma</pre>
+    <div class="card" data-n="1"><h4>Shell yoki exec?</h4><p><code>RUN</code> uchun shell-forma odatiy: <code>&amp;&amp;</code>, <code>|</code>, <code>$VAR</code> ishlaydi. Exec-forma (JSON) — <code>CMD</code> / <code>ENTRYPOINT</code> uchun muhim (07-qism).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · RUN toʻgʻri yozish</div>
+  <h2>Bitta RUN — bitta mantiqiy qadam</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="✗ NOTOʻGʻRI">
+FROM debian:12-slim
+RUN apt-get update
+RUN apt-get install -y curl
+RUN rm -rf /var/lib/apt/lists/*        # joy boʻshamaydi!</pre>
+      <pre class="term df" data-title="✓ TOʻGʻRI">
+FROM debian:12-slim
+RUN apt-get update \
+ &amp;&amp; apt-get install -y --no-install-recommends \
+      curl ca-certificates \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+# Alpine:   RUN apk add --no-cache curl
+# Python:   RUN pip install --no-cache-dir -r requirements.txt</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>update alohida — kesh xatosi</h4><p><code>RUN apt-get update</code> keshda qoladi. Bir oydan keyin <code>install</code> ga paket qoʻshsangiz, eski roʻyxat ishlatiladi → <code>404 Not Found</code>.</p></div>
+      <div class="card" data-n="2"><h4>Tozalash — oʻsha RUN da</h4><p>Keyingi <code>RUN rm</code> faqat yangi qatlamda «oʻchiradi» — eski qatlam hajmi qoladi (Docker · Dars 3, <code>history</code>).</p></div>
+      <div class="card" data-n="3"><h4>--no-install-recommends</h4><p>Faqat kerakli paketlar: image kichikroq, hujum yuzasi kamroq.</p></div>
+      <div class="card" data-n="4"><h4>--no-cache-dir, --no-cache</h4><p>pip va apk keshi image ga tushmaydi — bir necha MB tejaladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · ENV va ARG</div>
+  <h2>Build parametri va ish vaqti oʻzgaruvchisi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>ARG</code></th><th><code>ENV</code></th></tr>
+        <tr><td>Qachon mavjud</td><td>faqat build vaqtida</td><td>build va konteyner ishlaganda</td></tr>
+        <tr><td>Qanday beriladi</td><td><code>--build-arg APP_VERSION=1.1</code></td><td>Dockerfile da; <code>docker run -e</code> bilan almashtiriladi</td></tr>
+        <tr><td><code>docker inspect</code></td><td>koʻrinmaydi</td><td><code>Config.Env</code> da koʻrinadi</td></tr>
+        <tr><td><code>docker history</code></td><td><code>RUN</code> da ishlatilsa koʻrinadi</td><td>koʻrinadi</td></tr>
+      </table>
+      <pre class="term df">
+ARG APP_VERSION=dev                 # sukut boʻyicha qiymat
+ENV APP_VERSION=$APP_VERSION        # build parametri → ish vaqti</pre>
+      <pre class="term">
+$ docker build --build-arg APP_VERSION=1.1 -t shop:1.1 .
+$ docker run --rm shop:1.1 env | grep APP_
+APP_VERSION=1.1
+$ docker run --rm -e APP_VERSION=hotfix shop:1.1 \
+    env | grep APP_
+APP_VERSION=hotfix</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Versiya — ARG orqali</h4><p>Ilova <code>/</code> da versiyasini aytadi — qaysi build prod da ekani darhol koʻrinadi. Keyinchalik CI bu qiymatni Git tegidan oladi (GitLab moduli).</p></div>
+      <div class="card" data-n="2"><h4>ARG FROM dan oldin</h4><p><code>ARG PY=3.12</code> → <code>FROM python:${PY}-slim</code>. Lekin u <code>FROM</code> dan keyin koʻrinmaydi — kerak boʻlsa <code>ARG PY</code> ni qayta eʼlon qiling.</p></div>
+      <div class="alert">Sir (parol, token) — <code>ARG</code> / <code>ENV</code> da emas: <code>docker history</code> va <code>inspect</code> ularni hammaga koʻrsatadi. Build vaqtidagi sirlar — Docker · Dars 9.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · EXPOSE, USER, LABEL</div>
+  <h2>Port hujjati, root siz ishga tushish va metadata</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df">
+FROM python:3.12-slim
+LABEL org.opencontainers.image.source="https://gitlab.com/fba/shop" \
+      org.opencontainers.image.version="1.1"
+WORKDIR /app
+RUN useradd --system --uid 10001 app
+COPY --chown=app:app . .
+USER app
+EXPOSE 8080
+CMD ["python", "app.py"]
+# Alpine (busybox):
+#   RUN addgroup -S app &amp;&amp; adduser -S -G app -u 10001 app</pre>
+      <pre class="term">
+$ docker run --rm shop:1.1 id
+uid=10001(app) gid=999(app) groups=999(app)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>EXPOSE — hujjat</h4><p>Portni ochmaydi. Baribir <code>-p 8080:8080</code> kerak. <code>-P</code> esa barcha <code>EXPOSE</code> portlarini tasodifiy portlarga chiqaradi.</p></div>
+      <div class="card" data-n="2"><h4>USER — root emas</h4><p>Root dagi konteyner buzilsa — host dagi root ga bir qadam (Docker · Dars 1: user namespace oʻchiq). <code>USER</code> dan keyingi <code>RUN</code> / <code>CMD</code> shu foydalanuvchi bilan ishlaydi.</p></div>
+      <div class="card" data-n="3"><h4>Tartib muhim</h4><p>Avval <code>useradd</code>, keyin <code>COPY --chown=app:app</code>. Aksincha boʻlsa build xato: <code>can't find uid for user app</code>.</p></div>
+      <div class="card" data-n="4"><h4>LABEL org.opencontainers.image.*</h4><p>Standart metadata: manba repo, versiya, muallif. Registry va skanerlar uni oʻqiydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · CMD va ENTRYPOINT</div>
+  <h2>Konteyner qanday buyruq bilan ishga tushadi</h2>
+  <div class="row" style="grid-template-columns:1.2fr 1fr">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>ping -c 3</b><i>ENTRYPOINT — doimiy</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd"><b>127.0.0.1</b><i>CMD — sukut argumenti</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd or"><b>ping -c 3 127.0.0.1</b><i>docker run img</i></div>
+        </div>
+        <p class="note" style="text-align:center;margin-top:6px"><code>docker run img 8.8.8.8</code> → faqat CMD almashadi</p>
+      </div>
+      <table class="tbl" style="font-size:9px">
+        <tr><th>Dockerfile</th><th>docker run img</th><th>docker run img 8.8.8.8</th></tr>
+        <tr><td><code>CMD ["ping","-c","3","127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td>CMD toʻliq almashadi → <code>exec: "8.8.8.8": not found</code></td></tr>
+        <tr><td><code>ENTRYPOINT ["ping","-c","3","127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td><code>ping -c 3 127.0.0.1 8.8.8.8</code> — xato</td></tr>
+        <tr><td><code>ENTRYPOINT ["ping","-c","3"]</code> + <code>CMD ["127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td>ping -c 3 8.8.8.8 ✓</td></tr>
+        <tr><td><code>docker run --entrypoint sh img</code></td><td colspan="2">ENTRYPOINT ham almashadi — debug uchun</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Shell-forma — signal yetmaydi</h4><p><code>CMD python app.py</code> → PID 1 = <code>/bin/sh -c</code>. <code>docker stop</code> dagi SIGTERM sh ga boradi, python ga emas → 10 s → SIGKILL → 137 (Docker · Dars 2, <span class="lat">B8</span>).</p></div>
+      <div class="card" data-n="2"><h4>Exec-forma — toʻgʻri</h4><p><code>CMD ["python", "app.py"]</code> → PID 1 = python. SIGTERM ilovaga keladi, u toza yopiladi → 0 darhol.</p></div>
+      <div class="card" data-n="3"><h4>Qachon nima</h4><p>Ilova — <code>CMD</code>. «Buyruqdek» image ( <code>ping</code>, CLI vosita) — <code>ENTRYPOINT</code> + sukut argumentlari <code>CMD</code> da.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Kesh qanday ishlaydi</div>
+  <h2>Tartib = tezlik</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram cache">
+        <div><h6>app.py oʻzgardi → faqat 2 qadam</h6>
+          <div class="l">FROM python:3.12-slim<i>CACHED</i></div>
+          <div class="l">WORKDIR /app<i>CACHED</i></div>
+          <div class="l">COPY requirements.txt .<i>CACHED</i></div>
+          <div class="l">RUN pip install …<i>CACHED</i></div>
+          <div class="l ch">COPY . .<i>oʻzgardi</i></div>
+          <div class="l re">CMD ["python","app.py"]<i>qayta</i></div></div>
+        <div><h6>requirements.txt oʻzgardi</h6>
+          <div class="l">FROM python:3.12-slim<i>CACHED</i></div>
+          <div class="l">WORKDIR /app<i>CACHED</i></div>
+          <div class="l ch">COPY requirements.txt .<i>oʻzgardi</i></div>
+          <div class="l re">RUN pip install …<i>qayta</i></div>
+          <div class="l re">COPY . .<i>qayta</i></div>
+          <div class="l re">CMD ["python","app.py"]<i>qayta</i></div></div>
+      </div>
+      <pre class="term">
+$ echo "# fix" >> app.py
+$ docker build --progress=plain -t shop:1.0 .
+#7 [3/5] COPY requirements.txt .
+#7 CACHED
+#8 [4/5] RUN pip install --no-cache-dir -r requirements.txt
+#8 CACHED
+#9 [5/5] COPY . .
+#9 DONE 0.1s</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Kesh kaliti</h4><p>Har instruksiya: oldingi qatlam + instruksiya matni; <code>COPY</code> / <code>ADD</code> uchun — fayllar mazmuni (hesh).</p></div>
+      <div class="card" data-n="2"><h4>Zanjir</h4><p>Birinchi oʻzgargan qadamdan <b>pastdagi hammasi</b> qayta bajariladi.</p></div>
+      <div class="card" data-n="3"><h4>Toʻgʻri tartib</h4><p>Kam oʻzgaradigan — tepada: <code>requirements.txt</code> → <code>pip install</code> → keyin <code>COPY . .</code>. Kod har kuni oʻzgaradi, bogʻliqliklar — kamdan-kam.</p></div>
+      <div class="box"><span class="lbl">Avtomatik yigʻishda</span>Notoʻgʻri tartib: har commit da <code>pip install</code> — +2 daqiqa. Kuniga 50 marta × 2 daqiqa = 100 daqiqa behuda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · .dockerignore</div>
+  <h2>Context ga keraksiz narsa tushmasin</h2>
+  <div class="row" style="grid-template-columns:.7fr 1.3fr">
+    <pre class="term df" data-title="~/docker-lab/df/.dockerignore">
+# VCS va muhit
+.git
+.venv/
+__pycache__/
+*.pyc
+# loglar va sirlar
+*.log
+secret.env
+.env
+# lekin namunasi kerak
+!.env.example</pre>
+    <div class="col">
+      <pre class="term">
+# .dockerignore siz:
+$ docker build -t shop:1.0 .
+ => => transferring context: 52.98MB 0.6s
+# .dockerignore bilan:
+ => => transferring context: 2.31kB
+$ docker run --rm shop:1.0 ls -a /app
+.  ..  .env.example  app.py  requirements.txt</pre>
+      <div class="card" data-n="1"><h4>Sintaksis</h4><p><code>.gitignore</code> ga oʻxshash: <code>*</code>, <code>**</code>, <code>!</code> — istisno. Fayl context ning ildizida turadi.</p></div>
+      <div class="card" data-n="2"><h4>Nega muhim</h4><p>Tezlik (50 MB har build da), hajm, va eng muhimi — sirlar ( <code>secret.env</code>, <code>.git</code> tarixi) image ga va registry ga chiqib ketmaydi.</p></div>
+      <div class="card" data-n="3"><h4>COPY . . + .dockerignore</h4><p>Birga ishlaydi: <code>COPY</code> faqat ignore qilinmagan fayllarni koʻradi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Multi-stage build</div>
+  <h2>Build — katta image da, ishga tushirish — kichigida</h2>
+  <div class="row">
+    <pre class="term df" data-title="Dockerfile.multi">
+FROM python:3.12 AS builder
+RUN python -m venv /venv
+ENV PATH="/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12-slim
+WORKDIR /app
+COPY --from=builder /venv /venv
+ENV PATH="/venv/bin:$PATH"
+COPY app.py .
+RUN useradd --system --uid 10001 app
+USER app
+CMD ["python", "app.py"]</pre>
+    <div class="col">
+      <div class="diagram ms">
+        <div class="st"><b>builder · python:3.12</b>gcc, pip, headers …<br>pip install → /venv<br><span class="v">/venv</span> &nbsp;1.65 GB</div>
+        <div class="arrow">──▶<br><span style="font-size:7px;font-family:var(--mono)">COPY --from</span></div>
+        <div class="st f"><b>final · python:3.12-slim</b>app.py, USER app<br><br><span class="v">/venv</span> &nbsp;240 MB</div>
+      </div>
+      <pre class="term">
+$ docker build -f Dockerfile.multi -t shop:slim .
+$ docker build -f Dockerfile.multi --target builder -t shop:builder .
+$ docker images 'shop'
+IMAGE          ID            DISK USAGE  CONTENT SIZE
+shop:builder   536c53feec93  1.65GB      410MB
+shop:slim      a459aca17ce1  240MB       51.5MB</pre>
+      <p class="note">Bizning ilovada kompilyatsiya yoʻq, shuning uchun slim bitta bosqichli <code>shop:1.1</code> bilan deyarli teng. C-kengaytma, <code>gcc</code>, <code>build-essential</code> kerak boʻlganda farq yuzlab MB. Go da farq yanada katta: image ~10 MB gacha tushadi → Docker · Dars 9 da.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · HEALTHCHECK</div>
+  <h2>Konteyner «ishlayapti» va «sogʻ» — har xil narsa</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df">
+HEALTHCHECK --interval=10s --timeout=3s \
+            --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request as u; \
+  u.urlopen('http://127.0.0.1:8080/health', timeout=2)" \
+  || exit 1</pre>
+      <pre class="term">
+$ docker run -d --name shop-h shop:slim
+$ docker ps --format '{{.Names}}  {{.Status}}'
+shop-h   Up 4 seconds (health: starting)
+shop-h   Up 12 seconds (healthy)
+$ docker inspect -f '{{.State.Health.Status}}' shop-h
+healthy
+$ docker inspect -f '{{json .State.Health}}' shop-h</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nima tekshiriladi</h4><p>Buyruq konteyner <b>ichida</b> ishlaydi: exit 0 — <code>healthy</code>, 1 — xato. Ketma-ket <code>--retries</code> marta xato → <code>unhealthy</code>.</p></div>
+      <div class="card" data-n="2"><h4>curl siz</h4><p><code>python:3.12-slim</code> da <code>curl</code> yoʻq. Uni oʻrnatish — +10 MB va hujum yuzasi. Python ning <code>urllib</code> i yetarli.</p></div>
+      <div class="card" data-n="3"><h4>Kim ishlatadi</h4><p><code>docker ps</code>, Compose (Docker · Dars 7), orkestratorlar. Oddiy <code>docker run</code> <code>unhealthy</code> ni oʻzi qayta ishga tushirmaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Build amalda</div>
+  <h2>Kundalik build bayroqlari va tekshiruvlar</h2>
+  <div class="row">
+    <pre class="term">
+$ docker build -t shop:1.1 --build-arg APP_VERSION=1.1 .
+$ docker build -f Dockerfile.prod -t shop:prod .  # boshqa fayl
+$ docker build --no-cache -t shop:1.1 .           # noldan
+$ docker build --progress=plain -t shop:1.1 .     # toʻliq log
+$ docker build --target builder -t shop:b .       # bitta bosqich
+$ docker build --check .
+WARNING: SecretsUsedInArgOrEnv
+Do not use ARG or ENV instructions for sensitive data
+(ENV "API_TOKEN")
+WARNING: JSONArgsRecommended
+JSON arguments recommended for CMD to prevent
+unintended behavior related to OS signals
+Check complete, 2 warnings have been found!</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>--check</h4><p>BuildKit ning oʻrnatilgan tekshiruvlari: build qilmasdan Dockerfile ni tahlil qiladi. Shell-formadagi <code>CMD</code>, <code>ENV</code> dagi sirlar va boshqalar.</p></div>
+      <div class="card" data-n="2"><h4>hadolint</h4><p>Tashqi linter: <code>docker run --rm -i hadolint/hadolint &lt; Dockerfile</code> — <code>latest</code> tag, <code>apt-get</code> versiyasiz va hokazo.</p></div>
+      <div class="card" data-n="3"><h4>--no-cache qachon</h4><p>Base image dagi xavfsizlik yangilanishini olish uchun ( <code>--pull</code> bilan birga) — masalan, haftada bir marta.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Dockerfile da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Kod bogʻliqliklardan oldin</h4><div class="bad">COPY . . → RUN pip install -r …</div><div class="good">COPY requirements.txt . → RUN pip … → COPY . .</div><p>Har kod oʻzgarishida <code>pip install</code> qayta ishlaydi — kesh foydasiz.</p></div>
+    <div class="err"><h4>apt-get update alohida</h4><div class="bad">RUN apt-get update / RUN apt-get install</div><div class="good">RUN apt-get update &amp;&amp; apt-get install -y curl</div><p>update keshda eskiradi → bir kun <code>404 Not Found</code>.</p></div>
+    <div class="err"><h4>Sir image ichida</h4><div class="bad">ENV DB_PASSWORD=Sup3r / COPY .env .</div><div class="good">.dockerignore + docker run -e</div><p><code>history</code> va <code>inspect</code> hammaga koʻrsatadi; registry ga ham chiqadi.</p></div>
+    <div class="err"><h4>CMD shell-formada</h4><div class="bad">CMD python app.py</div><div class="good">CMD ["python", "app.py"]</div><p>PID 1 = sh : SIGTERM ilovaga yetmaydi → 10 s → 137.</p></div>
+    <div class="err"><h4>EXPOSE = port ochildi</h4><div class="bad">EXPOSE 8080  # va -p siz run</div><div class="good">docker run -p 8080:8080 shop:1.0</div><p><code>EXPOSE</code> — faqat hujjat; port chiqarish — <code>-p</code>.</p></div>
+    <div class="err"><h4>latest FROM da</h4><div class="bad">FROM python:latest</div><div class="good">FROM python:3.12-slim</div><p>Ertaga Python 3.14 → build kutilmaganda buziladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+$ ./docker-part2-lab.sh --setup D
+D — Docker, 4-dars: Dockerfile
+  docker pull python:3.12-slim …
+  docker pull python:3.12 …
+  ✓ ~/docker-lab/df: app.py, requirements.txt (aiohttp), .env.example
+  ✓ axlat: .git/ __pycache__/ .venv/ big.log (50 MB) secret.env
+  ✓ ping/  broken/
+$ cd ~/docker-lab/df &amp;&amp; ls -a
+.  ..  .env.example  .git  .venv  __pycache__  app.py  big.log
+broken  ping  requirements.txt  secret.env
+$ ./docker-part2-lab.sh --task D1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ilova</h4><p><code>app.py</code> — aiohttp (async): <code>GET /</code> → <code>{"status": "ok", "version": …}</code>, <code>GET /health</code>. Port 8080, versiya — <code>APP_VERSION</code>.</p></div>
+      <div class="card" data-n="2"><h4>Papkalar</h4><p><code>ping/</code> — <span class="lat">D7</span> uchun, <code>broken/</code> — <span class="lat">D8</span> (SIGTERM ni ushlaydigan async worker, lekin <code>CMD</code> shell-formada).</p></div>
+      <div class="card" data-n="3"><h4>Javoblar</h4><p>D blokida <code>javoblar2.txt</code> kerak emas — skript image va konteynerlarni oʻzi tekshiradi. Internet: <code>python:3.12</code> (~400 MB) setup da yuklanadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D1–D5</span></div>
+  <h2>Docker · Dars 4 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p><code>df/Dockerfile</code> : <code>python:3.12-slim</code>, <code>WORKDIR /app</code>, bogʻliqliklar, kod, exec-forma <code>CMD</code> → <code>lab2/shop:1.0</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D1</code></div><div class="hint"><code>docker build -t lab2/shop:1.0 ~/docker-lab/df</code></div></div>
+    <div class="task" data-id="D2"><p><code>shop</code> konteyneri: <code>-p 8081:8080</code>, <code>curl localhost:8081/</code> → <code>"status": "ok"</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D2</code></div><div class="hint"><code>docker logs shop</code></div></div>
+    <div class="task" data-id="D3"><p><code>.dockerignore</code> : <code>.git</code>, <code>__pycache__</code>, <code>*.log</code>, <code>secret.env</code> image ga tushmasin.</p><div class="chk"><code>./docker-part2-lab.sh --check D3</code></div><div class="hint"><code>docker run --rm lab2/shop:1.0 ls -a /app</code></div></div>
+    <div class="task" data-id="D4"><p><code>ARG APP_VERSION</code> → <code>ENV</code>; <code>--build-arg APP_VERSION=1.1</code> → <code>lab2/shop:1.1</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D4</code></div><div class="hint"><code>/</code> → <code>"version": "1.1"</code></div></div>
+    <div class="task" data-id="D5"><p><code>lab2/shop:1.1</code> — <code>USER app</code> (uid ≠ 0).</p><div class="chk"><code>./docker-part2-lab.sh --check D5</code></div><div class="hint"><code>useradd --system --uid 10001 app</code>; <code>id -u</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D6–D10</span> ★</div>
+  <h2>Docker · Dars 4 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D6 ★"><p>Faqat <code>app.py</code> oʻzgarsa — <code>pip install</code> qadami <code>CACHED</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D6</code></div><div class="hint"><code>COPY requirements.txt</code> → <code>RUN pip</code> → <code>COPY . .</code></div></div>
+    <div class="task" data-id="D7 ★"><p><code>lab2/ping</code> : argumentsiz — <code>127.0.0.1</code>, argument bilan — koʻrsatilgan host (3 marta).</p><div class="chk"><code>./docker-part2-lab.sh --check D7</code></div><div class="hint"><code>ENTRYPOINT ["ping", "-c", "3"]</code> + <code>CMD ["127.0.0.1"]</code></div></div>
+    <div class="task" data-id="D8 ★"><p><code>broken/</code> → <code>lab2/broken:fixed</code> : <code>docker stop</code> &lt; 5 s va 137 siz.</p><div class="chk"><code>./docker-part2-lab.sh --check D8</code></div><div class="hint">exec-forma: <code>CMD ["python", "worker.py"]</code></div></div>
+    <div class="task" data-id="D9 ★"><p><code>Dockerfile.multi</code> → <code>lab2/shop:slim</code> va <code>--target builder</code> → <code>lab2/shop:builder</code>; slim ≥ 20 % kichik.</p><div class="chk"><code>./docker-part2-lab.sh --check D9</code></div><div class="hint"><code>FROM python:3.12 AS builder … COPY --from=builder /venv /venv</code></div></div>
+    <div class="task" data-id="D10 ★"><p><code>lab2/shop:slim</code> ga <code>HEALTHCHECK</code> (curl siz); <code>shop-h</code> → <code>healthy</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D10</code></div><div class="hint"><code>python -c "import urllib.request; …"</code>; <code>docker ps</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 4 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">D6–D10</span>: <code>./docker-part2-lab.sh --check D</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Signal tajribasi</h4><p><code>broken/</code> ning ikkala variantini ( <code>:bad</code> va <code>:fixed</code> ) ishga tushirib, <code>time docker stop</code> ni solishtiring. <code>docker top</code> da PID 1 kim? Natijani 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: oʻz loyihangiz</h4><ul class="dots">
+      <li>Oʻz loyihangizni (yoki kursdagi istalgan async Python skriptni) konteynerlang.</li>
+      <li>Dockerfile: toʻgʻri tartib (kesh), <code>.dockerignore</code>, <code>USER</code> (root emas), multi-stage, <code>HEALTHCHECK</code>.</li>
+      <li><code>docker build --check</code> — ogohlantirishsiz.</li>
+      <li><code>localhost:5000</code> ga aniq versiya tegi bilan push ( <code>:1.0</code>, <code>latest</code> emas — Docker · Dars 3).</li>
+      <li><code>README.md</code> : build va run buyruqlari, image hajmi «oldin / keyin» jadvali.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: konteynerlar bilan ishlash va volume — env, resurs limitlari, bind mount va named volume.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 4</div>
+  <h2>Dockerfile — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Instruksiyalar</h5><dl>
+      <dt><code>FROM python:3.12-slim</code></dt><dd>base image</dd>
+      <dt><code>WORKDIR /app</code></dt><dd>ishchi papka</dd>
+      <dt><code>COPY requirements.txt .</code></dt><dd>context → image</dd>
+      <dt><code>RUN a &amp;&amp; b &amp;&amp; rm -rf …</code></dt><dd>bitta qatlam</dd>
+      <dt><code>USER app · EXPOSE 8080</code></dt><dd>root emas · hujjat</dd></dl></div>
+    <div class="cs"><h5>Build bayroqlari</h5><dl>
+      <dt><code>docker build -t app:1.0 .</code></dt><dd>build</dd>
+      <dt><code>--build-arg KEY=val</code></dt><dd>ARG qiymati</dd>
+      <dt><code>-f Dockerfile.prod</code></dt><dd>boshqa fayl</dd>
+      <dt><code>--target builder</code></dt><dd>bitta bosqich</dd>
+      <dt><code>--no-cache · --check</code></dt><dd>noldan · tekshiruv</dd></dl></div>
+    <div class="cs"><h5>CMD va ENTRYPOINT</h5><dl>
+      <dt><code>CMD ["python", "app.py"]</code></dt><dd>exec-forma ✓</dd>
+      <dt><code>CMD python app.py</code></dt><dd>shell → 137 ✗</dd>
+      <dt><code>ENTRYPOINT ["ping", "-c", "3"]</code></dt><dd>doimiy qism</dd>
+      <dt><code>docker run img 8.8.8.8</code></dt><dd>CMD almashadi</dd>
+      <dt><code>docker run --entrypoint sh img</code></dt><dd>debug</dd></dl></div>
+    <div class="cs"><h5>Kesh va multi-stage</h5><dl>
+      <dt><code>COPY requirements.txt → RUN pip</code></dt><dd>avval bogʻliqliklar</dd>
+      <dt><code>COPY . .</code></dt><dd>kod — oxirida</dd>
+      <dt><code>.dockerignore</code></dt><dd>context kichik</dd>
+      <dt><code>FROM python:3.12 AS builder</code></dt><dd>build bosqichi</dd>
+      <dt><code>COPY --from=builder /venv /venv</code></dt><dd>faqat natija</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 4 · Xulosa</div>
+  <h2>Dockerfile — image ning retsepti</h2>
+  <p class="lead">Yaxshi Dockerfile Git da yashaydi, keshdan unumli foydalanadi, keraksiz narsani image ga olmaydi, root siz ishlaydi va <code>docker stop</code> ga toʻgʻri javob beradi.</p>
+  <div class="points"><div>tartib = kesh</div><div>multi-stage = kichik image</div><div>exec-forma = toʻgʻri signal</div></div>
+</section>
+
+</body>
+</html>

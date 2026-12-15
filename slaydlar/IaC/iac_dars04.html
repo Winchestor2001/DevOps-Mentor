@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 4 — Modullar, muhitlar, workspaces, CI · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1 — resource (VM), provider, init/plan/apply; IaC · Dars 2 — variable, tfvars, locals, for_each; IaC · Dars 3 — state, backend "http", plan -detailed-exitcode; GitLab · Dars 4 (pipeline, stage, job, shell runner), Dars 5 (variables masked/protected)
+     Yangi (shu darsda): module (lokal modul, input/output, required_providers modulda), muhitlar (dev/stage/prod) — ikki usul, workspaces, Terraform ni CI da (validate → plan → apply), fmt
+     Eslatma: Ansible 5-darsda. -->
+<body data-modul="IaC" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 4 · 2 soat</div>
+  <h1>Modullar va muhitlar</h1>
+  <div class="sub">module, dev/stage/prod, <span class="lat">workspaces</span>, Terraform ni CI da</div>
+  <div class="goal"><b>Bob maqsadi:</b> kodni qayta ishlatiladigan modulga ajratish; bir xil VM kodini dev va stage uchun ajratib qoʻyish; Terraform ni CI pipeline da xavfsiz ishlatish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>module</span><span>muhit</span><span><span class="lat">workspace</span></span><span><span class="lat">fmt</span> / <span class="lat">validate</span></span><span>CI</span><span>lab</span></div>
+  <div class="date">IaC · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Modul</div>
+  <h2>Qayta ishlatiladigan kod bloki</h2>
+  <div class="row">
+    <pre class="term">modules/vm/
+  main.tf       resource "proxmox_virtual_environment_vm" "this"
+  variables.tf  variable "name", "vm_id", "node", "pool", "template_id"
+  outputs.tf    output "vm_id"
+
+# modules/vm/main.tf ning boshi:
+terraform {
+  required_providers {
+    proxmox = {
+      source = "bpg/proxmox"
+    }
+  }
+}</pre>
+    <pre class="term">module "dev" {
+  source      = "./modules/vm"
+  name        = "iac-dev"
+  vm_id       = var.vmid_base + 6
+  node        = var.node
+  pool        = var.pool
+  template_id = var.template_id
+}</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Kirish — ichki — chiqish</h4><p><code>variable</code> — modul nimani qabul qiladi, <code>resource</code> — ichida nima yaratiladi, <code>output</code> — nimani qaytaradi.</p></div>
+    <div class="card bad" data-n="2"><h4>Provider qoidasi</h4><p>Modulda <code>provider</code> blok yozmang — u ildizda. Lekin <code>required_providers</code> da <code>source</code> shart: aks holda <code>hashicorp/proxmox</code> qidiriladi va xato. Versiya — faqat ildizda.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Muhitlar</div>
+  <h2>dev, stage, prod — qanday ajratiladi</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Usul</th><th>Qanday</th><th>Afzallik / xavf</th></tr>
+      <tr><td>Modul + kod</td><td>har muhit uchun <code>module</code> chaqiruvi</td><td>aniq, kod takrorlanadi</td></tr>
+      <tr><td><span class="lat">Workspaces</span></td><td>bitta kod, alohida state</td><td>oddiy, lekin xato muhitga ketishi mumkin</td></tr>
+      <tr><td>Papka</td><td><code>envs/dev</code>, <code>envs/prod</code></td><td>eng xavfsiz, prod alohida</td></tr>
+    </table>
+    <pre class="term">$ terraform workspace list
+* default
+$ terraform workspace new prod
+$ terraform workspace select prod
+$ terraform workspace show</pre>
+  </div>
+  <div class="box bad"><b>Xato:</b> prod <span class="lat">workspace</span> da ekanligingizni tekshirmay <code>apply</code> qilish — VM lar oʻchishi mumkin. Har doim <code>terraform workspace show</code> ni koʻring. Prod uchun koʻpincha alohida papka va state; <span class="lat">workspaces</span> — kichik farqli muhitlar uchun.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Tekshiruv va CI</div>
+  <h2>apply dan oldin tekshirish, Terraform ni CI da</h2>
+  <div class="row">
+    <pre class="term">stages: [validate, plan, apply]
+
+validate:
+  stage: validate
+  script:
+    - terraform fmt -check
+    - terraform init -backend=false
+    - terraform validate
+
+plan:
+  stage: plan
+  script:
+    - terraform init
+    - terraform plan -out=tfplan
+  artifacts:
+    paths: [tfplan]
+
+apply:
+  stage: apply
+  when: manual
+  script:
+    - terraform apply tfplan</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>terraform fmt -check</code></td><td>format toʻgʻrimi (faqat tekshiradi)</td></tr>
+        <tr><td><code>terraform validate</code></td><td>sintaksis va bogʻliqliklar (<span class="lat">Proxmox</span> ga bormaydi)</td></tr>
+        <tr><td><code>terraform plan</code></td><td><span class="lat">Proxmox</span> bilan solishtirib, oʻzgarishni koʻrsatadi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Apply — qoʻlda</h4><p><code>when: manual</code>; plan artefakt: apply aynan koʻrilgan planni bajaradi. Runner toza papkada ishlaydi — state faqat remote (Dars 3).</p></div>
+      <div class="card bad" data-n="2"><h4>Token</h4><p><code>.gitlab-ci.yml</code> ga yozmang: CI/CD variables (<code>PROXMOX_VE_ENDPOINT</code>, <code>PROXMOX_VE_API_TOKEN</code>) — masked, protected. Runner VM da <code>terraform</code> bor va <span class="lat">Proxmox</span> ga yetib boradi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T16–T18</span></div>
+  <h2>IaC · Dars 4 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Muhit</span><code>./iac-part4-lab.sh --setup T</code> — <code>~/iac-lab/t4</code>, <code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code> tayyor. Labda: module, <span class="lat">workspace</span>, <span class="lat">fmt</span>, <span class="lat">validate</span>, plan/apply (local state); pipeline faqat <code>.gitlab-ci.yml</code> + <code>validate</code> bilan tekshiriladi.</div>
+  <div class="tasks">
+    <div class="task" data-id="T16"><p><code>modules/vm/</code> ichida <code>variables.tf</code>, <code>outputs.tf</code> (<code>vm_id</code>) va <code>main.tf</code> (VM <code>"this"</code>, <code>required_providers</code>).</p><div class="chk"><code>./iac-part4-lab.sh --check T16</code></div><div class="hint">kirish: <code>name</code>, <code>vm_id</code>, <code>node</code>, <code>pool</code>, <code>template_id</code></div></div>
+    <div class="task" data-id="T17"><p>Ildiz <code>main.tf</code> da ikki modul chaqiruvi: <code>dev</code> va <code>stage</code> (<code>source = "./modules/vm"</code>), keyin <code>init</code>.</p><div class="chk"><code>./iac-part4-lab.sh --check T17</code></div><div class="hint"><code>vm_id = var.vmid_base + 6</code> (dev), <code>+ 7</code> (stage)</div></div>
+    <div class="task" data-id="T18"><p><code>prod</code> <span class="lat">workspace</span> yarating, <code>workspace show</code> da koʻring, <code>default</code> ga qayting.</p><div class="chk"><code>./iac-part4-lab.sh --check T18</code></div><div class="hint"><code>terraform workspace new prod</code>, keyin <code>select default</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T19–T20</span></div>
+  <h2>IaC · Dars 4 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T19"><p><code>default</code> <span class="lat">workspace</span> da <code>apply</code> — <code>dev</code> va <code>stage</code> VM lari yaratilsin.</p><div class="chk"><code>./iac-part4-lab.sh --check T19</code></div><div class="hint"><code>terraform workspace select default && terraform apply</code></div></div>
+    <div class="task" data-id="T20"><p><code>~/iac-lab/t4/.gitlab-ci.yml</code>: <code>validate</code> va <code>plan</code> joblari, <code>fmt -check</code>; token kodda yoʻq; <code>terraform validate</code> oʻtadi.</p><div class="chk"><code>./iac-part4-lab.sh --check T20</code></div><div class="hint">03-slayddagi pipeline ga oʻxshash</div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>default</code> <span class="lat">workspace</span> da <code>terraform destroy</code> — dev va stage VM lari oʻchadi.</div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> <code>envs/prod</code> papka yarating, u ham modulni chaqirsin; <span class="lat">workspace</span> va papka farqini yozing. <b>2.</b> CI da <code>plan</code> ni artefakt qilib saqlash nega muhim? Bir gapda.</div>
+  <div class="box">Keyingi dars: <span class="lat">Ansible</span> — <span class="lat">inventory</span>, <span class="lat">ad-hoc</span>, playbook (host — Terraform yaratgan VM).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 4 · Xulosa</div>
+  <h2>Modul — qayta ishlatish, muhit — ajratish</h2>
+  <div class="box">Modul — variable, resource, output; <code>required_providers</code> modulda ham kerak. Muhit — modul chaqiruvi yoki <span class="lat">workspace</span>. <span class="lat">fmt</span> va <span class="lat">validate</span> — apply dan oldin. CI — <span class="lat">validate</span> → plan → (qoʻlda) apply; token — masked variable.</div>
+</section>
+
+
+</body>
+</html>

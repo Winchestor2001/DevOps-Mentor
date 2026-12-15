@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 3 — Boshqaruv: guruh, token, zaxira, yangilash · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): guruh/loyiha/rollar, Personal Access Token (glpat-), SSH kalit (git SSH — serverning oddiy 22-porti), gitlab-backup create/restore, gitlab-secrets.json, BACKUP=, SKIP=,
+     gitlab-rake gitlab:check, gitlab-rails console, SMTP (gitlab_rails['smtp_*']), yangilash yoʻli (upgrade path), maintenance mode, background migrations
+     Kerak boʻladi: GitLab · Dars 1 (root, Admin Area), Dars 2 (Omnibus VM, gitlab.rb, reconfigure, gitlab-ctl stop/start/restart, sudo + tee);
+     Git (clone, remote, push, branch, SSH kalit, ssh-keygen); Linux · Dars 2 (apt), Dars 5 (chown), Dars 10 (ssh). Amaliyot — Dars 2 dagi Omnibus VM, Docker yoʻq -->
+<body data-modul="GitLab" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 3 · 2 soat</div>
+  <h1>Boshqaruv: guruh, token, zaxira, yangilash</h1>
+  <div class="sub" style="max-width:620px">Dars 2 dagi server endi ish serveriga aylanadi: odamlar va loyihalar, ikki xil push, zaxira nusxa va xavfsiz yangilash</div>
+  <div class="goal"><b>Bob maqsadi:</b> guruh va loyiha yaratish, rollarni toʻgʻri berish, kodni HTTP (token) va SSH orqali yuborish, zaxira olib tiklash va <code>gitlab-secrets.json</code> ning nega alohida saqlanishini bilish, yangilashni rejalash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>guruh · loyiha</span><span>rollar</span><span><code>glpat-</code> token</span><span>SSH, port 22</span><span><code>gitlab-backup</code></span><span><code>gitlab-secrets.json</code></span><span>SMTP</span><span>yangilash yoʻli</span><span>lab</span></div>
+  <div class="date">GitLab · Dars 3 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Tuzilma va rollar</div>
+  <h2>Guruh → loyiha → foydalanuvchi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Namespace</h5>
+        <div class="flow">
+          <div class="nd on"><b>fba</b><i>guruh</i></div><div class="ar w" data-l="ichida"></div>
+          <div class="nd"><b>hello</b><i>loyiha: fba/hello</i></div><div class="ar w"></div>
+          <div class="nd or"><b>repo</b><i>kod, MR, CI</i></div>
+        </div>
+        <div class="flow-sub" style="margin-top:6px"><span style="flex:1"></span><span style="flex:2.4">manzil: <b>http://&lt;VM IP&gt;/fba/hello</b></span></div>
+      </div>
+      <table class="tbl">
+        <tr><th>Rol</th><th>Nima qila oladi</th></tr>
+        <tr><td><code>Guest</code></td><td>koʻradi, issue ochadi</td></tr>
+        <tr><td><code>Reporter</code></td><td>kodni oʻqiydi, <code>clone</code></td></tr>
+        <tr><td><code>Developer</code></td><td>branch ga push, merge request</td></tr>
+        <tr><td><code>Maintainer</code></td><td>sozlamalar, himoyalangan branch larga push</td></tr>
+        <tr><td><code>Owner</code></td><td>guruhni boshqarish, oʻchirish</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Guruh — huquqning «idishi»</h4><p>Rol guruhga beriladi va ichidagi hamma loyihaga meros boʻladi. Jamoa — guruh; har bir odamga alohida loyiha uchun huquq berish — tartibsizlik.</p></div>
+      <div class="card" data-n="2"><h4>Eng kam huquq qoidasi</h4><p>Odamga kerak boʻlgan eng past rolni bering. Koʻpchilik uchun <code>Developer</code> yetadi; <code>Owner</code> — bir-ikki kishiga.</p></div>
+      <div class="card" data-n="3"><h4>Koʻrinish (visibility)</h4><p><code>private</code> — faqat aʼzolar; <code>internal</code> — serverdagi har bir akkaunt; <code>public</code> — hamma. Biz kod uchun <code>private</code> ni tanlaymiz.</p></div>
+      <div class="box"><span class="lbl">Admin ≠ Owner</span><code>root</code> (admin) hamma narsani koʻradi. Oddiy ishda esa oddiy akkaunt bilan ishlang — admin faqat server sozlash uchun.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Guruh va loyiha</div>
+  <h2><code>fba</code> guruhi va <code>hello</code> loyihasi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Qayerda</th></tr>
+        <tr><td>1. Guruh</td><td>chap panel → <b>Groups</b> → <b>New group</b> → <b>Create group</b>: nom <code>fba</code>, visibility — <code>Private</code></td></tr>
+        <tr><td>2. Loyiha</td><td>guruh ichida <b>New project</b> → <b>Create blank project</b>: nom <code>hello</code>, visibility — <code>Private</code></td></tr>
+        <tr><td>3. README</td><td><b>«Initialize repository with a README»</b> belgisini <i>olib tashlang</i> — repo boʻsh boʻlsin</td></tr>
+        <tr><td>4. Aʼzo</td><td>guruh → <b>Manage → Members</b> → <b>Invite members</b>: rolni tanlang</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/hello && git log --oneline | head -3
+64e516b  docs: endpointlar
+f0b2032  feat: hello servis
+$ git branch --show-current
+main</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega boʻsh loyiha</h4><p>Lokal repo da tarix bor. GitLab da README yaratilsa, ikki xil tarix paydo boʻladi va <code>push</code> rad etiladi (Git moduli: <code>non-fast-forward</code>).</p></div>
+      <div class="card" data-n="2"><h4>Nomlar — URL ning qismi</h4><p><code>fba</code> va <code>hello</code> keyin <code>clone</code> URL ga kiradi: <code>fba/hello.git</code>. Nomni keyin oʻzgartirish — eski URL larni buzadi.</p></div>
+      <div class="card" data-n="3"><h4>Yangi loyihada koʻrsatma</h4><p>Boʻsh loyiha sahifasida tayyor buyruqlar: <b>«Push an existing Git repository»</b> — URL ni oʻsha yerdan nusxalang.</p></div>
+      <div class="alert"><b>Esda tuting:</b> guruhni oʻchirish — ichidagi hamma loyihani oʻchirish. Bu amal GitLab da kechiktirilgan, lekin baribir xavfli.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Push: HTTP va token</div>
+  <h2>Parol emas — Personal Access Token</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/hello
+$ git remote add origin http://&lt;VM IP&gt;/fba/hello.git
+$ git push -u origin main
+Username for 'http://&lt;VM IP&gt;': root
+Password for 'http://root@&lt;VM IP&gt;': glpat-xxxxxxxxxxxxxxxxxxxx
+Enumerating objects: 9, done.
+To http://&lt;VM IP&gt;/fba/hello.git
+ * [new branch]      main -&gt; main
+branch 'main' set up to track 'origin/main'.
+$ git remote -v
+origin  http://&lt;VM IP&gt;/fba/hello.git (fetch)
+origin  http://&lt;VM IP&gt;/fba/hello.git (push)</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Token yaratish</th><th></th></tr>
+        <tr><td>Qayerda</td><td>avatar → <b>Edit profile → Access tokens → Add new token</b></td></tr>
+        <tr><td>Nom va muddat</td><td><code>laptop-push</code>, 30 kun</td></tr>
+        <tr><td>Scope</td><td><code>read_repository</code>, <code>write_repository</code></td></tr>
+        <tr><td>Koʻrinishi</td><td><code>glpat-…</code> — faqat <i>bir marta</i> koʻrsatiladi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Nega parol emas</h4><p>Token — alohida, cheklangan va bekor qilsa boʻladigan «kalit». Chiqib ketsa — parolni emas, tokenni bekor qilasiz.</p></div>
+      <div class="card" data-n="2"><h4>Kerak boʻlgan huquqnigina bering</h4><p>Faqat push uchun — <code>write_repository</code>. <code>api</code> scope — butun akkaunt nomidan ish qilish: kerak boʻlmasa bermang.</p></div>
+      <div class="alert"><b>Xavfsizlik:</b> token — parol kabi sir. Skript va <code>remote</code> URL iga (<code>http://root:glpat-…@…</code>) yozmang: u <code>git remote -v</code> da ochiq koʻrinadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Push: SSH</div>
+  <h2>SSH kalit va port <code>22</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ ssh-keygen -t ed25519 -C "bexruz@lab" -f ~/.ssh/gitlab_lab
+$ cat ~/.ssh/gitlab_lab.pub
+ssh-ed25519 AAAAC3Nza...  bexruz@lab
+# avatar → Edit profile → SSH Keys → Add new key
+$ ssh -T -i ~/.ssh/gitlab_lab git@&lt;VM IP&gt;
+Welcome to GitLab, @root!
+$ git remote set-url origin git@&lt;VM IP&gt;:fba/hello.git
+$ GIT_SSH_COMMAND="ssh -i ~/.ssh/gitlab_lab" git push
+Everything up-to-date</pre>
+      <table class="tbl">
+        <tr><th></th><th>HTTP + token</th><th>SSH</th></tr>
+        <tr><td>Port</td><td><code>80</code></td><td><code>22</code></td></tr>
+        <tr><td>Kalit</td><td><code>glpat-…</code></td><td>ochiq kalit GitLab da</td></tr>
+        <tr><td>Muddat</td><td>bor (token)</td><td>yoʻq (kalit bekor qilinmaguncha)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Port — serverning oʻzi</h4><p>Omnibus da git SSH orqali serverning oddiy <code>sshd</code> iga (port 22) keladi: <code>git</code> foydalanuvchisi, kalitlar — GitLab ning <code>authorized_keys</code> ida. Shuning uchun portsiz <code>git@host:fba/hello.git</code> ishlaydi. Maxsus port faqat Dars 1 dagi Docker stendda kerak edi.</p></div>
+      <div class="card" data-n="2"><h4><code>ssh -T</code> — tekshiruv</h4><p><code>Welcome to GitLab, @…</code> chiqsa — kalit va port toʻgʻri. Xato boʻlsa — <code>-v</code> bilan qaytaring.</p></div>
+      <div class="card" data-n="3"><h4>Kim tanlaydi</h4><p>Kundalik ishda — SSH (har safar kiritilmaydi). Avtomatlashtirish va qisqa muddatli kirish uchun — token.</p></div>
+      <div class="box"><span class="lbl">Kalitni himoyalang</span>Maxfiy kalit (<code>gitlab_lab</code>) hech qayerga yuborilmaydi; GitLab ga faqat <code>.pub</code>. Parol frazasi qoʻying.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Zaxira nusxa</div>
+  <h2>Zaxira nimani oladi — va nimani olmaydi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>gitlab-backup create</h5>
+        <div class="flow">
+          <div class="nd on"><b>zaxiraga kiradi</b><i>baza · repo lar · yuklanganlar · CI artifaktlari · LFS</i></div><div class="ar w"></div>
+          <div class="nd"><b>.tar fayl</b><i>/var/opt/gitlab/backups</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd or"><b>kirmaydi</b><i>gitlab.rb · sirlar fayli · sertifikatlar</i></div><div class="ar w" data-l="qoʻlda"></div>
+          <div class="nd dash"><b>alohida nusxa</b><i>/etc/gitlab</i></div>
+        </div>
+      </div>
+      <div class="box"><span class="lbl">Eng muhim</span><code>gitlab-secrets.json</code> — shifrlash kalitlari. Zaxira tiklangan, lekin bu fayl yoʻq — shifrlangan maʼlumotlar (tokenlar, 2FA, maxfiy oʻzgaruvchilar) <i>oʻqib boʻlmaydi</i>.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega ular ajratilgan</h4><p>Zaxira fayli saqlash joyiga (bulut, boshqa server) ketadi. Kalitlar shu faylda boʻlsa, zaxirani qoʻlga kiritgan odam hamma sirni ochadi. Shuning uchun kalit — alohida, ehtiyotroq joyda.</p></div>
+      <div class="card" data-n="2"><h4>Sozlama ham alohida</h4><p><code>gitlab.rb</code> va sertifikatlar ham zaxiraga kirmaydi: ularning nusxasi — <code>/etc/gitlab</code> dan.</p></div>
+      <div class="card" data-n="3"><h4>Serverda — bir diskda</h4><p><code>/etc/gitlab</code> va zaxira fayli — bir serverning diskida. Disk ketsa, sirlar ham ketadi: nusxani <i>serverdan tashqariga</i> oling.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Zaxira olish</div>
+  <h2><code>gitlab-backup create</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-backup create
+2026-11-17 10:12:03 +0000 -- Dumping database ...
+2026-11-17 10:12:08 +0000 -- Dumping repositories ...
+2026-11-17 10:12:11 +0000 -- Creating backup archive: 1794823923_2026_11_17_19.5.3_gitlab_backup.tar ... done
+2026-11-17 10:12:12 +0000 -- Backup 1794823923_2026_11_17_19.5.3 is done.
+$ sudo ls -lh /var/opt/gitlab/backups
+-rw------- 1 git git 1.2M Nov 17 10:12 1794823923_2026_11_17_19.5.3_gitlab_backup.tar
+# sirlarni alohida nusxalang (soʻng serverdan tashqariga ham)
+$ mkdir -p ~/gitlab-lab/backup
+$ sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/
+$ sudo chown $USER: ~/gitlab-lab/backup/gitlab-secrets.json
+$ ls ~/gitlab-lab/backup
+gitlab-secrets.json</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Fayl nomi qismi</th><th>Maʼnosi</th></tr>
+        <tr><td><code>1794823923</code></td><td>vaqt belgisi (unix)</td></tr>
+        <tr><td><code>2026_11_17</code></td><td>sana</td></tr>
+        <tr><td><code>19.5.3</code></td><td>GitLab versiyasi — tiklash shu versiyada</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Faqat keraklisi</h4><p><code>SKIP=artifacts</code> kabi parametr hajmni kamaytiradi. Nimani tashlab yuborganingizni yozib qoʻying — tiklashda ular boʻlmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Jadval boʻyicha</h4><p>Qoʻlda emas — jadval bilan (Linux · crontab yoki <code>systemd</code> taymer), va fayl <i>boshqa joyga</i> nusxalanadi.</p></div>
+      <div class="alert"><b>Tartib:</b> zaxira <i>keyin</i> yaratilgan loyihalarni oʻz ichiga olmaydi. Muhim oʻzgarishdan keyin yangi zaxira oling.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Tiklash</div>
+  <h2><code>gitlab-backup restore</code> — qadam-baqadam</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Yozuvchi servislarni toʻxtating
+$ sudo gitlab-ctl stop puma
+$ sudo gitlab-ctl stop sidekiq
+# 2. Tiklash (fayl nomidan _gitlab_backup.tar ni olib tashlang)
+$ sudo gitlab-backup restore BACKUP=1794823923_2026_11_17_19.5.3
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:44 +0000 -- Restoring database ... done
+2026-11-17 10:20:49 +0000 -- Restoring repositories ... done
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:50 +0000 -- Restore task is done.
+# 3. Qaytarish va tekshirish
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-ctl restart
+$ sudo gitlab-rake gitlab:check SANITIZE=true</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Shartlar</h4><p>Bir xil GitLab versiyasi va nashri (CE → CE). Sirlar fayli joyida. Fayl <code>backups/</code> papkasida.</p></div>
+      <div class="card" data-n="2"><h4>Nega <code>puma</code> va <code>sidekiq</code> ni toʻxtatamiz</h4><p>Baza qayta yoziladi: tiklanayotgan paytda ilova yangi maʼlumot yozmasin. Boshqa servislar (<code>postgresql</code>) ishlab turadi.</p></div>
+      <div class="card" data-n="3"><h4>Natija — zaxira lahzasidagi holat</h4><p>Undan keyingi hamma narsa yoʻqoladi: yangi loyihalar, commit lar. Shuning uchun tiklash — oxirgi chora, zaxira — odat.</p></div>
+      <div class="alert"><b>Tekshirib koʻring:</b> tiklanmagan zaxira — zaxira emas. Muntazam ravishda alohida muhitda restore ni sinang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Zaxira strategiyasi</div>
+  <h2>Yaxshi zaxira — nusxa, joy va sinov</h2>
+  <div class="row c3">
+    <div class="card" data-n="3"><h4>3 nusxa</h4><p>Asl, ikkinchisi, uchinchisi. Bir nusxa — nusxa emas.</p></div>
+    <div class="card" data-n="2"><h4>2 xil joy</h4><p>Server diski + boshqa saqlash (boshqa server yoki bulut). Server yonsa, zaxira ham yonmasin.</p></div>
+    <div class="card" data-n="1"><h4>1 — serverdan tashqarida</h4><p>Kamida bitta nusxa boshqa joyda. <code>gitlab-secrets.json</code> — alohida va yanada ehtiyotroq.</p></div>
+  </div>
+  <table class="tbl" style="margin-top:8px">
+    <tr><th>Savol</th><th>Javob</th></tr>
+    <tr><td>Qanchalik tez-tez?</td><td>qancha maʼlumot yoʻqotishga chidaysiz (RPO): kuniga bir marta — eng koʻp yoʻqotish: bir kun</td></tr>
+    <tr><td>Qancha saqlanadi?</td><td><code>gitlab_rails['backup_keep_time']</code> (soniya) — eski fayllarni oʻzi oʻchiradi</td></tr>
+    <tr><td>Qancha vaqtda tiklaymiz?</td><td>faqat sinov koʻrsatadi (RTO): restore ni vaqt bilan oʻlchang</td></tr>
+    <tr><td>Kim javobgar?</td><td>aniq bir inson yoki jamoa: «hamma» — hech kim</td></tr>
+  </table>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Tashxis</div>
+  <h2><code>gitlab-rake</code> va <code>gitlab-rails</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-rake gitlab:env:info
+System information
+Current User:   git
+Ruby Version:   3.3.12
+GitLab information
+Version:        19.5.3
+DB Adapter:     PostgreSQL
+URL:            http://&lt;VM IP&gt;
+SSH Clone URL:  git@&lt;VM IP&gt;:some-group/some-project.git
+$ sudo gitlab-rake gitlab:check SANITIZE=true
+Checking GitLab subtasks ...
+Checking GitLab Shell ...
+Internal API available: OK
+Checking Gitaly ...
+Gitaly: ... default ... OK
+$ sudo gitlab-rails console
+--------------------------------------------------------------------------------
+ Ruby:         ruby 3.3.12
+ GitLab:       19.5.3 (0d4c9a9a2fa) FOSS
+irb(main):001:0&gt; User.count
+=&gt; 1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>gitlab-rake</code> — tayyor vazifalar</h4><p><code>gitlab:check</code> — umumiy tekshiruv, <code>gitlab:env:info</code> — versiya va muhit. Muammo haqida xabar yuborayotganda shu chiqish kerak boʻladi.</p></div>
+      <div class="card" data-n="2"><h4><code>gitlab-rails console</code></h4><p>Ilova ichida Ruby qobigʻi: foydalanuvchini topish, parolni tiklash. Kuchli va xavfli: yozish buyruqlari bazani toʻgʻridan-toʻgʻri oʻzgartiradi.</p></div>
+      <div class="alert"><b>Qoida:</b> konsolda avval <i>oʻqing</i> (<code>User.count</code>), keyin yozing — va faqat zaxira bor boʻlsa.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Pochta</div>
+  <h2>SMTP: GitLab xat yuborishi uchun</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="gitlab.rb" style="font-size:9.5px">
+gitlab_rails['smtp_enable'] = true
+gitlab_rails['smtp_address'] = "smtp.example.com"
+gitlab_rails['smtp_port'] = 587
+gitlab_rails['smtp_user_name'] = "gitlab@example.com"
+gitlab_rails['smtp_password'] = "…"
+gitlab_rails['smtp_domain'] = "example.com"
+gitlab_rails['smtp_authentication'] = "login"
+gitlab_rails['smtp_enable_starttls_auto'] = true
+gitlab_rails['gitlab_email_from'] = "gitlab@example.com"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-rails console
+irb&gt; Notify.test_email('dev@example.com', 'Test', 'Salom').deliver_now</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nima uchun</h4><p>Parolni tiklash, taklifnomalar, MR va pipeline bildirishnomalari — hammasi xat orqali. SMTP sozlanmasa — ular chiqmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Dars 2 dagi sxema</h4><p>Hammasi tanish: <code>gitlab.rb</code> → <code>reconfigure</code> → tekshirish. Tekshirish — test xat.</p></div>
+      <div class="alert"><b>Sir:</b> <code>smtp_password</code> ni faylda ochiq qoldirmang: ruxsatni cheklang va faylni git ga solmang. Oʻquv serverda SMTP sozlamaymiz.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Yangilash</div>
+  <h2>Yangilash: bosqichma-bosqich, sakramasdan</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Upgrade path (shartli misol — haqiqiy yoʻlni vosita koʻrsatadi)</h5>
+        <div class="flow">
+          <div class="nd"><b>19.2</b><i>hozir</i></div><div class="ar w"></div>
+          <div class="nd on"><b>19.3</b><i>toʻxtash nuqtasi</i></div><div class="ar w"></div>
+          <div class="nd on"><b>19.5.3</b><i>maqsad</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:9.5px">
+# Dars 2 dagi repo dan, aniq versiya bilan:
+$ sudo apt update
+$ sudo apt install gitlab-ce=19.5.3-ce.0
+$ sudo gitlab-rake gitlab:env:info | grep -m1 "^Version"
+Version:        19.5.3</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Yoʻl — majburiy</h4><p>Baʼzi versiyalarda toʻxtash shart: baza oʻzgarishlari ularsiz buziladi. Yoʻlni GitLab ning <i>Upgrade path</i> vositasi koʻrsatadi: hozirgi va maqsad versiya.</p></div>
+      <div class="card" data-n="2"><h4>Oldin — zaxira, <i>maintenance mode</i></h4><p>Admin Area → Settings → General → <b>Maintenance mode</b>: yozish toʻxtatiladi, foydalanuvchilar ogohlantiriladi. Avval zaxira — keyin yangilash.</p></div>
+      <div class="card" data-n="3"><h4>Keyin — <i>background migrations</i></h4><p>Katta oʻzgarishlar fonda bajariladi. Admin Area → Monitoring → <b>Background migrations</b> da hammasi <code>finished</code> boʻlmaguncha keyingi versiyaga oʻtmang.</p></div>
+      <div class="alert"><b>Qoida:</b> bitta qadam — bitta yangilash — bitta tekshiruv. Dars 1 dagi <code>latest</code> xatosining sababi shu: paketda ham versiyani aniq yozing.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Boshqaruvdagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Sirlar zaxirada emas</h4><div class="bad">faqat <code>.tar</code> saqlanadi</div><div class="good">+ <code>gitlab-secrets.json</code> alohida</div><p>Tiklangan GitLab da tokenlar va 2FA ishlamaydi.</p></div>
+    <div class="err"><h4>Zaxira bir joyda</h4><div class="bad">fayl — shu serverda</div><div class="good">nusxa serverdan tashqarida</div><p>Server oʻlsa, zaxira ham yoʻqoladi.</p></div>
+    <div class="err"><h4>Token <code>remote</code> URL da</h4><div class="bad">http://root:glpat-…@host/…</div><div class="good">token — kredensial menejerida</div><p><code>git remote -v</code> sirni chiqarib beradi.</p></div>
+    <div class="err"><h4>README bilan loyiha</h4><div class="bad">README bor — push rad etildi</div><div class="good">boʻsh loyiha</div><p>Ikki xil tarix: <code>non-fast-forward</code>.</p></div>
+    <div class="err"><h4>Hamma — <code>Owner</code></h4><div class="bad">hammaga <code>Owner</code></div><div class="good">eng past yetarli rol</div><p>Bitta xato — butun guruhning oʻchishi.</p></div>
+    <div class="err"><h4>Versiyalarni sakrash</h4><div class="bad">19.2 → 19.5.3 darrov</div><div class="good">upgrade path boʻyicha</div><p>Baza migratsiyasi buziladi, orqaga yoʻl — zaxira.</p></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab: guruh, push, zaxira — oʻz GitLab serveringizda</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+$ ./gitlab-part1-lab.sh --check A2        # Omnibus GitLab ishlayaptimi?
+$ ./gitlab-part1-lab.sh --setup A         # hello repo, a6, javoblar1.txt
+$ ls ~/gitlab-lab
+a6/  hello/  javoblar1.txt
+$ ./gitlab-part1-lab.sh --task A3</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Topshiriqlar zanjiri</h4><p><span class="lat">A3</span> (loyiha) → <span class="lat">A4</span> (zaxira) → <span class="lat">A5★</span> (tiklash). Har biri oldingisiga tayanadi: <span class="lat">A3</span> siz <span class="lat">A4</span> da nima saqlashni bilmaysiz.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">A6★</span> — qogʻozda</h4><p>Serversiz: beshta stsenariy va 02-dars jadvali. Javob — <code>javoblar1.txt</code> ga.</p></div>
+      <div class="box"><span class="lbl">Tartib</span>Hammasi — Dars 2 dagi VM da (<code>git</code> oʻrnatilgan boʻlsin). <code>--task A3</code>, <code>--hint A3</code>, <code>--check A3</code>; butun blok — <code>--check A</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">A3–A4</span></div>
+  <h2>GitLab · Dars 3 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A3"><p>GitLab ga <code>root</code> bilan kiring. <code>fba</code> guruhini va unda <code>hello</code> loyihasini yarating (ikkalasi ham private, loyiha boʻsh — README siz). <code>~/gitlab-lab/hello</code> repo sini unga push qiling: <code>main</code> branch, butun tarix bilan.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A3</code></div><div class="hint">UI: Groups → New group → <code>fba</code>; New project → Create blank project, README belgisini olib tashlang ; <code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code> ; <code>git push -u origin main</code> ; parol oʻrniga token (<code>write_repository</code>)</div></div>
+    <div class="task" data-id="A4"><p><code>hello</code> loyihasi yaratilgandan <b>keyin</b> <code>gitlab-backup create</code> bilan zaxira oling va <code>gitlab-secrets.json</code> ni <code>~/gitlab-lab/backup/</code> ga nusxalang. Zaxira fayli serverdagi <code>/var/opt/gitlab/backups/</code> da qoladi.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A4</code></div><div class="hint"><code>sudo gitlab-backup create</code> ; <code>sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/</code> va <code>sudo chown $USER: …</code> — sirlar zaxiraga <i>kirmaydi</i></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">A5–A6</span> ★</div>
+  <h2>GitLab · Dars 3 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A5 ★"><p>Avval <code>fba</code> guruhida boʻsh <code>after-backup</code> loyihasini yarating, keyin <code>fba/hello</code> ni oʻchiring. Soʻng A4 dagi zaxiradan tiklang. Natija: <code>fba/hello</code> oʻz tarixi va oldingi <code>id</code> si bilan qaytgan, <code>after-backup</code> esa yoʻq (u zaxiradan keyin yaratilgan edi).</p><div class="chk"><code>./gitlab-part1-lab.sh --check A5</code></div><div class="hint">oldin <code>sudo gitlab-ctl stop puma</code> va <code>stop sidekiq</code> ; <code>sudo gitlab-backup restore BACKUP=…</code> (nomdan <code>_gitlab_backup.tar</code> siz), <code>yes</code> ; oxirida <code>sudo gitlab-ctl reconfigure</code> va <code>restart</code></div></div>
+    <div class="task" data-id="A6 ★"><p><code>~/gitlab-lab/a6/stsenariylar.md</code> — beshta kompaniya. Har biri uchun GitLab ni qanday ishlatish kerak: <code>saas</code>, <code>omnibus</code>, <code>docker</code>, <code>hybrid</code>, <code>ha</code>. Javob: <code>~/gitlab-lab/javoblar1.txt</code> → <code>A6: a=… b=… c=… d=… e=…</code>.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A6</code></div><div class="hint">bitta server — <code>omnibus</code> ; 3 000+ va toʻxtash yoʻq — <code>ha</code> ; Kubernetes jamoasi — <code>hybrid</code> ; ops jamoasi yoʻq — <code>saas</code> ; oʻrganish — <code>docker</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 3 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">A5</span>, <span class="lat">A6</span>: <code>./gitlab-part1-lab.sh --check A</code>, keyin <code>--check all</code>. Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Ikki yoʻl bilan push</h4><p><code>hello</code> ga HTTP + token va SSH bilan birining ketidan ikkinchisini qiling. Har birining afzalligini 2 jumlada yozing.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Yangilash mashqi</h4><ul class="dots">
+      <li>Serveringizdagi GitLab versiyasini yozing: <code>sudo gitlab-rake gitlab:env:info</code>.</li>
+      <li>GitLab ning Upgrade path vositasida <i>bitta</i> eskiroq versiyadan maqsad versiyagacha yoʻlni chiqaring va qadamlarni daftarga yozing.</li>
+      <li>Rejani «qogʻozda» yozing: zaxira → maintenance mode → yangilash → <code>background migrations</code> tekshiruvi → qaytarish yoʻli.</li>
+      <li>Qaysi qadamda nima xato ketishi mumkinligini va oʻsha holatda nima qilishni 5 qatorda yozing (restore — qayerdan?).</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: CI/CD nazariyasi, Runner va birinchi pipeline — GitLab serveringiz endi kod ishga tushiradi (runner — alohida mashinada).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 3</div>
+  <h2>Boshqaruv, token, zaxira — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Guruh va rollar</h5><dl>
+      <dt>Groups → New group → <code>fba</code></dt><dd>guruh</dd>
+      <dt>New project → Create blank project</dt><dd>boʻsh repo</dd>
+      <dt><code>Guest · Reporter · Developer · Maintainer · Owner</code></dt><dd>past → yuqori</dd>
+      <dt>visibility: <code>private · internal · public</code></dt><dd>kim koʻradi</dd></dl></div>
+    <div class="cs"><h5>Push</h5><dl>
+      <dt><code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code></dt><dd>HTTP</dd>
+      <dt>Access tokens → <code>glpat-…</code> (<code>write_repository</code>)</dt><dd>parol oʻrnida</dd>
+      <dt><code>git@&lt;VM IP&gt;:fba/hello.git</code></dt><dd>SSH, port 22</dd>
+      <dt><code>ssh -T git@&lt;VM IP&gt;</code></dt><dd>tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Zaxira va tiklash</h5><dl>
+      <dt><code>sudo gitlab-backup create</code></dt><dd><code>.tar</code> yaratadi</dd>
+      <dt><code>sudo cp /etc/gitlab/gitlab-secrets.json …</code></dt><dd>sirlar — alohida</dd>
+      <dt><code>gitlab-ctl stop puma</code> · <code>stop sidekiq</code></dt><dd>tiklashdan oldin</dd>
+      <dt><code>gitlab-backup restore BACKUP=…</code></dt><dd>nomdan <code>_gitlab_backup.tar</code> siz</dd></dl></div>
+    <div class="cs"><h5>Tashxis va yangilash</h5><dl>
+      <dt><code>gitlab-rake gitlab:check SANITIZE=true</code></dt><dd>umumiy tekshiruv</dd>
+      <dt><code>gitlab-rake gitlab:env:info</code></dt><dd>versiya, muhit</dd>
+      <dt><code>gitlab-rails console</code></dt><dd>Ruby qobigʻi (ehtiyot)</dd>
+      <dt>upgrade path · maintenance mode</dt><dd>sakramasdan, zaxira bilan</dd>
+      <dt>background migrations → <code>finished</code></dt><dd>keyin keyingi qadam</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 3 · Xulosa</div>
+  <h2>GitLab server — odam, kod, zaxira</h2>
+  <p class="lead">Guruh va rollar tartibni beradi, token va SSH — kodni xavfsiz yuboradi, zaxira va <code>gitlab-secrets.json</code> birga — ishonchli tiklashni, upgrade path va maintenance mode — xavfsiz yangilashni. Keyingi bosqich — shu loyiha ustida pipeline.</p>
+  <div class="points"><div>zaxira + <code>gitlab-secrets.json</code></div><div>eng past yetarli rol</div><div>yangilash — yoʻl boʻyicha</div></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 6 — Remote va jamoaviy ish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): clone, remote (-v, add, set-url, rename), SSH kalit, fetch / pull (--ff-only, --rebase), push (-u, --delete, --follow-tags), --force-with-lease, fetch --prune, ls-remote, GitLab Flow, Merge Request, worktree / shallow / partial / sparse / submodule / subtree (umumiy tasavvur)
+     Kerak boʻladi: Git · Dars 1–5 (commit, branch, switch, merge, rebase, reset, stash, revert, tag) -->
+<body data-modul="Git" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 6 · 2 soat</div>
+  <h1>Remote va jamoaviy ish</h1>
+  <div class="sub"><code>clone</code>, <code>fetch</code>, <code>pull</code>, <code>push</code>, GitLab Flow va Merge Request</div>
+  <div class="goal"><b>Bob maqsadi:</b> Jamoa bilan bitta repozitoriyda xavfsiz ishlash: serverdan olish va yuborish, rad etilgan push ni hal qilish, MR orqali kod qoʻshish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>origin</code></span><span>SSH kalit</span><span><code>fetch</code> vs <code>pull</code></span><span><code>push -u</code></span><span><code>--force-with-lease</code></span><span>GitLab Flow</span><span>Merge Request</span><span>code review</span><span>lab</span></div>
+  <div class="date">Git · Dars 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Remote</div>
+  <h2>Bitta repo — koʻp nusxa</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Remote nima</h4><p>Boshqa joydagi repozitoriyga havola: nom + URL. Odatiy nom — <code>origin</code>.</p></div>
+    <div class="card" data-n="2"><h4>Server — markaz emas</h4><p>Har kimda toʻliq tarix. GitLab — kelishilgan «almashish nuqtasi» + MR, CI, huquqlar.</p></div>
+    <div class="card" data-n="3"><h4>Lab da</h4><p><code>~/git-lab/server/shop.git</code> — oddiy papka (bare repo). GitLab bilan bir xil ishlaydi, faqat URL boshqa.</p></div>
+  </div>
+  <div class="box">Siz (alice) va hamkasb (bob) — ikki alohida nusxa, bitta «server».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Clone va remote</div>
+  <h2>Repozitoriyni olish va remote larni boshqarish</h2>
+  <pre class="term">
+$ git clone git@gitlab.com:fido/shop.git
+$ cd shop
+$ git remote -v
+origin  git@gitlab.com:fido/shop.git (fetch)
+origin  git@gitlab.com:fido/shop.git (push)
+$ git remote add backup git@backup.local:shop.git
+$ git remote set-url origin https://gitlab.com/fido/shop.git
+$ git remote rename backup mirror
+$ git branch -a                  # remotes/origin/… ham</pre>
+  <table class="tbl">
+    <tr><th>URL</th><th>Autentifikatsiya</th><th>Qachon</th></tr>
+    <tr><td><code>git@gitlab.com:g/r.git</code></td><td>SSH kalit</td><td>kundalik ish — tavsiya</td></tr>
+    <tr><td><code>https://gitlab.com/g/r.git</code></td><td>token (PAT)</td><td>CI, proxy ortida</td></tr>
+    <tr><td><code>/srv/repo.git</code>, <code>file://</code></td><td>fayl huquqlari</td><td>lab, lokal zaxira</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SSH kalit</div>
+  <h2>Parolsiz va xavfsiz ulanish</h2>
+  <pre class="term">
+$ ssh-keygen -t ed25519 -C "ali@fido.uz"
+Enter passphrase (empty for no passphrase): ****
+$ cat ~/.ssh/id_ed25519.pub      # GitLab → Preferences → SSH Keys
+ssh-ed25519 AAAAC3Nz… ali@fido.uz
+$ ssh -T git@gitlab.com
+Welcome to GitLab, @ali!</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ochiq va yopiq</h4><p><code>.pub</code> — GitLab ga beriladi. <code>id_ed25519</code> (yopiq) — hech qachon hech kimga.</p></div>
+    <div class="card" data-n="2"><h4>Passphrase</h4><p>Kalit oʻgʻirlansa ham himoya. Har safar kiritmaslik: <code>ssh-add</code> (agent).</p></div>
+    <div class="card" data-n="3"><h4>HTTPS uchun</h4><p>Parol emas — Personal Access Token (<code>read_repository</code>, <code>write_repository</code>), muddati bilan.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Fetch vs pull</div>
+  <h2>Olish va birlashtirish — ikki qadam</h2>
+  <div class="box"><code>git pull</code> = <code>fetch</code> + merge (yoki rebase). <code>fetch</code> — <code>origin/main</code> ni yangilaydi, sizning <code>main</code> ingiz joyida qoladi.</div>
+  <pre class="term">
+$ git fetch                      # faqat origin/*
+$ git status
+Your branch is behind 'origin/main' by 3 commits.
+$ git log --oneline main..origin/main
+$ git pull --ff-only             # faqat FF
+$ git pull --rebase              # ustiga</pre>
+  <pre class="term">
+~/.gitconfig
+[pull]
+    rebase = true
+[fetch]
+    prune = true                 # yoki: ff = only</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Push</div>
+  <h2>Serverga yuborish</h2>
+  <pre class="term">
+$ git switch -c feature/42-cart
+$ …commit…
+$ git push -u origin feature/42-cart
+$ git branch -vv
+* feature/42-cart 4b5e6f7 [origin/feature/42-cart] …
+$ git push                       # keyingi safar
+! [rejected] main -&gt; main (fetch first)
+hint: Updates were rejected because the remote contains work
+hint: that you do not have locally.</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>-u (upstream)</h4><p>Lokal branchni server branchiga bogʻlaydi: keyin <code>git push</code> / <code>git pull</code> argumentsiz.</p></div>
+    <div class="card bad" data-n="2"><h4>Rejected</h4><p>Serverda siz koʻrmagan commitlar bor. Yechim: <code>git pull --rebase</code>, keyin push — <code>--force</code> emas.</p></div>
+    <div class="card" data-n="3"><h4>ahead / behind</h4><p><code>ahead 2</code> — push kerak; <code>behind 3</code> — pull kerak; ikkalasi — rebase.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Force push</div>
+  <h2>Tarixni qayta yozganda — <code>--force-with-lease</code></h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Qachon kerak</h4><p>Oʻz feature branchingizni <code>rebase -i</code> / <code>amend</code> / <code>reset</code> qilib, avval push qilgan boʻlsangiz.</p></div>
+    <div class="card bad" data-n="2"><h4>--force</h4><p>Serverdagini soʻzsiz almashtiradi. Hamkasb shu orada push qilgan boʻlsa — uning ishi yoʻqoladi.</p></div>
+    <div class="card good" data-n="3"><h4>--force-with-lease</h4><p>«Serverda men oxirgi koʻrgan holat boʻlsa — almashtir». Kimdir push qilgan boʻlsa — rad etadi.</p></div>
+  </div>
+  <pre class="term">
+$ git rebase -i main
+$ git push --force-with-lease
++ 4b5e6f7...8c9d0e1 feature/42-cart -&gt; feature/42-cart (forced update)
+# Bob shu orada push qilgan boʻlsa:
+! [rejected] feature/42-cart (stale info)</pre>
+  <div class="box bad"><code>main</code> ga force push — hech qachon. GitLab da <code>main</code> protected: force push oʻchirilgan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Server branchlari va teglar</div>
+  <h2>Tozalash va relizlarni yuborish</h2>
+  <pre class="term">
+$ git push origin --delete feature/42-cart
+$ git fetch --prune              # tozalash
+$ git branch -r
+$ git push origin v1.2.0         # bitta teg
+$ git push --follow-tags         # + annotated
+$ git ls-remote --tags origin</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Teglar avtomatik ketmaydi</h4><p>Oddiy <code>git push</code> teglarni yubormaydi — alohida yoki <code>--follow-tags</code>.</p></div>
+    <div class="card" data-n="2"><h4>Prune</h4><p>Hamkasb serverda branchni oʻchirsa, sizda <code>origin/…</code> qoladi. <code>fetch.prune = true</code> — avtomatik.</p></div>
+    <div class="card" data-n="3"><h4>DevOps holati</h4><p>Teg push → GitLab CI reliz pipeline ini ishga tushiradi (<code>rules: if: $CI_COMMIT_TAG</code>).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · GitLab Flow</div>
+  <h2>Kod main ga qanday kiradi</h2>
+  <table class="tbl">
+    <tr><th>Issue</th><th>Branch</th><th>Commit + push</th><th>Merge Request</th><th>Merge</th><th>Deploy</th></tr>
+    <tr><td>#42</td><td>feature/42-cart</td><td><code>-u origin</code></td><td>review + CI</td><td>main</td><td>CI/CD</td></tr>
+  </table>
+  <pre class="term">
+$ git switch main &amp;&amp; git pull
+$ git switch -c feature/42-cart
+$ …commit, commit…
+$ git rebase main                # ixtiyoriy: yangilash
+$ git push -u origin feature/42-cart \
+    -o merge_request.create -o merge_request.target=main</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Protected main</h4><p>Push — hech kimga (yoki faqat Maintainer), merge — MR orqali, force push — oʻchirilgan.</p></div>
+    <div class="card" data-n="2"><h4>Bitta MR = bitta vazifa</h4><p>Issue raqami branch nomida va MR da: <code>Closes #42</code> — merge da issue yopiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Merge Request</div>
+  <h2>Yaxshi MR — tez review</h2>
+  <pre class="term">
+.gitlab/merge_request_templates/default.md
+
+## Nima
+Savatcha jami summasini hisoblash.
+## Nega
+Closes #42 — mijozlar chegirmani koʻrmayapti.
+## Qanday tekshirish
+1. `make run`
+2. Savatchaga 2 ta mahsulot + `SALE10`
+## Checklist
+- [x] testlar
+- [x] CHANGELOG
+- [ ] hujjat kerak emas</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Draft</h4><p>Sarlavha <code>Draft:</code> bilan — hali tayyor emas, merge qilib boʻlmaydi. Erta feedback uchun.</p></div>
+    <div class="card" data-n="2"><h4>Squash commits</h4><p>MR sozlamasi: merge da barcha commitlar bittaga. Lokal <code>rebase -i</code> ga muqobil.</p></div>
+    <div class="card" data-n="3"><h4>Approvals + CI</h4><p>Merge sharti: kamida 1 approve va yashil pipeline (GitLab CI/CD darslari).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Code review</div>
+  <h2>Review madaniyati</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Kichik MR</h4><p>~400 qatorgacha. 2000 qatorlik MR ga «LGTM» yoziladi — hech kim oʻqimaydi.</p></div>
+    <div class="card" data-n="2"><h4>Nimaga qarash</h4><p>Mantiq va chegaraviy holatlar, xavfsizlik (sirlar, SQL), testlar, nomlar. Formatlash — linter ishi, odam emas.</p></div>
+    <div class="card" data-n="3"><h4>Kodni tanqid qiling, odamni emas</h4><p>«Bu yerda None kelsa nima boʻladi?» — «Sen xato qilding» emas.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Prefiks</th><th>Maʼnosi</th></tr>
+    <tr><td><code>blocking:</code></td><td>merge dan oldin tuzatish shart</td></tr>
+    <tr><td><code>suggestion:</code></td><td>taklif, muallif hal qiladi</td></tr>
+    <tr><td><code>question:</code></td><td>tushunmadim — tushuntiring</td></tr>
+    <tr><td><code>nit:</code> / <code>praise:</code></td><td>mayda narsa, majburiy emas / yaxshi yechim — ayting!</td></tr>
+  </table>
+  <div class="box">Muallif: har izohga javob bering yoki «Resolve». Reviewer: 1 ish kuni ichida javob.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Umumiy tasavvur</div>
+  <h2>Yana nimalar bor (bir qatordan)</h2>
+  <table class="tbl">
+    <tr><th>Vosita</th><th>Nima uchun</th><th>Misol</th></tr>
+    <tr><td><code>worktree</code></td><td>bir repo — bir vaqtda ikki branch</td><td><code>git worktree add ../hotfix hotfix/1.2</code></td></tr>
+    <tr><td>shallow clone</td><td>faqat oxirgi N commit — CI tezligi</td><td><code>git clone --depth 1 URL</code></td></tr>
+    <tr><td>partial clone</td><td>katta repo: bloblar kerak boʻlganda</td><td><code>git clone --filter=blob:none URL</code></td></tr>
+    <tr><td><code>sparse-checkout</code></td><td>monorepo dan faqat kerakli papka</td><td><code>git sparse-checkout set infra/</code></td></tr>
+    <tr><td><code>submodule</code> / <code>subtree</code></td><td>boshqa repo — aniq commit / kodini oʻz tarixiga</td><td><code>git submodule add URL libs/x</code></td></tr>
+    <tr><td>commit imzosi</td><td>muallif haqiqiyligi (Verified)</td><td><code>git config commit.gpgsign true</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Remote bilan ishlashda 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>git push -f</code> (rejected dan keyin)</td><td>Hamkasbning commitlari serverdan yoʻqoladi.</td><td><code>git pull --rebase</code>; <code>git push</code></td></tr>
+    <tr><td><code>git commit</code> (main da); <code>git push</code></td><td>Protected main — push rad etiladi; MR siz kod.</td><td><code>git switch -c feature/…</code></td></tr>
+    <tr><td><code>git pull</code> # har safar merge commit</td><td>Tarix «Merge branch 'main' of …» bilan toʻladi.</td><td><code>git config pull.rebase true</code></td></tr>
+    <tr><td><code>cat ~/.ssh/id_ed25519</code> # Telegram ga</td><td>Yopiq kalit chatda — darhol bekor qiling.</td><td>faqat <code>.pub</code></td></tr>
+    <tr><td><code>git tag -a v1.2.0</code>; <code>git push</code></td><td>Teg yuborilmadi — reliz pipeline ishlamaydi.</td><td><code>git push origin v1.2.0</code></td></tr>
+    <tr><td>1 MR = 3 hafta ish</td><td>Review sifatsiz, konfliktlar katta.</td><td>kichik MR, tez-tez</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ ./git-part3-lab.sh --setup P
+✓ ~/git-lab/server/shop.git  («server»)
+✓ ~/git-lab/server/backup.git (boʻsh)
+✓ ~/git-lab/bob              (hamkasb)
+$ ./git-part3-lab.sh --task P1
+$ ./git-part3-lab.sh --bob P4    # Bob push qiladi</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Internet kerak emas</h4><p>Server — lokal bare repo. Buyruqlar GitLab bilan aynan bir xil.</p></div>
+    <div class="card" data-n="2"><h4>Bob</h4><p>Hamkasbni siz «uygʻotasiz»: <code>--bob P4 | P6 | P7 | P8</code> — topshiriq matnida qachonligi yozilgan.</p></div>
+    <div class="card" data-n="3"><h4>Javoblar</h4><p><code>~/git-lab/javoblar3.txt</code>: P4.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P1–P5</span></div>
+  <h2>Git · Dars 6 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p><code>server/shop.git</code> → <code>~/git-lab/alice</code> ga clone.</p><div class="chk"><code>./git-part3-lab.sh --check P1</code></div><div class="hint"><code>git clone …</code></div></div>
+    <div class="task" data-id="P2"><p><code>backup</code> remote qoʻshib, <code>main</code> ni unga push.</p><div class="chk"><code>./git-part3-lab.sh --check P2</code></div><div class="hint"><code>git remote add</code>, <code>git push backup main</code></div></div>
+    <div class="task" data-id="P3"><p><code>feature/readme</code>: commit va upstream bilan push.</p><div class="chk"><code>./git-part3-lab.sh --check P3</code></div><div class="hint"><code>git push -u origin …</code></div></div>
+    <div class="task" data-id="P4"><p><code>--bob P4</code>, keyin fetch: nechta commit orqada? → <code>P4:</code>.</p><div class="chk"><code>./git-part3-lab.sh --check P4</code></div><div class="hint"><code>git status</code> / <code>rev-list --count</code></div></div>
+    <div class="task" data-id="P5"><p><code>main</code> ni serverga yetkazing, merge commitsiz.</p><div class="chk"><code>./git-part3-lab.sh --check P5</code></div><div class="hint"><code>git pull --ff-only</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P6–P10</span> ★</div>
+  <h2>Git · Dars 6 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p><code>--bob P6</code>; <code>docs: add contributing</code> push → rad → merge siz hal qiling.</p><div class="chk"><code>./git-part3-lab.sh --check P6</code></div><div class="hint"><code>git pull --rebase</code>, <code>git push</code></div></div>
+    <div class="task" data-id="P7 ★"><p><code>--bob P7</code>; <code>PORT=7070</code> + <code>fix: port 7070</code> — konfliktni hal qiling.</p><div class="chk"><code>./git-part3-lab.sh --check P7</code></div><div class="hint">rebase konflikt → add → <code>--continue</code></div></div>
+    <div class="task" data-id="P8 ★"><p>Serverdan <code>old-feature</code> ni oʻchiring; <code>--bob P8</code> dan keyin prune.</p><div class="chk"><code>./git-part3-lab.sh --check P8</code></div><div class="hint"><code>push --delete</code>, <code>fetch --prune</code></div></div>
+    <div class="task" data-id="P9 ★"><p><code>feature/readme</code> → bitta <code>docs: readme v2</code> (faqat README).</p><div class="chk"><code>./git-part3-lab.sh --check P9</code></div><div class="hint"><code>reset --soft</code> + <code>--force-with-lease</code></div></div>
+    <div class="task" data-id="P10 ★"><p>Annotated <code>v1.0.0</code> ni serverga yuboring.</p><div class="chk"><code>./git-part3-lab.sh --check P10</code></div><div class="hint"><code>git push origin v1.0.0</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 6 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — P6–P10: <code>./git-part3-lab.sh --check P</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. SSH</b> — GitLab ga SSH kalit qoʻshing; <code>ssh -T git@gitlab.com</code> chiqishini skrinshot qiling.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: jamoaviy MR</b> — GitLab da dotfiles (yoki <code>changelog.sh</code>) loyihasini yarating va push qiling. Settings → Repository: <code>main</code> — protected, push: No one, merge: Maintainers. <code>.gitlab/merge_request_templates/default.md</code> qoʻshing (Nima / Nega / Tekshirish). Guruhdoshingizni Developer qilib qoʻshing; u branch → MR ochadi, siz review qilasiz (kamida 2 ta izoh: <code>suggestion:</code>, <code>question:</code>). Izohlar hal qilingach — squash bilan merge. Isbot: MR havolasi.</p></div>
+  </div>
+  <div class="box">Keyingi blok: GitLab CI/CD — har push va MR da avtomatik tekshiruv va deploy.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 6</div>
+  <h2>Remote — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Remote</h5><dl>
+      <dt><code>git clone URL</code></dt><dd>nusxa</dd>
+      <dt><code>git remote -v</code></dt><dd>roʻyxat</dd>
+      <dt><code>git remote add n URL</code></dt><dd>qoʻshish</dd>
+      <dt><code>git remote set-url</code></dt><dd>URL ni almashtirish</dd>
+      <dt><code>ssh -T git@gitlab.com</code></dt><dd>SSH tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Olish</h5><dl>
+      <dt><code>git fetch</code></dt><dd>faqat origin/*</dd>
+      <dt><code>git fetch --prune</code></dt><dd>+ tozalash</dd>
+      <dt><code>git pull --ff-only</code></dt><dd>faqat FF</dd>
+      <dt><code>git pull --rebase</code></dt><dd>ustiga</dd></dl></div>
+    <div class="cs"><h5>Yuborish</h5><dl>
+      <dt><code>git push -u origin b</code></dt><dd>birinchi marta</dd>
+      <dt><code>git push</code></dt><dd>keyingi</dd>
+      <dt><code>--force-with-lease</code></dt><dd>xavfsiz force</dd>
+      <dt><code>git push origin --delete</code></dt><dd>serverdan oʻchirish</dd>
+      <dt><code>git push origin v1.0.0</code></dt><dd>teg</dd></dl></div>
+    <div class="cs"><h5>GitLab</h5><dl>
+      <dt><code>main</code></dt><dd>protected — faqat MR</dd>
+      <dt><code>Draft:</code></dt><dd>tayyor emas</dd>
+      <dt><code>Closes #42</code></dt><dd>issue yopish</dd>
+      <dt><code>-o merge_request.create</code></dt><dd>push dan MR</dd>
+      <dt><code>blocking:</code> / <code>nit:</code></dt><dd>review prefikslari</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Dars 6 · Xulosa</div>
+  <h2>Avval olish, keyin yuborish</h2>
+  <div class="box"><code>fetch</code> xavfsiz, <code>pull --rebase</code> tarixni toza saqlaydi, push rad etilsa — <code>--force</code> emas, avval olish. Kod <code>main</code> ga faqat MR va review orqali kiradi — keyingi qadam: har MR da CI.</div>
+  <div class="box">branch → MR → review → merge</div>
+</section>
+
+</body>
+</html>

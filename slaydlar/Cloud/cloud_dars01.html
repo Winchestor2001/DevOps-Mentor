@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 1 — Bulut asoslari va IAM · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): region va AZ, shared responsibility, IAM (user, group, role, policy, MFA), access key, billing, budjet, aws configure, aws sts get-caller-identity
+     Kerak boʻladi: Linux · Dars 1–2 (terminal, fayllar) — Linux · Dars 6 (huquqlar, eng kam imtiyoz) -->
+<body data-modul="Cloud" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 1 · 2 soat</div>
+  <h1>Bulut asoslari va IAM</h1>
+  <div class="sub">Region, AZ, kim nimaga javob beradi, foydalanuvchilar va ruxsatlar</div>
+  <div class="goal"><b>Bob maqsadi:</b> Bulut nima ekanini va u qanday tashkil etilganini tushunish; AWS hisobida xavfsiz ishlash uchun IAM ni sozlash; xarajatni budjet bilan nazorat qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>region va AZ</span><span>shared responsibility</span><span>IAM</span><span>MFA</span><span><code>aws configure</code></span><span>budjet</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Bulut nima</div>
+  <h2>Serverni boshqa birov ushlab turadi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ijara</h4><p>Serverni sotib olmaysiz — kerak boʻlganda ijaraga olasiz, kerak boʻlmasa qaytarasiz.</p></div>
+    <div class="card" data-n="2"><h4>Elastiklik</h4><p>Yuklama oshsa — resurs qoʻshiladi, kamaysa — kamayadi. Toʻlov — ishlatilgan vaqt uchun.</p></div>
+    <div class="card" data-n="3"><h4>Tarmoq miqyosi</h4><p>Dunyo boʻylab datacenter lar. Bitta tugma bilan boshqa mintaqada resurs yaratish mumkin.</p></div>
+  </div>
+  <div class="box">Akademiyada ikki muhit: lokal server (LocalStack, MinIO) va haqiqiy AWS. Buyruqlar ikkalasida bir xil — <code>--target local|aws</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Region va AZ</div>
+  <h2>Mintaqa, zona va xatoliklar</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Maʼnosi</th></tr>
+    <tr><td>Region</td><td>geografik hudud (masalan, Frankfurt, Singapur). Har bir region — mustaqil.</td></tr>
+    <tr><td>Availability Zone (AZ)</td><td>regiondagi alohida datacenter guruhi. Bitta regionda bir necha AZ bor.</td></tr>
+    <tr><td>Edge location</td><td>kontentni foydalanuvchiga yaqin keshlash nuqtasi (CDN — keyinroq).</td></tr>
+  </table>
+  <div class="box bad"><b>Tipik xato:</b> hamma resursni bitta AZ ga qoʻyish — shu zona uzilsa, servis ham toʻxtaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Shared responsibility</div>
+  <h2>Kim nimaga javob beradi</h2>
+  <div class="row">
+    <div class="card big" data-n="1"><h4>Provayder (AWS)</h4><p>Datacenter, serverlar, tarmoq uskunasi, virtualizatsiya qatlami — «bulut ichida» xavfsizlik.</p></div>
+    <div class="card big" data-n="2"><h4>Siz (mijoz)</h4><p>Ma'lumot, IAM foydalanuvchilari, ruxsatlar, OS yamoqlari, ilova konfiguratsiyasi — «bulutda» xavfsizlik.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Oʻzingiz ochgan S3 bucket ochiq qolsa — bu sizning xatoyingiz, AWS emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · IAM</div>
+  <h2>Kim, nima qila oladi</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>User</td><td>bitta odam yoki dastur uchun doimiy hisob</td></tr>
+    <tr><td>Group</td><td>userlar toʻplami — ruxsatni guruhga beriladi</td></tr>
+    <tr><td>Policy</td><td>JSON hujjat: <code>Allow</code> / <code>Deny</code>, qaysi amal, qaysi resurs</td></tr>
+    <tr><td>Role</td><td>vaqtinchalik ruxsat — user yoki servis «kiyib oladi»</td></tr>
+    <tr><td>Access key</td><td>CLI va API uchun kalit juftligi — maxfiy, sirlar qatoriga kiradi</td></tr>
+  </table>
+  <div class="box">Eng kam imtiyoz: faqat kerakli amal, faqat kerakli resurs. Root hisobni kundalik ishga ishlatmang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Policy</div>
+  <h2>Policy qanday oʻqiladi</h2>
+  <pre class="term">
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:ListBucket"],
+    "Resource": ["arn:aws:s3:::fido-reports", "arn:aws:s3:::fido-reports/*"]
+  }]
+}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Effect</h4><p><code>Allow</code> yoki <code>Deny</code>. Deny har doim ustun.</p></div>
+    <div class="card" data-n="2"><h4>Action</h4><p>Qaysi amal: <code>servis:amal</code> shaklida.</p></div>
+    <div class="card" data-n="3"><h4>Resource</h4><p>ARN — qaysi aniq resurs. <code>*</code> — hammasi (xavfli).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · MFA va root</div>
+  <h2>Hisobni himoya qilish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Root hisob</h4><p>Hisob egasi. Faqat boshlangʻich sozlash va billing uchun. Unga MFA majburiy.</p></div>
+    <div class="card" data-n="2"><h4>MFA</h4><p>Parol + bir martalik kod. Root va har bir admin user uchun yoqing.</p></div>
+    <div class="card bad" data-n="3"><h4>Access key</h4><p>Root access key yaratmang. Kalit GitHub yoki chatga tushsa — darhol bekor qiling.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Billing va budjet</div>
+  <h2>Xarajatni nazorat qilish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Billing</h4><p>Qancha va nimaga sarflanganini koʻrsatadi. Har kuni tekshiring.</p></div>
+    <div class="card" data-n="2"><h4>Budjet</h4><p>Oylik chegara (masalan, $5). Chegaraga yaqinlashganda email ogohlantirish keladi.</p></div>
+    <div class="card" data-n="3"><h4>Free Tier</h4><p>Bir qator xizmatlar cheklangan miqdorda bepul. Chegaradan oʻtsangiz — toʻlov.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Majburiy</span>Lab boshlanishidan oldin budjet ogohlantirishini yoqing. Bu 1-darsning bajarilishi shartlaridan biri.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · CLI</div>
+  <h2>Terminaldan AWS ga kirish</h2>
+  <pre class="term">
+$ aws configure
+AWS Access Key ID [None]: AKIA…
+AWS Secret Access Key [None]: ****
+Default region name [None]: eu-central-1
+Default output format [None]: json
+$ aws sts get-caller-identity
+{
+    "UserId": "AIDA…",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/ali"
+}</pre>
+  <div class="box">Kalit <code>~/.aws/credentials</code> da saqlanadi — bu fayl gitga tushmasin (<code>.gitignore</code> ga qoʻshing).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal muhit</div>
+  <h2>Lokal AWS emulyatsiyasi</h2>
+  <pre class="term">
+$ docker run -d --name localstack -p 4566:4566 localstack/localstack
+$ aws --endpoint-url=http://localhost:4566 sts get-caller-identity
+$ ./cloud-part1-lab.sh --target local --check C1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima</h4><p>LocalStack — AWS API ni lokal emulyatsiya qiladi. Haqiqiy hisob va pul kerak emas.</p></div>
+    <div class="card" data-n="2"><h4>Cheklov</h4><p>Hamma xizmat toʻliq emas. Ayrim xatti-harakat — faqat haqiqiy AWS da koʻrinadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C1–C5</span></div>
+  <h2>Cloud · Dars 1 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p>Hisob ulanganmi: <code>sts get-caller-identity</code> natijasidagi <code>Account</code> → <code>C1:</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C1</code></div><div class="hint"><code>aws sts get-caller-identity</code></div></div>
+    <div class="task" data-id="C2"><p>Default region <code>eu-central-1</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C2</code></div><div class="hint"><code>aws configure get region</code></div></div>
+    <div class="task" data-id="C3"><p>IAM user <code>lab-ali</code> yaratilgan, unga faqat <code>ReadOnlyAccess</code> policy.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C3</code></div><div class="hint"><code>aws iam list-attached-user-policies --user-name lab-ali</code></div></div>
+    <div class="task" data-id="C4"><p>Budjet <code>lab-budget</code> — oylik <code>$5</code> chegara.</p><div class="chk"><code>./cloud-part1-lab.sh --target aws --check C4</code></div><div class="hint"><code>aws budgets create-budget</code> (faqat <code>--target aws</code>)</div></div>
+    <div class="task" data-id="C5"><p>Policy JSON ni oʻqing: <code>Resource</code> ichida <code>*</code> bormi? → <code>C5:</code> (ha/yoʻq).</p><div class="chk"><code>./cloud-part1-lab.sh --check C5</code></div><div class="hint">policy ning <code>Resource</code> qatorini qarang</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 1 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — MFA yoqing, root access key yoʻqligini tekshiring, ikkinchi user yarating (<code>lab-dev</code>), unga <code>Group</code> orqali ruxsat bering.</p></div>
+    <div class="task"><p><b>2. Policy oʻqish</b> — oʻz repongizda <code>.gitignore</code> ga <code>.aws/</code> va <code>*.pem</code> qoʻshing, nega kerakligini bir gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: EC2 — serverlar, AMI, key pair, Security Group, user data, EBS.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Dars 1 · Xulosa</div>
+  <h2>Bulutda avval IAM, keyin resurs</h2>
+  <div class="box">Region va AZ — joylashuv. Shared responsibility — kim nimaga javob beradi. IAM — kim nima qila oladi. Budjet — xarajat chegarasi. Root — kundalik ishga emas.</div>
+</section>
+
+</body>
+</html>

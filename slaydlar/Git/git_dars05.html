@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 5 — Branchlarni birlashtirish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): merge (fast-forward, --no-ff, --ff-only, --squash), konflikt va markerlar, merge --abort/--continue, checkout --ours/--theirs, zdiff3/rerere, rebase, rebase -i (fixup, autosquash), cherry-pick -x, stash (push/pop/list/apply/drop), bisect (start/good/bad/run/reset)
+     Kerak boʻladi: Git · Dars 1–4 (branch, switch, commit, reset, revert, reflog, restore) -->
+<body data-modul="Git" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 5 · 2 soat</div>
+  <h1>Branchlarni birlashtirish</h1>
+  <div class="sub"><code>merge</code>, konfliktlar, <code>rebase</code>, <code>stash</code>, <code>cherry-pick</code>, <code>bisect</code></div>
+  <div class="goal"><b>Bob maqsadi:</b> Parallel ishni xavfsiz birlashtirish: konfliktni xotirjam hal qilish, MR dan oldin tarixni tartiblash va kundalik «qutqaruv» vositalari.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>fast-forward</span><span>merge commit</span><span>konflikt</span><span><code>rebase</code></span><span><code>rebase -i</code></span><span><code>stash</code></span><span><code>cherry-pick</code></span><span><code>bisect</code></span><span>lab</span></div>
+  <div class="date">Git · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Merge turlari</div>
+  <h2>Fast-forward va merge commit</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Fast-forward</h4><p><code>main</code> da yangi commit boʻlmasa, Git koʻrsatkichni suradi. Tarix chiziqli, yangi commit yoʻq.</p></div>
+    <div class="card" data-n="2"><h4>Three-way (merge commit)</h4><p><b>M</b> — ikki ota-onali commit: tarixda «qachon qoʻshilgan» koʻrinadi.</p></div>
+  </div>
+  <pre class="term">
+$ git switch main
+$ git merge feature/a            # imkon boʻlsa — FF
+$ git merge --no-ff feature/b    # har doim merge commit
+$ git merge --ff-only feature/c  # FF boʻlmasa — xato</pre>
+  <div class="box"><code>--no-ff</code> — feature qachon kirgani koʻrinadi; <code>revert -m 1</code> bilan butunlay bekor qilinadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Merge amalda</div>
+  <h2>Birlashtirish va natijani koʻrish</h2>
+  <pre class="term">
+$ git switch main
+$ git pull                       # avval yangilang — Keyingi dars: git pull, Git · Dars 6
+$ git merge --no-ff feature/cart
+$ git log --oneline --graph -5
+*   7a1c2d3 Merge branch 'feature/cart'
+|\
+| * 4b5e6f7 feat(cart): totals
+| * 1c2d3e4 feat(cart): add item
+|/
+* 9f8e7d6 docs: readme
+</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--squash</h4><p>Branch dagi barcha oʻzgarishlar — bitta oddiy commit. Tarix toza, lekin branch bilan aloqa yoʻqoladi.</p></div>
+    <div class="card" data-n="2"><h4>git merge X</h4><p><code>X</code> ni joriy branchga qoʻshadi. Avval <code>git switch main</code>!</p></div>
+    <div class="card" data-n="3"><h4>DevOps holati</h4><p>GitLab da tugma bosiladi, lekin ichida aynan shu: FF / merge commit / squash — loyiha sozlamasi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Konflikt</div>
+  <h2>Konflikt qachon chiqadi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sabab</h4><p>Ikki branch bitta faylning bitta joyini turlicha oʻzgartirgan: <code>PORT=8081</code> (main) va <code>PORT=9090</code> (feature). Git tanlay olmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Bu xato emas</h4><p>Turli fayllar yoki turli qatorlar — Git oʻzi birlashtiradi. Git qaror qabul qilmaydi — sizdan soʻraydi. Konflikt — normal jarayon.</p></div>
+    <div class="card" data-n="3"><h4>Kamaytirish</h4><p>Kichik va qisqa umrli branchlar, main ni tez-tez olib turish, formatlashni alohida commit da.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Konfliktni hal qilish</div>
+  <h2>Markerlar va qadamlar</h2>
+  <pre class="term">
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+PORT=8081
+=======
+PORT=9090
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature/port
+HOST=0.0.0.0
+
+$ git merge feature/port
+CONFLICT (content): Merge conflict in config.env
+$ nano config.env                # markerlarni oʻchiring
+$ git add config.env
+$ git merge --continue           # yoki git commit</pre>
+  <table class="tbl">
+    <tr><th>Buyruq</th><th>Qachon</th></tr>
+    <tr><td><code>git merge --abort</code></td><td>hammasini bekor qilib, merge dan oldingi holatga</td></tr>
+    <tr><td><code>git checkout --ours</code></td><td>faylni butunlay joriy branchdan olish</td></tr>
+    <tr><td><code>git checkout --theirs</code></td><td>faylni qoʻshilayotgan branchdan olish</td></tr>
+  </table>
+  <div class="box">Commit dan oldin: <code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code> — markerlar qolmasin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Vositalar</div>
+  <h2>Konflikt bilan ishlashni osonlashtirish</h2>
+  <pre class="term">
+# ~/.gitconfig
+[merge]
+    conflictStyle = zdiff3     # ajdod ham koʻrinadi
+[rerere]
+    enabled = true             # bir xil konfliktni eslab qolish
+</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>zdiff3</h4><p>Markerlarda ajdod (<code>|||||||</code>) qatori ham koʻrinadi — qaysi tomon nimani oʻzgartirganini tushunish osonroq.</p></div>
+    <div class="card" data-n="2"><h4>git mergetool</h4><p>vimdiff / meld / VS Code orqali grafik hal qilish. VS Code dagi «Accept Current / Incoming / Both» — xuddi shu markerlar ustida ishlaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Rebase</div>
+  <h2>Branchni yangi asos ustiga koʻchirish</h2>
+  <pre class="term">
+$ git switch feature/api
+$ git rebase main
+Successfully rebased and updated refs/heads/feature/api.
+# konflikt boʻlsa: tahrir → git add → git rebase --continue
+$ git rebase --abort             # hammasini bekor qilish</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Oldin → keyin</h4><p><code>feature</code> commitlari <code>main</code> ning uchiga koʻchadi. <code>x′</code>, <code>y′</code> — yangi SHA: commitlar qayta yaratildi.</p></div>
+    <div class="card bad" data-n="2"><h4>Oltin qoida</h4><p>Boshqalar ham ishlatayotgan (push qilingan, umumiy) branchni rebase qilmang — SHA lar oʻzgaradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Rebase -i</div>
+  <h2>MR dan oldin tarixni tartiblash</h2>
+  <pre class="term">
+$ git rebase -i main
+pick   1a2b3c4 feat: login form
+fixup  5d6e7f8 wip
+fixup  9a8b7c6 fixup! feat: login form
+pick   3c4d5e6 feat: login api
+fixup  7f8e9d0 typo
+# p, pick   = qoldirish
+# r, reword = xabarni oʻzgartirish
+# s, squash = oldingisiga qoʻshish (xabarlar birlashadi)
+# f, fixup  = oldingisiga qoʻshish (xabari tashlanadi)
+# d, drop   = oʻchirish</pre>
+  <pre class="term">
+$ git commit --fixup=1a2b3c4
+$ git rebase -i --autosquash main
+$ git log --oneline main..
+8e9f0a1 feat: login api
+2b3c4d5 feat: login form</pre>
+  <div class="box good">Natija: reviewer «wip», «typo» emas — ikkita maʼnoli commit koʻradi. Faqat hali hech kim ishlatmayotgan branchda.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Merge vs rebase</div>
+  <h2>Qachon qaysi biri</h2>
+  <table class="tbl">
+    <tr><th></th><th>merge</th><th>rebase</th></tr>
+    <tr><td>Tarix</td><td>haqiqiy: parallel ish koʻrinadi</td><td>chiziqli, «goʻyo ketma-ket» yozilgan</td></tr>
+    <tr><td>SHA</td><td>oʻzgarmaydi</td><td>branch commitlari yangi SHA oladi</td></tr>
+    <tr><td>Konflikt</td><td>bir marta, merge commit da</td><td>har commit uchun alohida boʻlishi mumkin</td></tr>
+    <tr><td>Xavf</td><td>past</td><td>umumiy branchda — yuqori</td></tr>
+    <tr><td>Odatiy ishlatish</td><td>feature → main (MR orqali)</td><td>oʻz branchingizni main ga yangilash</td></tr>
+  </table>
+  <div class="box good">Amaliy kelishuv: oʻz feature branchingizni rebase bilan yangilang, main ga esa MR orqali merge (yoki squash).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git stash</div>
+  <h2>Ishni vaqtincha «choʻntakka» solish</h2>
+  <pre class="term">
+$ git status -s
+ M ui.py
+$ git stash push -m "ui: button wip"
+$ git switch main                # hotfix …commit…
+$ git switch feature/ui
+$ git stash list
+stash@{0}: On feature/ui: ui: button wip
+$ git stash pop                  # qaytarish</pre>
+  <table class="tbl">
+    <tr><th>Buyruq</th><th>Nima</th></tr>
+    <tr><td><code>git stash -u</code></td><td>untracked fayllar ham</td></tr>
+    <tr><td><code>git stash show -p stash@{1}</code></td><td>ichini koʻrish</td></tr>
+    <tr><td><code>git stash apply</code></td><td>qaytarish, lekin stash da qoladi</td></tr>
+    <tr><td><code>git stash drop</code> / <code>clear</code></td><td>bittasini / hammasini oʻchirish</td></tr>
+  </table>
+  <div class="box">Stash — qisqa muddatga. Bir kundan ortiq kerak boʻlsa — WIP commit oʻz branchingizda.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Cherry-pick</div>
+  <h2>Bitta commitni boshqa branchga koʻchirish</h2>
+  <pre class="term">
+$ git log --oneline main -3
+c3d4e5f feat: dark mode
+9f1a2b3 fix: sql injection in search
+7e6d5c4 feat: new search ui
+$ git switch release/1.x
+$ git cherry-pick -x 9f1a2b3
+$ git log -1 --format=%B
+fix: sql injection in search
+(cherry picked from commit 9f1a2b3…)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Qachon</h4><p>Hotfix main ga kirdi, lekin prod da eski <code>release/1.x</code> ishlayapti — faqat shu fix kerak.</p></div>
+    <div class="card" data-n="2"><h4>-x</h4><p>Xabarga asl commit havolasi qoʻshiladi — keyin «bu fix qayerdan kelgan?» savoliga javob.</p></div>
+    <div class="card bad" data-n="3"><h4>Ehtiyot</h4><p>Koʻp cherry-pick — branch strategiyasi notoʻgʻri belgisi. Bir nechta commit: <code>git cherry-pick A^..B</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Git bisect</div>
+  <h2>Xatoli commitni binar qidiruv bilan topish</h2>
+  <pre class="term">
+$ git bisect start
+$ git bisect bad                 # hozir buzilgan
+$ git bisect good v1.4.0         # bu ishlagan
+Bisecting: 15 revisions left to test (roughly 4 steps)
+$ git bisect run ./test.sh       # avtomatik
+9a8b7c6… is the first bad commit
+$ git bisect reset</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Tezlik</h4><p>1000 commit → ~10 qadam (log₂). Qoʻlda koʻrib chiqish — soatlar.</p></div>
+    <div class="card" data-n="2"><h4>Skript kodlari</h4><p>0 — good, 1–127 — bad, 125 — bu commitni oʻtkazib yuborish.</p></div>
+    <div class="card" data-n="3"><h4>DevOps holati</h4><p>«Docker image build 3 kundan beri sekin» — <code>bisect run</code> + build vaqtini tekshiruvchi skript.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Birlashtirishda 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>git merge main</code> (feature da edingiz)</td><td><code>merge X</code> — X ni joriy branchga qoʻshadi.</td><td><code>git switch main</code>; <code>git merge feature/x</code></td></tr>
+    <tr><td><code>git add .; git commit</code></td><td>Prod da <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> — servis ishlamaydi.</td><td><code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code></td></tr>
+    <tr><td><code>git rebase main</code>; majburiy yuborish</td><td>Hamkasblar tarixi buziladi.</td><td><code>git merge main</code></td></tr>
+    <tr><td><code>git stash apply</code> (5 marta)</td><td>Stash roʻyxati toʻlib, chalkashadi.</td><td><code>git stash pop</code></td></tr>
+    <tr><td><code>git cherry-pick 9f1a2b3</code></td><td>Fix qayerdan kelgani yoʻqoladi.</td><td><code>git cherry-pick -x 9f1a2b3</code></td></tr>
+    <tr><td><code>git bisect run …</code> va ketdingiz</td><td>Repo detached HEAD da qoladi.</td><td><code>git bisect reset</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ ./git-part3-lab.sh --setup M
+✓ ~/git-lab/ff (M1)        ✓ ~/git-lab/noff (M2)
+✓ ~/git-lab/conflict (M3)  ✓ ~/git-lab/abort (M4: konflikt holatida)
+✓ ~/git-lab/stash (M5)     ✓ ~/git-lab/squash … bisect (M6–M10)
+$ ./git-part3-lab.sh --task M1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/git-lab/javoblar3.txt</code>: M10 (SHA, kamida 7 belgi).</p></div>
+    <div class="card" data-n="2"><h4>rebase -i muharriri</h4><p><code>git config --global core.editor nano</code> (Git · Dars 1). Muharrirsiz variant — maslahatda.</p></div>
+    <div class="card" data-n="3"><h4>Qayta boshlash</h4><p><code>--setup M</code> — barcha M repolarini qayta yaratadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">M1–M5</span></div>
+  <h2>Git · Dars 5 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M1"><p><code>ff</code>: <code>feature/a</code> → <code>main</code>, fast-forward.</p><div class="chk"><code>./git-part3-lab.sh --check M1</code></div><div class="hint"><code>git merge --ff-only feature/a</code></div></div>
+    <div class="task" data-id="M2"><p><code>noff</code>: <code>feature/b</code> → <code>main</code>, merge commit bilan.</p><div class="chk"><code>./git-part3-lab.sh --check M2</code></div><div class="hint"><code>git merge --no-ff</code></div></div>
+    <div class="task" data-id="M3"><p><code>conflict</code>: <code>PORT=9090</code> (feature), <code>LOG_LEVEL=warn</code> (main).</p><div class="chk"><code>./git-part3-lab.sh --check M3</code></div><div class="hint">markerlar → <code>git add</code> → <code>git commit</code></div></div>
+    <div class="task" data-id="M4"><p><code>abort</code>: konfliktli merge ni bekor qiling.</p><div class="chk"><code>./git-part3-lab.sh --check M4</code></div><div class="hint"><code>git merge --abort</code></div></div>
+    <div class="task" data-id="M5"><p><code>stash</code>: ishni saqlab, <code>main</code> da <code>fix: hotfix typo</code>, keyin qayting.</p><div class="chk"><code>./git-part3-lab.sh --check M5</code></div><div class="hint"><code>git stash push</code> / <code>pop</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">M6–M10</span> ★</div>
+  <h2>Git · Dars 5 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M6 ★"><p><code>squash</code>: <code>feature/report</code> → bitta <code>feat: report</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M6</code></div><div class="hint"><code>git merge --squash</code></div></div>
+    <div class="task" data-id="M7 ★"><p><code>rebase</code>: <code>feature/api</code> → yangi <code>main</code> ustiga.</p><div class="chk"><code>./git-part3-lab.sh --check M7</code></div><div class="hint"><code>git rebase main</code></div></div>
+    <div class="task" data-id="M8 ★"><p><code>tidy</code>: 5 commit → <code>feat: login form</code>, <code>feat: login api</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M8</code></div><div class="hint"><code>git rebase -i main</code> : <code>fixup</code></div></div>
+    <div class="task" data-id="M9 ★"><p><code>cherry</code>: SQL fix → <code>release/1.x</code>, asl havola bilan.</p><div class="chk"><code>./git-part3-lab.sh --check M9</code></div><div class="hint"><code>git cherry-pick -x</code></div></div>
+    <div class="task" data-id="M10 ★"><p><code>bisect</code>: birinchi buzilgan commit → <code>M10:</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M10</code></div><div class="hint"><code>git bisect run ./test.sh</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — M6–M10: <code>./git-part3-lab.sh --check M</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Konflikt mashqi</b> — dotfiles da ikki branch yarating, <code>.bashrc</code> ning bitta qatorini turlicha oʻzgartiring, merge qilib konfliktni hal qiling. <code>zdiff3</code> ni yoqib yana bir bor takrorlang.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: «qaysi commit deploy ni buzdi?»</b> — <code>nginx.conf</code> + 20 commitli oʻz repongiz. Qaysidir commitda sintaksis buziladi (masalan, <code>;</code> yoʻqoladi). <code>smoke.sh</code> — <code>nginx -t -c "$PWD/nginx.conf"</code> natijasiga qarab 0 / 1 qaytaradi. <code>git bisect run ./smoke.sh</code> bilan buzilgan commitni toping, keyin uni <code>git revert</code> qiling. Hisobot: buyruqlar, <code>bisect run</code> chiqishi, revert commit SHA si.</p></div>
+  </div>
+  <div class="box">Keyingi dars: remote — clone, fetch, pull, push, GitLab va Merge Request.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 5</div>
+  <h2>Birlashtirish — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Merge</h5><dl>
+      <dt><code>git merge X</code></dt><dd>X → joriy</dd>
+      </dl></div>
+    <div class="cs"><h5>Konflikt</h5><dl>
+      <dt><code>git checkout --ours</code></dt><dd>bizniki</dd>
+      <dt><code>git checkout --theirs</code></dt><dd>ularniki</dd>
+      </dl></div>
+    <div class="cs"><h5>Rebase</h5><dl>
+      <dt><code>git rebase main</code></dt><dd>koʻchirish</dd>
+      <dt><code>--fixup=SHA</code></dt><dd>keyin squash</dd></dl></div>
+    <div class="cs"><h5>Qutqaruv vositalari</h5><dl>
+      <dt><code>git stash push</code></dt><dd>saqlash</dd>
+      <dt><code>git stash pop</code></dt><dd>qaytarish</dd>
+      <dt><code>git cherry-pick -x SHA</code></dt><dd>koʻchirish</dd>
+      <dt><code>git bisect run</code></dt><dd>xato qidirish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Dars 5 · Xulosa</div>
+  <h2>Konflikt — suhbat, falokat emas</h2>
+  <div class="box">Merge parallel ishni birlashtiradi, rebase — tarixni toza saqlaydi (faqat oʻz branchingizda). Stash, cherry-pick va bisect — kundalik qutqaruv vositalari.</div>
+  <div class="box">umumiy branch → merge · oʻz branch → rebase · xato qayerda → bisect</div>
+</section>
+
+</body>
+</html>

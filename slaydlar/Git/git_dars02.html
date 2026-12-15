@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 2 — Git ichkarisi · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): snapshot, obyektlar (blob/tree/commit/tag), SHA, .git/ tuzilishi, HEAD va branch, detached HEAD, switch, plumbing buyruqlar, .gitignore, .gitattributes, LFS
+     Kerak boʻladi: Git · Dars 1 (add, commit, status, restore, log --oneline) -->
+<body data-modul="Git" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 2 · 2 soat</div>
+  <h1>Git ichkarisi</h1>
+  <div class="sub">Obyektlar, <code>.git/</code> papkasi, HEAD va branch «aslida»</div>
+  <div class="goal"><b>Bob maqsadi:</b> Git maʼlumotni qanday saqlashini tushunish: snapshot, toʻrt xil obyekt, SHA, HEAD va branch. Keraksiz fayllarni <code>.gitignore</code> bilan chetlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>snapshot</span><span>blob, tree, commit, tag</span><span>SHA-1</span><span><code>.git/</code></span><span>HEAD, branch</span><span>plumbing</span><span><code>.gitignore</code></span><span><code>.gitattributes</code></span><span>LFS</span><span>lab</span></div>
+  <div class="date">Git · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Snapshot</div>
+  <h2>Git farqni emas, suratni saqlaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Delta (SVN)</h4><p>Asosiy fayl + har versiya uchun oʻzgarishlar roʻyxati. Eski versiyani olish — barcha deltalarni ketma-ket qoʻllash.</p></div>
+    <div class="card big" data-n="2"><h4>Snapshot (Git)</h4><p>Har commit — butun loyihaning surati. Oʻzgarmagan fayl qayta saqlanmaydi: oldingi nusxaga havola qilinadi.</p></div>
+    <div class="card" data-n="3"><h4>Natija</h4><p>Branch almashtirish, <code>diff</code>, eski versiyani ochish — bir zumda va tarmoqsiz.</p></div>
+  </div>
+  <pre class="term">
+$ git log --oneline
+c3 feat: v3
+b2 feat: v2
+a1 feat: v1
+$ git cat-file -p a1:app.py      # eski versiya — darhol
+print('v1')
+$ du -sh .git
+92K .git</pre>
+  <div class="box">Diskda Git keyinchalik oʻxshash obyektlarni pack fayllarga siqadi (<code>git gc</code>) — lekin mantiqan har commit toʻliq surat.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Obyektlar</div>
+  <h2>Toʻrt xil obyekt — hammasi SHA bilan nomlangan</h2>
+  <table class="tbl">
+    <tr><th>Obyekt</th><th>Ichida nima</th></tr>
+    <tr><td><code>blob</code></td><td>faqat fayl mazmuni (nomi ham, huquqi ham yoʻq)</td></tr>
+    <tr><td><code>tree</code></td><td>papka: nomlar, huquqlar, blob / tree SHA lari</td></tr>
+    <tr><td><code>commit</code></td><td>ildiz tree + parent + muallif + sana + xabar</td></tr>
+    <tr><td><code>tag</code></td><td>izohli teg: commitga nom, muallif, xabar (relizlar)</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="c"><h4>commit a1b2c3d</h4><p>muallif, sana, xabar, <b>parent</b> — oldingi commit (<code>4d5e6f7</code>)</p></div>
+    <div class="card" data-n="t"><h4>tree 9f8e7d6</h4><p>ildiz papka: nomlar + huquqlar; <code>src/</code> — ichki tree</p></div>
+    <div class="card" data-n="b"><h4>blob ce01362</h4><p><code>README.md</code> mazmuni; <code>77aa88b</code> — <code>app.py</code> mazmuni</p></div>
+  </div>
+  <div class="box">Bir xil mazmun — bir xil SHA. 100 ta bir xil faylning bitta blobi boʻladi (<code>e69de29</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SHA</div>
+  <h2>Mazmun — manzil</h2>
+  <pre class="term">
+$ echo hello | git hash-object --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+$ echo hello > a.txt &amp;&amp; git hash-object a.txt
+ce013625030ba8dba906f756967f9e9ca394464a
+$ git cat-file -t ce01362
+blob
+$ git cat-file -p HEAD
+tree 4d5e6f7…
+parent 9f8e7d6…
+author Ali Valiyev &lt;ali@example.com&gt; 1761206400 +0500
+committer Ali Valiyev &lt;ali@example.com&gt; 1761206400 +0500
+feat: v3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yaxlitlik</h4><p>Faylning bitta bayti oʻzgarsa — SHA butunlay boshqa. Commit SHA si parent ni ham oʻz ichiga oladi.</p></div>
+    <div class="card" data-n="2"><h4>Qisqa SHA</h4><p>Odatda birinchi 7 belgi yetarli: <code>git cat-file -p 3f2a1c9</code>.</p></div>
+    <div class="card" data-n="3"><h4>SHA-256</h4><p>Yangi Git versiyalari qoʻllaydi (<code>git init --object-format=sha256</code>), lekin hozircha deyarli hamma SHA-1 da.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · .git/</div>
+  <h2>Repozitoriyning oʻzi — bitta papka</h2>
+  <table class="tbl">
+    <tr><th>Yoʻl</th><th>Nima</th></tr>
+    <tr><td><code>.git/objects/</code></td><td>barcha obyektlar (siqilgan, SHA boʻyicha)</td></tr>
+    <tr><td><code>.git/refs/heads/</code></td><td>lokal branchlar — har biri commit SHA li fayl</td></tr>
+    <tr><td><code>.git/refs/tags/</code></td><td>teglar</td></tr>
+    <tr><td><code>.git/HEAD</code></td><td>hozir qaysi branch dasiz</td></tr>
+    <tr><td><code>.git/index</code></td><td>staging zonasi (binar fayl)</td></tr>
+    <tr><td><code>.git/config</code></td><td>shu repoga xos sozlamalar (<code>--local</code>)</td></tr>
+    <tr><td><code>.git/hooks/</code></td><td>avtomatik skriptlar (<code>pre-commit</code> …)</td></tr>
+    <tr><td><code>.git/logs/</code></td><td>HEAD harakatlari tarixi — reflog uchun</td></tr>
+  </table>
+  <pre class="term">
+$ cat .git/refs/heads/main
+3f2a1c9e8d…
+</pre>
+  <div class="box bad"><code>.git/</code> ni oʻchirsangiz — butun tarix yoʻqoladi, fayllar oddiy papkaga aylanadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · HEAD va branch</div>
+  <h2>Branch — nusxa emas, koʻrsatkich</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>HEAD</h4><p><code>ref: refs/heads/main</code> — HEAD branch ga koʻrsatadi.</p></div>
+    <div class="card" data-n="2"><h4>main</h4><p>oxirgi commit SHA si (<code>d4…</code>).</p></div>
+    <div class="card bad" data-n="3"><h4>detached HEAD</h4><p>HEAD bevosita commit SHA siga koʻrsatadi — branch yoʻq.</p></div>
+  </div>
+  <pre class="term">
+$ cat .git/HEAD
+ref: refs/heads/main
+$ git switch -c feature/login
+$ cat .git/HEAD
+ref: refs/heads/feature/login
+$ git switch --detach a1
+HEAD is now at a1 feat: v1
+$ cat .git/HEAD
+a1b2c3d4…                  # branch emas — SHA</pre>
+  <div class="box">Commitlar ota-onasiga ishora qiladi; branch — oxirgi commitga koʻrsatkich. Detached HEAD da qilingan commitlar hech qaysi branch ga tegishli emas. Ketishdan oldin saqlang: <code>git switch -c rescue</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Plumbing</div>
+  <h2>Porcelain buyruqlar ichida nima boʻladi</h2>
+  <pre class="term">
+$ echo "hi" > f.txt
+$ git hash-object -w f.txt          # blob yozish
+45b983be36b73c0788dc9cbcb76cbb80fc7bb057
+$ git update-index --add f.txt      # index ga
+$ T=$(git write-tree)               # tree
+$ C=$(echo "msg" | git commit-tree $T -p HEAD)
+$ git update-ref refs/heads/main $C # branch ni suradi
+$ git log --oneline -1
+5e6f7a8 msg</pre>
+  <table class="tbl">
+    <tr><th>Porcelain</th><th>= plumbing</th></tr>
+    <tr><td><code>git add f</code></td><td><code>hash-object -w</code> + <code>update-index</code></td></tr>
+    <tr><td><code>git commit</code></td><td><code>write-tree</code> + <code>commit-tree</code> + <code>update-ref</code></td></tr>
+    <tr><td><code>git switch b</code></td><td><code>symbolic-ref HEAD</code> + fayllarni yangilash</td></tr>
+    <tr><td><code>git cat-file -p X</code></td><td>obyekt mazmuni</td></tr>
+  </table>
+  <div class="box">Plumbing — skriptlar va tushunish uchun. Kundalik ishda porcelain buyruqlar ishlatiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · .gitignore</div>
+  <h2>Keraksiz fayllarni chetlash</h2>
+  <pre class="term">
+# .gitignore
+# loglar va build natijalari
+*.log
+build/
+dist/
+node_modules/
+__pycache__/
+# sirlar
+.env
+*.pem
+# istisno: shu faylni kuzatamiz
+!keep.log
+
+$ git check-ignore -v app.log
+.gitignore:2:*.log	app.log
+$ git check-ignore -v keep.log
+$ git status --ignored -s
+!! app.log
+!! build/</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · .gitignore (davomi)</div>
+  <h2>Ignor fayllari qayerda yashaydi</h2>
+  <table class="tbl">
+    <tr><th>Fayl</th><th>Kimga</th></tr>
+    <tr><td><code>.gitignore</code> (repoda)</td><td>butun jamoa — commit qilinadi</td></tr>
+    <tr><td><code>.git/info/exclude</code></td><td>faqat shu nusxa, siz</td></tr>
+    <tr><td><code>~/.config/git/ignore</code></td><td>siz, barcha repolar (<code>.DS_Store</code>, <code>.idea/</code>)</td></tr>
+  </table>
+  <div class="box"><code>.gitignore</code> faqat kuzatilmagan fayllarga taʼsir qiladi. Allaqachon commit qilingan boʻlsa: <code>git rm --cached fayl</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · .gitattributes</div>
+  <h2>Qator oxirlari va binar fayllar</h2>
+  <pre class="term">
+# .gitattributes
+* text=auto
+*.sh      text eol=lf
+*.bat     text eol=crlf
+*.png     binary
+*.jpg     binary
+package-lock.json  -diff
+
+$ git check-attr -a deploy.sh logo.png</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>CRLF muammosi</h4><p>Windows da yozilgan skript Linux da: <code>/bin/bash^M: bad interpreter</code>. <code>*.sh text eol=lf</code> — Git har doim LF bilan saqlaydi.</p></div>
+    <div class="card" data-n="2"><h4>binary</h4><p>Rasm va arxivlarni matn deb diff qilmaydi va qator oxirini oʻzgartirmaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git LFS</div>
+  <h2>Katta fayllar uchun — umumiy tasavvur</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Muammo</h4><p>Har bir versiya toʻliq saqlanadi: 200 MB li video 10 marta oʻzgarsa — repo 2 GB, reponi olish sekin.</p></div>
+    <div class="card" data-n="2"><h4>Yechim</h4><p>LFS faylning oʻrniga kichik matnli koʻrsatkich saqlaydi; mazmun alohida LFS serverda.</p></div>
+    <div class="card" data-n="3"><h4>Cheklovlar</h4><p>GitHub / GitLab da hajm va trafik kvotasi bor; CI da <code>git lfs pull</code> kerak.</p></div>
+  </div>
+  <pre class="term">
+$ sudo apt install -y git-lfs     # Rocky: dnf
+$ git lfs install
+$ git lfs track "*.psd"
+$ git add .gitattributes design.psd
+$ git commit -m "chore: track psd with LFS"
+$ git lfs ls-files</pre>
+  <div class="box">DevOps da kamdan-kam: odatda katta fayllar (build, image, dump) Git ga umuman qoʻyilmaydi — artifact registry yoki S3 ga.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Tipik xatolar</div>
+  <h2>Git ichki tuzilishida 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>echo .env &gt;&gt; .gitignore</code> — <code>.env</code> allaqachon commit da</td><td>Sir tarixda qoldi</td><td><code>git rm --cached .env</code>; commit; kalitni almashtirish (rotate)</td></tr>
+    <tr><td><code>git switch --detach a1</code>; …commit; <code>git switch main</code></td><td>Commit hech qaysi branch da emas — yoʻqolishi mumkin.</td><td><code>git switch -c rescue</code></td></tr>
+    <tr><td><code>cp -r project/.git other/</code></td><td>Ikki papka bir xil ichki holatni boʻlishadi — chalkashlik.</td><td>Keyingi dars: git clone — Git · Dars 6</td></tr>
+    <tr><td><code>git add backup.sql</code> (2 GB)</td><td>Repo abadiy shishadi, clone sekinlashadi.</td><td>artifact / S3; yoki LFS</td></tr>
+    <tr><td><code>bash: ./deploy.sh: /bin/bash^M</code></td><td>Windows qator oxiri Linux da ishlamaydi.</td><td><code>*.sh text eol=lf</code></td></tr>
+    <tr><td><code>git rm .env &amp;&amp; git commit</code></td><td>Eski commit da <code>.env</code> hali bor — parolni yangilang.</td><td><code>.gitignore</code> kuzatilayotgan faylga taʼsir qilmaydi.</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ ./git-part1-lab.sh --setup I
+✓ ~/git-lab/core
+  (3 commit, app.log, keep.log, build/, deploy.sh, logo.png)
+$ cd ~/git-lab/core
+$ git log --oneline
+$ ./git-part1-lab.sh --task I1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/git-lab/javoblar.txt</code>: I1, I2, I3, I5 (SHA lar toʻliq, 40 belgi).</p></div>
+    <div class="card" data-n="2"><h4>Qayta boshlash</h4><p><code>--setup I</code> — core repozitoriysini noldan yaratadi.</p></div>
+    <div class="card" data-n="3"><h4>I9</h4><p>Global sozlama — <code>~/.config/git/ignore</code> — keyingi barcha repolaringizda ishlaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">I1–I5</span></div>
+  <h2>Git · Dars 2 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I1"><p><code>core</code> dagi <code>.git/HEAD</code> mazmuni → <code>I1:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I1</code></div><div class="hint"><code>cat .git/HEAD</code></div></div>
+    <div class="task" data-id="I2"><p><code>hello</code> matnining blob SHA si → <code>I2:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I2</code></div><div class="hint"><code>echo hello | git hash-object --stdin</code></div></div>
+    <div class="task" data-id="I3"><p>Joriy commit ning tree SHA si → <code>I3:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I3</code></div><div class="hint"><code>git cat-file -p HEAD</code> → <code>tree</code> qatori</div></div>
+    <div class="task" data-id="I4"><p><code>.gitignore</code>: <code>*.log</code> va <code>build/</code> chetda, <code>keep.log</code> — yoʻq.</p><div class="chk"><code>./git-part1-lab.sh --check I4</code></div><div class="hint"><code>!keep.log</code>; tekshirish <code>git check-ignore -v .</code></div></div>
+    <div class="task" data-id="I5"><p><code>README.md</code> ni oʻzgartirib <code>git add</code>; indeksdagi blob SHA → <code>I5:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I5</code></div><div class="hint"><code>git ls-files -s README.md</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">I6–I10</span> ★</div>
+  <h2>Git · Dars 2 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I6 ★"><p><code>git commit</code> siz commit: <code>write-tree</code> → <code>commit-tree</code> (xabar plumbing commit) → <code>update-ref</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I6</code></div><div class="hint"><code>C=$(echo 'plumbing commit' | git commit-tree $(git write-tree) -p HEAD)</code></div></div>
+    <div class="task" data-id="I7 ★"><p>Birinchi commitga detached HEAD bilan oʻting, commit qiling, <code>rescue</code> branchiga saqlab, <code>main</code> ga qayting.</p><div class="chk"><code>./git-part1-lab.sh --check I7</code></div><div class="hint"><code>git switch --detach …</code>, <code>git switch -c rescue</code>, <code>git switch main</code></div></div>
+    <div class="task" data-id="I8 ★"><p><code>.gitattributes</code>: <code>*.sh</code> — <code>eol=lf</code>, <code>*.png</code> — <code>binary</code>; commit qiling.</p><div class="chk"><code>./git-part1-lab.sh --check I8</code></div><div class="hint"><code>git check-attr -a deploy.sh logo.png</code></div></div>
+    <div class="task" data-id="I9 ★"><p>Global ignor: <code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I9</code></div><div class="hint"><code>~/.config/git/ignore</code></div></div>
+    <div class="task" data-id="I10 ★"><p><code>core</code> da loose obyekt qolmasin.</p><div class="chk"><code>./git-part1-lab.sh --check I10</code></div><div class="hint"><code>git count-objects -v</code>, <code>git gc</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — I6–I10: <code>./git-part1-lab.sh --check I</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Obyekt sayohati</b> — oʻz dotfiles repongizda: oxirgi commit → tree → bitta blob ni <code>git cat-file -p</code> bilan qoʻlda oching. Zanjirni SHA lar bilan yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: loyiha shabloni</b> — <code>~/templates/python-service</code> repozitoriysi: <code>.gitignore</code>: <code>__pycache__/</code>, <code>.venv/</code>, <code>.env</code>, <code>*.log</code>, <code>dist/</code>, <code>.idea/</code>, <code>.vscode/</code>. <code>.gitattributes</code>: <code>* text=auto</code>, <code>*.sh text eol=lf</code>, <code>*.png binary</code>. <code>.env.example</code> (sirsiz) commit qilinadi, <code>.env</code> — yoʻq: <code>git status --ignored</code> bilan isbotlang.</p></div>
+  </div>
+  <div class="box">Isbot: <code>git check-ignore -v .env app.log</code> va <code>git check-attr -a deploy.sh</code> chiqishi.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 2</div>
+  <h2>Git ichki tuzilishi — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Obyektlar</h5><dl>
+      <dt><code>git hash-object f</code></dt><dd>blob SHA</dd>
+      <dt><code>git cat-file -t SHA</code></dt><dd>turi</dd>
+      <dt><code>git cat-file -p SHA</code></dt><dd>mazmuni</dd>
+      </dl></div>
+    <div class="cs"><h5>HEAD va ref</h5><dl>
+      <dt><code>cat .git/HEAD</code></dt><dd>qayerdasiz</dd>
+      <dt><code>cat .git/refs/heads/main</code></dt><dd>branch SHA si</dd>
+      <dt><code>git switch --detach SHA</code></dt><dd>detached</dd>
+      <dt><code>git switch -c nom</code></dt><dd>branch yaratish</dd>
+      <dt><code>git cat-file -p HEAD</code></dt><dd>commit tree si</dd></dl></div>
+    <div class="cs"><h5>Ignor va atributlar</h5><dl>
+      <dt><code>.gitignore</code></dt><dd>*.log build/ !keep.log</dd>
+      <dt><code>git check-ignore -v f</code></dt><dd>nega ignor</dd>
+      <dt><code>~/.config/git/ignore</code></dt><dd>global</dd>
+      <dt><code>.gitattributes</code></dt><dd>*.sh text eol=lf</dd>
+      <dt><code>git check-attr -a f</code></dt><dd>atributlar</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Dars 2 · Xulosa</div>
+  <h2>Commit — surat, branch — koʻrsatkich</h2>
+  <div class="box">Keyingi dars: tarix bilan ishlash — log, diff, show, Conventional Commits.</div>
+  <div class="box">Git — SHA bilan nomlangan obyektlar ombori: blob, tree, commit, tag. Branch — commitga koʻrsatkich, HEAD — hozirgi branch ga koʻrsatkich. Keraksiz va maxfiy fayllar — <code>.gitignore</code> da, commit dan oldin.</div>
+</section>
+
+</body>
+</html>

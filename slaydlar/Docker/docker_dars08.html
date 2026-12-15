@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 8 — Debugging va troubleshooting · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker events (--since/--until/--filter/--format), docker cp, ps --filter (status/health/exited/name/label), logs -t/--since/--until,
+     2>&1 bilan loglarni filtrlash, exit kodlar jadvali (125/126/127/137/139/143/255, 128+N), inspect maydonlari (.State.Error/.OOMKilled/.Health/.RestartCount,
+     .Mounts, .NetworkSettings.Networks, .LogPath, .HostConfig.LogConfig), --entrypoint sh, --network container:X / --pid container:X (yondosh konteyner),
+     --memory-swap, docker update --restart no, --health-* flaglari, .State.Health.Log, DNS → TCP → HTTP qatlamlari, port zanjiri (docker port, ss, iptables -t nat),
+     EXPOSE ≠ -p, --log-opt max-size
+     Kerak boʻladi: Docker · Dars 1–2 (run, ps -a, rm, logs, inspect -f, exec, stop/kill, stats, update, --restart, -p, -e), Dars 4 (build, ENTRYPOINT, HEALTHCHECK),
+     Dars 5 (--memory, -v / --mount, --user, UID, -p 127.0.0.1:, docker port), Dars 6 (network create/connect/inspect, DNS 127.0.0.11, nslookup, iptables DNAT),
+     Dars 7 (docker compose logs/exec/ps, compose.yaml); Linux · Dars 5 (UID, ls -ln), Linux · Dars 6 (signallar, kill -l), Linux (ss, grep, od, file) -->
+<body data-modul="Docker" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 8 · 2 soat</div>
+  <h1>Debugging va<br>troubleshooting</h1>
+  <div class="sub" style="max-width:600px">Konteyner ishlamasa — taxmin qilmasdan, faktlar bilan sababni topish</div>
+  <div class="goal"><b>Bob maqsadi:</b> <code>logs</code>, <code>inspect</code>, <code>exec</code> va <code>events</code> bilan faktlarni yigʻish, exit kodni oʻqish, OOM, restart loop, unhealthy va «port ochilmayapti» holatlarini zanjir boʻylab tekshirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>ps -a</code></span><span><code>logs</code></span><span>exit kod</span><span><code>inspect</code></span><span><code>exec</code></span><span><code>--entrypoint sh</code></span><span>OOM</span><span><code>events</code></span><span>restart loop</span><span>healthcheck</span><span>DNS</span><span>port zanjiri</span><span>lab</span></div>
+  <div class="date">Docker · Dars 8 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Yondashuv</div>
+  <h2>Taxmin emas — faktlar</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b style="font-size:9px">Simptom</b><i>nima koʻrinyapti</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd or"><b style="font-size:9px">Faktlar</b><i>ps · logs · inspect</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd"><b style="font-size:9px">Gipoteza</b><i>bitta sabab</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd" style="flex:1.2"><b style="font-size:9px">Bitta oʻzgarish</b><i>rm + run</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd on" style="flex:1.2"><b style="font-size:9px">Tekshirish</b><i>curl · --check</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES         STATUS                        PORTS
+dbg-proxy-1   Up 14 seconds                 127.0.0.1:8096->80/tcp
+dbg-writer    Exited (1) 14 seconds ago
+dbg-hc        Up 14 seconds (unhealthy)     80/tcp
+dbg-web       Exited (255) 14 seconds ago
+dbg-loop      Restarting (1) 1 second ago
+dbg-port      Up 14 seconds                 127.0.0.1:8095->80/tcp
+dbg-job-a     Exited (137) 9 seconds ago
+dbg-cfg       Exited (78) 15 seconds ago
+dbg-logs      Up 15 seconds                 80/tcp</pre>
+      <div class="alert"><b>Diqqat:</b> <code>docker restart</code> — yechim emas. Konteyner yana ishlay boshlaydi, sabab esa joyida qoladi.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>STATUS</code> da</th><th>Birinchi buyruq</th></tr>
+        <tr><td><code>Exited (N)</code></td><td><code>docker logs X</code> · <code>.State.ExitCode</code></td></tr>
+        <tr><td><code>Restarting (N)</code></td><td><code>docker logs --tail 20 X</code> · <code>.RestartCount</code></td></tr>
+        <tr><td><code>Up (unhealthy)</code></td><td><code>docker inspect -f '{{json .State.Health}}' X</code></td></tr>
+        <tr><td><code>Created</code></td><td><code>.State.Error</code> — jarayon umuman boshlanmagan</td></tr>
+        <tr><td><code>Up</code>, lekin javob yoʻq</td><td>port zanjiri · <code>docker exec X netstat -ltn</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Avval takrorlang</h4><p>Xato qachon va qanday chiqadi? Takrorlanmaydigan xatoni tuzatganingizni isbotlab boʻlmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Bir vaqtda bitta oʻzgarish</h4><p>Uchta narsani birdan oʻzgartirsangiz, qaysi biri yordam berganini bilmaysiz — va keyingi safar yana taxmin qilasiz.</p></div>
+      <div class="card" data-n="3"><h4>Dalillarni saqlang</h4><p><code>docker rm</code> loglarni ham, <code>State</code> ni ham oʻchiradi. Avval: <code>docker logs X &gt; x.log 2&gt;&amp;1</code>, <code>docker inspect X &gt; x.json</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Konteyner holatlari</div>
+  <h2><code>docker ps -a</code> nimani aytadi</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>created</b><i>jarayon yoʻq</i></div><div class="ar w"></div>
+          <div class="nd or"><b>running</b><i>PID 1 ishlayapti</i></div><div class="ar w"></div>
+          <div class="nd"><b>exited</b><i>PID 1 tugadi</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd dash"><b>paused</b><i>running ↔ muzlatilgan</i></div><div class="ar w" data-l="exited →"></div>
+          <div class="nd on"><b>restarting</b><i>restart policy</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker ps --filter status=exited --format '{{.Names}} {{.Status}}'
+dbg-writer Exited (1) 14 seconds ago
+dbg-web Exited (255) 14 seconds ago
+dbg-job-a Exited (137) 9 seconds ago
+dbg-cfg Exited (78) 15 seconds ago
+$ docker ps --filter health=unhealthy --format '{{.Names}} {{.Status}}'
+dbg-hc Up 14 seconds (unhealthy)
+$ docker ps -a --filter status=restarting --format '{{.Names}} {{.Status}}'
+dbg-loop Restarting (1) 1 second ago
+$ docker ps -a --filter exited=137 --format '{{.Names}} {{.Status}}'
+dbg-job-b Exited (137) 2 minutes ago</pre>
+      <div class="card" data-n="3"><h4>Filtrlar</h4><p><code>status=</code>, <code>health=</code>, <code>exited=137</code>, <code>name=</code>, <code>label=</code> — 50 ta konteyner ichidan muammolisini bir buyruqda topasiz.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>STATUS</code></th><th>Maʼnosi</th></tr>
+        <tr><td><code>Created</code></td><td>konteyner yaratildi, jarayon ishga tushmadi — <code>.State.Error</code> da sabab</td></tr>
+        <tr><td><code>Up 5 minutes</code></td><td>PID 1 ishlayapti — bu hali «ilova ishlayapti» degani emas</td></tr>
+        <tr><td><code>Up (unhealthy)</code></td><td>jarayon bor, healthcheck esa ketma-ket yiqilyapti</td></tr>
+        <tr><td><code>Restarting (1)</code></td><td>restart policy qayta ishga tushiryapti; oxirgi kod — <code>1</code></td></tr>
+        <tr><td><code>Exited (0)</code></td><td>jarayon oʻzi, muvaffaqiyatli tugadi</td></tr>
+        <tr><td><code>Exited (137)</code></td><td>SIGKILL: OOM yoki <code>docker stop</code> / <code>kill</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Konteyner = PID 1</h4><p>Konteyner bitta asosiy jarayon yashagancha yashaydi. PID 1 tugadi — konteyner <code>exited</code>, ichida nima boʻlganidan qatʼi nazar.</p></div>
+      <div class="card" data-n="2"><h4><code>-a</code> ni unutmang</h4><p><code>docker ps</code> faqat ishlab turganlarni koʻrsatadi. Yiqilgan konteyner <code>-a</code> siz «yoʻqolib qoladi».</p></div>
+      <div class="box"><span class="lbl">Odat</span>Har tashxis <code>docker ps -a</code> dan boshlanadi: holat, chiqish kodi va qancha vaqt oldin — uchta fakt bitta qatorda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Loglar</div>
+  <h2><code>docker logs</code>: <code>--tail</code>, <code>--since</code>, <code>-f</code>, <code>-t</code></h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px">
+# dbg-logs: 1200+ qator; ERROR — stderr da
+$ docker logs dbg-logs | grep ERROR
+DEBUG pool size=5 idle=2             # grep emas — stderr ekranga
+DEBUG pool size=2 idle=2
+DEBUG pool size=6 idle=2
+$ docker logs dbg-logs | grep -c ERROR
+0
+$ docker logs dbg-logs 2>&amp;1 | grep ERROR
+ERROR POST /api/orders 500 req_id=4c787d9f db timeout
+$ docker logs dbg-logs 2>/dev/null | wc -l      # stdout
+1204
+$ docker logs dbg-logs 2>&amp;1 >/dev/null | wc -l   # stderr
+301
+$ docker logs --tail 2 -t dbg-logs
+2026-11-02T09:14:28.433025545Z INFO  GET /health 200 1ms
+2026-11-02T09:14:33.436505464Z INFO  GET /health 200 1ms</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{.HostConfig.LogConfig.Type}}' dbg-logs
+json-file
+$ docker inspect -f '{{.LogPath}}' dbg-logs
+/var/lib/docker/containers/aa5e01…/aa5e01…-json.log</pre>
+      <div class="alert"><b>Diqqat:</b> <code>docker rm</code> log faylini ham oʻchiradi. Yiqilgan konteynerni oʻchirishdan oldin loglarini saqlang.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Flag</th><th>Nima qiladi</th></tr>
+        <tr><td><code>-f</code></td><td>yangi qatorlarni kuzatib boradi ( <code>tail -f</code> kabi)</td></tr>
+        <tr><td><code>--tail 50</code></td><td>faqat oxirgi 50 qator</td></tr>
+        <tr><td><code>--since 10m</code> · <code>--since 2026-11-02T09:00</code></td><td>shu vaqtdan keyingi qatorlar</td></tr>
+        <tr><td><code>--until 30s</code></td><td>30 soniya oldingacha boʻlganlar</td></tr>
+        <tr><td><code>-t</code></td><td>har qatorga Docker vaqt belgisi</td></tr>
+        <tr><td><code>docker compose logs -f web</code></td><td>Compose servisi, barcha nusxalari</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Faqat PID 1 ning stdout/stderr i</h4><p>Ilova faylga yozsa ( <code>/var/log/app.log</code> ), <code>docker logs</code> boʻsh. Rasmiy <code>nginx</code> image da log fayllari <code>/dev/stdout</code> va <code>/dev/stderr</code> ga ulangan.</p></div>
+      <div class="card" data-n="2"><h4>Ikki oqim — alohida</h4><p><code>docker logs</code> stdout ni stdout ga, stderr ni stderr ga qaytaradi. <code>|</code> faqat stdout ni oladi — <code>2&gt;&amp;1</code> qoʻshing.</p></div>
+      <div class="card" data-n="3"><h4>Hajmni cheklang</h4><p><code>json-file</code> cheksiz oʻsadi. <code>--log-opt max-size=10m --log-opt max-file=3</code> yoki <code>daemon.json</code> da.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Exit kodlar</div>
+  <h2>Chiqish kodi — birinchi ishora</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm alpine:3.20 sh -c 'exit 3'; echo $?
+3
+$ docker run --rm --nope alpine:3.20; echo $?
+unknown flag: --nope
+125
+$ docker run --rm alpine:3.20 /etc/hosts; echo $?
+… exec: "/etc/hosts": permission denied
+126
+$ docker run --name typo alpine:3.20 htppd; echo $?
+… exec: "htppd": executable file not found in $PATH
+127
+$ docker run -d --name s1 alpine:3.20 sleep 300
+$ docker stop -t 3 s1          # sleep SIGTERM ni eʼtiborsiz qoldiradi
+$ docker inspect -f '{{.State.ExitCode}} OOM={{.State.OOMKilled}}' s1
+137 OOM=false
+$ docker run -d --name s2 nginx:1.27-alpine
+$ docker stop s2               # nginx SIGTERM da toʻgʻri yopiladi
+$ docker inspect -f '{{.State.ExitCode}}' s2
+0</pre>
+      <div class="card" data-n="2"><h4><code>docker stop</code> = TERM, keyin KILL</h4><p>Avval SIGTERM, 10 s kutadi ( <code>-t</code> ), keyin SIGKILL. Signalni ushlamaydigan PID 1 har safar <code>137</code> bilan tugaydi.</p></div>
+      <div class="box"><span class="lbl">Foydali</span><code>docker run</code> (fon rejimisiz) konteynerning kodini qaytaradi: <code>$?</code> skript va CI da tekshirish uchun yetarli.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Kod</th><th>Kim qaytaradi</th><th>Odatda</th></tr>
+        <tr><td><code>0</code></td><td>ilova</td><td>muvaffaqiyatli tugadi</td></tr>
+        <tr><td><code>1</code>, <code>2</code>, <code>78</code> …</td><td>ilova</td><td>ilovaning oʻz xatosi — sababi logda</td></tr>
+        <tr><td><code>125</code></td><td>Docker</td><td><code>docker run</code> xatosi: flag, port band, volume</td></tr>
+        <tr><td><code>126</code></td><td>runtime</td><td>fayl bor, lekin bajarib boʻlmaydi</td></tr>
+        <tr><td><code>127</code></td><td>runtime</td><td>buyruq topilmadi ( <code>$PATH</code>, xato nom)</td></tr>
+        <tr><td><code>137</code> = 128 + 9</td><td>signal</td><td>SIGKILL: OOM, <code>docker kill</code>, <code>stop</code> vaqti tugadi</td></tr>
+        <tr><td><code>139</code> = 128 + 11</td><td>signal</td><td>SIGSEGV — ilova yiqildi</td></tr>
+        <tr><td><code>143</code> = 128 + 15</td><td>signal</td><td>SIGTERM bilan tugadi</td></tr>
+        <tr><td><code>255</code></td><td>runtime</td><td><code>exec … no such file</code> / <code>exec format error</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>128 + N — signal</h4><p>Kod 128 dan katta boʻlsa, jarayonni N-signal toʻxtatgan: <code>kill -l 9</code> → <code>KILL</code>, <code>kill -l 15</code> → <code>TERM</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Docker inspect</div>
+  <h2><code>inspect</code> — konteynerning toʻliq pasporti</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{json .State}}' dbg-cfg | jq
+{
+  "Status": "exited",
+  "OOMKilled": false,
+  "ExitCode": 78,
+  "Error": "",
+  "StartedAt": "2026-11-02T09:14:18.437681513Z",
+  "FinishedAt": "2026-11-02T09:14:18.47159518Z"
+}
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.Error}}' typo
+created 127 failed to create task for container: … exec: "htppd":
+executable file not found in $PATH
+$ docker inspect -f '{{range .Mounts}}{{.Type}} {{.Source}} -> {{.Destination}}{{end}}' \
+    dbg-loop
+bind /home/student/docker-lab/dbg/loop/app.conf -> /etc/app/app.conf
+$ docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.IPAddress}}{{end}}' \
+    dbg-front dbg-back
+dbg-net 172.18.0.2
+bridge 172.17.0.3</pre>
+      <div class="note"><code>inspect</code> da <code>Env</code> ham ochiq — parollar ham (Docker · Dars 5).</div>
+      <div class="card" data-n="3"><h4><code>State.Error</code> qachon toʻladi</h4><p>Faqat runtime jarayonni yarata olmaganda ( <code>created</code>, <code>127</code> ). Ilova oʻzi yiqilsa — <code>Error</code> boʻsh, sabab — <code>docker logs</code> da.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Javob beradi</th></tr>
+        <tr><td><code>.State.Status</code> · <code>.ExitCode</code> · <code>.Error</code></td><td>nima boʻldi, qanday tugadi</td></tr>
+        <tr><td><code>.State.OOMKilled</code> · <code>.RestartCount</code></td><td>xotira, qayta ishga tushishlar</td></tr>
+        <tr><td><code>.State.Health</code></td><td>healthcheck holati va oxirgi 5 natija</td></tr>
+        <tr><td><code>.Config.Cmd</code> · <code>.Entrypoint</code> · <code>.Env</code> · <code>.User</code></td><td>nima ishga tushirilgan, kim sifatida</td></tr>
+        <tr><td><code>.HostConfig.Memory</code> · <code>.RestartPolicy</code> · <code>.PortBindings</code></td><td><code>docker run</code> flaglari</td></tr>
+        <tr><td><code>.Mounts</code> · <code>.NetworkSettings.Networks</code></td><td>volume lar, tarmoqlar va IP</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Config va State</h4><p><code>Config</code> / <code>HostConfig</code> — nima soʻralgan ( <code>run</code> flaglari). <code>State</code> — aslida nima boʻlgan. Xato koʻpincha ular orasidagi farqda.</p></div>
+      <div class="card" data-n="2"><h4><code>-f</code> — <span class="lat">Go</span> shablon</h4><p><code>{{.State.ExitCode}}</code> — bitta qiymat, <code>{{json .Mounts}}</code> — JSON, <code>range</code> — roʻyxat. Kattaroq tahlil: <code>docker inspect X | jq .</code></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Ichkariga kirish</div>
+  <h2><code>exec</code>, <code>cp</code>, <code>--entrypoint sh</code> va yondosh konteyner</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker exec dbg-web sh
+Error response from daemon: container b3a16a67… is not running
+# toʻxtagan konteynerdan fayl olish mumkin
+$ docker cp dbg-web:/entrypoint.sh /tmp/ep.sh
+$ head -1 /tmp/ep.sh | od -c
+0000000   #   !   /   b   i   n   /   s   h  \r  \n
+# image ni ENTRYPOINT siz, shell bilan ochamiz
+$ docker run --rm -it --entrypoint sh lab5/web:1
+/ $ id
+uid=10001(web) gid=10001(web) groups=10001(web)
+/ $ ls -l /entrypoint.sh
+-rwxr-xr-x    1 root     root     84 Nov  2 09:08 /entrypoint.sh
+# api image ida vosita yoʻq boʻlsa — uning tarmogʻiga «yondosh» konteyner
+$ docker run --rm --network container:dbg-api-1 alpine:3.20 netstat -ltn
+Proto Recv-Q Send-Q Local Address      Foreign Address  State
+tcp        0      0 127.0.0.11:42855   0.0.0.0:*        LISTEN
+tcp        0      0 127.0.0.1:8080     0.0.0.0:*        LISTEN</pre>
+      <div class="card" data-n="1"><h4>Minimal image — minimal vositalar</h4><p><code>alpine</code> da <code>bash</code>, <code>curl</code>, <code>ss</code> yoʻq — <code>sh</code>, <code>wget</code>, <code>netstat</code>, <code>nslookup</code> (busybox) bor. distroless da esa shell ham yoʻq.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="2"><h4>Yondosh konteyner</h4><p><code>--network container:X</code> — X ning tarmoq namespace i: oʻsha <code>localhost</code>, oʻsha portlar. Diagnostika uchun mashhur image — <code>nicolaka/netshoot</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>--entrypoint</code> — <code>run</code> uchun</h4><p>Image dagi <code>ENTRYPOINT</code> ni almashtiradi. Endi skript ishga tushmaydi — uni oʻzingiz qadamma-qadam bajarasiz.</p></div>
+      <div class="alert"><b>Diqqat:</b> <code>exec</code> ichida qilingan tuzatish ( <code>apk add</code>, faylni tahrirlash) konteyner qayta yaratilganda yoʻqoladi. Haqiqiy tuzatish — Dockerfile, <code>run</code> flaglari yoki <code>compose.yaml</code> da.</div>
+      <table class="tbl">
+        <tr><th>Vaziyat</th><th>Vosita</th></tr>
+        <tr><td>konteyner ishlayapti</td><td><code>docker exec -it X sh</code></td></tr>
+        <tr><td>root kerak (paket, fayl egasi)</td><td><code>docker exec -u root X sh</code></td></tr>
+        <tr><td>konteyner yiqilgan, fayl kerak</td><td><code>docker cp X:/path .</code></td></tr>
+        <tr><td>image darhol yiqiladi</td><td><code>docker run --rm -it --entrypoint sh IMAGE</code></td></tr>
+        <tr><td>image da vosita yoki shell yoʻq</td><td><code>--network container:X</code> / <code>--pid container:X</code> bilan yondosh konteyner</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Ishga tushmayapti</div>
+  <h2>Konteyner ishga tushmayapti — tipik sabablar</h2>
+  <table class="tbl">
+    <tr><th>Belgi ( <code>logs</code> yoki <code>State.Error</code> )</th><th>Kod</th><th>Sabab</th><th>Tekshirish</th></tr>
+    <tr><td><code>exec: "htppd": executable file not found in $PATH</code></td><td>127</td><td>CMD / ENTRYPOINT da xato nom yoki yoʻl</td><td><code>.State.Error</code> · <code>--entrypoint sh</code> + <code>ls</code></td></tr>
+    <tr><td><code>exec: "/etc/hosts": permission denied</code></td><td>126</td><td>faylda <code>x</code> huquqi yoʻq</td><td><code>ls -l</code> · Dockerfile da <code>chmod 755</code></td></tr>
+    <tr><td><code>exec /entrypoint.sh: no such file or directory</code> — fayl esa bor</td><td>255</td><td>CRLF ( <code>#!/bin/sh\r</code> ) yoki interpretator yoʻq ( <code>bash</code> alpine da)</td><td><code>od -c</code> · <code>file entrypoint.sh</code></td></tr>
+    <tr><td><code>exec /bad: exec format error</code></td><td>255</td><td>boshqa arxitektura ( <code>amd64</code> ↔ <code>arm64</code> ) yoki shebang siz skript</td><td><code>docker image inspect -f '{{.Architecture}}'</code></td></tr>
+    <tr><td><code>FATAL: DB_HOST is not set</code></td><td>78</td><td>sozlama yetishmaydi</td><td><code>docker logs</code> · <code>.Config.Env</code></td></tr>
+    <tr><td><code>can't create /data/report.txt: Permission denied</code></td><td>1</td><td>konteyner UID ≠ papka egasi</td><td><code>docker run --rm IMAGE id</code> · <code>ls -ln</code></td></tr>
+    <tr><td><code>cat: read error: Is a directory</code></td><td>1</td><td><code>-v</code> yoʻq faylni papka qilib yaratgan</td><td><code>.Mounts</code> · <code>ls -l</code></td></tr>
+    <tr><td><code>Bind for 127.0.0.1:8095 failed: port is already allocated</code></td><td>125</td><td>xost porti band</td><td><code>docker ps</code> · <code>ss -ltnp</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.15">
+$ docker logs dbg-web
+exec /entrypoint.sh: no such file or directory
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}} err="{{.State.Error}}"' dbg-web
+exited 255 err=""
+$ file web/entrypoint.sh
+web/entrypoint.sh: POSIX shell script, ASCII text executable, with CRLF line terminators</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tartib</h4><p><code>docker logs</code> → <code>.State.Error</code> → <code>docker run --rm -it --entrypoint sh IMAGE</code> va qoʻlda ishga tushirish.</p></div>
+      <div class="card" data-n="2"><h4>«no such file» — fayl haqida emas</h4><p>Yadro shebang dagi interpretatorni topmadi: <code>/bin/sh\r</code> yoki <code>/bin/bash</code>. Fayl esa joyida.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · OOM va resurslar</div>
+  <h2>137: OOM yoki <code>docker stop</code>? — <code>inspect</code>, <code>events</code>, <code>stats</code></h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{.Name}} {{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' \
+    dbg-job-a dbg-job-b
+/dbg-job-a 137 OOMKilled=false
+/dbg-job-b 137 OOMKilled=true
+$ docker logs dbg-job-b
+batch: loading 48 MB into memory
+Killed
+$ docker events --since 10m --until 0s --filter container=dbg-job-b \
+    --format '{{.Action}}'
+create
+start
+oom                       # yadro xotira chegarasida oʻldirdi
+die
+$ docker events --since 10m --until 0s --filter container=dbg-job-a \
+    --format '{{.Action}} {{.Actor.Attributes.exitCode}}'
+kill &lt;no value&gt;          # SIGTERM
+kill &lt;no value&gt;          # 2 s dan keyin SIGKILL
+stop &lt;no value&gt;
+die 137</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.PIDs}}'
+NAME       CPU %     MEM USAGE / LIMIT     PIDS
+dbg-logs   0.21%     1.113MiB / 7.748GiB   2
+dbg-port   0.00%     544KiB / 7.748GiB     1</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>OOM</th><th><code>docker stop</code> / <code>kill</code></th></tr>
+        <tr><td><code>.State.OOMKilled</code></td><td><b>true</b></td><td>false</td></tr>
+        <tr><td><code>docker events</code></td><td><code>oom</code> → <code>die</code></td><td><code>kill</code> → <code>kill</code> → <code>stop</code> → <code>die</code></td></tr>
+        <tr><td>Kim oʻldirdi</td><td>yadro: <code>--memory</code> chegarasi</td><td>Docker: signal</td></tr>
+        <tr><td>Tuzatish</td><td>chegarani oshirish yoki xotira oqishini topish</td><td>SIGTERM ishlovchisi, <code>stop_grace_period</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>--memory</code> va swap</h4><p><code>--memory 32m</code> bilan swap ham ruxsat etiladi ( <code>--memory-swap</code> = 2×). Toʻliq cheklash uchun <code>--memory-swap 32m</code> — xuddi shu qiymat.</p></div>
+      <div class="card" data-n="2"><h4><code>docker stats</code> — jonli</h4><p>CPU, xotira / <code>LIMIT</code>, PIDs. Chegarasiz konteynerda <code>LIMIT</code> — xostning butun xotirasi.</p></div>
+      <div class="card" data-n="3"><h4><code>docker events</code> — daemon jurnali</h4><p><code>create</code>, <code>start</code>, <code>die</code>, <code>oom</code>, <code>kill</code>, <code>health_status</code>. Daemon oxirgi voqealarni cheklangan miqdorda saqlaydi — tez yozib oling.</p></div>
+      <div class="alert"><b>Diqqat:</b> Chegarani olib tashlash — yechim emas: bitta oqayotgan konteyner butun xostni OOM ga olib boradi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Restart loop</div>
+  <h2><code>Restarting (1)</code> — tsikl ichidan sababni ushlash</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker ps -a --filter name=dbg-loop --format '{{.Names}} {{.Status}}'
+dbg-loop Restarting (1) 7 seconds ago
+$ docker logs --tail 4 dbg-loop
+loop: cannot read config
+loop: reading /etc/app/app.conf
+cat: read error: Is a directory
+loop: cannot read config
+$ docker inspect -f 'restarts={{.RestartCount}} policy={{.HostConfig.RestartPolicy.Name}}' \
+    dbg-loop
+restarts=8 policy=always
+$ docker events --since 20s --until 0s --filter container=dbg-loop \
+    --format '{{.Action}} exit={{.Actor.Attributes.exitCode}}'
+start exit=&lt;no value&gt;
+die exit=1
+start exit=&lt;no value&gt;
+die exit=1
+$ ls -l ~/docker-lab/dbg/loop
+drwxr-xr-x 2 root    root    4096 Nov  2 09:14 app.conf      # papka!
+-rw-r--r-- 1 student student   20 Nov  2 09:14 app.config
+$ docker update --restart no dbg-loop   # tsiklni toʻxtatib, tekshiramiz
+dbg-loop</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Restart policy simptomni yashiradi</h4><p><code>docker ps</code> da bir lahza <code>Up 1 second</code> koʻrinadi. Asl belgi — oʻsib borayotgan <code>RestartCount</code> va loglarda takrorlanayotgan bir xil xato.</p></div>
+      <div class="card" data-n="2"><h4>Kutish ortib boradi</h4><p>Docker har qayta ishga tushirishdan oldin kutishni ikki baravar oshiradi (100 ms dan boshlab). Konteyner kamida 10 s ishlasa, hisob qaytadan boshlanadi.</p></div>
+      <div class="card" data-n="3"><h4><code>-v</code> tuzogʻi</h4><p><code>-v ./app.conf:/etc/app/app.conf</code> da xostda fayl yoʻq boʻlsa, Docker (root) shu nomda papka yaratadi. <code>--mount type=bind</code> esa xato beradi: <code>bind source path does not exist</code>.</p></div>
+      <div class="card" data-n="4"><h4>Tsiklni toʻxtatish</h4><p><code>docker update --restart no X</code> — policy ni oʻchiradi, konteyner oʻchmaydi. Keyin <code>logs</code>, <code>inspect</code>, <code>--entrypoint sh</code> bilan bemalol tekshirasiz.</p></div>
+      <div class="box"><span class="lbl">Compose da</span><code>docker compose ps -a</code> ( <code>Restarting</code> ), <code>docker compose logs -f api</code> — barcha qayta ishga tushishlar loglari ketma-ket.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Healthcheck</div>
+  <h2><code>unhealthy</code> — konteyner ishlayapti, lekin sogʻlom emas</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker ps --filter health=unhealthy --format '{{.Names}} {{.Status}}'
+dbg-hc Up 14 seconds (unhealthy)
+$ docker exec dbg-hc wget -qO- 127.0.0.1:8080/   # ilova esa javob beradi
+&lt;h1&gt;dbg ok&lt;/h1&gt;
+$ docker inspect -f '{{.State.Health.Status}} streak={{.State.Health.FailingStreak}}' dbg-hc
+unhealthy streak=6
+$ docker inspect -f '{{json .State.Health}}' dbg-hc | jq '.Log[-1]'
+{
+  "Start": "2026-11-02T09:14:37.254723716Z",
+  "End": "2026-11-02T09:14:37.26642055Z",
+  "ExitCode": 1,
+  "Output": "/bin/sh: curl: not found\n"
+}
+$ docker inspect -f '{{json .Config.Healthcheck}}' dbg-hc
+{"Test":["CMD-SHELL","curl -fs http://localhost:8080/ || exit 1"],
+ "Interval":3000000000,"Timeout":2000000000,"Retries":2}
+$ docker exec dbg-hc which curl wget
+/usr/bin/wget
+# tuzatilgandan keyin
+$ docker inspect -f '{{.State.Health.Status}} {{json .Config.Healthcheck.Test}}' dbg-hc
+healthy ["CMD-SHELL","wget -qO- http://127.0.0.1:8080/ || exit 1"]</pre>
+      <div class="alert"><b>Diqqat:</b> <code>docker exec -u root dbg-hc apk add curl</code> holatni <code>healthy</code> qiladi — lekin keyingi <code>rm</code> + <code>run</code> gacha. Tuzatish — healthcheck buyrugʻida yoki image da.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Parametr</th><th>Sukut</th><th>Maʼnosi</th></tr>
+        <tr><td><code>--health-cmd</code> / <code>test</code></td><td>—</td><td>konteyner ichida bajariladi; <code>0</code> — sogʻlom</td></tr>
+        <tr><td><code>--health-interval</code></td><td>30s</td><td>tekshiruvlar oraligʻi</td></tr>
+        <tr><td><code>--health-timeout</code></td><td>30s</td><td>bitta tekshiruv uchun vaqt</td></tr>
+        <tr><td><code>--health-retries</code></td><td>3</td><td>nechta ketma-ket xato → <code>unhealthy</code></td></tr>
+        <tr><td><code>--health-start-period</code></td><td>0s</td><td>ishga tushish vaqti — xatolar hisoblanmaydi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Holatlar</h4><p><code>starting</code> → <code>healthy</code> yoki <code>unhealthy</code>. <code>FailingStreak</code> — ketma-ket xatolar soni, <code>Log</code> — oxirgi 5 natija: kod va chiqish.</p></div>
+      <div class="card" data-n="2"><h4>Tekshiruv image vositalari bilan</h4><p>Healthcheck xostda emas, konteyner ichida ishlaydi. <code>alpine</code> da <code>curl</code> yoʻq — <code>wget</code>, yoki ilovaning oʻz <code>/health</code> tekshiruvi.</p></div>
+      <div class="card" data-n="3"><h4><code>unhealthy</code> ≠ qayta ishga tushirish</h4><p>Oddiy Docker <code>unhealthy</code> konteynerni oʻzi qayta ishga tushirmaydi. Undan Compose ( <code>service_healthy</code> ), Swarm va orkestratorlar foydalanadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Tarmoq ichkaridan</div>
+  <h2>Tarmoq muammosi: DNS → TCP → HTTP</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker logs --tail 2 dbg-front
+front: dbg-back FAIL
+front: dbg-back FAIL
+$ docker exec dbg-front nslookup dbg-back
+Server:    127.0.0.11
+** server can't find dbg-back: NXDOMAIN
+$ docker exec dbg-front wget -qO- -T 2 http://dbg-back:8080/
+wget: bad address 'dbg-back:8080'
+$ docker network inspect dbg-net -f '{{range .Containers}}{{.Name}} {{end}}'
+dbg-front
+$ docker network inspect bridge -f '{{range .Containers}}{{.Name}} {{end}}'
+dbg-back dbg-hc dbg-port dbg-logs
+$ docker network connect dbg-net dbg-back
+$ docker exec dbg-front nslookup dbg-back
+Name:      dbg-back
+Address:   172.18.0.3
+$ docker logs --tail 1 dbg-front
+front: dbg-back OK
+$ docker compose exec proxy wget -qO- -T 2 http://api:8080/
+wget: can't connect to remote host (172.19.0.2): Connection refused
+$ docker run --rm --network dbg-net alpine:3.20 wget -qO- -T 2 http://10.123.0.1:8080/
+wget: download timed out</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Xato matni</th><th>Qatlam</th><th>Odatda sabab</th></tr>
+        <tr><td><code>bad address</code> · <code>NXDOMAIN</code></td><td>DNS</td><td>nom notoʻgʻri yoki konteynerlar turli tarmoqda; default bridge da DNS yoʻq</td></tr>
+        <tr><td><code>Connection refused</code></td><td>TCP</td><td>IP bor, port yopiq: jarayon yiqilgan, boshqa portda yoki <code>127.0.0.1</code> da tinglaydi</td></tr>
+        <tr><td><code>download timed out</code></td><td>IP</td><td>paket yetmaydi: notoʻgʻri IP, <code>--internal</code>, firewall</td></tr>
+        <tr><td><code>Connection reset by peer</code></td><td>TCP</td><td><code>-p</code> bor, lekin konteyner shu portni tinglamayapti</td></tr>
+        <tr><td><code>502 Bad Gateway</code></td><td>HTTP</td><td>proxy ishlayapti, upstream javob bermayapti</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Ichkaridan tekshiring</h4><p>Xostdan <code>curl</code> ishlashi konteynerlar bir-birini koʻrishini anglatmaydi. Muammoli konteyner ichidan: <code>exec X nslookup</code>, <code>exec X wget</code>.</p></div>
+      <div class="card" data-n="2"><h4>Pastdan yuqoriga</h4><p>Avval nom IP ga aylanadimi (DNS), keyin portga ulanadimi (TCP), soʻng javob toʻgʻrimi (HTTP). Xato matni qaysi qatlamda turganingizni aytadi.</p></div>
+      <div class="card" data-n="3"><h4>Kim qaysi tarmoqda</h4><p><code>docker network inspect NET</code> — aʼzolar roʻyxati. Bir tarmoqda boʻlmagan konteynerlar uchun nom ham, IP ham yoʻq (Docker · Dars 6).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Port zanjiri</div>
+  <h2>«Port ochilmayapti» — zanjirni 5 qadamda tekshirish</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Savol</th><th>Buyruq</th><th>Nimaga qarang</th></tr>
+    <tr><td>1</td><td>Konteyner ishlayaptimi?</td><td><code>docker ps -a</code></td><td><code>Up</code>, <code>Restarting</code> emas</td></tr>
+    <tr><td>2</td><td>Port chiqarilganmi va qaysi portga?</td><td><code>docker port dbg-port</code></td><td><code>80/tcp -&gt; 127.0.0.1:8095</code> — konteyner tomoni <code>80</code></td></tr>
+    <tr><td>3</td><td>Xost tinglayaptimi?</td><td><code>ss -ltnp | grep 8095</code></td><td><code>127.0.0.1:8095</code> yoki <code>0.0.0.0:8095</code></td></tr>
+    <tr><td>4</td><td>NAT qoidasi bormi?</td><td><code>sudo iptables -t nat -S DOCKER | grep 8095</code></td><td><code>DNAT --to-destination 172.17.0.5:80</code></td></tr>
+    <tr><td>5</td><td>Jarayon qaysi port va manzilni tinglayapti?</td><td><code>docker exec dbg-port netstat -ltn</code></td><td><code>:::8080</code> ≠ <code>80</code>; <code>127.0.0.1:8080</code> — faqat ichkaridan</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.15">
+$ curl -sS 127.0.0.1:8095/
+curl: (56) Recv failure: Connection reset by peer
+$ docker port dbg-port
+80/tcp -> 127.0.0.1:8095
+$ docker exec dbg-port netstat -ltn
+Proto Recv-Q Send-Q Local Address   Foreign Address   State
+tcp        0      0 :::8080         :::*              LISTEN
+$ sudo iptables -t nat -S DOCKER | grep 8095
+-A DOCKER -d 127.0.0.1/32 ! -i docker0 -p tcp -m tcp --dport 8095
+  -j DNAT --to-destination 172.17.0.5:80
+$ docker inspect -f '{{.Config.ExposedPorts}}' dbg-port
+map[80/tcp:{}]                    # EXPOSE 80 — faqat hujjat</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Belgi</th><th>Odatda sabab</th></tr>
+        <tr><td><code>Connection refused</code> (xostda)</td><td>port chiqarilmagan yoki boshqa xost porti</td></tr>
+        <tr><td><code>Connection reset by peer</code></td><td><code>-p</code> bor, konteyner shu portda tinglamayapti</td></tr>
+        <tr><td><code>502</code> — proxy dan</td><td>upstream <code>127.0.0.1</code> da yoki yiqilgan</td></tr>
+        <tr><td>boshqa kompyuterdan ochilmaydi</td><td><code>127.0.0.1:</code> bilan chiqarilgan yoki tashqi firewall</td></tr>
+        <tr><td><code>port is already allocated</code></td><td>xost porti band — <code>docker ps</code>, <code>ss -ltnp</code></td></tr>
+      </table>
+      <div class="box"><span class="lbl"><code>EXPOSE</code> ≠ <code>-p</code></span><code>EXPOSE 80</code> — image muallifining izohi: port chiqarilmaydi va jarayon aslida qaysi portni tinglashini ham kafolatlamaydi. Haqiqat — <code>netstat -ltn</code> da.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Debugging da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4><code>| grep</code> stderr ni koʻrmaydi</h4><div class="bad">docker logs app | grep ERROR</div><div class="good">docker logs app 2&gt;&amp;1 | grep ERROR</div><p>Docker stdout va stderr ni alohida qaytaradi. Xatolar odatda stderr da.</p></div>
+    <div class="err"><h4>Dalillarni oʻchirish</h4><div class="bad">docker rm -f app &amp;&amp; docker run …</div><div class="good">docker logs app &gt; app.log 2&gt;&amp;1
+docker inspect app &gt; app.json</div><p><code>rm</code> log faylini ham, <code>State</code> ni ham oʻchiradi.</p></div>
+    <div class="err"><h4>Restart bilan yashirish</h4><div class="bad">--restart always   <span class="uz"># «oʻzi tiklanadi»</span></div><div class="good">docker update --restart no app
+docker logs --tail 50 app</div><p>Sabab qoladi, faqat simptom yashirinadi.</p></div>
+    <div class="err"><h4>Healthcheck da yoʻq vosita</h4><div class="bad">--health-cmd 'curl -f localhost:8080'</div><div class="good">--health-cmd 'wget -qO- 127.0.0.1:8080'</div><p>Tekshiruv image ichida ishlaydi; <code>alpine</code> da <code>curl</code> yoʻq.</p></div>
+    <div class="err"><h4>Ilova <code>127.0.0.1</code> da tinglaydi</h4><div class="bad">LISTEN=127.0.0.1:8080</div><div class="good">LISTEN=0.0.0.0:8080</div><p>Konteyner ichidagi loopback — faqat oʻzi uchun. <code>-p</code> ham, qoʻshni konteyner ham yetmaydi.</p></div>
+    <div class="err"><h4>Volume ga <code>chmod 777</code></h4><div class="bad">chmod 777 ./data</div><div class="good">--user "$(id -u):$(id -g)"</div><p>Muammo — UID. Egasini moslang, papkani hammaga ochmang.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term" style="font-size:8.5px">
+$ ./docker-part5-lab.sh --setup T
+T — Docker, 8-dars: Debugging va troubleshooting
+  ✓ 11 ta konteyner: dbg-logs … dbg-writer, tarmoq dbg-net, Compose loyiha dbg
+  ✓ ~/docker-lab/dbg: web/ stack/ loop/ data/
+  ✓ ~/docker-lab/javoblar5.txt
+Hamma narsa ataylab buzilgan. Kodni emas — sababni toping.
+# ~/docker-lab/dbg tuzilmasi
+dbg/
+├── data/               # T9: dbg-writer hisoboti
+├── loop/
+│   └── app.config      # T6
+├── stack/
+│   ├── compose.yaml    # T10: proxy + api
+│   └── nginx.conf
+└── web/
+    ├── Dockerfile      # T7
+    ├── entrypoint.sh
+    └── index.html
+$ ./docker-part5-lab.sh --task T1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Hamma narsa buzilgan — ataylab</h4><p><code>--setup T</code> 10 ta insident yaratadi: yiqilgan, qayta ishga tushayotgan, unhealthy va javob bermayotgan konteynerlar. Har biri — bitta sabab.</p></div>
+      <div class="card" data-n="2"><h4>Tuzatish = qayta yaratish</h4><p>Konteynerni xuddi shu nom bilan <code>rm</code> + <code>run</code> qilasiz, image ni qayta yigʻasiz yoki <code>compose.yaml</code> ni tuzatasiz. Ilova kodiga tegmaysiz.</p></div>
+      <div class="card" data-n="3"><h4>Tekshiruv natijaga qaraydi</h4><p>Holat, <code>inspect</code>, real HTTP soʻrovlar. <code>javoblar5.txt</code> da faqat <span class="lat">T1</span> – <span class="lat">T3</span> — topilgan faktlar.</p></div>
+      <div class="box"><span class="lbl">Tartib</span>Avval faktlar ( <code>ps -a</code>, <code>logs</code>, <code>inspect</code> ), keyin tuzatish, keyin <code>--check</code>. Muhitni boshidan: <code>--setup T</code> — insidentlar qaytadan yaratiladi. Skript — <code>docker-part5-lab.sh</code>, <code>--check T</code> — butun blok.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T1–T5</span></div>
+  <h2>Docker · Dars 8 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p><code>dbg-logs</code> 1200 dan ortiq qator yozgan, ulardan bittasi — <code>ERROR</code>. Uning <code>req_id</code> sini toping.</p><div class="chk"><code>./docker-part5-lab.sh --check T1</code> → <code>javoblar5.txt</code> dagi <code>T1:</code></div><div class="hint"><code>docker logs</code> ikki oqimni alohida qaytaradi — <code>2&gt;&amp;1 | grep</code></div></div>
+    <div class="task" data-id="T2"><p><code>dbg-cfg</code> darhol toʻxtagan. Chiqish kodini yozing, sababni tuzatib, uni shu nom bilan qayta ishga tushiring ( <code>DB_HOST=db.local</code> ).</p><div class="chk"><code>./docker-part5-lab.sh --check T2</code> → <code>javoblar5.txt</code> dagi <code>T2:</code></div><div class="hint"><code>docker logs</code> · <code>.State.ExitCode</code> · env ni mavjud konteynerga qoʻshib boʻlmaydi: <code>rm</code> + <code>run -e</code></div></div>
+    <div class="task" data-id="T3"><p><code>dbg-job-a</code> va <code>dbg-job-b</code> — ikkalasi <code>Exited (137)</code>. Qaysi biri OOM? Uni shu nom bilan <code>--memory 128m</code> da qayta ishga tushiring — <code>0</code> bilan tugasin.</p><div class="chk"><code>./docker-part5-lab.sh --check T3</code> → <code>javoblar5.txt</code> dagi <code>T3:</code></div><div class="hint"><code>.State.OOMKilled</code> · <code>docker events --filter container=…</code></div></div>
+    <div class="task" data-id="T4"><p><code>curl 127.0.0.1:8095</code> ishlamaydi, <code>dbg-port</code> esa <code>Up</code>. Zanjirni tekshirib, <code>dbg-port</code> ni toʻgʻri port bilan qayta yarating (faqat <code>127.0.0.1</code> ).</p><div class="chk"><code>./docker-part5-lab.sh --check T4</code></div><div class="hint"><code>docker port</code> · <code>docker exec dbg-port netstat -ltn</code> · <code>EXPOSE</code> — hujjat</div></div>
+    <div class="task" data-id="T5"><p><code>dbg-front</code> har 3 soniyada <code>dbg-back FAIL</code> yozadi. Konteynerlarni oʻchirmasdan tuzating.</p><div class="chk"><code>./docker-part5-lab.sh --check T5</code></div><div class="hint"><code>docker exec dbg-front nslookup dbg-back</code> · <code>docker network inspect dbg-net</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T6–T10</span> ★</div>
+  <h2>Docker · Dars 8 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T6 ★"><p><code>dbg-loop</code> toʻxtovsiz qayta ishga tushyapti. Sababni tuzating: <code>--restart always</code> qolsin, konfiguratsiya — <code>~/docker-lab/dbg/loop/</code> dagi fayl.</p><div class="chk"><code>./docker-part5-lab.sh --check T6</code></div><div class="hint"><code>docker logs</code> · <code>{{json .Mounts}}</code> · <code>ls -l ~/docker-lab/dbg/loop</code> — kim yaratgan?</div></div>
+    <div class="task" data-id="T7 ★"><p><code>~/docker-lab/dbg/web</code> dan yigʻilgan <code>dbg-web</code> darhol yiqiladi, Dockerfile esa toʻgʻriga oʻxshaydi. Tuzating va <code>127.0.0.1:8097</code> da ishga tushiring.</p><div class="chk"><code>./docker-part5-lab.sh --check T7</code></div><div class="hint"><code>docker run --rm -it --entrypoint sh lab5/web:1</code> · <code>head -1 /entrypoint.sh | od -c</code></div></div>
+    <div class="task" data-id="T8 ★"><p><code>dbg-hc</code> sahifa beradi, lekin <code>unhealthy</code>. Healthcheck ni tuzatib, uni <code>healthy</code> holatga keltiring.</p><div class="chk"><code>./docker-part5-lab.sh --check T8</code></div><div class="hint"><code>docker inspect -f '{{json .State.Health}}' dbg-hc</code> — <code>Output</code> ni oʻqing</div></div>
+    <div class="task" data-id="T9 ★"><p><code>dbg-writer</code> <code>~/docker-lab/dbg/data</code> ga hisobot yozolmay yiqiladi. Shu papka bilan qayta ishga tushiring — <code>0</code> bilan tugasin. <code>chmod 777</code> — mumkin emas.</p><div class="chk"><code>./docker-part5-lab.sh --check T9</code></div><div class="hint"><code>docker run --rm lab5/app:1 id</code> · <code>ls -ln</code> · <code>--user</code></div></div>
+    <div class="task" data-id="T10 ★"><p><code>~/docker-lab/dbg/stack</code>: <code>curl 127.0.0.1:8096</code> → <code>502</code>. Zanjirni proxy dan api gacha tekshirib, <code>compose.yaml</code> ni tuzating.</p><div class="chk"><code>./docker-part5-lab.sh --check T10</code></div><div class="hint"><code>docker compose logs proxy</code> · <code>docker compose exec api netstat -ltn</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 8 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">T6–T10</span>: <code>./docker-part5-lab.sh --check T</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="📝"><h4>2. Insident hisoboti</h4><p><span class="lat">T10</span> uchun qisqa postmortem yozing (yarim sahifa): simptom, vaqt chizigʻi, qaysi buyruq qaysi faktni berdi, ildiz sabab, tuzatish, qanday oldini olish mumkin. Aybdor qidirmang — jarayonni tasvirlang.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: «buzib, almashing»</h4><ul class="dots">
+      <li>Juftlikda ishlang. Docker · Dars 7 dagi <code>cmp</code> stack ini <code>~/docker-lab/cmp</code> da koʻtaring ( <code>docker-part4-lab.sh --setup C</code> va oʻz <code>compose.yaml</code> ingiz).</li>
+      <li>Sherigingiz bilmasligi kerak boʻlgan bitta nosozlik kiriting: notoʻgʻri <code>REDIS_HOST</code>, healthcheck da yoʻq buyruq, <code>--memory</code> juda kichik, port <code>127.0.0.1</code> emas va h.k.</li>
+      <li>Sherigingiz faqat <code>ps</code>, <code>logs</code>, <code>inspect</code>, <code>exec</code>, <code>events</code> bilan sababni topadi — kodni va <code>compose.yaml</code> ni oʻqimasdan.</li>
+      <li>U ishlatgan har bir buyruq va olgan faktini yozib boradi. Keyin rollarni almashtiring.</li>
+      <li>Guruhga: ikki insident, har biri uchun 3–5 qadamli tashxis yoʻli.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Optimizatsiya va production — image hajmi, qatlamlar, non-root, registry va versiyalash.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 8</div>
+  <h2>Debugging — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Holat va loglar</h5><dl>
+      <dt><code>docker ps -a [--filter status=exited]</code></dt><dd>holat, kod, vaqt</dd>
+      <dt><code>docker logs --tail 50 -t X 2&gt;&amp;1</code></dt><dd>oxirgi qatorlar, ikki oqim</dd>
+      <dt><code>docker logs -f --since 10m X</code></dt><dd>kuzatish</dd>
+      <dt><code>docker events --since 10m --filter container=X</code></dt><dd>start, die, oom, kill</dd>
+      <dt><code>docker stats --no-stream · top X</code></dt><dd>resurslar, jarayonlar</dd></dl></div>
+    <div class="cs"><h5><code>inspect</code></h5><dl>
+      <dt><code>-f '{{.State.ExitCode}} {{.State.Error}}'</code></dt><dd>qanday tugadi</dd>
+      <dt><code>-f '{{.State.OOMKilled}} {{.RestartCount}}'</code></dt><dd>OOM, restart</dd>
+      <dt><code>-f '{{json .State.Health}}' | jq</code></dt><dd>healthcheck log</dd>
+      <dt><code>-f '{{json .Mounts}}' · '{{.Config.Env}}'</code></dt><dd>volume, env</dd>
+      <dt><code>-f '{{json .NetworkSettings.Networks}}'</code></dt><dd>tarmoq, IP</dd></dl></div>
+    <div class="cs"><h5>Ichkariga kirish</h5><dl>
+      <dt><code>docker exec -it [-u root] X sh</code></dt><dd>ishlab turgan konteyner</dd>
+      <dt><code>docker cp X:/path .</code></dt><dd>toʻxtagan konteynerdan fayl</dd>
+      <dt><code>docker run --rm -it --entrypoint sh IMAGE</code></dt><dd>yiqiladigan image</dd>
+      <dt><code>docker run --rm --network container:X alpine …</code></dt><dd>yondosh konteyner</dd>
+      <dt><code>docker update --restart no X</code></dt><dd>restart loop ni toʻxtatish</dd></dl></div>
+    <div class="cs"><h5>Tarmoq va port</h5><dl>
+      <dt><code>exec X nslookup NAME · wget -qO- -T 2 URL</code></dt><dd>DNS, HTTP ichkaridan</dd>
+      <dt><code>docker network inspect NET</code></dt><dd>kim qaysi tarmoqda</dd>
+      <dt><code>docker port X · ss -ltnp | grep PORT</code></dt><dd>chiqarilgan port, xost</dd>
+      <dt><code>sudo iptables -t nat -S DOCKER</code></dt><dd>DNAT qoidalari</dd>
+      <dt><code>exec X netstat -ltn</code></dt><dd>jarayon qayerni tinglaydi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 8 · Xulosa</div>
+  <h2>Avval faktlar, keyin tuzatish</h2>
+  <p class="lead"><code>docker ps -a</code> holatni, <code>docker logs</code> ilova nima deganini, <code>docker inspect</code> aslida nima boʻlganini, <code>exec</code> va <code>--entrypoint sh</code> esa ichkarida nima borligini koʻrsatadi. Tarmoq va port muammolari pastdan yuqoriga tekshiriladi: DNS → TCP → HTTP. Har safar — bitta oʻzgarish va tekshiruv.</p>
+  <div class="points"><div><code>2&gt;&amp;1</code> — stdout + stderr</div><div><code>137</code> = 128 + 9</div><div><code>EXPOSE</code> ≠ <code>-p</code></div></div>
+</section>
+
+</body>
+</html>

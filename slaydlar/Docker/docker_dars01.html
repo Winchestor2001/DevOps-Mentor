@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 1 — Konteynerlarga kirish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): namespaces, cgroups, oʻrnatish, docker guruhi, docker run (-d, --name, --rm, -it, --hostname), ps, ps -a, rm, images, version, info
+     Kerak boʻladi: Linux · Dars 5 (huquqlar), Dars 6 (jarayonlar: ps, pgrep), Dars 11 (systemd) -->
+<body data-modul="Docker" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 1 · 2 soat</div>
+  <h1>Konteynerlarga kirish</h1>
+  <div class="sub">Konteyner — izolyatsiya qilingan oddiy Linux jarayoni</div>
+  <div class="goal"><b>Bob maqsadi:</b> Konteyner nima ekanini Linux darajasida tushunish (namespaces, cgroups), uni VM dan farqlash, Docker ni Ubuntu va Rocky ga oʻrnatib, birinchi konteynerlarni ishga tushirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>muammo</span><span>namespaces</span><span>cgroups</span><span>VM vs konteyner</span><span>OCI, containerd</span><span>oʻrnatish</span><span><code>docker</code> guruhi</span><span><code>docker run</code></span><span>lab</span></div>
+  <div class="date">Docker · Dars 1 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>«Mening kompyuterimda ishlayapti…»</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Turli muhit</h4><p>Dasturchida Python 3.12, serverda 3.9; <code>libssl</code> boshqa versiya; bitta paket yetishmaydi — prod da xato.</p></div>
+      <div class="card" data-n="2"><h4>Bogʻliqliklar jangi</h4><p>Bitta serverda ikki ilova: biriga <code>nodejs 18</code>, ikkinchisiga <code>nodejs 22</code> kerak.</p></div>
+      <div class="card" data-n="3"><h4>Sekin deploy</h4><p>Yangi server: OS + paketlar + konfig — soatlar. Qoʻlda qilingan har qadam — xato manbai.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>Konteyner yechimi</h4><ul class="dots">
+      <li>Ilova <b>barcha bogʻliqliklari bilan</b> bitta image ga qadoqlanadi.</li>
+      <li>Bir xil image — noutbukda, CI da, prod da.</li>
+      <li>Har ilova — oʻz izolyatsiyasida, bir-biriga xalaqit bermaydi.</li>
+      <li>Ishga tushish — soniyalarda, oʻchirish — izsiz.</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Konteyner nima</div>
+  <h2>Konteyner — bu jarayon</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d --name web nginx
+$ ps -ef | grep "nginx: master"
+root  48213  48190  0 10:02 ?  nginx: master process …
+$ grep NSpid /proc/48213/status
+NSpid:  48213   1        # host da 48213, konteyner ichida — 1
+$ sudo ls /proc/48213/root/
+bin  dev  docker-entrypoint.sh  etc  …   # oʻz fayl tizimi</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Host koʻzi bilan</h4><p>Oddiy jarayon: PID 48213, <code>ps</code>, <code>top</code>, <code>kill</code> da koʻrinadi (Linux · Dars 6).</p></div>
+      <div class="card" data-n="2"><h4>Konteyner koʻzi bilan</h4><p>U PID 1, boshqa jarayonlarni koʻrmaydi, oʻz hostname i, IP si va fayl tizimi bor.</p></div>
+      <div class="card" data-n="3"><h4>Sir yoʻq</h4><p>Yadro (kernel) bitta — host niki. Konteyner = jarayon + <b>namespaces</b> (nimani koʻradi) + <b>cgroups</b> (qancha oladi).</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Hozircha kuzating</span><code>docker run</code> ni «10 · Birinchi konteynerlar» qismida oʻzimiz yozamiz. Bu yerda faqat bitta fakt: konteyner hostda oddiy <code>ps</code> bilan koʻrinadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Namespaces</div>
+  <h2>Jarayon nimani koʻradi</h2>
+  <div class="row w64">
+    <div class="diagram">
+      <h5>Host: bitta Linux yadrosi</h5>
+      <div class="muted small" style="font-family:var(--mono)">PID 1 systemd · hostname srv01 · eth0 10.0.0.5</div>
+      <div class="grid2" style="margin-top:10px">
+        <pre class="term raw" style="font-size:8.5px"><b style="color:#fff">Konteyner «web»</b>
+<span class="k">PID ns</span>   PID 1 = nginx
+<span class="k">UTS ns</span>   hostname a1b2c3
+<span class="k">NET ns</span>   eth0 172.17.0.2
+<span class="k">MNT ns</span>   oʻz / (image)</pre>
+        <pre class="term raw" style="font-size:8.5px"><b style="color:#fff">Konteyner «db»</b>
+<span class="k">PID ns</span>   PID 1 = nginx
+<span class="k">UTS ns</span>   hostname d4e5f6
+<span class="k">NET ns</span>   eth0 172.17.0.3
+<span class="k">MNT ns</span>   oʻz / (image)</pre>
+      </div>
+    </div>
+    <table class="tbl">
+      <tr><th>Namespace</th><th>Ajratadi</th></tr>
+      <tr><td>PID</td><td>jarayonlar roʻyxati, oʻz PID 1</td></tr>
+      <tr><td>NET</td><td>interfeyslar, IP, portlar</td></tr>
+      <tr><td>MNT</td><td>fayl tizimi ( <code>/</code> )</td></tr>
+      <tr><td>UTS</td><td>hostname</td></tr>
+      <tr><td>IPC</td><td>umumiy xotira, semaforlar</td></tr>
+      <tr><td>USER</td><td>UID xaritasi (rootless)</td></tr>
+      <tr><td>CGROUP</td><td>cgroup daraxti koʻrinishi</td></tr>
+    </table>
+  </div>
+  <p class="note">Koʻrish: <code>sudo ls -l /proc/PID/ns</code> yoki <code>sudo lsns -p PID</code> — har namespace oʻz raqamiga (inode) ega.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · cgroups</div>
+  <h2>Jarayon qancha resurs oladi</h2>
+  <div class="row">
+    <pre class="term">
+# tanish servis — Linux · Dars 11
+$ systemctl status cron | grep CGroup
+     CGroup: /system.slice/cron.service
+$ cat /sys/fs/cgroup/system.slice/cron.service/memory.max
+max                       # cheklov yoʻq
+# konteyner ham oʻz cgroup ida yashaydi
+$ cat /proc/48213/cgroup
+0::/system.slice/docker-3f1c9a….scope
+$ systemd-cgls --no-pager | grep -A2 docker-
+├─docker-3f1c9a….scope
+│ ├─48213 nginx: master process …</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nima cheklanadi</h4><p>CPU, xotira, disk I/O, jarayonlar soni. Har birining oʻz fayli: <code>memory.max</code>, <code>cpu.max</code>, <code>pids.max</code>.</p></div>
+      <div class="card" data-n="2"><h4>Limitdan oshsa</h4><p>Xotira: yadro OOM killer jarayonni oʻldiradi (exit 137). CPU: sekinlashadi, oʻlmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Tanish narsa</h4><p>systemd ham servislarni cgroups bilan boshqaradi (Linux · Dars 11: <code>systemd-cgls</code>). Docker har konteynerga alohida <code>docker-….scope</code> yaratadi.</p></div>
+    </div>
+  </div>
+  <div class="alert">Sukut boʻyicha konteyner limitsiz — bitta konteyner butun serverdagi xotirani yeb, qoʻshnilarni ham yiqitishi mumkin. Limit qoʻyish — Docker · Dars 5.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · VM vs konteyner</div>
+  <h2>Virtual mashina va konteyner</h2>
+  <div class="row w46" style="grid-template-columns:1.25fr 1fr">
+    <div class="grid2" style="gap:24px">
+      <div class="stack"><h5 style="text-align:center;font-size:9.5px;color:var(--navy);margin-bottom:20px">Virtual Machine</h5>
+        <div class="hrow"><div class="blk">Ilova</div><div class="blk">Ilova</div><div class="blk">Ilova</div></div>
+        <div class="hrow"><div class="blk o">Guest OS</div><div class="blk o">Guest OS</div><div class="blk o">Guest OS</div></div>
+        <div class="blk o">Hypervisor</div><div class="blk o">Server (hardware)</div></div>
+      <div class="stack"><h5 style="text-align:center;font-size:9.5px;color:var(--navy);margin-bottom:20px">Konteyner</h5>
+        <div class="hrow"><div class="blk">Ilova</div><div class="blk">Ilova</div><div class="blk">Ilova</div></div>
+        <div class="blk o">Docker Engine</div><div class="blk o">Host OS + bitta yadro</div><div class="blk o">Server (hardware)</div></div>
+    </div>
+    <table class="tbl">
+      <tr><th></th><th>VM</th><th>Konteyner</th></tr>
+      <tr><td>Izolyatsiya</td><td>apparat darajasida, kuchli</td><td>yadro darajasida</td></tr>
+      <tr><td>Yadro</td><td>har VM da oʻzi</td><td>hostniki, umumiy</td></tr>
+      <tr><td>Ishga tushish</td><td>daqiqalar</td><td>soniyalar</td></tr>
+      <tr><td>Hajm</td><td>GB</td><td>MB</td></tr>
+      <tr><td>Boshqa OS</td><td>ha (Linux da Windows)</td><td>yoʻq (Linux da — Linux)</td></tr>
+    </table>
+  </div>
+  <p class="note">Amalda birga ishlatiladi: bulutdagi VM ichida Docker / Kubernetes.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Qayerda ishlatiladi</div>
+  <h2>Docker qayerda kerak — va qayerda emas</h2>
+  <div class="row" style="grid-template-columns:1.1fr 1fr">
+    <div class="grid2">
+      <div class="card" data-n="1"><h4>Prod</h4><p>Mikroservislar, API, veb: har servis — oʻz image i, versiyasi bilan.</p></div>
+      <div class="card" data-n="2"><h4>Dev</h4><p>Postgres yoki Redis — 10 soniyada; noutbukka hech narsa oʻrnatmasdan.</p></div>
+      <div class="card" data-n="3"><h4>CI/CD</h4><p>Har pipeline toza konteynerda: GitLab Runner <code>docker</code> executor (keyingi blok).</p></div>
+      <div class="card" data-n="4"><h4>Vositalar</h4><p>Terraform, Trivy kabi vositalarni oʻrnatmasdan, konteynerda ishlatish.</p></div>
+    </div>
+    <div class="card big" data-n="!"><h4>Kerak boʻlmasligi mumkin</h4><ul class="dots">
+      <li>Kuchli izolyatsiya (turli mijozlar kodi) — VM yoki gVisor/Kata.</li>
+      <li>GUI ilovalar, yadro modullari.</li>
+      <li>Oddiy statik sayt — bitta <code>nginx</code> paketi ham yetadi.</li>
+      <li>Maʼlumotlar bazasi prod da — mumkin, lekin volume, backup, tuning ni tushunib.</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Ekotizim</div>
+  <h2>Docker, OCI, containerd, runc</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Qism</th><th>Vazifasi</th></tr>
+      <tr><td>Docker CLI</td><td><code>docker</code> buyrugʻi — siz bilan gaplashadi</td></tr>
+      <tr><td>dockerd</td><td>Docker Engine: API, build, tarmoq, volume</td></tr>
+      <tr><td>containerd</td><td>image va konteynerlar hayot sikli</td></tr>
+      <tr><td>runc</td><td>namespaces + cgroups bilan jarayonni ishga tushiradi</td></tr>
+      <tr><td>OCI</td><td>image va runtime standarti — hammasi mos</td></tr>
+    </table>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bir standart — koʻp vosita</h4><p>Docker da yigʻilgan image Podman, Kubernetes (containerd), GitLab CI da ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4>Podman</h4><p>Rocky / RHEL da standart: daemonsiz, rootless. Buyruqlari deyarli bir xil.</p></div>
+      <div class="card" data-n="3"><h4>Kursda</h4><p>Docker CE — eng keng tarqalgan, GitLab CI va Compose bilan birga.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Oʻrnatish</div>
+  <h2>Docker CE — rasmiy repozitoriydan</h2>
+  <div class="row">
+    <pre class="term cmds" data-title="Ubuntu 24.04">sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+     -o /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io \
+     docker-buildx-plugin docker-compose-plugin</pre>
+    <div class="col">
+      <pre class="term cmds" data-title="Rocky Linux 9">sudo dnf remove -y podman runc podman-docker
+sudo dnf -y install dnf-plugins-core
+sudo dnf config-manager --add-repo \
+  https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf install -y docker-ce docker-ce-cli \
+  containerd.io docker-buildx-plugin \
+  docker-compose-plugin</pre>
+      <pre class="term">
+$ sudo systemctl enable --now docker
+$ sudo docker version</pre>
+      <p class="note">Manba: docs.docker.com/engine/install (oktyabr 2026). Ubuntu dagi <code>docker.io</code> paketi — eskiroq, kursda ishlatmaymiz.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Docker guruhi</div>
+  <h2>sudo siz ishlash — va uning narxi</h2>
+  <div class="row">
+    <pre class="term">
+$ docker ps
+permission denied while trying to connect to the docker
+API at unix:///var/run/docker.sock
+$ ls -l /var/run/docker.sock
+srw-rw---- 1 root docker 0 … /var/run/docker.sock
+$ sudo usermod -aG docker $USER
+$ newgrp docker          # yoki chiqib-qayta kiring
+$ docker ps
+CONTAINER ID   IMAGE   …</pre>
+    <div class="col">
+      <div class="alert"><code>docker</code> guruhi = <b>root</b> huquqi: guruh aʼzosi hostning butun diskini konteynerga ulab, istalgan faylni oʻzgartira oladi. Bu guruhga faqat ishonchli foydalanuvchilar.</div>
+      <div class="card" data-n="1"><h4>Nega shunday</h4><p><code>dockerd</code> root sifatida ishlaydi; soketga yoza olgan — unga istalgan buyruq bera oladi.</p></div>
+      <div class="card" data-n="2"><h4>Muqobil</h4><p>Rootless Docker ( <code>dockerd-rootless-setuptool.sh</code> ) yoki Podman — oddiy foydalanuvchi nomidan.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Birinchi konteynerlar</div>
+  <h2>docker run da nima boʻladi</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run hello-world
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+Hello from Docker!
+$ docker run --rm -it --hostname lab alpine sh
+/ # cat /etc/os-release
+/ # hostname           # lab
+/ # exit
+$ docker run -d --name k6 alpine sleep 86400
+$ docker ps            # ishlayotganlar
+$ docker ps -a         # toʻxtaganlar ham
+$ docker rm old-1      # toʻxtagan konteynerni oʻchirish
+$ docker images        # yuklangan image lar</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>pull → create → start</h4><p>Image lokal yoʻq boʻlsa — Docker Hub dan yuklanadi. Ustiga RW qatlam, namespaces, cgroups tayyorlanadi. Buyruq ( <code>sh</code>, <code>nginx</code> ) ichkarida PID 1 boʻlib ishga tushadi.</p></div>
+      <div class="card" data-n="2"><h4>Flaglar</h4><p><code>-it</code> — interaktiv terminal; <code>--rm</code> — chiqqanda oʻchirish; <code>-d</code> — fonda; <code>--name</code> — oʻz nomi; <code>--hostname</code> — konteyner ichidagi hostname (UTS ns).</p></div>
+      <div class="card" data-n="3"><h4>Flaglar image dan oldin</h4><p>Image dan keyin yozilgani — konteyner ichida bajariladigan buyruq.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Oʻz koʻzingiz bilan</div>
+  <h2>Izolyatsiyani tekshiramiz</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d --name k6 alpine sleep 86400
+$ pgrep -f "sleep 86400"        # host dagi PID
+48517
+$ ps -o user=,pid=,cmd= -p 48517
+root  48517 sleep 86400
+$ grep NSpid /proc/48517/status
+NSpid:  48517   1              # ichkarida — PID 1
+$ sudo readlink /proc/48517/ns/net
+net:[4026532268]
+$ readlink /proc/self/ns/net
+net:[4026531840]               # boshqa raqam</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Natija</h4><p>Bitta jarayon — ikki xil «dunyo». Hostdan hammasi koʻrinadi, konteynerdan — faqat oʻzi.</p></div>
+      <div class="card" data-n="2"><h4>Xavfsizlik xulosasi</h4><p>Host root i konteyner ichini koʻradi va boshqaradi. Konteyner ichidagi root — host root iga yaqin (USER ns siz): <code>ps</code> da egasi — <code>root</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Boshlashda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>permission denied … docker.sock</h4><div class="bad">docker ps</div><div class="good">sudo usermod -aG docker $USER; <span class="uz">qayta kiring</span></div><p>Guruhga qoʻshilgach — yangi sessiya kerak.</p></div>
+    <div class="err"><h4>Eski paket</h4><div class="bad">sudo apt install docker.io</div><div class="good"><span class="uz">rasmiy repo:</span> docker-ce</div><p>Eski versiya, Compose v2 plagini yoʻq.</p></div>
+    <div class="err"><h4>Rocky da podman-docker</h4><div class="bad">dnf install docker  # → podman</div><div class="good">dnf remove podman-docker; docker-ce</div><p><code>docker</code> buyrugʻi aslida Podman boʻlib chiqadi.</p></div>
+    <div class="err"><h4>Konteyner darhol toʻxtadi</h4><div class="bad">docker run -d alpine</div><div class="good">docker run -d alpine sleep infinity</div><p>PID 1 tugasa — konteyner ham tugaydi.</p></div>
+    <div class="err"><h4>Axlat yigʻildi</h4><div class="bad">docker run alpine …  (<span class="uz">100 marta</span>)</div><div class="good">docker run --rm …</div><p><code>docker ps -a</code> da yuzlab Exited.</p></div>
+    <div class="err"><h4>--name va --hostname</h4><div class="bad">docker run -d --name lab-box alpine …</div><div class="good">docker run -d --hostname lab-box …</div><p><code>--name</code> — Docker dagi nom, <code>--hostname</code> — ichkaridagi hostname.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+# 1) K1–K2: Docker ni oʻrnating, docker guruhiga qoʻshiling
+$ ./docker-part1-lab.sh --check K1
+$ ./docker-part1-lab.sh --check K2
+# 2) keyin muhit:
+$ ./docker-part1-lab.sh --setup K
+  ✓ toʻxtagan: old-1 old-2 old-3 · ishlayotgan: keep, k6
+$ ./docker-part1-lab.sh --task K3</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/docker-lab/javoblar.txt</code> : <code>K3:</code>, <code>K4:</code>, <code>K6:</code>, <code>K7:</code>, <code>K8:</code>, <code>K10:</code>.</p></div>
+      <div class="card" data-n="2"><h4>Internet</h4><p><code>alpine</code>, <code>hello-world</code> Docker Hub dan yuklanadi.</p></div>
+      <div class="card" data-n="3"><h4>Tozalash</h4><p><code>--clean</code> — faqat lab konteynerlari va <code>~/docker-lab</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K1–K5</span></div>
+  <h2>Docker · Dars 1 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p>Docker CE oʻrnatilgan, <code>docker.service</code> — active va enabled.</p><div class="chk"><code>./docker-part1-lab.sh --check K1</code></div><div class="hint">rasmiy repo, <code>systemctl enable --now docker</code></div></div>
+    <div class="task" data-id="K2"><p><code>docker info</code> <code>sudo</code> siz ishlaydi.</p><div class="chk"><code>./docker-part1-lab.sh --check K2</code></div><div class="hint"><code>usermod -aG docker $USER</code>, qayta kirish</div></div>
+    <div class="task" data-id="K3"><p><code>hello-world</code> : nechta raqamlangan qadam? → <code>K3:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K3</code></div><div class="hint"><code>docker run hello-world</code></div></div>
+    <div class="task" data-id="K4"><p><code>alpine</code> dagi <code>VERSION_ID</code> → <code>K4:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K4</code></div><div class="hint"><code>docker run --rm -it alpine sh</code></div></div>
+    <div class="task" data-id="K5"><p>Toʻxtagan konteynerlarni oʻchiring, <code>keep</code> qolsin.</p><div class="chk"><code>./docker-part1-lab.sh --check K5</code></div><div class="hint"><code>docker ps -a</code> → <code>docker rm old-1 old-2 old-3</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K6–K10</span> ★</div>
+  <h2>Docker · Dars 1 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K6 ★"><p><code>k6</code> dagi <code>sleep</code> ning host PID i → <code>K6:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K6</code></div><div class="hint"><code>pgrep -f "sleep 86400"</code>, <code>ps -ef --forest</code></div></div>
+    <div class="task" data-id="K7 ★"><p>Konteyner ichidagi va host dagi yadro versiyasi bir xilmi? Ichkaridagi <code>uname -r</code> → <code>K7:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K7</code></div><div class="hint"><code>docker run --rm alpine uname -r</code> va host da <code>uname -r</code></div></div>
+    <div class="task" data-id="K8 ★"><p><code>k6</code> jarayoni host da qaysi foydalanuvchi nomidan ishlayapti? → <code>K8:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K8</code></div><div class="hint"><code>ps -o user= -p PID</code> (K6 dagi PID)</div></div>
+    <div class="task" data-id="K9 ★"><p><code>k9</code> : fonda, hostname <code>lab-box</code> ( <code>alpine sleep infinity</code> ).</p><div class="chk"><code>./docker-part1-lab.sh --check K9</code></div><div class="hint"><code>--hostname</code>, nom emas</div></div>
+    <div class="task" data-id="K10 ★"><p><code>k6</code> ning net namespace raqami → <code>K10:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K10</code></div><div class="hint"><code>sudo readlink /proc/PID/ns/net</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 1 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">K6–K10</span>: <code>./docker-part1-lab.sh --check K</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="🐧"><h4>2. Ikki OS</h4><p>Docker ni ikkinchi VM ga ham oʻrnating (Ubuntu ↔ Rocky). Farqlarni 3–4 qatorda yozing.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: «konteyner — bu jarayon» hisoboti</h4><ul class="dots">
+      <li><code>docker run -d --name demo nginx</code> ishga tushiring.</li>
+      <li>Hostda nginx jarayonlarini toping ( <code>ps -ef --forest</code> ), ota jarayon kimligini yozing ( <code>containerd-shim</code> ).</li>
+      <li><code>lsns</code> bilan konteynerning namespace larini host bilan solishtiring — qaysilari farq qiladi?</li>
+      <li><code>/proc/PID/cgroup</code> dan konteyner cgroup ini toping; <code>memory.max</code> nima deydi va nega?</li>
+      <li>Hisobot: buyruqlar + chiqish + 3 ta xulosa ( <code>report.md</code> ).</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Docker asoslari — arxitektura, image va konteyner, hayot sikli, <code>logs</code>, <code>exec</code>, <code>inspect</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 1</div>
+  <h2>Kirish — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Oʻrnatish</h5><dl>
+      <dt><code>apt/dnf install docker-ce</code></dt><dd>rasmiy repo</dd>
+      <dt><code>systemctl enable --now docker</code></dt><dd>ishga tushirish</dd>
+      <dt><code>usermod -aG docker $USER</code></dt><dd>sudo siz</dd>
+      <dt><code>docker version</code></dt><dd>client + server</dd>
+      <dt><code>docker info</code></dt><dd>holat</dd></dl></div>
+    <div class="cs"><h5>Birinchi qadamlar</h5><dl>
+      <dt><code>docker run hello-world</code></dt><dd>tekshiruv</dd>
+      <dt><code>docker run --rm -it alpine sh</code></dt><dd>ichiga kirish</dd>
+      <dt><code>docker run -d --name n … sleep …</code></dt><dd>fonda</dd>
+      <dt><code>docker ps / ps -a</code></dt><dd>roʻyxat</dd>
+      <dt><code>docker rm nom</code></dt><dd>oʻchirish</dd>
+      <dt><code>docker images</code></dt><dd>image lar</dd></dl></div>
+    <div class="cs"><h5>Izolyatsiya</h5><dl>
+      <dt><code>pgrep -f "sleep …"</code></dt><dd>host PID</dd>
+      <dt><code>grep NSpid /proc/PID/status</code></dt><dd>ichki PID</dd>
+      <dt><code>sudo ls -l /proc/PID/ns</code></dt><dd>namespaces</dd>
+      <dt><code>sudo lsns -p PID</code></dt><dd>namespaces</dd>
+      <dt><code>cat /proc/PID/cgroup</code></dt><dd>cgroup</dd>
+      <dt><code>--hostname nom</code></dt><dd>UTS</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 1 · Xulosa</div>
+  <h2>Konteyner — sehr emas, Linux</h2>
+  <p class="lead">Konteyner — namespaces bilan ajratilgan va cgroups bilan cheklangan oddiy jarayon. Docker — bu jarayonlarni qulay yaratish, tarqatish va boshqarish vositasi.</p>
+  <div class="points"><div>namespaces — nimani koʻradi</div><div>cgroups — qancha oladi</div><div>image — qayerdan boshlanadi</div></div>
+</section>
+
+</body>
+</html>

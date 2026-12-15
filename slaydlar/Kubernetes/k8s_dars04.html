@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 4 — Services va klaster DNS · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, label, manifest; K8s · Dars 3 — Deployment, selector, pod lar soni; Cloud · Dars 5 — ALB / load balancer (tushuncha)
+     Yangi (shu darsda): Service (selector, port, targetPort), ClusterIP, NodePort, LoadBalancer, endpoints, klaster DNS (svc.namespace.svc.cluster.local)
+     Eslatma: kube-proxy tafsilotlari — tushuncha; Ingress 6-darsda. LoadBalancer kind da tashqi IP bermaydi (pending) — bu normal. -->
+<body data-modul="Kubernetes" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 4 · 2 soat</div>
+  <h1>Service — doimiy manzil</h1>
+  <div class="sub">ClusterIP, NodePort, LoadBalancer, klaster DNS</div>
+  <div class="goal"><b>Bob maqsadi:</b> pod lar o'zgarganda ham doimiy manzil berish; klaster ichida va tashqaridan ilovaga kirish; DNS nomi bilan murojaat qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Service</span><span>selector</span><span>ClusterIP</span><span>NodePort</span><span>LoadBalancer</span><span>DNS</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>Pod IP si o'zgaradi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Pod IP</h4><p>Pod qayta yaratilsa — yangi IP. Unga to'g'ridan-to'g'ri murojaat ishlamaydi.</p></div>
+    <div class="card" data-n="2"><h4>Service</h4><p>Doimiy IP va DNS nomi. Ortida pod lar — label bilan topiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Service manifest</div>
+  <h2>selector — qaysi pod lar</h2>
+  <pre class="term">apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web          # shu label li podlar
+  ports:
+  - port: 80          # Service porti
+    targetPort: 80    # pod konteyner porti</pre>
+  <div class="box"><code>selector</code> — Deployment dagi label bilan bir xil bo'lishi kerak. Service pod larni o'zi yaratmaydi, faqat tanlaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Endpoints</div>
+  <h2>Service ortidagi haqiqiy pod lar</h2>
+  <pre class="term">$ kubectl get endpoints web
+NAME  ENDPOINTS
+web   10.244.0.31:80,10.244.0.32:80</pre>
+  <div class="box">Pod yo'qolsa — endpoint ro'yxatidan chiqadi, yangi pod kelsa — qo'shiladi. Trafik faqat tayyor (Ready) pod larga boradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · ClusterIP</div>
+  <h2>Faqat klaster ichida</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Standart tur</h4><p>Klaster ichidagi IP. Boshqa pod lar shu nom orqali ishlatadi.</p></div>
+    <div class="card bad" data-n="2"><h4>Tashqaridan</h4><p>Internetdan ko'rinmaydi — tashqi kirish uchun NodePort yoki LoadBalancer kerak.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · DNS</div>
+  <h2>Nom bilan murojaat</h2>
+  <pre class="term">web                              # bir xil namespace da
+web.default.svc.cluster.local    # to'liq nom
+
+$ kubectl run t --rm -it --image=busybox:1.36 -- wget -qO- http://web</pre>
+  <div class="box">Klaster DNS (CoreDNS) — har bir Service ga nom beradi. IP ni eslab qolish shart emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · NodePort</div>
+  <h2>Har bir node da port</h2>
+  <pre class="term">spec:
+  type: NodePort
+  ports:
+  - port: 80
+    targetPort: 80
+    nodePort: 30080      # 30000–32767 oralig'ida</pre>
+  <div class="box bad"><b>Xato:</b> NodePort ni internetga ochiq node da ishlatish — himoyasiz. Ishlab chiqarishda odatda Ingress (6-dars) ishlatiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · LoadBalancer</div>
+  <h2>Bulut yuklama balansi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Bulutda</h4><p>Bulut LoadBalancer yaratadi, tashqi IP beradi (AWS ALB/NLB — Cloud 5).</p></div>
+    <div class="card" data-n="2"><h4>Kind da</h4><p>Tashqi IP yo'q — holat <code>&lt;pending&gt;</code>. Bu xato emas, lokal muhitning cheklovi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tur tanlash</div>
+  <h2>Qaysi turni qachon</h2>
+  <table class="tbl">
+    <tr><th>Tur</th><th>Kim ulanadi</th><th>Qachon</th></tr>
+    <tr><td>ClusterIP</td><td>klaster ichidagi pod lar</td><td>ichki servislar, DB</td></tr>
+    <tr><td>NodePort</td><td>node IP:port orqali</td><td>test, maxsus holat</td></tr>
+    <tr><td>LoadBalancer</td><td>bulut LB orqali</td><td>tashqi trafik (bulutda)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>ClusterIP endpoint lari, klaster DNS orqali javob, NodePort raqami, LoadBalancer turi.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>LoadBalancer tashqi IP si (kind da yo'q), node portiga brauzerdan kirish.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K14–K16</span></div>
+  <h2>Kubernetes · Dars 4 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K14"><p><code>~/k8s-lab/svc.yaml</code>: Deployment <code>web</code> (2 replica, app=web) va ClusterIP Service <code>web</code> (port 80). Apply qiling.</p><div class="chk"><code>./k8s-part4-lab.sh --check K14</code></div><div class="hint"><code>---</code> bilan ikki hujjat; Service selector: app: web</div></div>
+    <div class="task" data-id="K15"><p>Klaster ichidan <code>http://web</code> nomi bilan javob olinsin (DNS ishlaydi).</p><div class="chk"><code>./k8s-part4-lab.sh --check K15</code></div><div class="hint"><code>kubectl run t --rm -it --image=busybox:1.36 -- wget -qO- http://web</code></div></div>
+    <div class="task" data-id="K16"><p>NodePort Service <code>web-np</code>: port 80, nodePort <code>30080</code>.</p><div class="chk"><code>./k8s-part4-lab.sh --check K16</code></div><div class="hint"><code>type: NodePort, nodePort: 30080</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K17–K18</span></div>
+  <h2>Kubernetes · Dars 4 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K17"><p>LoadBalancer Service <code>web-lb</code> yarating. Kind da tashqi IP <code>&lt;pending&gt;</code> bo'lishi normal.</p><div class="chk"><code>./k8s-part4-lab.sh --check K17</code></div><div class="hint"><code>type: LoadBalancer</code></div></div>
+    <div class="task" data-id="K18"><p><code>web</code> Service ning endpoint lari 2 ta bo'lsin (2 ta pod Ready).</p><div class="chk"><code>./k8s-part4-lab.sh --check K18</code></div><div class="hint"><code>kubectl get endpoints web</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>web</code>, <code>web-np</code>, <code>web-lb</code> ni o'chirish mumkin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 4 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>web</code> Service ga <code>kubectl port-forward svc/web 8080:80</code> bilan brauzerdan kiring; natijani yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Service selector ni noto'g'ri label ga qo'ysangiz nima bo'ladi? Endpoints nima ko'rsatadi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: ConfigMaps, Secrets va Namespaces.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 4 · Xulosa</div>
+  <h2>Service — doimiy nom, pod lar label bilan</h2>
+  <div class="box">Service — selector orqali pod lar, doimiy IP va DNS nomi. ClusterIP — ichki. NodePort — node portida. LoadBalancer — bulut tashqi IP si. Endpoints — haqiqiy manzillar.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,1665 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-modul="git">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · Git</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>Git · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · to‘liq material</div>
+  <h1>Git</h1>
+  <div class="sub">Birinchi commitdan jamoaviy Merge Request gacha — bitta sahifada</div>
+  <div class="goal"><b>Modul maqsadi:</b> Git qanday ishlashini tushunib, kundalik ishda ishonch bilan foydalanish: tarixni yuritish va o‘qish, xatoni xavfsiz bekor qilish, parallel ishni birlashtirish va jamoa bilan GitLab orqali ishlash. DevOps da Git — dasturchilar uchungina emas: skriptlar, Dockerfile, pipeline va konfiglar ham Git da yashaydi.</div>
+  <div class="chips"><span>init · add · commit</span><span>SHA, obyektlar</span><span>branch</span><span><code>.gitignore</code></span><span>log · diff · blame</span><span>reset · revert · reflog</span><span>merge · rebase</span><span>remote · MR</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Har bo‘lim oxirida lab topshiriqlari: <code>--check</code> bilan o‘zingiz tekshirasiz. Skriptlar — kurs repozitoriysida <code>DevOps-UZB/Git/lab/</code>.</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli: shell, fayl va papkalar, huquqlar, matn muharriri (<code>nano</code>). Git haqida oldindan bilim shart emas.</div>
+
+<!-- ═════════════ 01 · VCS va Git ═════════════ -->
+<section class="sec first" id="vcs" data-n="01" data-sum="VCS nima uchun kerak, Git ni o‘rnatish va sozlash">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>VCS va Git: muammo, o‘rnatish, sozlash</h2>
+    <p class="lead">Fayllar tarixini kim, qachon va nega o‘zgartirgani bilan birga saqlash — va shuning uchun Git ni nima uchun bugun hamma ishlatishi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Linux moduli: shell va fayllar</span><span class="chip new"><b>Yangi</b>VCS, <code>git --version</code>, <code>git config</code></span></div>
+  </div>
+
+  <h3><small>1.1</small>VCS siz hayot</h3>
+  <p>Versiya nazoratisiz loyiha odatda shunday ko‘rinadi: har «muhim» holat uchun alohida nusxa. Birinchi qarashda zararsiz, lekin loyiha o‘sganda uch muammo paydo bo‘ladi.</p>
+  <pre class="term">
+$ ls ~/project
+project.zip
+project_final.zip
+project_final_v2.zip
+project_final_v2_USE_THIS.zip
+project_final_v2_USE_THIS_fixed (1).zip
+$ diff -r project_final_v2 project_final_v2_USE_THIS | wc -l
+1843</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Kim, qachon, nega?</h4><p>Qaysi qator kim tomonidan va nima uchun o‘zgargani hech qayerda yozilmagan. 1843 qator farqni o‘qib sababini topib bo‘lmaydi.</p></div>
+    <div class="card" data-n="2"><h4>O‘zgartirishdan qo‘rquv</h4><p>«Buzilsa qaytara olmayman» — shuning uchun refaktoring ham, tozalash ham qoldiriladi va loyiha eskiradi.</p></div>
+    <div class="card" data-n="3"><h4>Jamoa</h4><p>Ikki kishi bitta faylni tahrirlasa, kim oxirgi saqlasa o‘sha g‘olib: ikkinchisining ishi jimgina ustidan yoziladi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Ta’rif</span><b>VCS (Version Control System)</b> — fayllardagi har bir o‘zgarishni yozib boradigan va istalgan oldingi holatga qaytish imkonini beradigan tizim.</div>
+
+  <h3><small>1.2</small>VCS nima beradi</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Tarix</h4><p>Har bir o‘zgarish — muallif, sana va izoh bilan. Istalgan holatga qaytish mumkin.</p></div>
+    <div class="card" data-n="2"><h4>Code review</h4><p>O‘zgarish asosiy kodga tushishidan oldin hamkasb ko‘rib chiqadi (Merge Request).</p></div>
+    <div class="card" data-n="3"><h4>Parallel ish</h4><p>Har kim o‘z nusxasida ishlaydi, keyin ishlar birlashtiriladi.</p></div>
+    <div class="card" data-n="4"><h4>CI/CD asosi</h4><p>Har commit testlar, build va deploy ni avtomatik ishga tushiradi (GitLab CI moduli shunga tayanadi).</p></div>
+    <div class="card" data-n="5"><h4>«Kim yozgan?»</h4><p>Har qatorning muallifi va sababi topiladi — bu haqda <a href="#tarix">Tarixni o‘qish</a> bo‘limida.</p></div>
+    <div class="card" data-n="6"><h4>IaC va GitOps</h4><p>Server konfiglari, Terraform, Kubernetes manifestlari ham Git da saqlanadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Xulosa</span>DevOps da Git — nafaqat dasturchilar uchun: skriptlar, Dockerfile, pipeline va konfiglar ham Git da yashaydi. Shuning uchun uni «ozgina bilaman» darajasidan chuqurroq bilish kerak.</div>
+  <p class="later">Parallel ish — «branch» (4-bo‘lim). Kim yozgan — «blame» (6-bo‘lim).</p>
+
+  <h3><small>1.3</small>Lokaldan taqsimlangangacha</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Lokal</h4><p>RCS: bitta kompyuter, tarix fayllarda (v1…v9). Jamoaviy ish yo‘q.</p></div>
+    <div class="card" data-n="2"><h4>Markazlashgan</h4><p>CVS, SVN: yagona server. Server o‘chsa yoki tarmoq bo‘lmasa — commit ham, tarix ham yo‘q.</p></div>
+    <div class="card big" data-n="3"><h4>Taqsimlangan</h4><p>Git, Mercurial: <b>har kimda to‘liq tarix</b> (<code>.git</code> papkasi). Server — faqat almashish uchun; har noutbuk — zaxira.</p></div>
+  </div>
+  <p class="later">Taqsimlangan modelning amaliy natijasi — «clone» (9-bo‘lim).</p>
+
+  <h3><small>1.4</small>Nega aynan Git</h3>
+  <ul class="dots">
+    <li><b>Tez:</b> <code>log</code>, <code>diff</code>, <code>commit</code> — hammasi lokal, tarmoqsiz, bir zumda.</li>
+    <li><b>Yaxlitlik:</b> har obyekt mazmunidan hisoblangan SHA-1 xesh bilan nomlanadi: tarixni sezdirmay o‘zgartirib bo‘lmaydi (3-bo‘limda batafsil).</li>
+    <li><b>Arzon parallel ish:</b> har vazifa uchun alohida chiziq ochish — odatiy holat.</li>
+    <li><b>Ekotizim:</b> GitHub, GitLab, Bitbucket; har IDE va CI tizimi Git bilan ishlaydi.</li>
+  </ul>
+  <div class="box"><span class="lbl">Tarix</span>2005-yilda Linus Torvalds Linux yadrosi uchun yozgan. <b>Git</b> — dastur; <b>GitHub</b> va <b>GitLab</b> esa Git repozitoriylarini saqlaydigan servislar. Ularni aralashtirmang.</div>
+
+  <h3><small>1.5</small>O‘rnatish</h3>
+  <pre class="term">
+$ git --version
+git version 2.43.0
+$ sudo apt install -y git      # Debian / Ubuntu
+$ sudo dnf install -y git      # Rocky / Fedora</pre>
+  <p>Kurs uchun versiya <b>2.28 yoki yuqori</b> bo‘lsin (<code>init.defaultBranch</code> sozlamasi shundan boshlab bor). Windows da — WSL ichida o‘rnating, shunda barcha buyruqlar Linux dagi bilan bir xil ishlaydi.</p>
+
+  <h3><small>1.6</small>O‘zingizni tanishtiring: <code>git config</code></h3>
+  <p>Git har commit ichiga muallif ismi va emailini yozadi. Ular sozlanmagan bo‘lsa Git commit qilishdan bosh tortadi. Bir marta sozlash kifoya:</p>
+  <pre class="term">
+$ git config --global user.name "Ali Valiyev"
+$ git config --global user.email ali@example.com
+$ git config --global init.defaultBranch main
+$ git config --global core.editor nano
+$ git config --list --show-origin
+file:/home/dev/.gitconfig   user.name=Ali Valiyev
+file:/home/dev/.gitconfig   user.email=ali@example.com
+file:.git/config            core.bare=false</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>--system</h4><p><code>/etc/gitconfig</code> — serverdagi barcha foydalanuvchilar uchun.</p></div>
+    <div class="card" data-n="2"><h4>--global</h4><p><code>~/.gitconfig</code> — siz (OS foydalanuvchisi), barcha repozitoriylarda.</p></div>
+    <div class="card" data-n="3"><h4>--local</h4><p><code>.git/config</code> — faqat shu repozitoriy. <b>Eng yuqori ustunlikka ega.</b></p></div>
+  </div>
+  <p>Ustunlik tartibi: <code>local</code> &gt; <code>global</code> &gt; <code>system</code>. Shuning uchun ish loyihasida boshqa email kerak bo‘lsa, global sozlamaga tegmay, faqat shu repoda <code>git config --local user.email …</code> deysiz. Qaysi qiymat qayerdan kelayotganini <code>--show-origin</code> ko‘rsatadi.</p>
+  <div class="box"><span class="lbl">Eslatma</span>Ism va email — imzo emas, shunchaki yozuv: istalgan odam istalgan emailni yozishi mumkin. Haqiqiy tasdiq uchun commit imzosi (GPG/SSH) ishlatiladi. Lekin «kim?» savoliga javob beradigan birinchi ma’lumot — shu.</div>
+  <div class="box"><span class="lbl">Muharrir</span><code>git commit</code> xabarsiz chaqirilsa, <code>core.editor</code> da ko‘rsatilgan muharrir ochiladi. Sozlanmasa ko‘pincha <code>vim</code> ochiladi va chiqishni bilmaganlar qotib qoladi (<kbd>Esc</kbd>, <code>:wq</code>). Boshlovchilarga <code>nano</code> qulay.</div>
+
+  <h3><small>1.7</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td>Ism-email sozlanmagan</td><td><code>Author identity unknown</code> — Git commit qilishdan bosh tortadi.</td><td><code>git config --global user.email …</code></td></tr>
+    <tr><td>Eski Git (&lt; 2.28)</td><td><code>init.defaultBranch</code> e’tiborsiz qoldiriladi, asosiy nom <code>master</code> bo‘lib qoladi.</td><td>Git ni yangilang; <code>git --version</code> bilan tekshiring</td></tr>
+    <tr><td>Global email ish loyihasida shaxsiy</td><td>Ish commitlarida shaxsiy pochta ko‘rinadi.</td><td>Shu repoda <code>git config --local user.email …</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Muhitni tayyorlash va sozlash (G1–G4)</h3>
+    <p>Lab skriptlari — kurs repozitoriysidagi <code>DevOps-UZB/Git/lab/</code>. Birinchi lab skripti (<code>git-part1-lab.sh</code>) 1–5-bo‘limlarni qamrab oladi.</p>
+    <pre class="term">
+$ chmod +x git-part1-lab.sh
+$ ./git-part1-lab.sh --setup G
+✓ ~/git-lab/javoblar.txt
+✓ ~/git-lab/zones      (G7)
+✓ ~/git-lab/oops       (G8: secret.env tasodifan staged)
+✓ ~/git-lab/typo       (G9)
+✓ ~/git-lab/history    (G10)
+$ ./git-part1-lab.sh --task G1</pre>
+    <p><code>--setup G</code> tayyor repozitoriylarni (<code>~/git-lab</code>) qaytadan yaratadi — buzib qo‘ysangiz, shu bilan boshlang. <code>--task ID</code> topshiriq matnini, <code>--check ID</code> natijani ko‘rsatadi.</p>
+    <div class="tasks">
+      <div class="task" data-id="G1"><p>Git o‘rnatilgan, versiya ≥ 2.28.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git --version</code>; yo‘q bo‘lsa <code>apt</code> / <code>dnf</code>.</div></details></div>
+      <div class="task" data-id="G2"><p>Global <code>user.name</code> va <code>user.email</code>.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --global user.name "…"</code></div></details></div>
+      <div class="task" data-id="G3"><p>Yangi repolar <code>main</code> bilan yaratilsin.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G3</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --global init.defaultBranch main</code></div></details></div>
+      <div class="task" data-id="G4"><p>Global muharrir (<code>nano</code> yoki <code>vim</code>).</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G4</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --global core.editor nano</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Kurs davomida</span>G1–G4 — global sozlamalar: butun kurs davomida kerak bo‘ladi.</div>
+  </div>
+</section>
+
+<!-- ═════════════ 02 · Uch zona va asosiy sikl ═════════════ -->
+<section class="sec" id="sikl" data-n="02" data-sum="Uch zona, init/status/add/commit, bekor qilish, yaxshi commit">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>Uch zona va asosiy sikl</h2>
+    <p class="lead">Git bilan kundalik ishning 90% i shu yerda: faylni o‘zgartirdim → nimani commit qilishni tanladim → saqladim. Shu sikl tushunilsa, qolgan hammasi uning ustiga quriladi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: Git o‘rnatilgan va sozlangan (<code>user.name</code>, <code>user.email</code>)</span><span class="chip new"><b>Yangi</b><code>init</code> · <code>status</code> · <code>add</code> · <code>commit</code> · <code>diff</code> · <code>restore</code> · <code>commit --amend</code> · <code>log --oneline</code></span></div>
+  </div>
+
+  <h3><small>2.1</small>Uch zona: fayl qayerda turibdi?</h3>
+  <p>Git da fayl «saqlangan» yoki «saqlanmagan» bo‘libgina qolmaydi — u <b>uchta joydan</b> birida turadi. Aynan shu uchlik Git ni boshqa tizimlardan farqlaydi va boshlovchilarni eng ko‘p adashtiradi.</p>
+  <div class="flow">
+    <div class="nd"><b>Working tree</b><i>ishchi papka — siz tahrirlaydigan fayllar</i></div>
+    <div class="ar">git add<br>→</div>
+    <div class="nd or"><b>Index (staging)</b><i>keyingi commit ga nima kirishi — «savat»</i></div>
+    <div class="ar">git commit<br>→</div>
+    <div class="nd on"><b>Repository (.git)</b><i>saqlangan suratlar — commitlar</i></div>
+  </div>
+  <p><b>Nega oraliq zona kerak?</b> Aytaylik, ikki soat ishladingiz va uchta alohida narsani o‘zgartirdingiz: login xatosini tuzatdingiz, CSS rangini almashtirdingiz, README dagi imloni to‘g‘rilaysiz. Index siz bo‘lsa, hammasi bitta commit ga tushardi. Index bilan esa avval faqat login xatosini «savat»ga solasiz va commit qilasiz, keyin keyingisini. Natija: <b>bitta commit — bitta mantiqiy o‘zgarish</b>. Bu keyinchalik tarixni o‘qish, xatoni topish va bekor qilishni keskin osonlashtiradi.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Holat</th><th>Ma’nosi</th><th>Qayerda</th></tr>
+    <tr><td><code>untracked</code></td><td>Git bu faylni hali kuzatmaydi (yangi fayl)</td><td>faqat working tree</td></tr>
+    <tr><td><code>modified</code></td><td>Kuzatiladi va o‘zgargan, lekin staged emas</td><td>working tree ≠ oxirgi commit</td></tr>
+    <tr><td><code>staged</code></td><td>Keyingi commit ga kiradi</td><td>index</td></tr>
+    <tr><td><code>committed</code></td><td>Repozitoriyda saqlangan</td><td>.git</td></tr>
+  </table></div>
+
+  <h3><small>2.2</small>Birinchi repozitoriy: init, status, add, commit</h3>
+  <pre class="term" data-title="Boshidan oxirigacha">
+$ mkdir hello &amp;&amp; cd hello
+$ git init
+Initialized empty Git repository in /home/dev/hello/.git/
+$ echo "# Hello" > README.md
+$ git status -s
+?? README.md
+$ git add README.md
+$ git status -s
+A  README.md
+$ git commit -m "docs: add README"
+[main (root-commit) 3f2a1c9] docs: add README
+ 1 file changed, 1 insertion(+)</pre>
+  <p>Bu yerda nima bo‘ldi: <code>git init</code> papkaga <code>.git/</code> yaratdi — butun tarix shu yerda saqlanadi (ichki tuzilishi — 3-bo‘limda). <code>README.md</code> avval <code>??</code> (untracked) edi, <code>add</code> dan keyin <code>A</code> (staged), <code>commit</code> dan keyin esa repozitoriyga tushdi. <code>3f2a1c9</code> — commit ning qisqa identifikatori.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>git init</code></td><td>joriy papkada <code>.git/</code> yaratadi — repozitoriy boshlanadi</td></tr>
+    <tr><td><code>git status</code> / <code>-s</code></td><td>uch zona holati (<code>-s</code> — qisqa ko‘rinish)</td></tr>
+    <tr><td><code>git add fayl</code></td><td>faylni staging ga qo‘shadi</td></tr>
+    <tr><td><code>git add -A</code></td><td>barcha o‘zgarishlar — yangi va o‘chirilgan fayllar ham</td></tr>
+    <tr><td><code>git add -p</code></td><td>bo‘lakma-bo‘lak tanlab qo‘shish (bitta fayl ichida ham ikkiga bo‘lish mumkin)</td></tr>
+    <tr><td><code>git commit -m "…"</code></td><td>staged ni xabar bilan saqlaydi</td></tr>
+    <tr><td><code>git log --oneline</code></td><td>tarix, har commit bir qatorda</td></tr>
+  </table></div>
+  <div class="alert"><code>git init</code> ni faqat <b>maxsus ochilgan papkada</b> bajaring. <code>cd ~ &amp;&amp; git init</code> butun uy papkangizni (jumladan <code>~/.ssh</code> ni ham) repozitoriyga aylantiradi. Avval <code>mkdir proj &amp;&amp; cd proj</code>.</div>
+
+  <h3><small>2.3</small><code>git status -s</code>: ikki harfli kodlar</h3>
+  <p>Oddiy <code>git status</code> — gapirib beradi, lekin uzun. Tajribali foydalanuvchilar <code>-s</code> (short) dan foydalanadi: har fayl bir qatorda, ikki harfli kod bilan.</p>
+  <pre class="term">
+$ git status -s
+ M app.py
+ M config.yml
+MM README.md
+A  new.py
+ D old.sh
+?? notes.txt</pre>
+  <p><b>Qoida:</b> <b>1-ustun — index</b> (staged), <b>2-ustun — working tree</b>; bo‘sh joy — o‘zgarish yo‘q. Shuning uchun <code>MM</code> — «staged qilindi, keyin yana o‘zgartirildi»: faylning bitta qismi commit ga kiradi, keyingi tahrir esa yo‘q.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Kod</th><th>Ma’nosi</th></tr>
+    <tr><td><code>␣M</code></td><td>o‘zgargan, staged emas</td></tr>
+    <tr><td><code>M␣</code></td><td>o‘zgargan va staged</td></tr>
+    <tr><td><code>MM</code></td><td>staged, keyin yana o‘zgargan</td></tr>
+    <tr><td><code>A␣</code></td><td>yangi fayl, staged</td></tr>
+    <tr><td><code>␣D</code></td><td>o‘chirilgan, hali staged emas</td></tr>
+    <tr><td><code>??</code></td><td>untracked (yangi, Git bilmaydi)</td></tr>
+  </table></div>
+
+  <h3><small>2.4</small>Nima o‘zgargan: <code>git diff</code></h3>
+  <p>Commit qilishdan oldin <b>nimani</b> commit qilayotganingizni ko‘rish — odat bo‘lishi kerak. Ikki xil <code>diff</code> bor va ular ikki zonani solishtiradi:</p>
+  <div class="cards">
+    <div class="card nonum"><h4><code>git diff</code></h4><p>working tree ↔ index: <b>hali staged qilinmagan</b> o‘zgarishlar.</p></div>
+    <div class="card nonum"><h4><code>git diff --staged</code></h4><p>index ↔ oxirgi commit: <b>commit ga kiradigan</b> o‘zgarishlar.</p></div>
+  </div>
+  <pre class="term">
+$ git diff app.py
+--- a/app.py
++++ b/app.py
+@@ -3,3 +3,4 @@ def login(email):
+-    return user
++    if not email:
++        raise ValueError("empty email")
++    return user</pre>
+  <p><code>-</code> bilan boshlanuvchi qatorlar olib tashlangan, <code>+</code> bilan boshlanuvchilar qo‘shilgan. <code>@@</code> — o‘zgargan joyning qator raqamlari.</p>
+
+  <h3><small>2.5</small>Xatoni commit dan oldin tuzatish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vaziyat</th><th>Buyruq</th></tr>
+    <tr><td>Faylni staging dan chiqarish (fayl o‘zgarishi qoladi)</td><td><code>git restore --staged fayl</code></td></tr>
+    <tr><td>O‘zgarishni tashlab, oxirgi commit holatiga qaytarish <b>⚠ qaytarib bo‘lmaydi</b></td><td><code>git restore fayl</code></td></tr>
+    <tr><td>Oxirgi commit xabarini tuzatish</td><td><code>git commit --amend -m "…"</code></td></tr>
+    <tr><td>Oxirgi commit ga unutilgan faylni qo‘shish</td><td><code>git add f &amp;&amp; git commit --amend --no-edit</code></td></tr>
+  </table></div>
+  <pre class="term" data-title="Tasodifan secret.env ni staging ga qo‘shdingiz">
+$ git add .
+$ git status -s
+A  app.py
+A  secret.env
+$ git restore --staged secret.env
+$ git status -s
+A  app.py
+?? secret.env</pre>
+  <div class="alert"><code>git restore fayl</code> — commit qilinmagan o‘zgarishingizni <b>butunlay yo‘qotadi</b>: ular hech qayerda saqlanmagan, qaytarib bo‘lmaydi. Avval <code>git diff fayl</code> bilan nimani tashlayotganingizni ko‘ring.</div>
+  <div class="alert"><code>--amend</code> commit ni yangisiga <b>almashtiradi</b> (SHA o‘zgaradi). Faqat hali boshqalarga yuborilmagan commit uchun ishlating; yuborilgandan keyin tarixni o‘zgartirish hamkasblarda ziddiyat yaratadi.</div>
+
+  <h3><small>2.6</small>Yaxshi commit nima</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Kichik va yaxlit</h4><p>«Login formasi + CSS rangi + README dagi xato» — <b>3 ta</b> alohida commit.</p></div>
+    <div class="card" data-n="2"><h4>Xabar: nima va nega</h4><p><code>fix: handle empty email in login</code> — «update», «asd», «final» emas.</p></div>
+    <div class="card bad" data-n="3"><h4>Sirlar tushmasin</h4><p>Parollar, kalitlar, <code>.env</code> commit ga kirmasin. Kirsa — tarixdan olib tashlash juda qiyin.</p></div>
+  </div>
+  <div class="row-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+    <pre class="term good" data-title="✓ tushunarli tarix">
+$ git log --oneline
+3f2a1c9 docs: add README
+9b7e2d1 feat(auth): add login form
+c41a0f3 fix(auth): handle empty email</pre>
+    <pre class="term bad" data-title="✗ foydasiz tarix">
+$ git log --oneline
+a1 update
+b2 asd
+c3 final fix 2</pre>
+  </div>
+  <p class="later">Keraksiz fayllarni (<code>.env</code>, loglar) umuman Git dan chetlab qo‘yish — 5-bo‘limda. Xabar formati (Conventional Commits) — 6-bo‘limda.</p>
+
+  <h3><small>2.7</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>cd ~ &amp;&amp; git init</code></td><td>Butun uy papka (<code>.ssh</code> ham!) repozitoriyga aylanadi.</td><td><code>mkdir proj &amp;&amp; cd proj &amp;&amp; git init</code></td></tr>
+    <tr><td><code>git add . &amp;&amp; git commit -m wip</code></td><td><code>.env</code>, loglar, <code>node_modules</code> commit ga tushadi.</td><td><code>git status -s</code> ni ko‘ring; <code>git add fayl</code></td></tr>
+    <tr><td><code>git commit</code> (xabarsiz)</td><td>Muharrir ochiladi — <code>vim</code> dan chiqa olmaslik: <kbd>Esc</kbd>, <code>:wq</code>.</td><td><code>git commit -m "feat: …"</code></td></tr>
+    <tr><td><code>git commit --amend</code> (yuborilgan commit)</td><td>Tarix o‘zgaradi — hamkasblarda ziddiyat.</td><td>yangi commit</td></tr>
+    <tr><td><code>git restore app.py</code></td><td>Commit qilinmagan o‘zgarish butunlay yo‘qoladi.</td><td>avval <code>git diff app.py</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Birinchi repozitoriy (G5–G10)</h3>
+    <p><code>~/git-lab</code> dagi tayyor repozitoriylar 1-bo‘limda <code>--setup G</code> bilan yaratilgan. Buzib qo‘ysangiz — shu buyruqni qaytaring.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="G5"><p><code>~/git-lab/hello</code>: init, <code>README.md</code>, birinchi commit; status toza.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git init</code>, <code>git add README.md</code>, <code>git commit -m "docs: add README"</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Qo‘shimcha</p>
+    <div class="tasks">
+      <div class="task" data-id="G6 ★"><p>Faqat <code>hello</code> repoda boshqa (ish) email — global o‘zgarmasin.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G6</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --local user.email …</code>; <code>--show-origin</code>.</div></details></div>
+      <div class="task" data-id="G7 ★"><p><code>zones</code> da bir vaqtda: <code>a.txt</code> modified, <code>b.txt</code> staged, <code>c.txt</code> untracked.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G7</code></div><details><summary>Maslahat</summary><div class="hint"><code>git status -s</code> → <code>M</code>, <code>A</code>, <code>??</code>.</div></details></div>
+      <div class="task" data-id="G8 ★"><p><code>oops</code> da <code>secret.env</code> ni indeksdan chiqaring — fayl qolsin, <code>app.py</code> staged qolsin.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G8</code></div><details><summary>Maslahat</summary><div class="hint"><code>git restore --staged secret.env</code></div></details></div>
+      <div class="task" data-id="G9 ★"><p><code>typo</code> da oxirgi commit xabarini <code>fix: typo in README</code> ga tuzating — yangi commit siz.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G9</code></div><details><summary>Maslahat</summary><div class="hint"><code>git commit --amend -m …</code></div></details></div>
+      <div class="task" data-id="G10 ★"><p><code>history</code> da nechta commit? Javob <code>~/git-lab/javoblar.txt</code> dagi <code>G10:</code> qatoriga.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log --oneline | wc -l</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Fayl uch joydan birida turadi: <b>working tree → index → .git</b>. <code>add</code> — «savatga», <code>commit</code> — «saqlash». <code>status -s</code> va <code>diff</code> ni commit dan oldin har safar ishlating. <code>restore</code> — commit dan oldingi xatoni tuzatadi, <code>--amend</code> — faqat oxirgi, yuborilmagan commit ni.</p></div>
+</section>
+
+<!-- ═════════════ 03 · Git ichidan ═════════════ -->
+<section class="sec" id="ichki" data-n="03" data-sum="Snapshot, 4 obyekt, SHA, .git papkasi">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>Git ichidan: obyektlar, SHA va <code>.git</code></h2>
+    <p class="lead">Git — sehrli quti emas: u oddiy kalit-qiymat ombori ustiga qurilgan. Ichki tuzilish tushunilgach, keyingi bo‘limlardagi «xavfli» amallar sirli bo‘lib qolmaydi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2-bo‘lim: <code>init</code>, <code>add</code>, <code>commit</code>, <code>log --oneline</code></span><span class="chip new"><b>Yangi</b>snapshot modeli · blob/tree/commit/tag · SHA · <code>.git/</code> tuzilishi · <code>hash-object</code>, <code>cat-file</code></span></div>
+  </div>
+
+  <h3><small>3.1</small>Snapshot: farq emas, surat</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Delta (SVN)</h4><p>Asosiy fayl + har versiya uchun <b>o‘zgarishlar ro‘yxati</b>. Eski versiyani olish — barcha deltalarni ketma-ket qo‘llash demak.</p></div>
+    <div class="card nonum big"><h4>Snapshot (Git)</h4><p>Har commit — <b>butun loyihaning surati</b>. O‘zgarmagan fayl qayta saqlanmaydi: oldingi nusxaga havola qilinadi.</p></div>
+  </div>
+  <p>Amaliy natija: eski versiyani ochish, <code>diff</code> olish yoki boshqa chiziqqa o‘tish — hammasi bir zumda va tarmoqsiz, chunki hech narsani «qayta hisoblash» shart emas.</p>
+  <pre class="term">
+$ git log --oneline
+c3 feat: v3
+b2 feat: v2
+a1 feat: v1
+$ git cat-file -p a1:app.py      # eski versiya — darhol
+print('v1')
+$ du -sh .git
+92K	.git</pre>
+  <div class="box"><span class="lbl">Diskda</span>Git keyinchalik o‘xshash obyektlarni <b>pack</b> fayllarga siqadi (bu haqda 4-bo‘limda). Lekin mantiqan har commit baribir to‘liq surat.</div>
+
+  <h3><small>3.2</small>To‘rt xil obyekt</h3>
+  <p>Git omborida hammasi bor-yo‘g‘i <b>to‘rt turdagi obyekt</b>dan iborat. Har biri o‘z SHA si bilan nomlanadi.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Obyekt</th><th>Ichida nima</th></tr>
+    <tr><td><code>blob</code></td><td>faqat <b>fayl mazmuni</b> (nomi ham, huquqi ham yo‘q)</td></tr>
+    <tr><td><code>tree</code></td><td>papka: nomlar, huquqlar, blob / tree SHA lari</td></tr>
+    <tr><td><code>commit</code></td><td>ildiz tree + parent + muallif + sana + xabar</td></tr>
+    <tr><td><code>tag</code></td><td>izohli teg: commitga nom, muallif, xabar (relizlar uchun)</td></tr>
+  </table></div>
+  <div class="flow">
+    <div class="nd on"><b>commit a1b2c3d</b><i>muallif, sana, xabar<br>parent → 4d5e6f7</i></div>
+    <div class="ar">→</div>
+    <div class="nd or"><b>tree 9f8e7d6</b><i>ildiz papka: nomlar + huquqlar<br>src/ — ichki tree</i></div>
+    <div class="ar">→</div>
+    <div class="nd"><b>blob ce01362</b><i>README.md mazmuni<br>(77aa88b — app.py mazmuni)</i></div>
+  </div>
+  <p><b>Muhim xulosa:</b> fayl nomi blob ichida emas — u <b>tree</b> da. Shuning uchun fayl nomini o‘zgartirish mazmunni qayta saqlamaydi: faqat tree yangilanadi. Va <b>bir xil mazmun — bir xil SHA</b>: 100 ta bir xil fayl uchun bitta blob bo‘ladi (bo‘sh fayl hamisha <code>e69de29</code>).</p>
+
+  <h3><small>3.3</small>SHA: mazmun — bu manzil</h3>
+  <p>Obyektning nomi (SHA-1, 40 hex belgi) uning <b>mazmunidan hisoblanadi</b>. Shuning uchun nom — ham identifikator, ham yaxlitlik nazorati.</p>
+  <pre class="term">
+$ echo hello | git hash-object --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+$ echo hello > a.txt &amp;&amp; git hash-object a.txt
+ce013625030ba8dba906f756967f9e9ca394464a
+$ git cat-file -t ce01362
+blob
+$ git cat-file -p HEAD
+tree 4d5e6f7…
+parent 9f8e7d6…
+author Ali Valiyev 1761206400 +0500
+committer Ali Valiyev 1761206400 +0500
+
+feat: v3</pre>
+  <ul class="dots">
+    <li><b>Yaxlitlik:</b> faylning bitta bayti o‘zgarsa — SHA butunlay boshqa. Commit SHA si <b>parent ni ham o‘z ichiga oladi</b>, shuning uchun tarixning istalgan joyidagi o‘zgarish undan keyingi barcha commit SHA larini o‘zgartiradi. Tarixni sezdirmay buzib bo‘lmaydi.</li>
+    <li><b>Qisqa SHA:</b> odatda birinchi 7 belgi yetarli: <code>git cat-file -p 3f2a1c9</code>.</li>
+    <li><b>SHA-256:</b> yangi Git versiyalari qo‘llaydi (<code>git init --object-format=sha256</code>), lekin hozircha deyarli hamma SHA-1 da.</li>
+  </ul>
+  <div class="box info"><span class="lbl">Eslatma</span><code>git cat-file</code> — omborni «ichidan» ko‘rish asbobi: <code>-t</code> turini, <code>-p</code> mazmunini ko‘rsatadi. Kundalik ishda kam kerak, lekin nimadir tushunarsiz bo‘lsa, haqiqatni shu aytadi.</div>
+
+  <h3><small>3.4</small><code>.git/</code> — repozitoriyning o‘zi</h3>
+  <p>Git da «server» ham, «baza» ham yo‘q: butun repozitoriy — loyiha ildizidagi bitta papka.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yo‘l</th><th>Nima</th></tr>
+    <tr><td><code>.git/objects/</code></td><td>barcha obyektlar (siqilgan, SHA bo‘yicha papkalangan)</td></tr>
+    <tr><td><code>.git/refs/heads/</code></td><td>lokal chiziqlar (branch) — har biri bitta commit SHA li fayl</td></tr>
+    <tr><td><code>.git/refs/tags/</code></td><td>teglar</td></tr>
+    <tr><td><code>.git/HEAD</code></td><td>hozir qaysi chiziqdasiz</td></tr>
+    <tr><td><code>.git/index</code></td><td>staging zonasi (binar fayl)</td></tr>
+    <tr><td><code>.git/config</code></td><td>shu repoga xos sozlamalar (<code>--local</code>, 1-bo‘lim)</td></tr>
+    <tr><td><code>.git/hooks/</code></td><td>avtomatik skriptlar (<code>pre-commit</code> …)</td></tr>
+    <tr><td><code>.git/logs/</code></td><td>HEAD harakatlari tarixi — keyinchalik «ortga qaytish» uchun asos</td></tr>
+  </table></div>
+  <pre class="term">
+$ cat .git/refs/heads/main
+3f2a1c9e8d…</pre>
+  <div class="alert"><code>.git/</code> ni o‘chirsangiz — <b>butun tarix yo‘qoladi</b>, fayllar oddiy papkaga aylanadi. Aksincha, <code>.git/</code> ni nusxalab olsangiz tarixning to‘liq zaxirasini olasiz.</div>
+
+  <h3><small>3.5</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>cp -r project/.git other/</code></td><td>Ikki papka bir xil ichki holatni bo‘lishadi — chalkashlik.</td><td>Repozitoriyni nusxalash uchun maxsus buyruq bor — 9-bo‘limda</td></tr>
+    <tr><td><code>.git/</code> ni «tozalash» uchun o‘chirish</td><td>Butun tarix yo‘qoladi.</td><td>Faqat tarixni butunlay tashlamoqchi bo‘lsangiz</td></tr>
+    <tr><td>SHA ni qisqartirib noaniq yozish</td><td><code>ambiguous argument</code> — bir nechta obyektga mos keladi.</td><td>Ko‘proq belgi yozing (8–10)</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Obyektlarni o‘z ko‘zingiz bilan ko‘ring (I1–I3, I5)</h3>
+    <pre class="term">
+$ ./git-part1-lab.sh --setup I
+✓ ~/git-lab/core
+  (3 commit, app.log, keep.log, build/, deploy.sh, logo.png)
+$ cd ~/git-lab/core
+$ git log --oneline
+$ ./git-part1-lab.sh --task I1</pre>
+    <p>Javoblar <code>~/git-lab/javoblar.txt</code> ga yoziladi: I1, I2, I3, I5 (SHA lar <b>to‘liq, 40 belgi</b>). <code>--setup I</code> — <code>core</code> repozitoriysini noldan yaratadi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="I1"><p><code>core</code> dagi <code>.git/HEAD</code> mazmuni → <code>I1:</code></p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I1</code></div><details><summary>Maslahat</summary><div class="hint"><code>cat .git/HEAD</code></div></details></div>
+      <div class="task" data-id="I2"><p><code>hello</code> matnining blob SHA si → <code>I2:</code></p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I2</code></div><details><summary>Maslahat</summary><div class="hint"><code>echo hello | git hash-object --stdin</code></div></details></div>
+      <div class="task" data-id="I3"><p>Joriy commit ning tree SHA si → <code>I3:</code></p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I3</code></div><details><summary>Maslahat</summary><div class="hint"><code>git cat-file -p HEAD</code> → <code>tree</code> qatori</div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Git — <b>snapshot</b> ombori: 4 obyekt (blob, tree, commit, tag), har biri mazmunidan hisoblangan <b>SHA</b> bilan nomlangan. Commit parent ni ham o‘z SHA siga qo‘shadi — shuning uchun tarix zanjir kabi mustahkam. Hammasi <code>.git/</code> papkasida.</p></div>
+</section>
+
+<!-- ═════════════ 04 · Branch — ko‘rsatkich ═════════════ -->
+<section class="sec" id="branch" data-n="04" data-sum="Branch, HEAD, detached HEAD, plumbing">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>Branch — nusxa emas, ko‘rsatkich</h2>
+    <p class="lead">Boshqa tizimlarda «branch» papkaning nusxasi. Git da u — bitta commit ga ko‘rsatuvchi 41 baytlik fayl. Shuning uchun Git da chiziq ochish arzon va tez.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>3-bo‘lim: commit, SHA, <code>.git/refs</code>, <code>.git/HEAD</code></span><span class="chip new"><b>Yangi</b><code>branch</code> · <code>switch</code> · <code>switch -c</code> · <code>--detach</code> · plumbing (<code>write-tree</code>, <code>commit-tree</code>, <code>update-ref</code> …)</span></div>
+  </div>
+
+  <h3><small>4.1</small>Branch va HEAD</h3>
+  <p>Commitlar <b>ota-onasiga</b> ishora qiladi (parent). Branch esa shu zanjirning <b>oxirgi</b> commit iga ko‘rsatkich. Yangi commit qilganingizda branch ko‘rsatkichi oldinga suriladi — boshqa hech narsa o‘zgarmaydi. <b>HEAD</b> — «hozir men qaysi chiziqdaman» degan belgi.</p>
+  <div class="flow">
+    <div class="nd"><b>HEAD</b><i>ref: refs/heads/main</i></div>
+    <div class="ar">→</div>
+    <div class="nd or"><b>main</b><i>oxirgi commit SHA si</i></div>
+    <div class="ar">→</div>
+    <div class="nd on"><b>c3</b><i>parent → b2 → a1</i></div>
+  </div>
+  <div class="cards">
+    <div class="card nonum"><h4>HEAD → branch</h4><p>Odatiy holat: <code>.git/HEAD</code> ichida <code>ref: refs/heads/main</code>. Commit qilsangiz, <code>main</code> oldinga suriladi.</p></div>
+    <div class="card nonum bad"><h4>detached HEAD</h4><p>HEAD <b>bevosita commit SHA</b> ga ko‘rsatadi — branch yo‘q. Bu yerda qilingan commitlar hech qaysi branch ga tegishli emas.</p></div>
+  </div>
+  <pre class="term">
+$ cat .git/HEAD
+ref: refs/heads/main
+$ git switch -c feature/login
+$ cat .git/HEAD
+ref: refs/heads/feature/login
+$ git switch --detach a1
+HEAD is now at a1 feat: v1
+$ cat .git/HEAD
+a1b2c3d4…                         # branch emas — SHA</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>git branch</code></td><td>lokal chiziqlar ro‘yxati (joriysi <code>*</code> bilan)</td></tr>
+    <tr><td><code>git switch nom</code></td><td>mavjud chiziqqa o‘tish — fayllar ham shu chiziq holatiga keladi</td></tr>
+    <tr><td><code>git switch -c nom</code></td><td>yangi chiziq ochib, darhol unga o‘tish</td></tr>
+    <tr><td><code>git switch --detach SHA</code></td><td>chiziqsiz, bevosita commit ga o‘tish (ko‘rib chiqish uchun)</td></tr>
+  </table></div>
+  <div class="alert">Detached HEAD da commit qilsangiz-u, <code>git switch main</code> desangiz — o‘sha commit hech qaysi branch da emas va keyinchalik yo‘qolishi mumkin. Ketishdan <b>oldin</b> saqlang: <code>git switch -c rescue</code>.</div>
+
+  <h3><small>4.2</small>Plumbing: <code>commit</code> ichida nima bo‘ladi</h3>
+  <p>Git buyruqlari ikki qavatli: kundalik <b>porcelain</b> (<code>add</code>, <code>commit</code>, <code>switch</code>) va ularning ostidagi <b>plumbing</b> — bitta mayda ishni bajaradigan past darajadagi buyruqlar. Quyida <code>commit</code> ni qo‘lda yig‘amiz:</p>
+  <pre class="term">
+$ echo "hi" > f.txt
+$ git hash-object -w f.txt                  # blob yozish
+45b983be36b73c0788dc9cbcb76cbb80fc7bb057
+$ git update-index --add f.txt              # index ga
+$ T=$(git write-tree)                       # tree
+$ C=$(echo "msg" | git commit-tree $T -p HEAD)
+$ git update-ref refs/heads/main $C         # branch ni suradi
+$ git log --oneline -1
+5e6f7a8 msg</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Porcelain</th><th>Aslida plumbing da</th></tr>
+    <tr><td><code>git add f</code></td><td><code>hash-object -w</code> + <code>update-index</code></td></tr>
+    <tr><td><code>git commit</code></td><td><code>write-tree</code> + <code>commit-tree</code> + <code>update-ref</code></td></tr>
+    <tr><td><code>git switch b</code></td><td><code>symbolic-ref HEAD</code> + fayllarni yangilash</td></tr>
+    <tr><td><code>git cat-file -p X</code></td><td>obyekt mazmunini ko‘rsatish</td></tr>
+    <tr><td><code>git ls-files -s</code></td><td>indeksdagi fayllar: huquq, <b>blob SHA</b>, nom</td></tr>
+  </table></div>
+  <p>Plumbing — skriptlar yozish va Git ni <b>tushunish</b> uchun. Kundalik ishda faqat porcelain ishlatiladi.</p>
+  <h4>Obyektlarni tartibga solish</h4>
+  <p>Vaqt o‘tishi bilan <code>.git/objects/</code> da ming-minglab «bo‘sh» (loose) fayllar yig‘iladi. Git ularni vaqti-vaqti bilan zich <b>pack</b> fayllarga o‘zi siqadi; qo‘lda ham chaqirish mumkin:</p>
+  <pre class="term">
+$ git count-objects -v      # loose obyektlar soni
+count: 12
+$ git gc                    # siqish (pack)
+$ git count-objects -v
+count: 0</pre>
+
+  <h3><small>4.3</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>git switch --detach a1</code> → commit → <code>git switch main</code></td><td>Commit hech qaysi branch da emas — yo‘qolishi mumkin.</td><td>Ketishdan oldin <code>git switch -c rescue</code></td></tr>
+    <tr><td>Branch = papka nusxasi deb o‘ylash</td><td>«Ochish qimmat» deb parallel ishdan qochish.</td><td>Branch arzon: bitta ko‘rsatkich. Har vazifaga alohida chiziq.</td></tr>
+    <tr><td>Ishlanmagan o‘zgarish bilan <code>switch</code></td><td>Git rad etishi mumkin (<code>would be overwritten</code>) — o‘zgarishlar nomuvofiq.</td><td>Avval commit qiling (yoki keyingi bo‘limlardagi usullar)</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Plumbing va detached HEAD (I5, I6–I7 ★, I10 ★)</h3>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="I5"><p><code>README.md</code> ni o‘zgartirib <code>git add</code>; indeksdagi blob SHA → <code>I5:</code></p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git ls-files -s README.md</code></div></details></div>
+      </div>
+    <p class="tasks-h">★ Qo‘shimcha</p>
+    <div class="tasks">
+      <div class="task" data-id="I6 ★"><p><code>git commit</code> siz commit: <code>write-tree</code> → <code>commit-tree</code> (xabar <code>plumbing commit</code>) → <code>update-ref</code>.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I6</code></div><details><summary>Maslahat</summary><div class="hint"><code>C=$(echo 'plumbing commit' | git commit-tree $(git write-tree) -p HEAD)</code></div></details></div>
+      <div class="task" data-id="I7 ★"><p>Birinchi commit ga detached HEAD bilan o‘ting, commit qiling, <code>rescue</code> branch iga saqlab, <code>main</code> ga qayting.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I7</code></div><details><summary>Maslahat</summary><div class="hint"><code>git switch --detach …</code>, <code>git switch -c rescue</code>, <code>git switch main</code></div></details></div>
+      <div class="task" data-id="I10 ★"><p><code>core</code> da loose obyekt qolmasin.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git count-objects -v</code>, <code>git gc</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p><b>Branch</b> — commit ga ko‘rsatkich, <b>HEAD</b> — hozirgi branch ga ko‘rsatkich. <code>switch -c</code> — yangi chiziq, <code>switch --detach</code> — chiziqsiz ko‘rish. Detached HEAD da ishlasangiz — ketishdan oldin <code>switch -c</code> bilan saqlang.</p></div>
+</section>
+
+<!-- ═════════════ 05 · Keraksiz fayllar ═════════════ -->
+<section class="sec" id="ignor" data-n="05" data-sum=".gitignore, rm --cached, .gitattributes, LFS">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>Keraksiz fayllar: <code>.gitignore</code>, qator oxirlari, LFS</h2>
+    <p class="lead">Repozitoriyga tushmasligi kerak bo‘lgan narsalar (sirlar, loglar, build, <code>node_modules</code>) va maxsus muomala talab qiladigan fayllar (skriptlar, rasmlar, katta fayllar).</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2–3-bo‘limlar: <code>status -s</code>, <code>add</code>, <code>commit</code>, <code>.git/</code> papkasi</span><span class="chip new"><b>Yangi</b><code>.gitignore</code> · <code>check-ignore</code> · <code>rm --cached</code> · <code>.gitattributes</code> · <code>git lfs</code></span></div>
+  </div>
+
+  <h3><small>5.1</small><code>.gitignore</code>: chetlab qo‘yish</h3>
+  <p>Oddiy matn fayl: har qatorda bitta andoza. Git ularga mos <b>kuzatilmayotgan</b> fayllarni <code>status</code> da ko‘rsatmaydi va <code>add</code> qilishga ruxsat bermaydi.</p>
+  <pre class="term" data-title=".gitignore">
+# loglar va build natijalari
+*.log
+build/
+dist/
+node_modules/
+__pycache__/
+# sirlar
+.env
+*.pem
+# istisno: shu faylni kuzatamiz
+!keep.log</pre>
+  <ul class="dots">
+    <li><code>*.log</code> — kengaytma bo‘yicha; <code>build/</code> — butun papka (oxiridagi <code>/</code> shuni bildiradi).</li>
+    <li><code>!</code> — istisno: avval <code>*.log</code> hammasini chetlab, keyin <code>!keep.log</code> bitta faylni qaytaradi. <b>Tartib muhim:</b> istisno umumiy qoidadan keyin yoziladi.</li>
+    <li><code>#</code> — izoh.</li>
+  </ul>
+  <p>Qoida nega ishlamayotganini topish uchun — <code>check-ignore -v</code>: qaysi fayl, qaysi qator, qaysi qoida:</p>
+  <pre class="term">
+$ git check-ignore -v app.log
+.gitignore:2:*.log	app.log
+$ git check-ignore -v keep.log          # hech narsa — chunki chetlanmagan
+$ git status --ignored -s
+!! app.log
+!! build/</pre>
+
+  <h3><small>5.2</small>Ignor fayllari qayerda yashaydi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Fayl</th><th>Kimga</th><th>Misol</th></tr>
+    <tr><td><code>.gitignore</code> (repoda)</td><td>butun jamoa — commit qilinadi</td><td><code>node_modules/</code>, <code>.env</code></td></tr>
+    <tr><td><code>.git/info/exclude</code></td><td>faqat shu nusxa, faqat siz — commit qilinmaydi</td><td>shaxsiy eslatma fayllar</td></tr>
+    <tr><td><code>~/.config/git/ignore</code></td><td>siz, <b>barcha</b> repolarda</td><td><code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code></td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Qoida</span>Loyiha uchun umumiy narsa (build, kesh, <code>.env</code>) → repodagi <code>.gitignore</code>. Sizning muharriringiz/OT ingiz chiqargan chiqindi (<code>.DS_Store</code>, <code>.idea/</code>) → global ignor, loyiha <code>.gitignore</code> ini ifloslantirmang.</div>
+
+  <h3><small>5.3</small>Allaqachon commit qilingan fayl: <code>git rm --cached</code></h3>
+  <div class="alert"><code>.gitignore</code> faqat <b>kuzatilmayotgan</b> fayllarga ta’sir qiladi. Fayl bir marta commit ga tushgan bo‘lsa, uni keyin <code>.gitignore</code> ga yozish hech narsani o‘zgartirmaydi — Git kuzatishda davom etadi.</div>
+  <pre class="term" data-title=".env tasodifan commit ga tushgan">
+$ echo ".env" >> .gitignore
+$ git rm --cached .env                 # kuzatishdan chiqarish, fayl diskda qoladi
+rm '.env'
+$ git commit -m "chore: stop tracking .env"</pre>
+  <p><code>--cached</code> — faqat indeksdan olib tashlash, diskdagi fayl joyida. Lekin <b>eski commit larda <code>.env</code> hali bor</b>: ichidagi parol/kalit allaqachon oshkor deb hisoblang va <b>almashtiring (rotate)</b>. Tarixdan butunlay tozalash — alohida va ancha qiyin ish; u jamoa bilan ishlash bo‘limida ko‘riladi.</p>
+
+  <h3><small>5.4</small><code>.gitattributes</code>: qator oxirlari va binar fayllar</h3>
+  <p>Windows qator oxirini <code>CRLF</code> (<code>\r\n</code>), Linux <code>LF</code> (<code>\n</code>) bilan yozadi. Windows da yozilgan skript Linux serverga tushsa, birinchi qatorda ko‘rinmas <code>^M</code> qoladi va shell uni tanimaydi.</p>
+  <pre class="term" data-title=".gitattributes">
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+package-lock.json -diff</pre>
+  <div class="cards">
+    <div class="card nonum bad"><h4>CRLF muammosi</h4><p><code>/bin/bash^M: bad interpreter</code> — Windows da yozilgan skript Linux da ishlamaydi.</p></div>
+    <div class="card nonum good"><h4><code>*.sh text eol=lf</code></h4><p>Git skriptlarni <b>doim LF</b> bilan saqlaydi — kim qayerda tahrir qilganidan qat’i nazar.</p></div>
+    <div class="card nonum"><h4><code>binary</code></h4><p>Rasm va arxivlarni matn deb <code>diff</code> qilmaydi va qator oxirini o‘zgartirmaydi.</p></div>
+  </div>
+  <pre class="term">
+$ git check-attr -a deploy.sh logo.png
+deploy.sh: text: set
+deploy.sh: eol: lf
+logo.png: diff: unset
+logo.png: merge: unset
+logo.png: text: unset
+logo.png: binary: set</pre>
+
+  <h3><small>5.5</small>Git LFS: katta fayllar (umumiy tasavvur)</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Muammo</h4><p>Git har versiyani <b>to‘liq</b> saqlaydi: 200 MB video 10 marta o‘zgarsa — repo 2 GB, olish sekin.</p></div>
+    <div class="card nonum good"><h4>Yechim</h4><p>LFS fayl o‘rniga <b>kichik matnli ko‘rsatkich</b> saqlaydi; mazmun alohida LFS serverda turadi.</p></div>
+    <div class="card nonum"><h4>Cheklovlar</h4><p>GitHub / GitLab da hajm va trafik kvotasi bor; CI da <code>git lfs pull</code> kerak.</p></div>
+  </div>
+  <pre class="term">
+$ sudo apt install -y git-lfs       # Rocky: dnf
+$ git lfs install
+$ git lfs track "*.psd"
+$ git add .gitattributes design.psd
+$ git commit -m "chore: track psd with LFS"
+$ git lfs ls-files</pre>
+  <div class="box"><span class="lbl">DevOps da</span>LFS kamdan-kam kerak: odatda katta fayllar (build, image, dump) Git ga umuman qo‘yilmaydi — <b>artifact registry</b> yoki <b>S3</b> ga.</div>
+
+  <h3><small>5.6</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>echo .env >> .gitignore</code> — <code>.env</code> allaqachon commit da</td><td>Sir tarixda qoldi.</td><td><code>git rm --cached .env</code>; commit; kalitni almashtirish (rotate)</td></tr>
+    <tr><td><code>git rm .env &amp;&amp; git commit</code></td><td>Eski commit da <code>.env</code> hali bor — parolni yangilang.</td><td><code>.gitignore</code> kuzatilayotgan faylga ta’sir qilmaydi</td></tr>
+    <tr><td><code>git add backup.sql</code> (2 GB)</td><td>Repo abadiy shishadi, clone sekinlashadi.</td><td>artifact / S3; yoki LFS</td></tr>
+    <tr><td><code>bash: ./deploy.sh: /bin/bash^M</code></td><td>Windows qator oxiri Linux da ishlamaydi.</td><td><code>*.sh text eol=lf</code></td></tr>
+    <tr><td><code>!keep.log</code> ni <code>*.log</code> dan <b>oldin</b> yozish</td><td>Istisno ishlamaydi: keyingi qoida uni qayta chetlaydi.</td><td>Istisnoni umumiy qoidadan keyin yozing</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Ignor va atributlar (I4, I8, I9)</h3>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="I4"><p><code>.gitignore</code>: <code>*.log</code> va <code>build/</code> chetda, <code>keep.log</code> — yo‘q.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I4</code></div><details><summary>Maslahat</summary><div class="hint"><code>!keep.log</code>; tekshirish <code>git check-ignore -v .</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Qo‘shimcha</p>
+    <div class="tasks">
+      <div class="task" data-id="I8 ★"><p><code>.gitattributes</code>: <code>*.sh</code> — <code>eol=lf</code>, <code>*.png</code> — <code>binary</code>; commit qiling.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I8</code></div><details><summary>Maslahat</summary><div class="hint"><code>git check-attr -a deploy.sh logo.png</code></div></details></div>
+      <div class="task" data-id="I9 ★"><p>Global ignor: <code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code>. Bu sozlama keyingi barcha repolaringizda ishlaydi.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check I9</code></div><details><summary>Maslahat</summary><div class="hint"><code>~/.config/git/ignore</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Sir va chiqindi — <code>.gitignore</code> da, <b>birinchi commit dan oldin</b>. Allaqachon kirgan fayl uchun <code>git rm --cached</code> + kalitni almashtirish. Skriptlar uchun <code>eol=lf</code>, rasm/arxivlar uchun <code>binary</code>. Katta fayl Git ga emas — artifact omboriga.</p></div>
+</section>
+
+<!-- ═════════════ 06 · Tarixni o‘qish ═════════════ -->
+<section class="sec" id="tarix" data-n="06" data-sum="Revision, log filtrlari, show, blame, diff, Conventional Commits, teg, patch">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Tarixni o‘qish va unda qidirish</h2>
+    <p class="lead">Yaxshi yuritilgan tarix — tayyor hujjat: har o‘zgarishning muallifi, vaqti va sababi topiladi. Bu bo‘limda tarixdan javob olishni o‘rganamiz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2-bo‘lim: <code>log --oneline</code>, <code>diff</code>, <code>diff --staged</code>; 3–4-bo‘limlar: SHA, branch, HEAD</span><span class="chip new"><b>Yangi</b><code>HEAD~N</code> · <code>rev-parse</code> · <code>log</code> filtrlari · <code>-S</code>/<code>-G</code> · <code>--pretty</code> · <code>shortlog</code> · <code>diff A B</code> · <code>show</code> · <code>blame</code> · <code>tag</code> · <code>describe</code> · <code>format-patch</code></span></div>
+  </div>
+
+  <h3><small>6.1</small>Commit ga qanday murojaat qilinadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yozuv</th><th>Ma’nosi</th></tr>
+    <tr><td><code>HEAD</code></td><td>hozirgi commit (<code>@</code> — qisqasi)</td></tr>
+    <tr><td><code>HEAD~3</code> / <code>HEAD^</code></td><td>3 avlod orqaga / ota (<code>HEAD^</code> = <code>HEAD~1</code>)</td></tr>
+    <tr><td><code>main</code>, <code>v1.0</code></td><td>branch / teg — commit ga nom</td></tr>
+    <tr><td><code>3f2a1c9</code></td><td>qisqa SHA (kamida 4, odatda 7 belgi)</td></tr>
+    <tr><td><code>A..B</code></td><td><b>B da bor, A da yo‘q</b> commitlar (diapazon)</td></tr>
+  </table></div>
+  <pre class="term">
+$ git show HEAD~2 --stat
+$ git diff v1.0 main
+$ git log --oneline main~5..main
+$ git rev-parse HEAD~1             # to‘liq SHA
+9b7e2d1c0a…</pre>
+  <p><code>A..B</code> — eng foydali yozuv: <code>v1.0..v1.1</code> «v1.0 dan keyin v1.1 gacha nima qo‘shildi» degani. Tartibni adashtirmang: teskarisi (<code>v1.1..v1.0</code>) bo‘sh natija beradi.</p>
+
+  <h3><small>6.2</small><code>git log</code>: ko‘rinish</h3>
+  <pre class="term">
+$ git log --oneline --graph --decorate --all
+* 9c2e94e (HEAD -> main) fix(basket): negative qty
+* 9e20c4c feat(basket): save for later
+* 3075f74 (tag: v1.1) docs: changelog
+| * 41ab0c2 (feature/search) feat: search
+|/
+* 1ac6ec5 (tag: v1.0) chore: add Makefile
+$ git log -3 --stat</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Nima qiladi</th></tr>
+    <tr><td><code>--oneline</code></td><td>bitta qatorda: qisqa SHA + xabar</td></tr>
+    <tr><td><code>--graph</code></td><td>branch lar daraxti (ASCII)</td></tr>
+    <tr><td><code>--decorate</code></td><td>branch / teg nomlarini ko‘rsatadi</td></tr>
+    <tr><td><code>--all</code></td><td>barcha branch lar (faqat joriysi emas)</td></tr>
+    <tr><td><code>--stat</code></td><td>qaysi fayllar, nechta qator o‘zgargan</td></tr>
+    <tr><td><code>-p</code></td><td>to‘liq patch (diff)</td></tr>
+  </table></div>
+
+  <h3><small>6.3</small>Filtrlar: kerakli commitlarni ajratib olish</h3>
+  <pre class="term">
+$ git log --author="Dilnoza" --oneline
+$ git log --since="2 weeks ago" --until=yesterday
+$ git log --grep="^fix" -E --oneline
+$ git log --oneline -- config.env
+$ git log --follow --oneline -- basket.py
+$ git log --oneline v1.0..v1.1</pre>
+  <ul class="dots">
+    <li><code>--author</code>, <code>--since</code> — kim va qachon. Sana: <code>2026-09-01</code>, <code>"3 days ago"</code>, <code>yesterday</code>.</li>
+    <li><code>-- yo‘l</code> — faqat shu fayl/papkaga tegan commitlar. Fayl qayta nomlangan bo‘lsa — <code>--follow</code> (uning ilgari nomi bilan bo‘lgan tarixini ham qo‘shadi).</li>
+    <li><code>--grep</code> — commit xabari bo‘yicha qidiruv; <code>-E</code> — kengaytirilgan regex, <code>-i</code> — registrsiz.</li>
+    <li><code>A..B</code> — «v1.0 dan keyin nima qo‘shildi».</li>
+  </ul>
+  <div class="box info"><span class="lbl">Eslatma</span><code>--</code> (ikki chiziqcha) — «bundan keyin yo‘l keladi, branch nomi emas» degan belgi. Fayl nomi branch nomiga o‘xshab ketganda xato kelib chiqmasligi uchun doim yozing.</div>
+
+  <h3><small>6.4</small>Pickaxe: «bu qator qachon paydo bo‘ldi?»</h3>
+  <pre class="term">
+$ git log -S 'DEBUG=true' --oneline
+7d1e0a4 chore: enable debug on staging
+$ git log -S 'DB_PASSWORD' --all --oneline
+$ git log -G 'timeout\s*=' --oneline</pre>
+  <div class="cards">
+    <div class="card nonum"><h4><code>-S matn</code></h4><p>Shu matn <b>soni o‘zgargan</b> commitlar — qo‘shilgan yoki o‘chirilgan joy.</p></div>
+    <div class="card nonum"><h4><code>-G regex</code></h4><p>Diff da regex ga mos qator bo‘lgan commitlar (o‘zgartirilgan qatorlar ham).</p></div>
+  </div>
+  <div class="box good"><span class="lbl">DevOps holati</span>«Prod port 8081 ga <b>qachon</b> o‘tdi va <b>kim</b> o‘tkazdi?» — 2 soniyada javob, Slack tarixini titkilamasdan.</div>
+
+  <h3><small>6.5</small>O‘z formatingiz va alias</h3>
+  <pre class="term">
+$ git log --pretty=format:'%h|%an|%ad|%s' --date=short -3
+9c2e94e|Sardor Tursunov|2026-09-17|fix(basket): negative qty
+9e20c4c|Ali Valiyev|2026-09-16|feat(basket): save for later
+$ git config --global alias.lg "log --oneline --graph --decorate --all"
+$ git lg
+$ git shortlog -sn                  # kim nechta commit
+     7  Ali Valiyev
+     5  Dilnoza Karimova</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Belgi</th><th>Ma’nosi</th></tr>
+    <tr><td><code>%h</code> / <code>%H</code></td><td>qisqa / to‘liq SHA</td></tr>
+    <tr><td><code>%an</code> / <code>%ae</code></td><td>muallif ismi / email</td></tr>
+    <tr><td><code>%ad</code>, <code>%ar</code></td><td>sana / «2 days ago»</td></tr>
+    <tr><td><code>%s</code> / <code>%d</code></td><td>xabarning birinchi qatori / branch, teglar</td></tr>
+  </table></div>
+  <p>Hisobot, release notes yoki skriptda qayta ishlash uchun aynan <code>--pretty=format</code> qulay. <code>alias</code> esa uzun buyruqni qisqa nomga bog‘laydi: yuqorida <code>git lg</code> endi uchta flagni o‘zi yozadi.</p>
+
+  <h3><small>6.6</small><code>git diff</code>: to‘rtta taqqoslash</h3>
+  <p>2-bo‘limda ikkitasini ko‘rgan edik. To‘liq rasm:</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nimani nima bilan solishtiradi</th></tr>
+    <tr><td><code>git diff</code></td><td>working tree ↔ index</td></tr>
+    <tr><td><code>git diff --staged</code></td><td>index ↔ HEAD</td></tr>
+    <tr><td><code>git diff HEAD</code></td><td>working tree ↔ oxirgi commit (staged + staged emas birga)</td></tr>
+    <tr><td><code>git diff A B</code></td><td>ikki commit / teg / branch</td></tr>
+  </table></div>
+  <pre class="term">
+$ git diff v1.0 v1.1 --stat          # ikki commit orasida
+$ git diff main -- config.env        # bitta fayl</pre>
+  <ul class="dots">
+    <li><code>--stat</code> — fayllar va qatorlar soni.</li>
+    <li><code>--name-only</code> — faqat fayl nomlari (skriptlar uchun qulay).</li>
+    <li><code>--word-diff</code> — qator ichidagi <b>so‘z</b> farqi (konfiglarda foydali).</li>
+  </ul>
+
+  <h3><small>6.7</small><code>git show</code>: bitta obyektni ko‘rish</h3>
+  <pre class="term">
+$ git show --stat HEAD
+commit 9c2e94e…
+Author: Sardor Tursunov
+    fix(basket): negative qty
+ basket.py | 2 +-
+$ git show v1.0:config.env           # checkout siz
+PORT=8080
+DB_HOST=localhost
+$ git show v1.0                      # teg + commit</pre>
+  <ul class="dots">
+    <li><code>show COMMIT</code> — xabar, muallif va patch: code review uchun.</li>
+    <li><code>show REV:yo‘l</code> — faylning eski versiyasi. Saqlash: <code>git show v1.0:nginx.conf &gt; /tmp/old.conf</code>.</li>
+  </ul>
+  <div class="box good"><span class="lbl">DevOps holati</span>Incident: «oxirgi ishlagan relizdagi konfig qanday edi?» — <code>git show v1.4.2:deploy/values.yaml</code>.</div>
+
+  <h3><small>6.8</small><code>git blame</code>: har qator qaysi commit dan</h3>
+  <pre class="term">
+$ git blame -L 1,4 nginx.conf
+a41c9e02 (Ali    2026-08-01 1) worker_processes auto;
+a41c9e02 (Ali    2026-08-01 2) events {
+5be7f310 (Sardor 2026-08-20 3)   worker_connections 4096;
+a41c9e02 (Ali    2026-08-01 4) }
+$ git show 5be7f310                  # nega?</pre>
+  <div class="box"><span class="lbl">Maqsad — «nega»</span><code>blame</code> aybdorni qidirish emas: commit xabari va keyinroq MR muhokamasidan <b>qarorning sababini</b> topish vositasi.</div>
+  <ul class="dots">
+    <li><code>-L</code> — faqat kerakli qatorlar: <code>-L 13,13</code> yoki <code>-L '/def health/,+3'</code>.</li>
+    <li>Butun faylni formatlash commiti <code>blame</code> ni «buzadi» (hamma qator formatlovchiga o‘tadi) — <code>--ignore-rev SHA</code> yordam beradi.</li>
+  </ul>
+
+  <h3><small>6.9</small>Conventional Commits: mashina o‘qiy oladigan xabar</h3>
+  <pre class="term raw">
+&lt;type&gt;(&lt;scope&gt;)!: &lt;qisqa tavsif&gt;
+
+[tana — nima va nega]
+
+[footer: BREAKING CHANGE: …, Refs: #42]
+
+Misollar:
+  docs: add install guide
+  fix(cart): round total to 2 decimals
+  feat(api)!: drop v1 endpoints
+  BREAKING CHANGE: /v1/* removed, use /v2</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Type</th><th>SemVer</th><th>Qachon</th></tr>
+    <tr><td><code>feat</code></td><td>MINOR</td><td>yangi imkoniyat</td></tr>
+    <tr><td><code>fix</code></td><td>PATCH</td><td>xato tuzatildi</td></tr>
+    <tr><td><code>!</code>, <code>BREAKING CHANGE</code></td><td>MAJOR</td><td>orqaga mos emas</td></tr>
+    <tr><td><code>docs</code>, <code>chore</code>, <code>test</code>, <code>ci</code></td><td>—</td><td>relizga ta’sir qilmaydi</td></tr>
+  </table></div>
+  <p><b>Foyda:</b> CHANGELOG va keyingi versiya raqami avtomatik hosil qilinadi (<code>semantic-release</code>, <code>release-please</code>); CI da <code>commitlint</code> formatni tekshiradi.</p>
+
+  <h3><small>6.10</small>Teglar: relizga doimiy nom</h3>
+  <pre class="term">
+$ git tag v1.2.0                        # lightweight
+$ git tag -a v1.2.0 -m "release 1.2.0"  # annotated
+$ git tag -a v1.1.1 3075f74 -m "hotfix"
+$ git tag -l 'v1.*'
+$ git describe --tags
+v1.1-7-g9c2e94e
+$ git diff --stat v1.0 v1.1</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>lightweight</th><th>annotated (<code>-a</code>)</th></tr>
+    <tr><td>Nima</td><td>faqat ref (fayl)</td><td>alohida <code>tag</code> obyekt</td></tr>
+    <tr><td>Muallif, sana, xabar</td><td>yo‘q</td><td>bor</td></tr>
+    <tr><td>Imzo (GPG)</td><td>yo‘q</td><td>mumkin (<code>-s</code>)</td></tr>
+    <tr><td>Qachon</td><td>shaxsiy belgi</td><td><b>relizlar — doim shu</b></td></tr>
+  </table></div>
+  <p>SemVer: <code>vMAJOR.MINOR.PATCH</code>. <code>git describe</code> natijasi <code>v1.1-7-g9c2e94e</code> — «v1.1 dan 7 commit keyin, SHA 9c2e94e»: build versiyasi uchun qulay.</p>
+  <p class="later">Tegni masofaviy serverga yuborish — 9-bo‘limda.</p>
+
+  <h3><small>6.11</small>Patch: o‘zgarishni fayl sifatida uzatish</h3>
+  <pre class="term">
+$ git format-patch -1 HEAD
+0001-fix-basket-negative-qty.patch
+$ git diff > hotfix.diff                # commit siz
+$ git apply --check hotfix.diff         # sinov
+$ git apply hotfix.diff
+$ git am 0001-fix-basket-negative-qty.patch</pre>
+  <ul class="dots">
+    <li><b>Qachon kerak:</b> yopiq tarmoqdagi server (umumiy repo yo‘q), vendor ga tuzatish yuborish, tez «vaqtinchalik» fix.</li>
+    <li><b><code>apply</code> vs <code>am</code>:</b> <code>apply</code> — faqat fayllarni o‘zgartiradi; <code>am</code> — <code>format-patch</code> dan commit qiladi (muallif va xabar bilan).</li>
+  </ul>
+  <p class="muted">Kundalik ishda odatda patch emas, branch + Merge Request ishlatiladi. Bu — umumiy tasavvur uchun.</p>
+
+  <h3><small>6.12</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>git log -- basket.py</code></td><td>Qayta nomlashdan oldingi commitlar ko‘rinmaydi.</td><td><code>git log --follow -- basket.py</code></td></tr>
+    <tr><td><code>git log v1.1..v1.0</code></td><td><code>A..B</code> — B da bor, A da yo‘q. Teskari — bo‘sh.</td><td><code>git log v1.0..v1.1</code></td></tr>
+    <tr><td><code>git add .; git diff</code></td><td>Staged o‘zgarishlar ko‘rinmaydi.</td><td><code>git diff --staged</code></td></tr>
+    <tr><td><code>git tag v2.0</code></td><td>Relizga lightweight teg: kim va qachon saqlanmaydi.</td><td><code>git tag -a v2.0 -m …</code></td></tr>
+    <tr><td><code>git log --grep 'feat|fix'</code> (<code>-E</code> siz)</td><td><code>|</code> oddiy belgi; hech narsa topilmaydi.</td><td><code>git log -E --grep 'feat|fix'</code></td></tr>
+    <tr><td><code>git commit -m update</code></td><td>«update» xabarlari — tarix o‘qilmaydi.</td><td><code>git commit -m 'fix(api): …'</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Tarix tergovi (H1–H10)</h3>
+    <pre class="term">
+$ ./git-part2-lab.sh --setup H
+✓ ~/git-lab/shop
+  (17 commit, 3 muallif, v1.0, v1.1)
+✓ ~/git-lab/javoblar2.txt
+$ cd ~/git-lab/shop
+$ git log --oneline --graph --decorate --all
+$ ./git-part2-lab.sh --task H1</pre>
+    <p>Javoblar <code>~/git-lab/javoblar2.txt</code> ga: H1–H5, H9, H10. SHA — kamida 7 belgi. Tarix hamma uchun bir xil (muallif va sanalar qat’iy), shuning uchun SHA lar ham bir xil: javobni qo‘shningiznikiga solishtirsangiz bo‘ladi. <code>--setup H</code> — <code>shop</code> ni noldan yaratadi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="H1"><p>Dilnoza Karimova nechta commit qilgan? → <code>H1:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log --author=… --oneline | wc -l</code></div></details></div>
+      <div class="task" data-id="H2"><p><code>PORT=8081</code> qaysi commit da qo‘shilgan? SHA → <code>H2:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log -S '…' --oneline</code></div></details></div>
+      <div class="task" data-id="H3"><p><code>v1.0</code> va <code>v1.1</code> orasida nechta commit? → <code>H3:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H3</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log --oneline v1.0..v1.1</code></div></details></div>
+      <div class="task" data-id="H4"><p><code>v1.0</code> da <code>config.env</code> dagi <code>PORT</code> ? → <code>H4:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H4</code></div><details><summary>Maslahat</summary><div class="hint"><code>git show v1.0:config.env</code></div></details></div>
+      <div class="task" data-id="H5"><p><code>app.py</code> 13-qatorini oxirgi o‘zgartirgan commit → <code>H5:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git blame -L 13,13 app.py</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="H6 ★"><p>Global alias <code>lg</code> = <code>log --oneline --graph --decorate --all</code>.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H6</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --global alias.lg "…"</code></div></details></div>
+      <div class="task" data-id="H7 ★"><p><code>feat(api)!: drop v1 endpoints</code> ga annotated teg <code>v1.2.0</code>.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H7</code></div><details><summary>Maslahat</summary><div class="hint"><code>git tag -a v1.2.0 SHA -m …</code>; <code>git cat-file -t v1.2.0</code></div></details></div>
+      <div class="task" data-id="H8 ★"><p><code>v1.1</code> dan keyingi commitlar → <code>~/git-lab/report.txt</code>: <code>%h|%an|%s</code>.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H8</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log --pretty=format:'…' v1.1..main</code></div></details></div>
+      <div class="task" data-id="H9 ★"><p><code>v1.1</code> dan keyin nechta <code>feat</code> (scope va <code>!</code> bilan ham) → <code>H9:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H9</code></div><details><summary>Maslahat</summary><div class="hint"><code>--format=%s</code> + <code>grep -cE</code></div></details></div>
+      <div class="task" data-id="H10 ★"><p><code>basket.py</code> yaratilgan (eski nom bilan) commit → <code>H10:</code></p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check H10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git log --follow -- basket.py</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Uy vazifasi</span>O‘z reponigiz (masalan, dotfiles) dagi keyingi commit xabarlarini Conventional Commits da yozing. <b>★ Real hayot:</b> <code>changelog.sh TEG1 TEG2</code> — ikki teg orasidagi commitlardan Markdown yaratadi (<code>### Features</code>, <code>### Fixes</code>, <code>### Breaking</code>; har qator <code>- tavsif (qisqa_SHA, muallif)</code>; <code>docs</code>/<code>chore</code>/<code>test</code> chiqarilmaydi). <code>shop</code> da sinang: <code>./changelog.sh v1.1 main &gt; CHANGELOGnext.md</code>.</div>
+  </div>
+
+  <h3><small>6.13</small>Shpargalka: tarix</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Murojaat</h5><dl><dt><code>HEAD~3</code></dt><dd>3 ta orqaga</dd><dt><code>HEAD^</code></dt><dd>ota</dd><dt><code>v1.0..main</code></dt><dd>v1.0 dan keyin</dd><dt><code>git rev-parse REV</code></dt><dd>to‘liq SHA</dd><dt><code>git describe --tags</code></dt><dd>eng yaqin teg</dd></dl></div>
+    <div class="cs"><h5>Git log</h5><dl><dt><code>--oneline --graph --all</code></dt><dd>daraxt</dd><dt><code>--author= --since=</code></dt><dd>kim, qachon</dd><dt><code>--grep -E</code></dt><dd>xabar bo‘yicha</dd><dt><code>-S 'matn'</code></dt><dd>pickaxe</dd></dl></div>
+    <div class="cs"><h5>Diff / show / blame</h5><dl><dt><code>git diff</code></dt><dd>WD ↔ index</dd><dt><code>git diff --staged</code></dt><dd>index ↔ HEAD</dd><dt><code>git show REV:fayl</code></dt><dd>eski versiya</dd><dt><code>git blame -L 5,9 f</code></dt><dd>qator muallifi</dd><dt><code>--follow -- f</code></dt><dd>fayl tarixi</dd></dl></div>
+    <div class="cs"><h5>Teglar va patch</h5><dl><dt><code>git tag -a v1.2.0 -m</code></dt><dd>annotated</dd><dt><code>git tag -l 'v1.*'</code></dt><dd>ro‘yxat</dd><dt><code>git shortlog -sn</code></dt><dd>mualliflar</dd><dt><code>git format-patch -1</code></dt><dd>patch fayl</dd><dt><code>git apply --check</code></dt><dd>sinov</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Log filtrlari, pickaxe va <code>blame</code> bilan har qanday o‘zgarishning muallifi va sababi topiladi. Conventional Commits va annotated teglar tarixni CHANGELOG va relizlarga aylantiradi.</p>
+    <p><code>git log -S</code> — qachon paydo bo‘ldi · <code>git show REV:fayl</code> — eski versiya · <code>feat</code> / <code>fix</code> / <code>!</code> → SemVer</p></div>
+</section>
+
+<!-- ═════════════ 07 · Bekor qilish ═════════════ -->
+<section class="sec" id="bekor" data-n="07" data-sum="reset, revert, reflog, restore --source, clean, branch boshqaruvi">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 07</div>
+    <h2>Xatoni bekor qilish va branch boshqaruvi</h2>
+    <p class="lead">Git da deyarli hech narsa yo‘qolmaydi — agar qaysi vosita qachon ishlatilishini bilsangiz. Bu bo‘lim: «Nimani bekor qilyapman?» degan savolga to‘g‘ri buyruqni tanlash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2-bo‘lim: <code>restore</code>, <code>commit --amend</code>; 4-bo‘lim: <code>switch</code>, HEAD; 6-bo‘lim: <code>HEAD~N</code>, <code>log</code>, <code>show</code></span><span class="chip new"><b>Yangi</b><code>reset</code> (soft/mixed/hard) · <code>revert</code> · <code>reflog</code> · <code>restore --source</code> · <code>clean</code> · <code>branch -d/-D/-m/--merged/-v</code></span></div>
+  </div>
+
+  <h3><small>7.1</small>Qaror xaritasi: nimani bekor qilyapsiz?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Holat</th><th>Vosita</th><th>Tarix o‘zgaradimi?</th></tr>
+    <tr><td>Faylda saqlanmagan o‘zgarish</td><td><code>git restore fayl</code> ⚠</td><td>yo‘q · o‘zgarish yo‘qoladi</td></tr>
+    <tr><td><code>git add</code> qilingan, lekin kerak emas</td><td><code>git restore --staged f</code></td><td>yo‘q</td></tr>
+    <tr><td>Oxirgi commit xabari / fayli xato (yuborilmagan)</td><td><code>git commit --amend</code></td><td>ha — faqat lokal</td></tr>
+    <tr><td>Oxirgi N commit keraksiz yoki birlashtirish kerak</td><td><code>git reset --soft HEAD~N</code></td><td>ha — faqat lokal</td></tr>
+    <tr><td>Commit yuborilgan (boshqalar ham oldi)</td><td><code>git revert SHA</code></td><td>yo‘q — yangi commit</td></tr>
+    <tr><td>Faylning eski versiyasi kerak</td><td><code>git restore --source=REV fayl</code></td><td>yo‘q</td></tr>
+  </table></div>
+  <div class="box bad"><span class="lbl">Oltin qoida</span><b>Boshqalarga yuborilgan tarix qayta yozilmaydi — faqat <code>revert</code>.</b> Lokal, hali hech kim ko‘rmagan tarixni esa erkin tartibga keltirish mumkin.</div>
+
+  <h3><small>7.2</small><code>git reset</code>: uch rejim — uch xil chuqurlik</h3>
+  <p><code>git reset &lt;commit&gt;</code> HEAD ni (va u ko‘rsatgan branch ni) ko‘rsatilgan commit ga <b>siljitadi</b>. «Keyingi» commitlar hech qaysi branch da qolmaydi (lekin reflog da hali bor — 7.6). Rejimlar shu siljishdan keyin <b>yana nimaga tegilishini</b> belgilaydi:</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Rejim</th><th>HEAD</th><th>Index</th><th>Working tree</th></tr>
+    <tr><td><code>--soft</code></td><td>o‘zgaradi</td><td>saqlanadi</td><td>saqlanadi</td></tr>
+    <tr><td><code>--mixed</code> (odatiy)</td><td>o‘zgaradi</td><td>o‘zgaradi</td><td>saqlanadi</td></tr>
+    <tr><td><code>--hard</code></td><td>o‘zgaradi</td><td>o‘zgaradi</td><td><b>yo‘qoladi ⚠</b></td></tr>
+  </table></div>
+  <pre class="term">
+$ git reset --soft HEAD~1       # commit bekor, staged saqlanadi
+$ git reset HEAD~1              # = --mixed: commit → working tree
+$ git reset --hard HEAD~1       # ⚠ ishlar ham yo‘qoladi
+$ git reset fayl.txt            # faqat unstage</pre>
+
+  <h3><small>7.3</small>Reset amalda: squash va «qayta bo‘lish»</h3>
+  <pre class="term">
+$ git log --oneline
+d4 wip 3
+c3 wip 2
+b2 wip 1
+a1 feat: base
+$ git reset --soft HEAD~3
+$ git status -s
+A  search.py
+M  README.md
+$ git commit -m "feat: search"
+$ git log --oneline
+e5 feat: search
+a1 feat: base</pre>
+  <ul class="dots">
+    <li><b><code>--soft</code> — squash.</b> «wip», «fix typo», «asd» larni bitta ma’noli commit ga yig‘ish.</li>
+    <li><b><code>--mixed</code> — qayta bo‘lish.</b> Bitta katta commit ni bir nechta kichik, mantiqiy commit larga ajratish: <code>reset HEAD~1</code>, keyin <code>add -p</code>.</li>
+    <li><b>Faqat lokal:</b> bu commitlar hali yuborilmagan bo‘lishi shart. Aks holda — <code>revert</code>.</li>
+  </ul>
+
+  <h3><small>7.4</small><code>--hard</code>: eng xavfli rejim</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Nima yo‘qoladi</h4><p>Commit qilinmagan <b>barcha</b> o‘zgarishlar kuzatilayotgan fayllarda. Git da hech qachon saqlanmagan — <b>reflog ham qaytarmaydi</b>.</p></div>
+    <div class="card nonum good"><h4>Nima qoladi</h4><p>Untracked fayllar (<code>??</code>). Ularni <code>git clean -fd</code> o‘chiradi — avval <code>git clean -n</code> (quruq sinov).</p></div>
+    <div class="card nonum"><h4>Qachon mumkin</h4><p>«Tajriba muvaffaqiyatsiz — hammasini tashlayman»; serverda deploy papkasini toza holatga keltirish.</p></div>
+  </div>
+  <pre class="term">
+$ git status -s                   # avval qarang
+ M app.py
+ M config.env
+?? local.txt
+$ git diff > /tmp/backup.patch    # zaxira
+$ git reset --hard HEAD
+$ git status -s
+?? local.txt</pre>
+  <div class="alert">Deploy serverida <code>git reset --hard origin/main</code> qo‘lda qilingan «tezkor tuzatish»larni jimgina o‘chiradi. Avval <code>git status</code> ni ko‘ring.</div>
+
+  <h3><small>7.5</small><code>git revert</code>: yangi commit bilan bekor qilish</h3>
+  <p><code>reset --hard HEAD~1</code> — <code>c</code> commit tarixdan <b>chiqib ketadi</b>. <code>revert</code> esa <code>c</code> ning <b>teskarisini</b> yangi commit qilib qo‘shadi: tarix saqlanadi, kim va nega bekor qilgani ko‘rinadi.</p>
+  <pre class="term">
+$ git revert 3f2a1c9 --no-edit
+[main 7c1d…] Revert "fix: bad timeout"
+$ git revert --no-commit HEAD~1 HEAD~2     # bir nechtasini bitta commit bilan
+$ git commit -m "revert: parser (incident 42)"
+$ git revert --abort                       # konflikt bo‘lsa — to‘xtatish</pre>
+  <p><code>revert</code> o‘rtadagi commit ni ham bekor qila oladi — keyingi commit larga tegmaydi. Agar keyingi o‘zgarishlar bilan to‘qnashsa, Git to‘xtaydi va <b>konflikt</b> haqida xabar beradi (konfliktlar — 8-bo‘limda).</p>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th><code>reset</code></th><th><code>revert</code></th></tr>
+    <tr><td>Nima qiladi</td><td>branch ni orqaga suradi</td><td>teskari o‘zgarishli yangi commit qo‘shadi</td></tr>
+    <tr><td>Tarix</td><td>qayta yoziladi (SHA lar yo‘qoladi)</td><td>saqlanadi</td></tr>
+    <tr><td>Yuborilgan commit</td><td>❌ hamkasblarda ziddiyat, undan keyingilar ham ketadi</td><td>✅ oddiy</td></tr>
+    <tr><td>O‘rtadagi commit</td><td>❌ majburiy yuborish kerak</td><td>✅ faqat o‘sha commit</td></tr>
+    <tr><td>Qachon</td><td>lokal tozalash, squash, «qayta bo‘lish»</td><td><code>main</code> / prod dagi xato, incident</td></tr>
+  </table></div>
+  <div class="box good"><span class="lbl">Prod incident</span>Avval <b>revert</b> (tez, xavfsiz) → servis tiklandi → keyin xotirjam tuzatish.</div>
+
+  <h3><small>7.6</small><code>git reflog</code>: Git ning «qora qutisi»</h3>
+  <pre class="term">
+$ git reset --hard HEAD~2         # voy!
+$ git reflog
+3c4d5e6 HEAD@{0}: reset: moving to HEAD~2
+9f8e7d6 HEAD@{1}: commit: feat: payment webhook
+1a2b3c4 HEAD@{2}: commit: feat: refunds
+3c4d5e6 HEAD@{3}: commit: feat: payment
+$ git reset --hard HEAD@{1}       # qaytdi
+$ git reflog show feature/pay     # bitta branch jurnali</pre>
+  <ul class="dots">
+    <li><b>Nima yoziladi:</b> HEAD ning har harakati — commit, reset, switch, rebase, merge. <b>Faqat lokal</b> — serverda yo‘q.</li>
+    <li><b>Qancha saqlanadi:</b> odatda 90 kun (<code>gc.reflogExpire</code>); branch ga yetib bo‘lmaydigan yozuvlar — 30 kun.</li>
+    <li><b>O‘chirilgan branch:</b> <code>git branch -D</code> dan keyin reflog dan oxirgi SHA ni toping → <code>git branch nom SHA</code>.</li>
+  </ul>
+  <div class="box"><span class="lbl">Qoida</span>«Commit yo‘qoldi!» desangiz — avval <code>git reflog</code>. Agar commit bir marta qilingan bo‘lsa, u 90 kun ichida deyarli albatta shu yerda.</div>
+
+  <h3><small>7.7</small>Bitta faylni o‘tmishdan olish: <code>restore --source</code></h3>
+  <pre class="term">
+$ git log --oneline -- nginx.conf
+$ git restore --source=HEAD~3 nginx.conf
+$ git diff --staged                  # bo‘sh: restore working tree ga yozadi
+$ git diff nginx.conf
+$ git commit -am "fix: restore nginx.conf"</pre>
+  <ul class="dots">
+    <li><code>--source</code> — istalgan revision: <code>HEAD~3</code>, <code>v1.0</code>, SHA, boshqa branch.</li>
+    <li><code>--staged --worktree</code> — faylni indeksga ham, working tree ga ham bir vaqtda qaytarish.</li>
+    <li><b>O‘chirilgan fayl:</b> <code>git log --oneline -- eski.py</code> → o‘chirgan commit; <code>git restore --source=SHA^ eski.py</code> (<code>SHA^</code> — o‘chirishdan <b>bir oldingi</b> commit).</li>
+  </ul>
+
+  <h3><small>7.8</small>Branch bilan kundalik amallar</h3>
+  <pre class="term">
+$ git branch -v
+  feature/search 41ab0c2 feat: search
+* main           9c2e94e fix: negative qty
+$ git branch -m Feature-Login feature/login
+$ git branch --merged main
+  fix/typo
+* main
+$ git branch -d feature/search
+error: the branch 'feature/search' is not fully merged.
+$ git branch -D feature/search            # ⚠ majburan</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima</th></tr>
+    <tr><td><code>git branch</code> / <code>-v</code></td><td>ro‘yxat / oxirgi commit bilan</td></tr>
+    <tr><td><code>git branch -m eski yangi</code></td><td>qayta nomlash</td></tr>
+    <tr><td><code>--merged</code> / <code>--no-merged</code></td><td>qo‘shilgan / qo‘shilmagan branch lar</td></tr>
+    <tr><td><code>-d</code> / <code>-D</code></td><td>xavfsiz / majburiy o‘chirish</td></tr>
+  </table></div>
+  <p><code>-d</code> faqat <b>qo‘shilgan</b> branch ni o‘chiradi — «qo‘shilmagan ish yo‘qolmasin» degan himoya. <code>-D</code> bu himoyani o‘chiradi: u yerdagi commit larga reflog dan boshqa yo‘l qolmaydi.</p>
+
+  <h3><small>7.9</small>Branch nomi — jamoa kelishuvi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Prefiks</th><th>Qachon</th><th>Misol</th></tr>
+    <tr><td><code>feature/</code></td><td>yangi imkoniyat</td><td><code>feature/payment-webhook</code></td></tr>
+    <tr><td><code>fix/</code></td><td>oddiy xato</td><td><code>fix/login-timeout</code></td></tr>
+    <tr><td><code>hotfix/</code></td><td>prod dagi shoshilinch xato</td><td><code>hotfix/1.4.1-db-pool</code></td></tr>
+    <tr><td><code>chore/</code>, <code>docs/</code></td><td>infratuzilma, hujjat</td><td><code>chore/ci-cache</code></td></tr>
+    <tr><td><code>release/</code></td><td>reliz tayyorlash</td><td><code>release/2.0</code></td></tr>
+  </table></div>
+  <ul class="dots">
+    <li><b>Qoidalar:</b> kichik harflar, <code>-</code> bilan; bo‘shliq, katta harf, kirill yo‘q. Task raqami: <code>feature/SHOP-42-cart</code>.</li>
+    <li><b>Qisqa umr:</b> branch — 1–3 kun. Uzoq yashagan branch = katta konflikt.</li>
+    <li><b>Tozalik:</b> qo‘shilgan branch larni o‘chiring: <code>git branch --merged main</code>.</li>
+  </ul>
+
+  <h3><small>7.10</small><code>switch</code> va <code>checkout</code>: bitta buyruq — bitta vazifa</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vazifa</th><th>Zamonaviy (Git 2.23+)</th><th>Eski usul</th></tr>
+    <tr><td>Branch ga o‘tish</td><td><code>git switch main</code></td><td><code>git checkout main</code></td></tr>
+    <tr><td>Yaratib o‘tish</td><td><code>git switch -c fix/x</code></td><td><code>git checkout -b fix/x</code></td></tr>
+    <tr><td>Commit ga (detached)</td><td><code>git switch --detach a1b2</code></td><td><code>git checkout a1b2</code></td></tr>
+    <tr><td>Fayl o‘zgarishini tashlash</td><td><code>git restore f</code></td><td><code>git checkout -- f</code></td></tr>
+    <tr><td>Faylni boshqa revision dan</td><td><code>git restore --source=v1.0 f</code></td><td><code>git checkout v1.0 -- f</code></td></tr>
+  </table></div>
+  <p><code>checkout</code> hali ishlaydi va eski qo‘llanmalarda ko‘p uchraydi — lekin bitta buyruq ham branch, ham fayl bilan ishlagani uchun xato qilish oson. Bu kursda — <code>switch</code> / <code>restore</code>.</p>
+
+  <h3><small>7.11</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>git reset --hard HEAD~1</code> + majburiy yuborish</td><td>Hamkasblar tarixi buziladi.</td><td><code>git revert HEAD</code>; keyin yuborish</td></tr>
+    <tr><td><code>git reset --hard HEAD~3</code> («oxirgisini tuzatay» deb)</td><td>3 commit dagi ish ham yo‘qoladi.</td><td><code>git reset --soft HEAD~3</code></td></tr>
+    <tr><td><code>git reset --hard</code> (<code>local.txt</code> ketadi deb)</td><td>Qo‘shilmagan ish yo‘qoladi; <code>reset</code> untracked ga tegmaydi.</td><td><code>git clean -n</code>; keyin <code>git clean -fd</code></td></tr>
+    <tr><td><code>git revert HEAD~2 HEAD~1</code> (konflikt)</td><td>Yangidan eskiga bekor qilish xavfsizroq.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
+    <tr><td><code>git branch -D $(git branch)</code></td><td>Branch lar yo‘qoladi.</td><td><code>git branch --merged main</code> → <code>-d</code></td></tr>
+    <tr><td><code>rm -rf repo</code> va qayta boshlash</td><td>«Yo‘qolgan» commit hali 90 kun reflog da turibdi.</td><td><code>git reflog</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Xatolarni tiklash (R1–R10)</h3>
+    <pre class="term">
+$ ./git-part2-lab.sh --setup R
+✓ ~/git-lab/unstage  (R1)     ✓ ~/git-lab/squash   (R2)
+✓ ~/git-lab/dirty    (R3)     ✓ ~/git-lab/revert   (R4)
+✓ ~/git-lab/oldver   (R5)     ✓ ~/git-lab/lost     (R6)
+✓ ~/git-lab/branches (R7–R9)  ✓ ~/git-lab/incident (R10)
+$ ./git-part2-lab.sh --task R1</pre>
+    <p>Har topshiriq — <b>alohida repo</b>: bittasidagi xato boshqasiga ta’sir qilmaydi. Buzib qo‘ydingizmi? <code>--setup R</code> hammasini qayta yaratadi — lekin avval <code>reflog</code> bilan o‘zingiz tiklab ko‘ring! <code>--check R</code> — tarix, fayllar va branch lar holatini tekshiradi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="R1"><p><code>unstage</code>: <code>b.txt</code> ni <code>git reset</code> bilan indeksdan chiqaring, <code>a.txt</code> staged qolsin.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git reset b.txt</code></div></details></div>
+      <div class="task" data-id="R2"><p><code>squash</code>: 3 ta <code>wip</code> → bitta <code>feat: search</code>, mazmun o‘zgarmasin.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git reset --soft HEAD~3</code></div></details></div>
+      <div class="task" data-id="R3"><p><code>dirty</code>: barcha o‘zgarishlarni tashlang, <code>local.txt</code> qolsin.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R3</code></div><details><summary>Maslahat</summary><div class="hint"><code>git reset --hard HEAD</code></div></details></div>
+      <div class="task" data-id="R4"><p><code>revert</code>: o‘rtadagi <code>fix: bad timeout</code> ni bekor qiling.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R4</code></div><details><summary>Maslahat</summary><div class="hint"><code>git revert SHA --no-edit</code></div></details></div>
+      <div class="task" data-id="R5"><p><code>oldver</code>: <code>nginx.conf</code> ← <code>HEAD~3</code>, commit <code>fix: restore nginx.conf</code>.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git restore --source=HEAD~3 …</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="R6 ★"><p><code>lost</code>: <code>main</code> ni <code>feat: payment webhook</code> ga qaytaring.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R6</code></div><details><summary>Maslahat</summary><div class="hint"><code>git reflog</code>, <code>git reset --hard HEAD@{n}</code></div></details></div>
+      <div class="task" data-id="R7 ★"><p><code>branches</code>: o‘chirilgan <code>feature/pay</code> ni tiklang.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R7</code></div><details><summary>Maslahat</summary><div class="hint"><code>reflog</code> da <code>feat: refund</code> → <code>git branch feature/pay SHA</code></div></details></div>
+      <div class="task" data-id="R8 ★"><p><code>branches</code>: <code>main</code> ga qo‘shilgan branch larni o‘chiring, qolganlari qolsin.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R8</code></div><details><summary>Maslahat</summary><div class="hint"><code>git branch --merged main</code>, <code>-d</code></div></details></div>
+      <div class="task" data-id="R9 ★"><p><code>Feature-Login</code> → <code>feature/login</code>.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R9</code></div><details><summary>Maslahat</summary><div class="hint"><code>git branch -m</code></div></details></div>
+      <div class="task" data-id="R10 ★"><p><code>incident</code>: 2 ta parser commit ini <b>bitta</b> commit bilan bekor qiling.</p><div class="chk">TEKSHIRISH <code>./git-part2-lab.sh --check R10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git revert --no-commit …</code>, <code>git commit</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Uy vazifasi</span>O‘zingizni sinang: dotfiles da 3 ta commit qiling → <code>reset --hard HEAD~3</code> → <code>reflog</code> bilan qaytaring; buyruqlar va <code>reflog</code> chiqishini saqlang. <b>★ Real hayot — «incident» runbook:</b> <code>main</code> ga yuborilgan <code>feat: new cache</code> prod ni sekinlashtirdi. <code>runbook-rollback.md</code> yozing: qaysi buyruqlar, qaysi tartibda. <code>shop</code> repoda amalda bajaring: <code>feat(basket): save for later</code> ni revert qiling, xabariga sababni qo‘shing; <code>git log --oneline -5</code> va <code>git show --stat HEAD</code> chiqishini runbook ga qo‘shing.</div>
+  </div>
+
+  <h3><small>7.12</small>Shpargalka: bekor qilish va branch lar</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Reset</h5><dl><dt><code>git reset --soft HEAD~3</code></dt><dd>squash</dd><dt><code>git reset HEAD~1</code></dt><dd>commit → working tree</dd><dt><code>git reset --hard HEAD</code></dt><dd>working tree ni tashlash ⚠</dd><dt><code>git clean -n</code> / <code>-fd</code></dt><dd>untracked</dd></dl></div>
+    <div class="cs"><h5>Revert va reflog</h5><dl><dt><code>git revert SHA</code></dt><dd>xavfsiz bekor qilish</dd><dt><code>git revert --abort</code></dt><dd>to‘xtatish</dd><dt><code>git reflog</code></dt><dd>HEAD jurnali</dd></dl></div>
+    <div class="cs"><h5>Fayllar</h5><dl><dt><code>git restore f</code></dt><dd>working tree ni tashlash ⚠</dd><dt><code>git restore --staged f</code></dt><dd>unstage</dd><dt><code>git restore --source=REV f</code></dt><dd>eski versiya</dd><dt><code>git commit --amend</code></dt><dd>oxirgi commit</dd></dl></div>
+    <div class="cs"><h5>Branch lar</h5><dl><dt><code>git branch -v</code></dt><dd>ro‘yxat</dd><dt><code>git switch -c nom</code></dt><dd>yaratish</dd><dt><code>git branch -m a b</code></dt><dd>qayta nomlash</dd><dt><code>git branch --merged main</code></dt><dd>qo‘shilganlar</dd><dt><code>git branch -d</code> / <code>-D</code></dt><dd>o‘chirish</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Lokal tarixni <code>reset</code> bilan tartibga keltiring, yuborilganini faqat <code>revert</code> bilan bekor qiling. <code>reflog</code> — har qanday xatodan keyin birinchi qadam. Branch lar arzon: qisqa yashasin, aniq nomlansin, qo‘shilgach o‘chirilsin.</p>
+    <p><b>lokal → reset · yuborilgan → revert · voy! → reflog</b></p></div>
+</section>
+
+<!-- ═════════════ 08 · Birlashtirish ═════════════ -->
+<section class="sec" id="birlash" data-n="08" data-sum="merge, konflikt, rebase, stash, cherry-pick, bisect">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 08</div>
+    <h2>Birlashtirish: merge, rebase va qutqaruv vositalari</h2>
+    <p class="lead">Parallel ishning natijasi bir joyga yig‘ilishi kerak. Bu bo‘limda ikki chiziqni qanday qo‘shish, konfliktni qanday hal qilish va kundalik qutqaruv vositalari (stash, cherry-pick, bisect) bor.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>4-bo‘lim: branch, <code>switch</code>; 6-bo‘lim: <code>log --graph</code>; 7-bo‘lim: <code>revert</code>, <code>reset</code>, branch boshqaruvi; 1-bo‘lim: <code>core.editor</code></span><span class="chip new"><b>Yangi</b><code>merge</code> (ff / no-ff / squash) · konflikt · <code>rebase</code> / <code>-i</code> · <code>commit --fixup</code> · <code>stash</code> · <code>cherry-pick</code> · <code>bisect</code></span></div>
+  </div>
+
+  <h3><small>8.1</small>Merge turlari: fast-forward va merge commit</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Fast-forward</h4><p><code>main</code> da yangi commit bo‘lmasa, Git ko‘rsatkichni shunchaki <b>suradi</b>. Tarix chiziqli, yangi commit yo‘q.</p></div>
+    <div class="card nonum big"><h4>Three-way (merge commit)</h4><p>Ikki ota-onali commit: tarixda <b>«qachon qo‘shilgan»</b> ko‘rinadi. Ikkala chiziq ham o‘zgargan bo‘lsa — faqat shu usul mumkin.</p></div>
+  </div>
+  <pre class="term">
+$ git switch main
+$ git merge feature/a              # imkon bo‘lsa — fast-forward
+$ git merge --no-ff feature/b      # har doim merge commit
+$ git merge --ff-only feature/c    # fast-forward bo‘lmasa — xato</pre>
+  <p><b>Eslab qoling:</b> <code>git merge X</code> — <code>X</code> ni <b>joriy</b> branch ga qo‘shadi. Shuning uchun avval qabul qiluvchi branch ga o‘ting (<code>git switch main</code>).</p>
+  <pre class="term" data-title="--no-ff natijasi">
+$ git switch main
+$ git merge --no-ff feature/cart
+$ git log --oneline --graph -5
+* 7a1c2d3 Merge branch 'feature/cart'
+|\
+| * 4b5e6f7 feat(cart): totals
+| * 1c2d3e4 feat(cart): add item
+|/
+* 9f8e7d6 docs: readme</pre>
+  <ul class="dots">
+    <li><code>--no-ff</code> — feature qachon kirgani ko‘rinadi; kerak bo‘lsa <code>revert -m 1</code> bilan butunlay bekor qilinadi.</li>
+    <li><code>--squash</code> — branch dagi barcha o‘zgarishlar <b>bitta oddiy</b> commit ga: tarix toza, lekin branch bilan aloqa yo‘qoladi (<code>git merge --squash X</code>, so‘ng <code>commit</code>).</li>
+  </ul>
+  <div class="box good"><span class="lbl">DevOps holati</span>GitLab da tugma bosiladi, lekin ichida aynan shu: fast-forward / merge commit / squash — loyiha sozlamasi.</div>
+  <p class="later">Merge dan oldin <code>main</code> ni masofaviy serverdan yangilash — 9-bo‘limda.</p>
+
+  <h3><small>8.2</small>Konflikt: qachon chiqadi</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Sabab</h4><p>Ikki branch bitta faylning <b>bitta joyini</b> turlicha o‘zgartirgan: <code>PORT=8081</code> (main) va <code>PORT=9090</code> (feature). Git tanlay olmaydi.</p></div>
+    <div class="card nonum good"><h4>Bu xato emas</h4><p>Turli fayllar yoki turli qatorlar — Git o‘zi birlashtiradi. Konflikt — normal jarayon: Git sizdan <b>so‘raydi</b>.</p></div>
+    <div class="card nonum"><h4>Kamaytirish</h4><p>Kichik va qisqa umrli branch lar, <code>main</code> ni tez-tez olib turish, formatlashni <b>alohida</b> commit da.</p></div>
+  </div>
+
+  <h3><small>8.3</small>Konfliktni hal qilish: markerlar va qadamlar</h3>
+  <pre class="term raw">
+PORT=8081            ← bu yerda marker boshlanadi
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+PORT=8081
+=======
+PORT=9090
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature/port
+HOST=0.0.0.0</pre>
+  <p><code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> dan <code>=======</code> gacha — <b>sizning</b> (joriy branch) variantingiz; <code>=======</code> dan <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> gacha — <b>kirayotgan</b> branch varianti. Siz qoldiradigan yakuniy matnni qoldirib, <b>uch marker qatorini ham</b> o‘chirasiz.</p>
+  <pre class="term">
+$ git merge feature/port
+CONFLICT (content): Merge conflict in config.env
+$ nano config.env                 # markerlarni o‘chiring, kerakli qiymatni qoldiring
+$ git add config.env
+$ git merge --continue            # yoki: git commit</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Qachon</th></tr>
+    <tr><td><code>git merge --abort</code></td><td>hammasini bekor qilib, merge dan oldingi holatga qaytish</td></tr>
+    <tr><td><code>git restore --ours f</code></td><td>faylni butunlay <b>joriy</b> branch dan olish</td></tr>
+    <tr><td><code>git restore --theirs f</code></td><td>faylni <b>qo‘shilayotgan</b> branch dan olish</td></tr>
+  </table></div>
+  <div class="alert">Commit dan oldin markerlar qolmaganini tekshiring: <code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code>. Aks holda prod da <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> bilan servis ishga tushmaydi.</div>
+
+  <h3><small>8.4</small>Konflikt bilan ishlashni osonlashtirish</h3>
+  <pre class="term raw">
+# ~/.gitconfig
+[merge]
+    conflictStyle = zdiff3     # ajdod ham ko‘rinadi
+[rerere]
+    enabled = true             # bir xil konfliktni eslab qolish</pre>
+  <ul class="dots">
+    <li><b>zdiff3</b> — markerlarda <b>ajdod</b> (<code>|||||||</code>) qatori ham ko‘rinadi: har tomon nimani o‘zgartirgani tushunarliroq.</li>
+    <li><b>rerere</b> — bir xil konfliktni bir marta hal qilsangiz, Git yechimni eslab, keyingi safar o‘zi qo‘llaydi (rebase da juda qulay).</li>
+    <li><code>git mergetool</code> — <code>vimdiff</code> / <code>meld</code> / VS Code orqali grafik hal qilish. VS Code dagi «Accept Current / Incoming / Both» ham xuddi shu markerlar ustida ishlaydi.</li>
+  </ul>
+
+  <h3><small>8.5</small>Rebase: branch ni yangi asos ustiga ko‘chirish</h3>
+  <pre class="term">
+$ git switch feature/api
+$ git rebase main
+Successfully rebased and updated refs/heads/feature/api.
+# konflikt bo‘lsa: tahrir → git add → git rebase --continue
+$ git rebase --abort                # hammasini bekor qilish</pre>
+  <p>Rebase <code>feature/api</code> commitlarini <b>nusxalab</b>, <code>main</code> ning eng yangi uchiga qayta qo‘yadi. Natija: tarix chiziqli, «go‘yo hammasi ketma-ket yozilgan». Lekin nusxalar — <b>yangi SHA</b> (x′, y′): commitlar qayta yaratildi.</p>
+  <div class="box bad"><span class="lbl">Oltin qoida</span>Boshqalar ham ishlatayotgan (yuborilgan, umumiy) branch ni <b>rebase qilmang</b> — SHA lar o‘zgaradi va hamkasblarning tarixi buziladi.</div>
+
+  <h3><small>8.6</small><code>rebase -i</code>: MR dan oldin tarixni tartiblash</h3>
+  <pre class="term raw">
+$ git rebase -i main
+pick   1a2b3c4 feat: login form
+fixup  5d6e7f8 wip
+fixup  9a8b7c6 fixup! feat: login form
+pick   3c4d5e6 feat: login api
+fixup  7f8e9d0 typo
+
+# p, pick   = qoldirish
+# r, reword = xabarni o‘zgartirish
+# s, squash = oldingisiga qo‘shish (xabarlar birlashadi)
+# f, fixup  = oldingisiga qo‘shish (xabari tashlanadi)
+# d, drop   = o‘chirish</pre>
+  <p>Muharrir ochiladi (<code>core.editor</code>, 1-bo‘lim). Qator boshidagi so‘zni almashtirasiz, saqlab chiqasiz — Git shu reja bo‘yicha tarixni qayta yig‘adi. Oldindan «tuzatish uchun» belgilab qo‘yish ham mumkin:</p>
+  <pre class="term">
+$ git commit --fixup=1a2b3c4         # 1a2b3c4 ga tuzatish
+$ git rebase -i --autosquash main    # fixup larni avtomatik joyiga qo‘yadi
+$ git log --oneline main..
+8e9f0a1 feat: login api
+2b3c4d5 feat: login form</pre>
+  <p>Natija: reviewer «wip», «typo» emas — <b>ikkita ma’noli</b> commit ko‘radi. Faqat hali hech kim ishlatmayotgan branch da.</p>
+
+  <h3><small>8.7</small>Merge yoki rebase?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th><code>merge</code></th><th><code>rebase</code></th></tr>
+    <tr><td>Tarix</td><td>haqiqiy: parallel ish ko‘rinadi</td><td>chiziqli</td></tr>
+    <tr><td>SHA</td><td>o‘zgarmaydi</td><td>branch commitlari yangi SHA oladi</td></tr>
+    <tr><td>Konflikt</td><td>bir marta</td><td>har commit uchun alohida bo‘lishi mumkin</td></tr>
+    <tr><td>Xavf</td><td>past</td><td>umumiy branch da — yuqori</td></tr>
+    <tr><td>Odatiy ishlatish</td><td>feature → main (MR orqali)</td><td>o‘z branch ingizni main ga yangilash</td></tr>
+  </table></div>
+  <div class="box good"><span class="lbl">Amaliy kelishuv</span>O‘z feature branch ingizni <b>rebase</b> bilan yangilang, <code>main</code> ga esa MR orqali <b>merge</b> (yoki squash).</div>
+
+  <h3><small>8.8</small><code>git stash</code>: ishni vaqtincha «cho‘ntakka» solish</h3>
+  <pre class="term">
+$ git status -s
+ M ui.py
+$ git stash push -m "ui: button wip"
+$ git switch main                   # hotfix … commit …
+$ git switch feature/ui
+$ git stash list
+stash@{0}: On feature/ui: ui: button wip
+$ git stash pop                     # qaytarish</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Buyruq</th><th>Nima</th></tr>
+    <tr><td><code>git stash -u</code></td><td>untracked fayllar ham</td></tr>
+    <tr><td><code>git stash show -p stash@{1}</code></td><td>ichini ko‘rish</td></tr>
+    <tr><td><code>git stash apply</code></td><td>qaytarish, lekin stash da qoladi</td></tr>
+    <tr><td><code>git stash drop</code> / <code>clear</code></td><td>bittasini / hammasini o‘chirish</td></tr>
+  </table></div>
+  <p>Stash — <b>qisqa muddatga</b>. Bir kundan ortiq kerak bo‘lsa — WIP commit o‘z branch ingizda.</p>
+
+  <h3><small>8.9</small><code>cherry-pick</code>: bitta commit ni boshqa branch ga ko‘chirish</h3>
+  <pre class="term">
+$ git log --oneline main -3
+c3d4e5f feat: dark mode
+9f1a2b3 fix: sql injection in search
+7e6d5c4 feat: new search ui
+$ git switch release/1.x
+$ git cherry-pick -x 9f1a2b3
+$ git log -1 --format=%B
+fix: sql injection in search
+
+(cherry picked from commit 9f1a2b3…)</pre>
+  <ul class="dots">
+    <li><b>Qachon:</b> hotfix <code>main</code> ga kirdi, lekin prod da eski <code>release/1.x</code> ishlayapti — faqat shu fix kerak.</li>
+    <li><code>-x</code> — xabarga asl commit havolasi qo‘shiladi: keyin «bu fix qayerdan kelgan?» savoliga javob.</li>
+    <li><b>Ehtiyot:</b> ko‘p cherry-pick — branch strategiyasi noto‘g‘ri belgisi. Bir nechta commit: <code>git cherry-pick A^..B</code>.</li>
+  </ul>
+
+  <h3><small>8.10</small><code>git bisect</code>: xatoli commit ni binar qidiruv bilan topish</h3>
+  <pre class="term">
+$ git bisect start
+$ git bisect bad                   # hozir buzilgan
+$ git bisect good v1.4.0           # bu ishlagan
+Bisecting: 15 revisions left to test (roughly 4 steps)
+$ git bisect run ./test.sh         # avtomatik
+9a8b7c6… is the first bad commit
+$ git bisect reset</pre>
+  <ul class="dots">
+    <li><b>Tezlik:</b> 1000 commit → ~10 qadam (log₂). Qo‘lda ko‘rib chiqish — soatlar.</li>
+    <li><b>Skript kodlari:</b> <code>0</code> — good, <code>1–127</code> — bad, <code>125</code> — bu commit ni o‘tkazib yuborish.</li>
+  </ul>
+  <div class="box good"><span class="lbl">DevOps holati</span>«Docker image build 3 kundan beri sekin» — <code>bisect run</code> + build vaqtini tekshiruvchi skript: sababchi commit o‘zi topiladi.</div>
+
+  <h3><small>8.11</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>git merge main</code> (feature da turib)</td><td><code>merge X</code> — X ni <b>joriy</b> branch ga qo‘shadi: teskari yo‘nalish.</td><td><code>git switch main</code>; <code>git merge feature/x</code></td></tr>
+    <tr><td><code>git add .; git commit</code> (markerlarni ko‘rmay)</td><td>Prod da <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> — servis ishlamaydi.</td><td><code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code></td></tr>
+    <tr><td><code>git rebase main</code> + majburiy yuborish (umumiy branch)</td><td>Hamkasblar tarixi buziladi.</td><td><code>git merge main</code></td></tr>
+    <tr><td><code>git stash apply</code> (5 marta)</td><td>Stash ro‘yxati to‘lib, chalkashadi.</td><td><code>git stash pop</code></td></tr>
+    <tr><td><code>git cherry-pick 9f1a2b3</code></td><td>Fix qayerdan kelgani yo‘qoladi.</td><td><code>git cherry-pick -x 9f1a2b3</code></td></tr>
+    <tr><td><code>git bisect run …</code> va ketdingiz</td><td>Repo detached HEAD da qoladi.</td><td><code>git bisect reset</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Birlashtirish va qutqaruv (M1–M10)</h3>
+    <pre class="term">
+$ ./git-part3-lab.sh --setup M
+✓ ~/git-lab/ff        (M1)    ✓ ~/git-lab/noff     (M2)
+✓ ~/git-lab/conflict  (M3)    ✓ ~/git-lab/abort    (M4: konflikt holatida)
+✓ ~/git-lab/stash     (M5)    ✓ ~/git-lab/squash … bisect (M6–M10)
+$ ./git-part3-lab.sh --task M1</pre>
+    <p>Javob <code>~/git-lab/javoblar3.txt</code> ga: M10 (SHA, kamida 7 belgi). <code>rebase -i</code> muharriri: <code>git config --global core.editor nano</code> (1-bo‘lim); muharrirsiz variant — maslahatda. <code>--setup M</code> — barcha M repolarini qayta yaratadi.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="M1"><p><code>ff</code>: <code>feature/a</code> → <code>main</code>, fast-forward.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git merge --ff-only feature/a</code></div></details></div>
+      <div class="task" data-id="M2"><p><code>noff</code>: <code>feature/b</code> → <code>main</code>, merge commit bilan.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git merge --no-ff</code></div></details></div>
+      <div class="task" data-id="M3"><p><code>conflict</code>: <code>PORT=9090</code> (feature), <code>LOG_LEVEL=warn</code> (main) — ikkalasi ham qolsin.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M3</code></div><details><summary>Maslahat</summary><div class="hint">markerlar → <code>git add</code> → <code>git commit</code></div></details></div>
+      <div class="task" data-id="M4"><p><code>abort</code>: konfliktli merge ni bekor qiling.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M4</code></div><details><summary>Maslahat</summary><div class="hint"><code>git merge --abort</code></div></details></div>
+      <div class="task" data-id="M5"><p><code>stash</code>: ishni saqlab, <code>main</code> da <code>fix: hotfix typo</code> qiling, keyin qayting.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git stash push</code> / <code>pop</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="M6 ★"><p><code>squash</code>: <code>feature/report</code> → bitta <code>feat: report</code>.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M6</code></div><details><summary>Maslahat</summary><div class="hint"><code>git merge --squash</code></div></details></div>
+      <div class="task" data-id="M7 ★"><p><code>rebase</code>: <code>feature/api</code> → yangi <code>main</code> ustiga.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M7</code></div><details><summary>Maslahat</summary><div class="hint"><code>git rebase main</code></div></details></div>
+      <div class="task" data-id="M8 ★"><p><code>tidy</code>: 5 commit → <code>feat: login form</code>, <code>feat: login api</code>.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M8</code></div><details><summary>Maslahat</summary><div class="hint"><code>git rebase -i main</code>: <code>fixup</code></div></details></div>
+      <div class="task" data-id="M9 ★"><p><code>cherry</code>: SQL fix → <code>release/1.x</code>, asl havola bilan.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M9</code></div><details><summary>Maslahat</summary><div class="hint"><code>git cherry-pick -x</code></div></details></div>
+      <div class="task" data-id="M10 ★"><p><code>bisect</code>: birinchi buzilgan commit → <code>M10:</code></p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check M10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git bisect run ./test.sh</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Uy vazifasi</span><b>Konflikt mashqi:</b> dotfiles da ikki branch yarating, <code>.bashrc</code> ning bitta qatorini turlicha o‘zgartiring, merge qilib konfliktni hal qiling; <code>zdiff3</code> ni yoqib takrorlang. <b>★ Real hayot — «qaysi commit deploy ni buzdi?»:</b> <code>nginx.conf</code> + 20 commitli o‘z repongiz; bitta commit da sintaksis buziladi (masalan, <code>;</code> yo‘qoladi). <code>smoke.sh</code> — <code>nginx -t -c "$PWD/nginx.conf"</code> natijasiga qarab <code>0</code> / <code>1</code> qaytaradi. <code>git bisect run ./smoke.sh</code> bilan buzilgan commit ni toping, keyin <code>git revert</code> qiling. Hisobot: buyruqlar, <code>bisect run</code> chiqishi, revert commit SHA si.</div>
+  </div>
+
+  <h3><small>8.12</small>Shpargalka: birlashtirish</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Merge</h5><dl><dt><code>git merge X</code></dt><dd>X → joriy</dd><dt><code>--no-ff</code> / <code>--ff-only</code></dt><dd>merge commit / faqat ff</dd><dt><code>--squash</code></dt><dd>bitta commit</dd></dl></div>
+    <div class="cs"><h5>Konflikt</h5><dl><dt><code>git merge --abort</code></dt><dd>bekor</dd><dt><code>git merge --continue</code></dt><dd>davom</dd><dt><code>git restore --ours f</code></dt><dd>bizniki</dd><dt><code>git restore --theirs f</code></dt><dd>ularniki</dd></dl></div>
+    <div class="cs"><h5>Rebase</h5><dl><dt><code>git rebase main</code></dt><dd>ko‘chirish</dd><dt><code>git rebase -i main</code></dt><dd>tarixni tartiblash</dd><dt><code>--fixup=SHA</code></dt><dd>keyin autosquash</dd></dl></div>
+    <div class="cs"><h5>Qutqaruv vositalari</h5><dl><dt><code>git stash push</code></dt><dd>saqlash</dd><dt><code>git stash pop</code></dt><dd>qaytarish</dd><dt><code>git cherry-pick -x SHA</code></dt><dd>ko‘chirish</dd><dt><code>git bisect run</code></dt><dd>xato qidirish</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p>Merge parallel ishni birlashtiradi, rebase — tarixni toza saqlaydi (faqat <b>o‘z</b> branch ingizda). Konflikt — suhbat, falokat emas. Stash, cherry-pick va bisect — kundalik qutqaruv vositalari.</p>
+    <p><b>umumiy branch → merge · o‘z branch → rebase · xato qayerda → bisect</b></p></div>
+</section>
+
+<!-- ═════════════ 09 · Remote va jamoa ═════════════ -->
+<section class="sec" id="remote" data-n="09" data-sum="clone, remote, SSH, fetch/pull/push, MR va review">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 09</div>
+    <h2>Remote va jamoa ishi</h2>
+    <p class="lead">Git — taqsimlangan tizim: har kimda to‘liq tarix bor. Server esa kelishilgan «almashish nuqtasi». Bu bo‘limda ishni serverga yuborish, hamkasb ishini olish va kod <code>main</code> ga Merge Request orqali kirishi.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>4-bo‘lim: branch, upstream g‘oyasi; 6-bo‘lim: tag; 7-bo‘lim: <code>reset</code>, branch nomlash; 8-bo‘lim: <code>merge</code>, <code>rebase</code>, konflikt; Linux moduli: SSH asoslari</span><span class="chip new"><b>Yangi</b><code>clone</code> · <code>remote</code> · SSH kalit · <code>fetch</code> / <code>pull</code> · <code>push -u</code> · <code>--force-with-lease</code> · teg yuborish · GitLab Flow · MR · review</span></div>
+  </div>
+
+  <h3><small>9.1</small>Remote nima</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Remote</h4><p>Boshqa joydagi repozitoriyga <b>havola</b>: nom + URL. Odatiy nom — <code>origin</code>.</p></div>
+    <div class="card nonum"><h4>Server — markaz emas</h4><p>Har kimda to‘liq tarix. GitLab — kelishilgan «almashish nuqtasi» + MR, CI, huquqlar.</p></div>
+    <div class="card nonum good"><h4>Labda</h4><p><code>~/git-lab/server/shop.git</code> — oddiy papka (bare repo). GitLab bilan bir xil ishlaydi, faqat URL boshqa.</p></div>
+  </div>
+  <p>Siz (<code>alice</code>) va hamkasb (<code>bob</code>) — ikki alohida nusxa, bitta «server».</p>
+
+  <h3><small>9.2</small><code>clone</code> va remote larni boshqarish</h3>
+  <pre class="term">
+$ git clone git@gitlab.com:fido/shop.git
+$ cd shop
+$ git remote -v
+origin  git@gitlab.com:fido/shop.git (fetch)
+origin  git@gitlab.com:fido/shop.git (push)
+$ git remote add backup git@backup.local:shop.git
+$ git remote set-url origin https://gitlab.com/fido/shop.git
+$ git remote rename backup mirror
+$ git branch -a                    # remotes/origin/… ham</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>URL</th><th>Autentifikatsiya</th><th>Qachon</th></tr>
+    <tr><td><code>git@gitlab.com:g/r.git</code></td><td>SSH kalit</td><td>kundalik ish — tavsiya</td></tr>
+    <tr><td><code>https://gitlab.com/g/r.git</code></td><td>token (PAT)</td><td>CI, proxy ortida</td></tr>
+    <tr><td><code>/srv/repo.git</code>, <code>file://</code></td><td>fayl huquqlari</td><td>lab, lokal zaxira</td></tr>
+  </table></div>
+  <p><code>clone</code> — to‘liq tarixni yuklaydi, <code>origin</code> ni o‘zi sozlaydi va asosiy branch ni chiqarib beradi. <code>origin/main</code> — masofaviy branch ning <b>sizdagi nusxasi</b>; u faqat server bilan aloqa qilganda yangilanadi.</p>
+
+  <h3><small>9.3</small>SSH kalit: parolsiz va xavfsiz ulanish</h3>
+  <pre class="term">
+$ ssh-keygen -t ed25519 -C "ali@fido.uz"
+Enter passphrase (empty for no passphrase): ****
+$ cat ~/.ssh/id_ed25519.pub        # GitLab → Preferences → SSH Keys
+ssh-ed25519 AAAAC3Nz… ali@fido.uz
+$ ssh -T git@gitlab.com
+Welcome to GitLab, @ali!</pre>
+  <ul class="dots">
+    <li><b>Ochiq va yopiq:</b> <code>.pub</code> — GitLab ga beriladi. <code>id_ed25519</code> (yopiq) — <b>hech qachon hech kimga</b>.</li>
+    <li><b>Passphrase:</b> kalit o‘g‘irlansa ham himoya. Har safar kiritmaslik uchun — <code>ssh-add</code> (agent).</li>
+    <li><b>HTTPS uchun:</b> parol emas — Personal Access Token (<code>read_repository</code>, <code>write_repository</code>), muddati bilan.</li>
+  </ul>
+
+  <h3><small>9.4</small><code>fetch</code> va <code>pull</code>: olish va birlashtirish — ikki qadam</h3>
+  <p><code>git pull</code> = <code>fetch</code> + <code>merge</code> (yoki <code>rebase</code>). <code>fetch</code> faqat <code>origin/main</code> ni yangilaydi — <b>sizning <code>main</code> ingiz joyida qoladi</b>. Avval qarab, keyin qaror qilasiz.</p>
+  <pre class="term">
+$ git fetch                           # faqat origin/*
+$ git status
+Your branch is behind 'origin/main' by 3 commits.
+$ git log --oneline main..origin/main # nimalar kelgan?
+$ git pull --ff-only                  # faqat fast-forward
+$ git pull --rebase                   # o‘z commitlaringiz ustiga</pre>
+  <pre class="term raw">
+# ~/.gitconfig
+[pull]
+    rebase = true
+[fetch]
+    prune = true        # yoki pull uchun: ff = only</pre>
+  <p>Merge qilishning ikki yo‘li va ularning farqi — 8-bo‘limda; bu yerda ular server bilan ishlaganda ham xuddi shunday.</p>
+
+  <h3><small>9.5</small><code>push</code>: serverga yuborish</h3>
+  <pre class="term">
+$ git switch -c feature/42-cart
+# …commit…
+$ git push -u origin feature/42-cart
+$ git branch -vv
+* feature/42-cart 4b5e6f7 [origin/feature/42-cart] …
+$ git push                            # keyingi safar — argumentsiz
+! [rejected]  main -> main (fetch first)
+hint: Updates were rejected because the remote contains work
+hint: that you do not have locally.</pre>
+  <ul class="dots">
+    <li><b><code>-u</code> (upstream):</b> lokal branch ni server branch iga bog‘laydi; keyin <code>git push</code> / <code>git pull</code> argumentsiz.</li>
+    <li><b>Rejected:</b> serverda siz ko‘rmagan commit lar bor. Yechim — <code>git pull --rebase</code>, keyin <code>push</code>. <b><code>--force</code> emas.</b></li>
+    <li><b>ahead / behind:</b> <code>ahead 2</code> — push kerak; <code>behind 3</code> — pull kerak; ikkalasi ham — rebase.</li>
+  </ul>
+
+  <h3><small>9.6</small>Force push: <code>--force-with-lease</code></h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Qachon kerak</h4><p>O‘z feature branch ingizni <code>rebase -i</code> / <code>amend</code> / <code>reset</code> qilib, <b>avval push qilgan</b> bo‘lsangiz.</p></div>
+    <div class="card nonum bad"><h4><code>--force</code></h4><p>Serverdagini so‘zsiz almashtiradi. Hamkasb shu orada push qilgan bo‘lsa — <b>uning ishi yo‘qoladi</b>.</p></div>
+    <div class="card nonum good"><h4><code>--force-with-lease</code></h4><p>«Serverda men oxirgi ko‘rgan holat bo‘lsa — almashtir». Kimdir push qilgan bo‘lsa — <b>rad etadi</b>.</p></div>
+  </div>
+  <pre class="term">
+$ git rebase -i main
+$ git push --force-with-lease
++ 4b5e6f7...8c9d0e1 feature/42-cart -> feature/42-cart (forced update)
+# Bob shu orada push qilgan bo‘lsa:
+! [rejected]  feature/42-cart (stale info)</pre>
+  <div class="alert"><code>main</code> ga force push — <b>hech qachon</b>. GitLab da <code>main</code> protected: force push o‘chirilgan.</div>
+
+  <h3><small>9.7</small>Server branch lari va teglar</h3>
+  <pre class="term">
+$ git push origin --delete feature/42-cart
+$ git fetch --prune                    # tozalash
+$ git branch -r
+$ git push origin v1.2.0               # bitta teg
+$ git push --follow-tags               # + annotated teglar
+$ git ls-remote --tags origin</pre>
+  <ul class="dots">
+    <li><b>Teglar avtomatik ketmaydi:</b> oddiy <code>git push</code> teglarni yubormaydi — alohida yoki <code>--follow-tags</code> bilan.</li>
+    <li><b>Prune:</b> hamkasb serverda branch ni o‘chirsa, sizda <code>origin/…</code> qoladi. <code>fetch.prune = true</code> — avtomatik.</li>
+    <li><b>DevOps holati:</b> teg push → GitLab CI reliz pipeline ini ishga tushiradi (<code>rules: if: $CI_COMMIT_TAG</code>). CI ning o‘zi — keyingi modulda.</li>
+  </ul>
+
+  <h3><small>9.8</small>GitLab Flow: kod <code>main</code> ga qanday kiradi</h3>
+  <div class="flow">
+    <span class="nd">Issue <small>#42</small></span><span class="ar">→</span>
+    <span class="nd">Branch <small>feature/42-cart</small></span><span class="ar">→</span>
+    <span class="nd">Commit + push <small>-u origin</small></span><span class="ar">→</span>
+    <span class="nd on">Merge Request <small>review + CI</small></span><span class="ar">→</span>
+    <span class="nd">Merge <small>main</small></span><span class="ar">→</span>
+    <span class="nd or">Deploy <small>CI/CD</small></span>
+  </div>
+  <pre class="term">
+$ git switch main && git pull
+$ git switch -c feature/42-cart
+# …commit, commit…
+$ git rebase main                      # ixtiyoriy: yangilash
+$ git push -u origin feature/42-cart -o merge_request.create -o merge_request.target=main</pre>
+  <ul class="dots">
+    <li><b>Protected <code>main</code>:</b> push — hech kimga (yoki faqat Maintainer), merge — MR orqali, force push — o‘chirilgan.</li>
+    <li><b>Bitta MR = bitta vazifa:</b> issue raqami branch nomida va MR da: <code>Closes #42</code> — merge da issue yopiladi.</li>
+  </ul>
+
+  <h3><small>9.9</small>Merge Request: yaxshi MR — tez review</h3>
+  <pre class="term raw" data-title=".gitlab/merge_request_templates/default.md">
+## Nima
+Savatcha jami summasini hisoblash.
+## Nega
+Closes #42 — mijozlar chegirmani ko‘rmayapti.
+## Qanday tekshirish
+1. `make run`
+2. Savatchaga 2 ta mahsulot + `SALE10`
+## Checklist
+- [x] testlar
+- [x] CHANGELOG
+- [ ] hujjat kerak emas</pre>
+  <ul class="dots">
+    <li><b>Draft:</b> sarlavhada <code>Draft:</code> — hali tayyor emas, merge qilib bo‘lmaydi. Erta feedback uchun.</li>
+    <li><b>Squash commits:</b> MR sozlamasi — merge da barcha commit lar bittaga. Lokal <code>rebase -i</code> ga muqobil.</li>
+    <li><b>Approvals + CI:</b> merge sharti — kamida 1 approve va yashil pipeline (pipeline — GitLab CI/CD modulida).</li>
+  </ul>
+
+  <h3><small>9.10</small>Code review madaniyati</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Kichik MR</h4><p>~400 qatorgacha. 2000 qatorlik MR ga «LGTM» yoziladi — hech kim o‘qimaydi.</p></div>
+    <div class="card nonum"><h4>Nimaga qarash</h4><p>Mantiq va chegaraviy holatlar, xavfsizlik (sirlar, SQL), testlar, nomlar. Formatlash — linter ishi, odam emas.</p></div>
+    <div class="card nonum good"><h4>Kodni tanqid qiling</h4><p>«Bu yerda <code>None</code> kelsa nima bo‘ladi?» — «Sen xato qilding» emas.</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Prefiks</th><th>Ma’nosi</th></tr>
+    <tr><td><code>blocking:</code></td><td>merge dan oldin tuzatish shart</td></tr>
+    <tr><td><code>suggestion:</code></td><td>taklif, muallif hal qiladi</td></tr>
+    <tr><td><code>question:</code></td><td>tushunmadim — tushuntiring</td></tr>
+    <tr><td><code>nit:</code> / <code>praise:</code></td><td>mayda narsa, majburiy emas / yaxshi yechim — ayting!</td></tr>
+  </table></div>
+  <p><b>Muallif:</b> har izohga javob bering yoki «Resolve». <b>Reviewer:</b> 1 ish kuni ichida javob.</p>
+
+  <h3><small>9.11</small>Yana nimalar bor (umumiy tasavvur)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vosita</th><th>Nima uchun</th><th>Misol</th></tr>
+    <tr><td><code>worktree</code></td><td>bir repo — bir vaqtda ikki branch</td><td><code>git worktree add ../hotfix hotfix/1.2</code></td></tr>
+    <tr><td>shallow clone</td><td>faqat oxirgi N commit — CI tezligi</td><td><code>git clone --depth 1 URL</code></td></tr>
+    <tr><td>partial clone</td><td>katta repo: bloblar kerak bo‘lganda</td><td><code>git clone --filter=blob:none URL</code></td></tr>
+    <tr><td><code>sparse-checkout</code></td><td>monorepo dan faqat kerakli papka</td><td><code>git sparse-checkout set infra/</code></td></tr>
+    <tr><td><code>submodule</code> / <code>subtree</code></td><td>boshqa repo — aniq commit / kodini o‘z tarixiga</td><td><code>git submodule add URL libs/x</code></td></tr>
+    <tr><td>commit imzosi</td><td>muallif haqiqiyligi (Verified)</td><td><code>git config commit.gpgsign true</code></td></tr>
+  </table></div>
+
+  <h3><small>9.12</small>Tipik xatolar</h3>
+  <table class="tbl err">
+    <tr><th>Xato</th><th>Natija</th><th>To‘g‘ri</th></tr>
+    <tr><td><code>git push -f</code> (rejected dan keyin)</td><td>Hamkasbning commit lari serverdan yo‘qoladi.</td><td><code>git pull --rebase</code>; <code>git push</code></td></tr>
+    <tr><td><code>git commit</code> (<code>main</code> da); <code>git push</code></td><td>Protected <code>main</code> — push rad etiladi; MR siz kod.</td><td><code>git switch -c feature/…</code></td></tr>
+    <tr><td><code>git pull</code> har safar merge commit bilan</td><td>Tarix «Merge branch 'main' of …» bilan to‘ladi.</td><td><code>git config pull.rebase true</code></td></tr>
+    <tr><td><code>cat ~/.ssh/id_ed25519</code> → Telegram ga</td><td>Yopiq kalit chatda — darhol bekor qiling.</td><td>faqat <code>.pub</code></td></tr>
+    <tr><td><code>git tag -a v1.2.0</code>; <code>git push</code></td><td>Teg yuborilmadi — reliz pipeline ishlamaydi.</td><td><code>git push origin v1.2.0</code></td></tr>
+    <tr><td>1 MR = 3 hafta ish</td><td>Review sifatsiz, konfliktlar katta.</td><td>kichik MR, tez-tez</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Remote va jamoa (P1–P10)</h3>
+    <pre class="term">
+$ ./git-part3-lab.sh --setup P
+✓ ~/git-lab/server/shop.git     («server»)
+✓ ~/git-lab/server/backup.git   (bo‘sh)
+✓ ~/git-lab/bob                 (hamkasb)
+$ ./git-part3-lab.sh --task P1
+$ ./git-part3-lab.sh --bob P4          # Bob push qiladi</pre>
+    <p><b>Internet kerak emas:</b> server — lokal bare repo, buyruqlar GitLab bilan aynan bir xil. <b>Bob</b> — hamkasbni siz «uyg‘otasiz»: <code>--bob P4 | P6 | P7 | P8</code> (qachonligi topshiriq matnida yozilgan). Javob: <code>~/git-lab/javoblar3.txt</code> — P4.</p>
+    <p class="tasks-h">Bazaviy</p>
+    <div class="tasks">
+      <div class="task" data-id="P1"><p><code>server/shop.git</code> → <code>~/git-lab/alice</code> ga clone qiling.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git clone …</code></div></details></div>
+      <div class="task" data-id="P2"><p><code>backup</code> remote qo‘shib, <code>main</code> ni unga push qiling.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git remote add</code>, <code>git push backup main</code></div></details></div>
+      <div class="task" data-id="P3"><p><code>feature/readme</code>: commit va upstream bilan push.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P3</code></div><details><summary>Maslahat</summary><div class="hint"><code>git push -u origin …</code></div></details></div>
+      <div class="task" data-id="P4"><p><code>--bob P4</code>, keyin fetch: nechta commit orqada? → <code>P4:</code></p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P4</code></div><details><summary>Maslahat</summary><div class="hint"><code>git status</code> / <code>rev-list --count</code></div></details></div>
+      <div class="task" data-id="P5"><p><code>main</code> ni serverga yetkazing, merge commit siz.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P5</code></div><details><summary>Maslahat</summary><div class="hint"><code>git pull --ff-only</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Murakkab</p>
+    <div class="tasks">
+      <div class="task" data-id="P6 ★"><p><code>--bob P6</code>; <code>docs: add contributing</code> push → rad → merge ni o‘zingiz hal qiling.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P6</code></div><details><summary>Maslahat</summary><div class="hint"><code>git pull --rebase</code>, <code>git push</code></div></details></div>
+      <div class="task" data-id="P7 ★"><p><code>--bob P7</code>; <code>PORT=7070</code> + <code>fix: port 7070</code> — konfliktni hal qiling.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P7</code></div><details><summary>Maslahat</summary><div class="hint">rebase konflikt → <code>add</code> → <code>--continue</code></div></details></div>
+      <div class="task" data-id="P8 ★"><p>Serverdan <code>old-feature</code> ni o‘chiring; <code>--bob P8</code> dan keyin prune.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P8</code></div><details><summary>Maslahat</summary><div class="hint"><code>push --delete</code>, <code>fetch --prune</code></div></details></div>
+      <div class="task" data-id="P9 ★"><p><code>feature/readme</code> → bitta <code>docs: readme v2</code> (faqat README).</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P9</code></div><details><summary>Maslahat</summary><div class="hint"><code>reset --soft</code> + <code>--force-with-lease</code></div></details></div>
+      <div class="task" data-id="P10 ★"><p>Annotated <code>v1.0.0</code> ni serverga yuboring.</p><div class="chk">TEKSHIRISH <code>./git-part3-lab.sh --check P10</code></div><details><summary>Maslahat</summary><div class="hint"><code>git push origin v1.0.0</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Uy vazifasi</span><b>SSH:</b> GitLab ga SSH kalit qo‘shing; <code>ssh -T git@gitlab.com</code> chiqishini skrinshot qiling. <b>★ Real hayot — jamoaviy MR:</b> GitLab da <code>dotfiles</code> (yoki <code>changelog.sh</code>) loyihasini yarating va push qiling. Settings → Repository: <code>main</code> — protected, push: No one, merge: Maintainers. <code>.gitlab/merge_request_templates/default.md</code> qo‘shing (Nima / Nega / Tekshirish). Guruhdoshingizni Developer qilib qo‘shing; u branch → MR ochadi, siz review qilasiz (kamida 2 ta izoh: <code>suggestion:</code>, <code>question:</code>). Izohlar hal qilingach — squash bilan merge. Isbot: MR havolasi.</div>
+  </div>
+
+  <h3><small>9.13</small>Shpargalka: remote</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Remote</h5><dl><dt><code>git clone URL</code></dt><dd>nusxa</dd><dt><code>git remote -v</code></dt><dd>ro‘yxat</dd><dt><code>git remote add n URL</code></dt><dd>qo‘shish</dd><dt><code>git remote set-url</code></dt><dd>URL almashtirish</dd><dt><code>ssh -T git@gitlab.com</code></dt><dd>SSH tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Olish</h5><dl><dt><code>git fetch</code></dt><dd>faqat origin/*</dd><dt><code>git fetch --prune</code></dt><dd>+ tozalash</dd><dt><code>git pull --ff-only</code></dt><dd>faqat ff</dd><dt><code>git pull --rebase</code></dt><dd>ustiga</dd></dl></div>
+    <div class="cs"><h5>Yuborish</h5><dl><dt><code>git push -u origin b</code></dt><dd>birinchi marta</dd><dt><code>git push</code></dt><dd>keyingi</dd><dt><code>--force-with-lease</code></dt><dd>xavfsiz force</dd><dt><code>git push origin --delete b</code></dt><dd>serverdan o‘chirish</dd><dt><code>git push origin v1.0.0</code></dt><dd>teg</dd></dl></div>
+    <div class="cs"><h5>GitLab</h5><dl><dt><code>main</code> protected</dt><dd>faqat MR</dd><dt><code>Draft:</code></dt><dd>tayyor emas</dd><dt><code>Closes #42</code></dt><dd>issue yopish</dd><dt><code>-o merge_request.create</code></dt><dd>push dan MR</dd><dt><code>blocking:</code> / <code>nit:</code></dt><dd>review prefikslari</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Xulosa</div>
+    <p><code>fetch</code> xavfsiz, <code>pull --rebase</code> tarixni toza saqlaydi, push rad etilsa — <code>--force</code> emas, avval olish. Kod <code>main</code> ga faqat MR va review orqali kiradi — keyingi qadam: har MR da CI.</p>
+    <p><b>branch → MR → review → merge</b></p></div>
+</section>
+
+<!-- ═════════════ 10 · Yakuniy lab va shpargalka ═════════════ -->
+<section class="sec" id="final" data-n="10" data-sum="yakuniy lab (12 topshiriq) va butun modul shpargalkasi">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 10</div>
+    <h2>Yakuniy lab va to‘liq shpargalka</h2>
+    <p class="lead">Modul tugadi: endi hamma narsa birgalikda ishlaydi. Yakuniy lab — real jamoa ssenariysi: repo yaratish, xatodan qutqarish, tergov qilish, birlashtirish, sirni tarixdan o‘chirish va reliz.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–9-bo‘limlarning hammasi</span><span class="chip new"><b>Yangi</b>yangi buyruq yo‘q — barcha tushunchalarni birga qo‘llash</span></div>
+  </div>
+
+  <h3><small>10.1</small>Yakuniy lab: 12 topshiriq, 4 variant</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Tuzilma</h4><p>12 topshiriq: <b>01–07 bazaviy</b>, <b>08–12 ★</b>. Har biri — 4 variantdan biri; har topshiriq javobi — jumladan <b>bitta so‘z</b>.</p></div>
+    <div class="card nonum"><h4>Muhit</h4><p>Lokal bare-repo «serverlar» va <code>post-receive</code> hook: u <code>remote: ✔ FBA-CI …</code> va so‘zni bosib chiqaradi. Internet va sudo kerak emas; WSL ishlaydi.</p></div>
+    <div class="card nonum good"><h4>Variantlar</h4><p>Har talabaga alohida variant — javoblar bir-biridan ko‘chirilmaydi.</p></div>
+  </div>
+  <pre class="term">
+$ ./final-git.sh --setup 1          # variant 1…4
+$ ./final-git.sh --check            # hammasini tekshirish
+$ ./final-git.sh --check 5          # bitta topshiriq
+$ ./final-git.sh --reset 5          # topshiriqni qayta boshlash (yoki: all)
+$ ./final-git.sh --badge 7          # bajarilgan topshiriq nishoni</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Mavzu</th><th>Qaysi bo‘limdan</th></tr>
+    <tr><td>Repo yaratish, <code>.gitignore</code></td><td>1, 2, 5</td></tr>
+    <tr><td><code>reflog</code> bilan qutqarish</td><td>7</td></tr>
+    <tr><td>Tarix tergovi: <code>log -S</code>, <code>blame</code>, <code>--follow</code></td><td>6</td></tr>
+    <tr><td><code>revert</code></td><td>7</td></tr>
+    <tr><td>Konfliktlar, <code>rebase -i</code></td><td>8</td></tr>
+    <tr><td>Jamoa push, <code>bisect</code>, <code>cherry-pick</code></td><td>8, 9</td></tr>
+    <tr><td>Sirni tarixdan o‘chirish + <code>--force-with-lease</code></td><td>5, 7, 9</td></tr>
+    <tr><td>Reliz teglari, <code>.gitattributes</code></td><td>5, 6, 9</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Eslatma</span>Skript — yakuniy imtihon: u shu bo‘limlarda o‘rganilmagan hech narsa talab qilmaydi. Qotib qolsangiz — tegishli bo‘limning «Tipik xatolar» jadvaliga qayting.</div>
+
+  <h3><small>10.2</small>To‘liq shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Asos <small>1–2</small></h5><dl><dt><code>git config --global user.name</code></dt><dd>sozlash</dd><dt><code>git init</code> / <code>clone</code></dt><dd>repo</dd><dt><code>git status -s</code></dt><dd>holat</dd><dt><code>git add -p</code></dt><dd>qismlab</dd><dt><code>git commit -m</code> / <code>--amend</code></dt><dd>commit</dd><dt><code>git diff</code> / <code>--staged</code></dt><dd>farq</dd><dt><code>git log --oneline</code></dt><dd>tarix</dd></dl></div>
+    <div class="cs"><h5>Ichki tuzilma <small>3–5</small></h5><dl><dt><code>git cat-file -p SHA</code></dt><dd>obyektni ko‘rish</dd><dt><code>git ls-files -s</code></dt><dd>indeks</dd><dt><code>git switch -c b</code></dt><dd>branch</dd><dt><code>git check-ignore -v f</code></dt><dd>nega ignor?</dd><dt><code>git rm --cached f</code></dt><dd>kuzatuvdan chiqarish</dd></dl></div>
+    <div class="cs"><h5>Tarix <small>6</small></h5><dl><dt><code>git log -S"x" -p</code></dt><dd>qator qachon paydo bo‘ldi</dd><dt><code>git log --grep / --author</code></dt><dd>filtrlar</dd><dt><code>git show SHA</code></dt><dd>commit</dd><dt><code>git blame -L a,b f</code></dt><dd>kim yozgan</dd><dt><code>git log --follow f</code></dt><dd>fayl tarixi</dd><dt><code>git tag -a v1.0 -m</code></dt><dd>reliz</dd></dl></div>
+    <div class="cs"><h5>Bekor qilish <small>7</small></h5><dl><dt><code>git restore f</code> ⚠</dt><dd>working tree</dd><dt><code>git restore --staged f</code></dt><dd>unstage</dd><dt><code>git reset --soft HEAD~N</code></dt><dd>lokal squash</dd><dt><code>git reset --hard</code> ⚠</dt><dd>hammasini tashlash</dd><dt><code>git revert SHA</code></dt><dd>yuborilganini</dd><dt><code>git reflog</code></dt><dd>qutqaruv</dd></dl></div>
+    <div class="cs"><h5>Birlashtirish <small>8</small></h5><dl><dt><code>git merge --no-ff X</code></dt><dd>merge commit</dd><dt><code>git rebase main</code></dt><dd>o‘z branch</dd><dt><code>git rebase -i main</code></dt><dd>tartiblash</dd><dt><code>git stash push / pop</code></dt><dd>vaqtincha</dd><dt><code>git cherry-pick -x SHA</code></dt><dd>ko‘chirish</dd><dt><code>git bisect run ./t.sh</code></dt><dd>xato qidirish</dd></dl></div>
+    <div class="cs"><h5>Jamoa <small>9</small></h5><dl><dt><code>git fetch --prune</code></dt><dd>olish</dd><dt><code>git pull --rebase</code></dt><dd>toza tarix</dd><dt><code>git push -u origin b</code></dt><dd>yuborish</dd><dt><code>--force-with-lease</code></dt><dd>xavfsiz force</dd><dt><code>git push origin v1.0.0</code></dt><dd>teg</dd></dl></div>
+  </div>
+
+  <h3><small>10.3</small>Qaysi vosita qachon: bitta jadval</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vaziyat</th><th>Yechim</th></tr>
+    <tr><td>Fayldagi ish keraksiz</td><td><code>git restore f</code> ⚠</td></tr>
+    <tr><td>Commit yuborilmagan, xato</td><td><code>commit --amend</code> yoki <code>reset --soft</code></td></tr>
+    <tr><td>Commit yuborilgan, xato</td><td><code>git revert</code></td></tr>
+    <tr><td>«Hammasi yo‘qoldi!»</td><td><code>git reflog</code></td></tr>
+    <tr><td>Push rad etildi</td><td><code>pull --rebase</code>, keyin <code>push</code> — <code>--force</code> emas</td></tr>
+    <tr><td>Tarixni qayta yozdim, avval push qilgandim</td><td><code>--force-with-lease</code> (faqat o‘z branch)</td></tr>
+    <tr><td>Qaysi commit buzdi?</td><td><code>git bisect</code></td></tr>
+    <tr><td>Bitta fix boshqa branch ga kerak</td><td><code>cherry-pick -x</code></td></tr>
+    <tr><td>Ish chala, tez boshqa branch ga o‘tish kerak</td><td><code>stash</code></td></tr>
+  </table></div>
+
+  <div class="sum"><div class="kicker">Modul xulosasi</div>
+    <p>Git — snapshot lar zanjiri va ularga ko‘rsatkichlar. Shuni tushunsangiz, har bir buyruq mantiqiy: <code>reset</code> ko‘rsatkichni suradi, <code>revert</code> yangi snapshot qo‘shadi, <code>rebase</code> zanjirni qayta quradi, <code>reflog</code> esa hammasini eslab turadi.</p>
+    <p><b>kichik commit · qisqa branch · MR orqali merge · yuborilganni qayta yozma</b></p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · Git</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

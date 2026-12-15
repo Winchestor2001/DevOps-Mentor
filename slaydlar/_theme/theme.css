@@ -1,0 +1,187 @@
+/* Fido-Biznes Academy · DevOps kursi — slayd dizayni
+   Bitta slayd = <section class="slide">. Oʻlcham 960×540 (16:9), PDF ham shu oʻlchamda. */
+@import url(fonts.css);
+
+
+:root{
+  --navy:#0b4389; --navy-d:#0b2a50; --term:#0f2341; --orange:#c2410c; --rust:#b3450e;
+  --bg:#f4f6fa; --card:#fff; --line:#dfe5ee; --text:#1f2a37; --muted:#5b6675;
+  --chip:#e4edf8; --chip-t:#163a6b; --row:#eaf0f8;
+  --bad:#fde4e4; --bad-t:#b42318; --good:#e3f3e8; --good-t:#1d7a3c;
+  --sans:"Plex Sans",system-ui,sans-serif; --mono:"Plex Mono",ui-monospace,monospace;
+}
+@page{size:960px 540px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#c9d1dc}
+body{font-family:var(--sans);color:var(--text);font-size:11px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ── slayd karkasi ─────────────────────────────── */
+.slide{position:relative;width:960px;height:540px;overflow:hidden;background:var(--bg);
+  padding:48px 62px 52px;display:flex;flex-direction:column;gap:14px;margin:0 auto 24px;page-break-after:always;break-after:page}
+@media print{html,body{background:none}.slide{margin:0}}
+.slide>.foot{position:absolute;left:62px;right:62px;bottom:22px;display:flex;justify-content:space-between;font-size:9px;color:var(--muted)}
+.slide.overflow{outline:4px solid red}
+
+.kicker{font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--orange)}
+.slide>h2{font-size:26px;line-height:1.15;font-weight:700;color:var(--navy);margin-top:-10px}
+/* kicker bor slaydda: h2 kickerga tegmasligi uchun -10px surilmaydi, buning oʻrniga yuqori padding 10px kamayadi
+   → h2 va pastdagi hamma narsa oldingi oʻrnida qoladi (sigʻish oʻzgarmaydi), faqat kicker 10px yuqoriga chiqadi */
+.slide:has(>.kicker){padding-top:38px}
+.slide>.kicker+h2{margin-top:0}
+.lead{font-size:12px;color:var(--muted)}
+
+/* ── tartib ─────────────────────────────── */
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.row.c3{grid-template-columns:repeat(3,1fr)}
+.row.w64{grid-template-columns:1.6fr 1fr}
+.row.w46{grid-template-columns:1fr 1.6fr}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grow{flex:1}
+.small{font-size:9.5px}
+.muted{color:var(--muted)}
+
+/* ── matn elementlari ─────────────────────────────── */
+code{font-family:var(--mono);font-size:.88em;background:var(--chip);color:var(--chip-t);padding:1px 4px;border-radius:3px;white-space:nowrap}
+b,strong{font-weight:600}
+ul.dots{list-style:none;display:flex;flex-direction:column;gap:4px}
+ul.dots li{position:relative;padding-left:12px}
+ul.dots li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--orange)}
+
+/* terminal: "$ " — buyruq, "# " — izoh, qolgani — chiqish. Belgilash deck.js da avtomatik */
+pre.term{background:var(--term);color:#c8d3e3;font-family:var(--mono);font-size:9.5px;line-height:1.55;padding:12px 14px;border-radius:8px;white-space:pre-wrap;word-break:break-word}
+pre.term .cmd{color:#fff}
+pre.term .pr{color:#f08a4b}
+pre.term .cm{color:#8291a8;font-style:italic}
+pre.term.light{background:#fff;color:var(--text);border:1px solid var(--line)}
+pre.term .k{color:#f08a4b}            /* qoʻlda ajratish: <span class="k"> */
+pre.term .s{color:#9fd39b}
+pre.term .t{color:#8fb7ff}
+
+/* raqamli kartochka: <div class="card" data-n="1"><h4>…</h4><p>…</p></div> */
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px 10px 50px;position:relative;box-shadow:0 1px 2px rgba(15,35,65,.04)}
+.card.nonum{padding-left:14px}
+.card[data-n]::before{content:attr(data-n);position:absolute;left:16px;top:8px;font-size:19px;font-weight:700;color:var(--orange)}
+.card h4{font-size:11px;font-weight:700;color:var(--navy);margin-bottom:3px}
+.card p,.card li{font-size:9.5px;color:var(--muted)}
+.card.big p,.card.big li{font-size:11px;color:var(--text)}
+.card ul.dots{margin-top:2px}
+
+/* rangli chiziqlar */
+.alert{background:var(--rust);color:#fff;border-radius:6px;padding:9px 16px 9px 40px;font-size:11px;position:relative}
+.alert::before{content:"⚠";position:absolute;left:16px;top:8px;font-size:13px}
+.alert code,.next code{background:rgba(255,255,255,.18);color:#fff}
+.next{background:var(--navy);color:#fff;border-radius:6px;padding:9px 16px 9px 40px;font-size:11px;position:relative}
+.next::before{content:"⌂";position:absolute;left:16px;top:7px;font-size:14px}
+.box{background:#fff;border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:6px;padding:8px 14px;font-size:10px}
+.box>.lbl{display:block;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--orange);margin-bottom:2px}
+
+/* jadval */
+table.tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:9.5px}
+table.tbl th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:7px 10px}
+table.tbl td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}
+table.tbl tr:nth-child(even) td{background:var(--row)}
+table.tbl td:first-child{font-weight:500}
+
+/* sxema bloklari */
+.diagram{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:9.5px}
+.diagram h5{font-size:10px;color:var(--navy);margin-bottom:4px}
+.blk{background:var(--navy);color:#fff;border-radius:5px;padding:4px 8px;text-align:center;font-size:8.5px;font-weight:600}
+.blk.o{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.blk.or{background:var(--orange)}
+.stack{display:flex;flex-direction:column;gap:4px}
+.hrow{display:flex;gap:4px}.hrow>*{flex:1}
+.arrow{color:var(--orange);font-weight:700;text-align:center}
+
+/* tipik xatolar: <div class="err"><h4>…</h4><div class="bad">…</div><div class="good">…</div><p>…</p></div> */
+.errs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.err{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:5px}
+.err h4{font-size:11px;color:var(--navy)}
+.err .bad,.err .good{font-family:var(--mono);font-size:9px;padding:4px 8px;border-radius:4px;white-space:pre-wrap}
+.err .bad{background:var(--bad);color:var(--bad-t)}.err .bad::before{content:"✗ "}
+.err .good{background:var(--good);color:var(--good-t)}.err .good::before{content:"✓ "}
+.err p{font-size:9px;color:var(--muted)}
+
+/* lab topshiriqlari: <div class="task" data-id="K1"><p>…</p><div class="chk">./lab.sh --check K1</div><div class="hint">…</div></div> */
+.tasks{display:flex;flex-direction:column;gap:7px}
+.task{background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 12px 6px 56px;position:relative;font-size:10px}
+.task::before{content:attr(data-id);position:absolute;left:12px;top:5px;font-size:15px;font-weight:700;color:var(--orange)}
+.task .chk{font-size:8px;font-weight:700;letter-spacing:.06em;color:var(--good-t);margin-top:2px}
+.task .chk code{font-size:9px;letter-spacing:0;margin-left:4px}
+.task .chk::after{content:" → ✓";color:var(--orange)}
+.task .hint{background:var(--row);border-radius:4px;padding:3px 8px;margin-top:3px;font-size:8.5px;color:var(--chip-t)}
+.task .hint code{background:none;padding:0}
+
+/* shpargalka */
+.cheat{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.cs{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cs h5{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--orange);margin-bottom:6px}
+.cs dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center}
+.cs dt code{font-size:8.5px;display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.cs dd{font-size:8.5px;color:var(--muted)}
+
+/* ── muqova ─────────────────────────────── */
+.slide.cover{background:linear-gradient(135deg,#0b4389 0%,#062b58 100%);color:#fff;padding:52px 64px;gap:0}
+.slide.cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:var(--orange)}
+.cover .brand{font-size:9px;font-weight:700;letter-spacing:.14em;color:#f29a5c;text-transform:uppercase;margin-bottom:40px}
+.cover .meta{font-size:11px;font-weight:600;color:#c9d8ee;margin-bottom:6px}
+.cover h1{font-size:56px;line-height:1.02;font-weight:700;max-width:600px}
+.cover .sub{font-size:17px;color:#dbe6f5;margin:14px 0 18px}
+.cover .goal{font-size:10.5px;color:#dbe6f5;max-width:560px}
+.cover .goal b{color:#fff}
+.cover .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;max-width:560px;font-size:9px;color:#c9d8ee}
+.cover .chips span{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);border-radius:10px;padding:2px 9px;color:#fff}
+.cover .chips code{background:rgba(255,255,255,.15);color:#fff}
+.cover .date{position:absolute;left:64px;bottom:40px;font-size:9.5px;color:#c9d8ee}
+.cover .icon{position:absolute;right:58px;top:150px;width:190px;opacity:.55}
+
+/* ── xulosa ─────────────────────────────── */
+.slide.summary{background:var(--rust);color:#fff}
+.summary .kicker{color:#fde3d2}
+.summary h2{color:#fff !important;font-size:30px !important}
+.summary p.lead{color:#fde3d2;font-size:12px;max-width:600px}
+.summary .points{position:absolute;left:62px;right:62px;bottom:58px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.summary .points div{border-top:1px solid rgba(255,255,255,.6);padding-top:10px;font-weight:700;font-size:11px}
+.summary .points code{background:rgba(255,255,255,.18);color:#fff}
+.summary .foot{color:#fde3d2 !important}
+
+/* terminal sarlavhasi va «faqat buyruqlar» rejimi */
+pre.term[data-title]::before{content:attr(data-title);display:block;color:#f08a4b;font-weight:600;margin-bottom:6px}
+pre.term.cmds{color:#fff}
+.note{font-size:9.5px;color:var(--muted)}
+.icon-ln{font-size:18px;line-height:1}
+
+/* oqim chizmasi: <div class="flow"><div class="nd"><b>dockerd</b><i>izoh</i></div><div class="ar" data-l="start"></div>…</div>
+   .nd.on — toʻq, .nd.or — toq-sariq ramka, .nd.dash — uzuq ramka; .ar[data-l] — strelka ustidagi yozuv */
+.flow{display:flex;align-items:center;gap:0}
+.flow .nd{flex:1;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 6px;text-align:center;min-width:0}
+.flow .nd b{display:block;font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--navy)}
+.flow .nd i{display:block;font-style:normal;font-family:var(--mono);font-size:7.5px;color:var(--muted);margin-top:3px}
+.flow .nd.on{background:var(--navy);border-color:var(--navy)}.flow .nd.on b,.flow .nd.on i{color:#fff}
+.flow .nd.or{border:1.5px solid var(--orange)}.flow .nd.or b{color:var(--orange)}
+.flow .nd.dash{border-style:dashed}
+.flow .nd.pill{border-radius:20px}
+.flow .ar{flex:0 0 34px;height:2px;background:var(--orange);position:relative;margin:0 2px}
+.flow .ar::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--orange);border-right:0}
+.flow .ar[data-l]::before{content:attr(data-l);position:absolute;bottom:6px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-size:7.5px;font-weight:600;color:var(--orange)}
+.flow .ar.w{flex-basis:70px}
+.flow-sub{display:flex;font-family:var(--mono);font-size:7.5px;color:var(--muted);text-align:center}
+kbd{font-family:var(--mono);font-size:.92em}
+
+/* .slide.dense — mazmuni koʻp slayd: kartochka, jadval va terminal ixchamroq (shrift oʻlchami deyarli oʻzgarmaydi) */
+.slide.dense .col{gap:6px}
+.slide.dense .row{gap:12px}
+.slide.dense .card{padding:6px 12px 6px 42px}
+.slide.dense .card[data-n]::before{left:14px;top:4px;font-size:16px}
+.slide.dense .card h4{font-size:10.5px;margin-bottom:1px}
+.slide.dense .card p{font-size:9px;line-height:1.4}
+.slide.dense table.tbl{font-size:9px}
+.slide.dense table.tbl th{padding:5px 8px}
+.slide.dense table.tbl td{padding:4px 8px}
+.slide.dense pre.term{padding:8px 12px;line-height:1.42}
+.slide.dense .box{padding:6px 12px;font-size:9.5px}
+.slide.dense .alert{padding:7px 14px 7px 36px;font-size:10px}
+.slide.dense .alert::before{left:14px;top:6px}
+/* ikki ustunli shpargalka: <div class="cheat wide"> — uzun buyruqlar kesilmasin */
+.cheat.wide{grid-template-columns:1fr 1fr}
+.cheat.wide .cs dt code{max-width:290px}

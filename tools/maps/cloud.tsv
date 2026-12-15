@@ -1,0 +1,29 @@
+# Cloud (AWS) moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# QORALAMA (2026-11-25) — KURS-REJASI.md 7-bo'lim asosida. Tasdiqdan keyin yakunlanadi.
+# Manba: KURS-REJASI.md, "7 · Cloud (AWS) — 7 dars".
+# Qoida: har tushuncha/buyruq bitta "uy" darsda; keyingi darsda "Keyingi dars: ..." matn havolasi bilan.
+# Lab — ikki muhit: local (LocalStack/MinIO) va aws (Free Tier). Buyruqlar ikkalasida ham aws CLI.
+# Dars 1: region/AZ, IAM (user/role/policy/MFA), billing, budjet
+aws configure|aws sts get-caller-identity	1	(CLI kirish, kim ekanligingizni tekshirish)
+aws iam	1	(user, role, policy, MFA)
+aws budgets|aws ce	1	(budjet va xarajat)
+# Dars 2: EC2 — AMI, instance turi, key pair, Security Group, user data, EBS
+aws ec2 (run|describe|terminate)-instances	2	(EC2 hayot sikli)
+aws ec2 (create|delete)-key-pair|--key-name	2	(key pair)
+aws ec2 (create|authorize|revoke|delete)-security-group|--group-id	2	(Security Group)
+--user-data	2	(boot skript)
+aws ec2 describe-images|--image-id	2	(AMI)
+aws ec2 (create|attach|detach|delete)-volume	2	(EBS)
+# Dars 3: VPC — subnet (public/private), route table, IGW, NAT gateway
+aws ec2 (create|delete)-vpc|create-subnet|create-route-table|associate-route-table	3	(VPC tarmog'i)
+aws ec2 create-internet-gateway|create-nat-gateway	3	(IGW va NAT)
+# Dars 4: S3 — bucket, policy, versioning, lifecycle; EBS snapshot, AWS Backup
+aws s3(api)?	4	(bucket, obyekt)
+aws ec2 create-snapshot|aws backup	4	(snapshot va zaxira)
+put-bucket-(versioning|lifecycle|policy)	4	(versioning, lifecycle, policy)
+# Dars 5: ELB + Auto Scaling, Route 53, CloudFront
+aws elbv2|aws autoscaling|aws route53|aws cloudfront	5	(yuklama balansi, ASG, DNS, CDN)
+# Dars 6: RDS, DynamoDB, Secrets Manager, CloudWatch
+aws rds|aws dynamodb|aws secretsmanager|aws cloudwatch|aws logs	6	(boshqariladigan servislar)
+# Dars 7: Lambda, SQS/SNS, ECS/EKS (umumiy), Well-Architected
+aws lambda|aws sqs|aws sns|aws ecs|aws eks	7	(serverless va xabarlar; ECS/EKS — qisqa tanishtirish)

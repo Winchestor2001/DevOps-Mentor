@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 2 — GitLab ni Dockersiz oʻrnatish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): Omnibus paket (apt/dnf install gitlab-ce), packages.gitlab.com repo skripti, EXTERNAL_URL, gitlab.rb, gitlab-ctl reconfigure/restart/stop/start/hup,
+     gitlab-runsvdir va systemctl, HTTPS (letsencrypt, ssl_certificate, nginx[...]), /opt/gitlab, reference architecture (qisqa)
+     Kerak boʻladi: GitLab · Dars 1 (external_url, servislar, uch yoʻl: /etc/gitlab, /var/log/gitlab, /var/opt/gitlab, gitlab-ctl status/tail, GITLAB_OMNIBUS_CONFIG, stend);
+     Linux · Dars 1 (nano), Dars 2 (apt), Dars 3 (tee), Dars 10 (ssh, scp), Dars 11 (systemctl). Amaliyot — akademiya serveridagi Ubuntu VM (Docker yoʻq) -->
+<body data-modul="GitLab" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 2 · 2 soat</div>
+  <h1>GitLab ni Dockersiz oʻrnatish</h1>
+  <div class="sub" style="max-width:620px">Omnibus paket, sozlama fayli va <code>reconfigure</code>: GitLab oddiy Linux serverga qanday oʻrnatiladi va «ichkaridan» qanday sozlanadi</div>
+  <div class="goal"><b>Bob maqsadi:</b> paket va Docker oʻrtasida asosli tanlov qilish, paketni oʻrnatish bosqichlarini bilish, sozlama faylini oʻzgartirib <code>reconfigure</code> bilan qoʻllash va HTTPS ni ulash yoʻlini tushunish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Docker yoki paket</span><span><code>apt install gitlab-ce</code></span><span><code>EXTERNAL_URL</code></span><span><code>gitlab.rb</code></span><span><code>reconfigure</code></span><span><code>gitlab-ctl</code></span><span>HTTPS</span><span>resurs</span><span>lab</span></div>
+  <div class="date">GitLab · Dars 2 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Tanlov</div>
+  <h2>Docker yoki paket — qachon qaysi biri</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Docker (Dars 1)</th><th>Omnibus paket</th></tr>
+        <tr><td>Oʻrnatish</td><td><code>compose.yaml</code> + <code>up -d</code></td><td><code>apt</code> / <code>dnf</code> paketi</td></tr>
+        <tr><td>Izolyatsiya</td><td>konteyner ichida, host toza</td><td>serverga bevosita oʻrnatiladi</td></tr>
+        <tr><td>Yangilash</td><td>yangi image + <code>up -d</code></td><td>yangi paket versiyasi</td></tr>
+        <tr><td>Resurs</td><td>Docker VM ning chegarasi</td><td>server resursi toʻliq</td></tr>
+        <tr><td>Diagnostika</td><td>qoʻshimcha qatlam (konteyner ichiga kirish)</td><td>toʻgʻridan-toʻgʻri, <code>systemd</code></td></tr>
+        <tr><td>Qachon</td><td>oʻqish, sinov, tez stend</td><td>doimiy ish serveri (koʻp jamoalarda)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ichkarisi — bir xil</h4><p>Docker image ham ichida aynan shu Omnibus paketni ishlatadi. Shuning uchun bu darsda oʻrganganingiz — sozlama fayli, <code>gitlab-ctl</code>, <code>reconfigure</code> — Dars 1 dagi stendda ham shunday ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4>Qaror — jamoaga bogʻliq</h4><p>Docker yaxshi biladigan jamoa konteynerni tanlaydi; oddiy Linux serverlarni boshqaradigan jamoa — paketni. Texnik jihatdan ikkalasi ham ishlaydi.</p></div>
+      <div class="alert"><b>Amaliyot — Linux VM da:</b> bugun Docker ishlatmaymiz. Akademiya serveridan alohida, toza Ubuntu VM beriladi (Dars 1 dagi Docker VM emas — ikkita GitLab bitta VM ga sigʻmaydi): <code>ssh &lt;login&gt;@&lt;VM IP&gt;</code> (Linux · Dars 10). Paketni oʻrnatish, sozlash va tekshirish — shu VM da.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Oʻrnatish usullari</div>
+  <h2>GitLab ni oʻrnatishning beshta yoʻli</h2>
+  <table class="tbl">
+    <tr><th>Usul</th><th>Nima</th><th>Kimga</th></tr>
+    <tr><td><b>Omnibus paket</b></td><td>bitta server, hamma servis bir paketda</td><td>kichik va oʻrta jamoa; zaxira bilan 1 000–2 000 foydalanuvchigacha yetadi</td></tr>
+    <tr><td><b>Docker</b></td><td>shu paket, konteynerda</td><td>oʻqish, sinov, kichik jamoa</td></tr>
+    <tr><td><b>Helm chart (Kubernetes)</b></td><td>servislar alohida pod larda</td><td>Kubernetes jamoasi, katta kengayish</td></tr>
+    <tr><td><b>Reference architecture</b></td><td>servislar bir necha serverga ajratilgan, yuqori ishonchlilik (<span class="lat">HA</span>)</td><td>minglab foydalanuvchi; toʻxtash qabul qilinmaydi</td></tr>
+    <tr><td><b>GitLab.com (<span class="lat">SaaS</span>)</b></td><td>server yoʻq, GitLab oʻzi ishlatadi</td><td>operatsiya jamoasi yoʻq, kod bulutda boʻlishi mumkin</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Gibrid</h4><p>Asosiy servislar Omnibus da, ogʻir qismlar (masalan, runner lar) esa Kubernetes da — ikki usul birga.</p></div>
+    <div class="card" data-n="2"><h4>Qoida</h4><p>Oddiy yoʻldan boshlang. Murakkabligi bor usulni uni haqiqatan kerak qilgan yuk paydo boʻlgandagina tanlang.</p></div>
+    <div class="box"><span class="lbl">Keyin</span>Bu jadval — 3-darsdagi <span class="lat">A6</span> topshiriq uchun asos: beshta kompaniya, beshta usul.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Oʻrnatish</div>
+  <h2>Omnibus paketni oʻrnatish: Ubuntu / Debian</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Kerakli paketlar (Linux · Dars 2: apt)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates tzdata perl
+# 2. GitLab repo sini ulash
+$ curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh -o script.deb.sh
+$ less script.deb.sh            # oldin oʻqing!
+$ sudo bash script.deb.sh
+# 3. Paketni EXTERNAL_URL bilan oʻrnatish
+$ sudo EXTERNAL_URL="http://&lt;VM IP&gt;" apt install -y gitlab-ce=19.5.3-ce.0
+...
+gitlab Reconfigured!
+$ sudo cat /etc/gitlab/initial_root_password | grep Password</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Repo skripti</h4><p><code>script.deb.sh</code> GitLab ning paket repozitoriysi va imzo kalitini qoʻshadi. Internetdan olingan skriptni <code>| bash</code> bilan koʻr-koʻrona ishga tushirmang — avval yuklab oʻqing.</p></div>
+      <div class="card" data-n="2"><h4><code>EXTERNAL_URL</code></h4><p>Paket oʻrnatilayotganda manzilni muhit oʻzgaruvchisi bilan berasiz: u Dars 1 dagi <code>external_url</code> ga aylanadi. Oʻrnatish oxirida GitLab oʻzini avtomatik sozlaydi.</p></div>
+      <div class="card" data-n="3"><h4>Versiyani qadang</h4><p><code>gitlab-ce=19.5.3-ce.0</code> — aniq versiya (Dars 1 dagi qoida). Versiyasiz — repo dagi eng yangisi.</p></div>
+      <div class="alert"><b>Boshqa oilalar:</b> RHEL / Rocky / Alma — <code>script.rpm.sh</code> va <code>dnf install gitlab-ce</code>. Qadamlar xuddi shunday.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Papkalar</div>
+  <h2>Paket qayerga nima qoʻyadi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yoʻl</th><th>Ichida</th></tr>
+        <tr><td><code>/opt/gitlab</code></td><td>dastur: servislar, kutubxonalar, <code>gitlab-ctl</code> — yangilashda almashadi</td></tr>
+        <tr><td><code>/etc/gitlab</code></td><td>sozlamalar: <code>gitlab.rb</code>, sertifikatlar (<code>ssl/</code>), sirlar fayli</td></tr>
+        <tr><td><code>/var/opt/gitlab</code></td><td>maʼlumot: repo lar, baza, yuklanganlar</td></tr>
+        <tr><td><code>/var/log/gitlab</code></td><td>servis loglari</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ systemctl status gitlab-runsvdir
+● gitlab-runsvdir.service - GitLab Runit supervision process
+     Active: active (running) since Mon 2026-11-16 09:41:07 UTC
+$ sudo gitlab-ctl status gitaly
+run: gitaly: (pid 1203) 5210s; run: log: (pid 1202) 5210s</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Dars 1 bilan bir xil yoʻllar</h4><p>Dars 1 da uch volume aynan shu uch papkaga ulangan edi (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>). Paketda ular oddiy papkalar; dastur papkasi (<code>/opt/gitlab</code>) esa paket bilan keladi.</p></div>
+      <div class="card" data-n="2"><h4>Dastur — bir joyda, maʼlumot — boshqa joyda</h4><p>Shuning uchun GitLab ni yangilash maʼlumotga tegmaydi. Zaxira (Dars 3) uchun muhim: nusxa olinadigan joylar shular.</p></div>
+      <div class="card" data-n="3"><h4><code>gitlab-runsvdir</code></h4><p>Paket oʻrnatilganda <code>systemd</code> da servis paydo boʻladi — u hamma ichki servislarni kuzatib turadi. Server qayta yonsa, GitLab shu orqali koʻtariladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Boshqaruv</div>
+  <h2><code>gitlab-ctl</code>: servislarni boshqarish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>gitlab-ctl status</code></td><td>servislar holati (Dars 1)</td></tr>
+        <tr><td><code>gitlab-ctl tail [servis]</code></td><td>loglar (Dars 1)</td></tr>
+        <tr><td><code>gitlab-ctl restart [servis]</code></td><td>toʻxtatib yana yoqish</td></tr>
+        <tr><td><code>gitlab-ctl stop [servis]</code></td><td>toʻxtatish</td></tr>
+        <tr><td><code>gitlab-ctl start [servis]</code></td><td>yoqish</td></tr>
+        <tr><td><code>gitlab-ctl hup [servis]</code></td><td>jarayonga <code>HUP</code> signali: sozlamani <i>toʻxtamasdan</i> qayta oʻqish (puma, nginx)</td></tr>
+        <tr><td><code>gitlab-ctl reconfigure</code></td><td>sozlama faylini qoʻllash (keyingi slayd)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl restart puma
+ok: run: puma: (pid 2210) 1s
+$ sudo gitlab-ctl stop sidekiq
+ok: down: sidekiq: 0s, normally up
+$ sudo gitlab-ctl start sidekiq
+ok: run: sidekiq: (pid 2302) 0s</pre>
+      <div class="alert"><b>Diqqat:</b> <code>gitlab-ctl restart</code> (nom siz) — butun GitLab ni uzadi: foydalanuvchilar bir necha daqiqa kira olmaydi. Aniq servis nomini yozing.</div>
+      <div class="box"><span class="lbl">Odat</span><code>stop</code> dan keyin <code>start</code> ni unutmang: <code>down:</code> qolgan servis — «sahifa ishlamayapti» ning keng tarqalgan sababi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Sozlama fayli</div>
+  <h2><code>/etc/gitlab/gitlab.rb</code> — GitLab ning markaziy sozlamasi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo grep -v '^#' /etc/gitlab/gitlab.rb | grep -v '^$'
+$ sudo grep -c '' /etc/gitlab/gitlab.rb
+3850
+$ sudo grep -n "external_url '" /etc/gitlab/gitlab.rb | head -1
+32:external_url 'http://10.0.0.15'
+# Format — Ruby: kalit = qiymat
+external_url 'https://gitlab.example.com'
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+gitlab_rails['gitlab_shell_ssh_port'] = 2222
+nginx['listen_port'] = 8929
+puma['worker_processes'] = 0
+sidekiq['concurrency'] = 10
+prometheus_monitoring['enable'] = false</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Deyarli hammasi — izoh</h4><p>Fayl minglab qator, lekin faol qatorlar — bir necha. Har bir sozlama default holatda <code>#</code> bilan yozilgan: izohni olib, qiymatni oʻzgartirasiz.</p></div>
+      <div class="card" data-n="2"><h4>Kalit tuzilishi</h4><p><code>servis['sozlama'] = qiymat</code>. <code>gitlab_rails</code> — ilova, <code>nginx</code> — veb-server, <code>puma</code>, <code>sidekiq</code> — Dars 1 dagi servislar.</p></div>
+      <div class="card" data-n="3"><h4>Dars 1 dagi sozlamalar — shu yerda</h4><p><code>GITLAB_OMNIBUS_CONFIG</code> ichidagi qatorlar — aynan shu sintaksis. Dars 1 da ularni <code>compose.yaml</code> orqali bergan edingiz, serverda — shu faylga yozasiz. <code>external_url</code> ni paket oʻrnatilganda <code>EXTERNAL_URL</code> shu yerga yozib qoʻygan.</p></div>
+      <div class="alert"><b>Bir sozlama — bir joyda:</b> bir kalitni faylda ikki marta yozmang: oxirgisi ustun keladi va uni topish qiyin. Kalitni <i>oʻzgartiring</i>, takrorlamang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · reconfigure</div>
+  <h2>Fayl oʻzgardi — <code>reconfigure</code> qoʻllaydi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl reconfigure
+[2026-11-17T09:30:12+00:00] INFO: Started Cinc Zero ...
+Recipe: gitlab::nginx
+  * template[/var/opt/gitlab/nginx/conf/gitlab-http.conf]
+      - update content in file ...
+  * runit_service[nginx] action restart (up to 0 time)
+Running handlers:
+Running handlers complete
+Infra Phase complete, 18/910 resources updated in 1 minute 3 seconds
+gitlab Reconfigured!</pre>
+      <div class="flow" style="margin-top:6px">
+        <div class="nd"><b>gitlab.rb</b><i>oʻzgartirdingiz</i></div><div class="ar w" data-l="reconfigure"></div>
+        <div class="nd on"><b>ichki fayllar</b><i>nginx.conf, gitlab.yml…</i></div><div class="ar w" data-l="restart"></div>
+        <div class="nd or"><b>servislar</b><i>yangi sozlama</i></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega kerak</h4><p>Servislar <code>gitlab.rb</code> ni toʻgʻridan-toʻgʻri oʻqimaydi. <code>reconfigure</code> uni ichki konfiguratsiya fayllariga (<code>nginx</code>, ilova, baza) aylantiradi va oʻzgargan servislarni qayta ishga tushiradi.</p></div>
+      <div class="card" data-n="2"><h4>Bir necha marta ishlatsa ham xavfsiz</h4><p>Faqat farqni qoʻllaydi: oʻzgarmagan qismga tegmaydi. «Yangi sozlamadan keyin — reconfigure» — odat.</p></div>
+      <div class="card" data-n="3"><h4>Fayl oʻzgardi — lekin kuchga kirmadi</h4><p>Eng koʻp sabab: <code>reconfigure</code> qilinmagan. Tekshirish: ichki fayl (misol — <code>gitlab.yml</code>) da yangi qiymat bormi.</p></div>
+      <div class="alert"><b>Kutish:</b> 1–3 daqiqa; vaqtincha <code>502</code> boʻlishi mumkin. Tugamaguncha <code>Ctrl+C</code> bosmang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Misol</div>
+  <h2>Vaqt zonasini oʻzgartirish: boshdan oxirigacha</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Hozirgi holat
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone:
+# 2. Sozlamani qoʻshish
+$ echo "gitlab_rails['time_zone'] = 'Asia/Tashkent'" | sudo tee -a /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+$ sudo tail -1 /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+# 3. Qoʻllash
+$ sudo gitlab-ctl reconfigure
+gitlab Reconfigured!
+# 4. Isbot
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone: "Asia/Tashkent"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>4 qadam: koʻrish → yozish → qoʻllash → isbotlash</h4><p>Har bir sozlamani shu tartibda oʻzgartiring. 4-qadamsiz «oʻzgardi» deb ayta olmaysiz.</p></div>
+      <div class="card" data-n="2"><h4><code>sudo</code> + <code>tee</code></h4><p><code>/etc/gitlab</code> ga faqat <code>root</code> yoza oladi. <code>sudo echo … &gt;&gt; fayl</code> ishlamaydi: yoʻnaltirishni <i>sizning</i> shell ingiz bajaradi. Shuning uchun <code>| sudo tee -a</code> (Linux · Dars 3).</p></div>
+      <div class="card" data-n="3"><h4>Vaqt zonasi nimaga taʼsir qiladi</h4><p>Ilova vaqtlari (pipeline, loglar, jadvallar) shu zonada koʻrsatiladi. Keyingi darslardagi jadval ishlari (Dars 6) uchun muhim.</p></div>
+      <div class="box"><span class="lbl">Tartib</span>Tahrirlashni <code>sudo nano /etc/gitlab/gitlab.rb</code> bilan ham qilish mumkin — natija bir xil.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · HTTPS</div>
+  <h2>HTTPS: Let's Encrypt yoki oʻz sertifikat</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="gitlab.rb — Let's Encrypt" style="font-size:9.5px">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = true
+letsencrypt['contact_emails'] = ['ops@example.com']</pre>
+      <pre class="term yml" data-title="gitlab.rb — oʻz sertifikat" style="font-size:9.5px">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = false
+nginx['redirect_http_to_https'] = true
+nginx['ssl_certificate'] = "/etc/gitlab/ssl/gitlab.example.com.crt"
+nginx['ssl_certificate_key'] = "/etc/gitlab/ssl/gitlab.example.com.key"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo chmod 600 /etc/gitlab/ssl/gitlab.example.com.key
+$ sudo gitlab-ctl reconfigure
+$ curl -sI https://gitlab.example.com | head -1
+HTTP/2 302</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>https</code> — avtomatik</h4><p><code>external_url</code> da <code>https://</code> yozsangiz, GitLab Let's Encrypt dan sertifikat oladi va yangilab turadi. Shart: domen ochiq internetdan koʻrinsin, 80 va 443 portlar ochiq.</p></div>
+      <div class="card" data-n="2"><h4>Ichki tarmoq — oʻz sertifikat</h4><p>Internet siz serverda Let's Encrypt ishlamaydi: kompaniya sertifikatini <code>/etc/gitlab/ssl/</code> ga qoʻyib, <code>nginx['ssl_certificate']</code> ga yoʻl bering. Kalit ruxsati — <code>600</code> (Linux · Dars 5).</p></div>
+      <div class="card" data-n="3"><h4>Lab VM da — <code>http</code></h4><p>IP manzil bilan ishlaydigan oʻquv VM uchun sertifikat olib boʻlmaydi: <code>http</code> yetadi. Real serverda — albatta HTTPS.</p></div>
+      <div class="alert"><b>Esda tuting:</b> <code>https</code> ga oʻtganda <code>external_url</code> va clone URL lari ham oʻzgaradi — mavjud <code>git remote</code> larni yangilash kerak boʻladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Production resurs</div>
+  <h2>Production hajmi — lab VM dan boshqacha</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Foydalanuvchi</th><th>Taxminiy arxitektura</th></tr>
+        <tr><td>~ 1 000 gacha</td><td>bitta server — 8 vCPU, 16 GB RAM (Omnibus)</td></tr>
+        <tr><td>~ 2 000–3 000</td><td>bitta kuchli server yoki 2–3 serverga ajratish</td></tr>
+        <tr><td>3 000 dan koʻp</td><td>reference architecture: servislar alohida, <span class="lat">HA</span></td></tr>
+      </table>
+      <div class="box"><span class="lbl">Eslatma</span>Raqamlar yoʻl-yoʻriq, rasmiy qiymat emas. Aniq hajm — GitLab hujjatidagi «Reference architectures» jadvalidan va oʻz yukingizdan kelib chiqib olinadi.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Lab VM — oʻqish uchun</h4><p>Omnibus uchun minimum — <span class="lat">4 vCPU, 8 GB RAM</span>, shu bir necha kishiga yetadi. Dars 1 dagi resurs tejash sozlamalari production da olib tashlanadi.</p></div>
+      <div class="card" data-n="2"><h4>Disk va I/O</h4><p>Repo lar va <code>gitaly</code> diskga bogʻliq: tez <span class="lat">SSD</span>. Sekin disk — sekin <code>clone</code> va <code>push</code>.</p></div>
+      <div class="card" data-n="3"><h4>Yuk kutiladigan joylar</h4><p>CI/CD runner lar GitLab serveridan <i>alohida</i> mashinada ishlaydi — ular resursni koʻp yeydi (Dars 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>Sozlash va oʻrnatishdagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4><code>reconfigure</code> unutilgan</h4><div class="bad">gitlab.rb tahrir — tamom</div><div class="good">tahrir → <code>reconfigure</code> → tekshirish</div><p>Fayl oʻzgardi, servis eski sozlama bilan ishlayapti.</p></div>
+    <div class="err"><h4>Izoh qoldirilgan</h4><div class="bad"># gitlab_rails['time_zone'] = …</div><div class="good">gitlab_rails['time_zone'] = …</div><p><code>#</code> boʻlgan qator — izoh: GitLab uni koʻrmaydi.</p></div>
+    <div class="err"><h4>Ruby sintaksisi</h4><div class="bad">gitlab_rails['time_zone'] = Asia/Tashkent</div><div class="good">… = 'Asia/Tashkent'</div><p>Matn — tirnoq ichida. Xato boʻlsa <code>reconfigure</code> qizil xabar bilan toʻxtaydi.</p></div>
+    <div class="err"><h4><code>sudo</code> siz yozish</h4><div class="bad">echo "…" &gt;&gt; /etc/gitlab/gitlab.rb</div><div class="good">echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</div><p><span class="uz">Ruxsat rad etildi: yoʻnaltirishni sudo emas, sizning shell ingiz bajaradi.</span></p></div>
+    <div class="err"><h4><code>restart</code> ni nomsiz</h4><div class="bad">gitlab-ctl restart</div><div class="good">gitlab-ctl restart puma</div><p>Butun GitLab uziladi; foydalanuvchilar ishdan chiqadi.</p></div>
+    <div class="err"><h4>Skriptni koʻr-koʻrona</h4><div class="bad">curl … | sudo bash</div><div class="good">yuklab → <code>less</code> → ishga tushirish</div><p>Root huquqi bilan oʻqilmagan kod — xavfli odat.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab: akademiya serveridagi Ubuntu VM da</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# 1. Oʻz kompyuteringizdan: lab skriptni VM ga yuborish
+$ scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:
+# 2. VM ga kirish
+$ ssh &lt;login&gt;@&lt;VM IP&gt;
+# 3. VM da: oʻrnatish (03-slayd) va tekshirish
+$ sudo gitlab-ctl status gitaly
+$ ./gitlab-part1-lab.sh --task A2
+$ ./gitlab-part1-lab.sh --check A2</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Skript — VM ichida</h4><p>Bugun ham <code>gitlab-part1-lab.sh</code>, topshiriq <span class="lat">A2</span> — lekin <code>--check A2</code> VM da ishga tushadi: u <code>/etc/gitlab/gitlab.rb</code> va <code>gitlab.yml</code> ni oʻzi oʻqiydi. Dars 1 dagi <span class="lat">A1</span> stendi bu darsga kerak emas.</p></div>
+      <div class="card" data-n="2"><h4>VM ni ustoz beradi</h4><p>Bu — Dars 1 dagi VM dan boshqa, toza VM. Login va <code>&lt;VM IP&gt;</code> — ustozdan. Oʻrnatish 5–10 daqiqa oladi: <code>apt</code> paketni yuklaydi (~1,3 GB; diskda kamida 10 GB boʻsh joy kerak).</p></div>
+      <div class="box"><span class="lbl">Tartib</span>Barcha buyruqlar — VM da, <code>sudo</code> bilan. <code>reconfigure</code> 1–2 daqiqa oladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">A2</span></div>
+  <h2>GitLab · Dars 2 — bazaviy topshiriq (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A2"><p>VM ga Omnibus paketni oʻrnating (<code>EXTERNAL_URL</code> — VM manzili). Soʻng <code>/etc/gitlab/gitlab.rb</code> fayliga <code>gitlab_rails['time_zone'] = 'Asia/Tashkent'</code> qatorini qoʻshing (izoh belgisisiz) va <code>sudo gitlab-ctl reconfigure</code> bajaring.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A2</code> (VM da)</div><div class="hint">03-slayd — oʻrnatish; <code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code> ; <code>sudo gitlab-ctl reconfigure</code> ; tekshirish — <code>sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span><code>systemctl status gitlab-runsvdir</code> va <code>sudo gitlab-ctl status</code> ni koʻring: hamma servis <code>run:</code> holatidami? <code>sudo gitlab-ctl restart puma</code> dan keyin <code>gitlab.rb</code> dagi qator joyidami? Soʻng ikkinchi sozlamani xuddi shu 4 qadam bilan koʻrib chiqing: <code>gitlab_rails['gitlab_shell_ssh_port']</code> hozirgi qiymatini <code>grep</code> bilan koʻring, oʻzgartirmasdan qoldiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 2 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. <span class="lat">A2</span> ni isbotlang</h4><p><code>./gitlab-part1-lab.sh --check A2</code> natijasi va <code>gitlab.rb</code> dagi yangi qator — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Docker yoki paket</h4><p>Oʻz jamoangiz (yoki kompaniya) uchun 5 jumlada: qaysi usul va nega? 01- va 02-slayd jadvallaridan foydalaning.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Oʻzingiz sinab koʻring</h4><ul class="dots">
+      <li><code>gitlab_rails['time_zone']</code> ni ataylab xato yozing (tirnoqsiz). <code>reconfigure</code> qanday xabar beradi? Tuzating va qayta bajaring.</li>
+      <li><code>sudo gitlab-ctl stop sidekiq</code> qiling, <code>sudo gitlab-ctl status</code> da <code>down:</code> ni koʻring, <code>start</code> bilan qaytaring.</li>
+      <li>Brauzerdan <code>http://&lt;VM IP&gt;</code> ga kiring: <code>root</code> bilan <code>/etc/gitlab/initial_root_password</code> dagi parol orqali tizimga kiring. Parolni darhol oʻzgartiring: fayl 24 soatdan keyingi birinchi <code>reconfigure</code> da oʻchiriladi.</li>
+      <li>HTTPS uchun <code>gitlab.rb</code> blokini oʻz domeningiz uchun yozing (joriy qilmasdan) va nimalar kerakligini sanab chiqing.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: boshqaruv — guruh va loyiha, push, zaxira nusxa va tiklash.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 2</div>
+  <h2>Omnibus, <code>gitlab.rb</code>, <code>reconfigure</code> — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Oʻrnatish (Ubuntu)</h5><dl>
+      <dt><code>curl … script.deb.sh -o …</code></dt><dd>repo skripti (avval oʻqing)</dd>
+      <dt><code>sudo bash script.deb.sh</code></dt><dd>repo ulash</dd>
+      <dt><code>sudo EXTERNAL_URL="http://…" apt install gitlab-ce=19.5.3-ce.0</code></dt><dd>paket</dd>
+      <dt><code>dnf install gitlab-ce</code></dt><dd>RHEL oilasi</dd></dl></div>
+    <div class="cs"><h5>Papkalar</h5><dl>
+      <dt><code>/opt/gitlab</code></dt><dd>dastur</dd>
+      <dt><code>/etc/gitlab</code></dt><dd>sozlamalar</dd>
+      <dt><code>/var/opt/gitlab</code></dt><dd>maʼlumot</dd>
+      <dt><code>/var/log/gitlab</code></dt><dd>loglar</dd>
+      <dt><code>systemctl status gitlab-runsvdir</code></dt><dd>asosiy servis</dd></dl></div>
+    <div class="cs"><h5><code>gitlab-ctl</code></h5><dl>
+      <dt><code>status · tail [servis]</code></dt><dd>holat · log</dd>
+      <dt><code>restart · stop · start [servis]</code></dt><dd>boshqaruv</dd>
+      <dt><code>hup [servis]</code></dt><dd>toʻxtamasdan qayta oʻqish</dd>
+      <dt><code>reconfigure</code></dt><dd>gitlab.rb ni qoʻllash</dd></dl></div>
+    <div class="cs"><h5><code>gitlab.rb</code> va HTTPS</h5><dl>
+      <dt><code>gitlab_rails['time_zone'] = '…'</code></dt><dd>servis['kalit'] = qiymat</dd>
+      <dt><code>external_url 'https://…'</code></dt><dd>HTTPS yoqiladi</dd>
+      <dt><code>letsencrypt['enable'] = true</code></dt><dd>avtomatik sertifikat</dd>
+      <dt><code>nginx['ssl_certificate']</code> · <code>…_key</code></dt><dd>oʻz sertifikat</dd>
+      <dt>tahrir → <code>reconfigure</code> → <code>grep</code></dt><dd>4 qadam</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 2 · Xulosa</div>
+  <h2>Bitta sozlama fayli, bitta qoʻllash buyrugʻi</h2>
+  <p class="lead">Docker yoki paket — GitLab ichida bir xil: servislar, <code>gitlab-ctl</code> va <code>gitlab.rb</code>. Sozlamani faylda oʻzgartirasiz, <code>reconfigure</code> bilan qoʻllaysiz va ichki fayldan tekshirasiz; HTTPS ham shu fayldan yoqiladi.</p>
+  <div class="points"><div>tahrir → <code>reconfigure</code> → tekshirish</div><div>servis nomi bilan <code>restart</code></div><div>bir sozlama — bir joyda</div></div>
+</section>
+
+</body>
+</html>

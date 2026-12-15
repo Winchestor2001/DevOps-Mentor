@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 6 — Roles, templates, handlers, Vault, Terraform + Ansible · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 5 — inventory, ad-hoc, playbook, module (file, copy), idempotency; IaC · Dars 2 — output, ipv4_addresses (VM IP si), local_file (Dars 1); IaC · Dars 4 — module (Terraform), CI tushunchasi
+     Yangi (shu darsda): role (tuzilishi), templates (Jinja2 o'zgaruvchi, {{ }}), handlers (notify), group_vars, Ansible Vault (ansible-vault), Terraform + Ansible birga: templatefile → inventory.ini -->
+<body data-modul="IaC" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 6 · 2 soat</div>
+  <h1>Rollar, shablonlar va sirlar</h1>
+  <div class="sub"><span class="lat">roles</span>, templates (Jinja2), <span class="lat">handlers</span>, <span class="lat">Ansible</span> Vault, Terraform + <span class="lat">Ansible</span></div>
+  <div class="goal"><b>Bob maqsadi:</b> playbook ni qayta ishlatiladigan rollarga ajratish; konfiguratsiyani shablondan yaratish; sirlarni shifrlab saqlash; Terraform va <span class="lat">Ansible</span> ni birga ishlatish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><span class="lat">roles</span></span><span>templates</span><span><span class="lat">handlers</span></span><span>group_vars</span><span>Vault</span><span>lab</span></div>
+  <div class="date">IaC · Dars 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · <span class="lat">Role</span>, template, <span class="lat">handler</span></div>
+  <h2>Playbook — qayta ishlatiladigan bo'laklarga</h2>
+  <div class="row">
+    <pre class="term">roles/webapp/
+  tasks/main.yml        vazifalar
+  templates/app.conf.j2 shablon
+  handlers/main.yml     handler (notify bilan)
+  defaults/main.yml     standart o'zgaruvchilar
+
+# templates/app.conf.j2
+app={{ app_name }}
+host={{ inventory_hostname }}
+port={{ app_port | default(8080) }}</pre>
+    <pre class="term"># tasks/main.yml
+- name: Konfiguratsiya
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /tmp/fido-app.conf
+  notify: yozuv yangilandi
+
+# handlers/main.yml
+- name: yozuv yangilandi
+  ansible.builtin.copy:
+    content: "handler ran\n"
+    dest: /tmp/fido-handler.log</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Role va Jinja2</h4><p>site.yml da faqat <code>roles: [webapp]</code>. <code>{{ }}</code> — o'zgaruvchi, <code>inventory_hostname</code> — <span class="lat">inventory</span> dagi nom, <code>default(…)</code> — zaxira qiymat.</p></div>
+    <div class="card" data-n="2"><h4>Handler</h4><p>Faqat <code>changed</code> bo'lganda ishlaydi, bir ishga tushirishda bir marta. Servisni qayta yuklash uchun shu yerda <code>service</code> module.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Variables va Vault</div>
+  <h2>O'zgaruvchilar manbai va sirlar</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Joy</th><th>Ustuvorlik</th></tr>
+      <tr><td><code>defaults/main.yml</code></td><td>eng past — standart</td></tr>
+      <tr><td><code>group_vars/web/</code></td><td><span class="lat">inventory</span> guruhi uchun</td></tr>
+      <tr><td><code>-e</code> (extra vars)</td><td>eng yuqori — buyruq qatorida</td></tr>
+    </table>
+    <pre class="term">$ ansible-vault create group_vars/web/vault.yml
+vault_app_secret: "..."
+
+$ ansible-vault view group_vars/web/vault.yml</pre>
+  </div>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Xato</h4><p>Parolni oddiy matn faylda yoki gitda saqlash.</p></div>
+    <div class="card" data-n="2"><h4>Vault</h4><p>Fayl <span class="lat">AES-256</span> bilan shifrlanadi; parol — <code>.vault_pass</code> (gitga emas). Nomlash: shifrlangani <code>vault_*</code>, ishlatadigani <code>app_secret: "{{ vault_app_secret }}"</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Terraform + <span class="lat">Ansible</span></div>
+  <h2>Bir zanjir: yaratish → sozlash — IP qo'lda ko'chirilmaydi</h2>
+  <div class="row">
+    <pre class="term"># inventory.tftpl
+[web]
+academy1 ansible_host=${web_ip} ansible_user=ubuntu
+
+[db]
+academy2 ansible_host=${db_ip} ansible_user=ubuntu
+
+# main.tf (Dars 2 dagi papkada)
+resource "local_file" "inventory" {
+  filename = "${path.module}/inventory.ini"
+  content = templatefile("${path.module}/inventory.tftpl", {
+    web_ip = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+    db_ip  = proxmox_virtual_environment_vm.vm["db"].ipv4_addresses[1][0]
+  })
+}</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Vosita</th><th>Nima</th></tr>
+        <tr><td>1</td><td>Terraform</td><td>VM yaratadi; IP chiqadi (Dars 2)</td></tr>
+        <tr><td>2</td><td><span class="lat">inventory</span></td><td>IP shu yerga yoziladi (Dars 5 da qo'lda; endi Terraform)</td></tr>
+        <tr><td>3</td><td><span class="lat">Ansible</span></td><td>serverni sozlaydi (<span class="lat">role</span>, template)</td></tr>
+      </table>
+      <div class="box"><code>templatefile</code> — shablon + qiymatlar. <code>apply</code> dan keyin <code>inventory.ini</code> tayyor; VM qayta yaratilsa IP o'zgaradi — fayl ham yangilanadi. Ikkalasi bitta CI pipeline da bo'lishi mumkin (IaC · Dars 4).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A6–A8</span></div>
+  <h2>IaC · Dars 6 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Lab</span>Sinaladi: rol tuzilishi, template natijasi, <span class="lat">handler</span>, Vault, Terraform yozgan <span class="lat">inventory</span> bilan <code>ping</code>. Talab: Dars 2 dagi VM lar ishlab turibdi va <code>inventory.ini</code> (Dars 5) tayyor. Vault paroli lab tomonidan yaratiladi (<code>~/ansible-lab/.vault_pass</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="A6"><p><code>roles/webapp/</code> tuzilishi: <code>tasks/main.yml</code>, <code>templates/app.conf.j2</code>, <code>handlers/main.yml</code>.</p><div class="chk"><code>./ansible-part2-lab.sh --check A6</code></div><div class="hint"><code>ansible-galaxy role init webapp</code> yoki qo'lda</div></div>
+    <div class="task" data-id="A7"><p>Shablon serverda <code>/tmp/fido-app.conf</code> ga yoziladi: <code>app=fido</code>, <code>host=&lt;inventory nomi&gt;</code>.</p><div class="chk"><code>./ansible-part2-lab.sh --check A7</code></div><div class="hint">template module, <code>inventory_hostname</code></div></div>
+    <div class="task" data-id="A8"><p><span class="lat">Handler</span> ishga tushgan: serverda <code>/tmp/fido-handler.log</code> bor, matni <code>handler ran</code> (konfiguratsiya o'zgarganda notify).</p><div class="chk"><code>./ansible-part2-lab.sh --check A8</code></div><div class="hint"><code>notify:</code> va <code>handlers/main.yml</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A9–A11</span></div>
+  <h2>IaC · Dars 6 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A9"><p><code>site.yml</code> da <code>webapp</code> roli chaqirilgan va playbook xatosiz o'tadi.</p><div class="chk"><code>./ansible-part2-lab.sh --check A9</code></div><div class="hint"><code>hosts: web</code>, <code>roles: [webapp]</code></div></div>
+    <div class="task" data-id="A10"><p><code>group_vars/web/vault.yml</code> shifrlangan: <code>vault_app_secret</code> bor, <code>.vault_pass</code> bilan ochiladi.</p><div class="chk"><code>./ansible-part2-lab.sh --check A10</code></div><div class="hint"><code>ansible-vault create group_vars/web/vault.yml</code></div></div>
+    <div class="task" data-id="A11"><p><code>~/iac-lab/t2</code> da Terraform <code>inventory.ini</code> ni oʻzi yozsin (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>); <code>ansible -i</code> shu fayl bilan <code>ping</code> oʻtsin.</p><div class="chk"><code>./ansible-part2-lab.sh --check A11</code></div><div class="hint"><code>terraform apply</code>, keyin <code>ansible -i ~/iac-lab/t2/inventory.ini web -m ping</code></div></div>
+  </div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> <code>nginx</code> ni <code>apt</code> bilan o'rnating, <code>app.conf.j2</code> dan nginx konfiguratsiyasi yarating; o'zgarganda <span class="lat">handler</span> bilan qayta yuklang. <b>2.</b> <code>vault_app_secret</code> gitga tushib qolsa nima qilish kerak? Ikki gapda.</div>
+  <div class="box">Keyingi dars: <span class="lat">Proxmox</span> da shablon VM, statik IP, OpenTofu va yakuniy lab.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 6 · Xulosa</div>
+  <h2>Rol — qayta ishlatish, shablon — moslash, vault — sir</h2>
+  <div class="box"><span class="lat">Role</span> — papka tuzilishi. Template — Jinja2 bilan serverga moslangan fayl. <span class="lat">Handler</span> — faqat o'zgarganda. Vault — sirlarni shifrlash. Terraform yaratadi va <span class="lat">inventory</span> yozadi, <span class="lat">Ansible</span> sozlaydi.</div>
+</section>
+
+
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 2 — Variables, outputs, data, locals, for_each · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darsdan): IaC · Dars 1 — provider (bpg/proxmox), resource (VM clone, pool_id, vm_id), agent, init/plan/apply/destroy, local_file; Linux — ssh kalit (ssh-keygen)
+     Yangi (shu darsda): variable (type, default), terraform.tfvars, output + terraform output, locals, data source (data "local_file"), for_each (map), count (tushuncha, farqi), initialization (cloud-init: DHCP + ssh kalit), agent yoqish, ipv4_addresses
+     Eslatma: state va remote backend 3-darsda; modullar 4-darsda. -->
+<body data-modul="IaC" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 2 · 2 soat</div>
+  <h1>Oʻzgaruvchi, chiqish va takror</h1>
+  <div class="sub">variables, outputs, data sources, <span class="lat">locals</span>, for_each / count, cloud-init</div>
+  <div class="goal"><b>Bob maqsadi:</b> bir xil kodni turli qiymatlar bilan ishlatish; kerakli ma'lumotni (VM ning IP si) chiqarish; faylni oʻqish; bir nechta VM ni xavfsiz yaratish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>variable</span><span>output</span><span>data</span><span><span class="lat">locals</span></span><span>for_each</span><span>count</span><span>cloud-init</span><span>lab</span></div>
+  <div class="date">IaC · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Variables</div>
+  <h2>Kirish qiymatlari — <span class="lat">variable</span> va <code>tfvars</code></h2>
+  <div class="row">
+    <pre class="term">variable "pool" {
+  type    = string
+  default = "student01"
+}
+
+variable "vmid_base" {
+  type = number
+}
+
+resource "proxmox_virtual_environment_vm" "app" {
+  pool_id = var.pool
+  vm_id   = var.vmid_base
+  # ...
+}</pre>
+    <pre class="term"># terraform.tfvars
+node         = "pve1"
+pool         = "student01"
+template_id  = 9000
+vmid_base    = 9100
+ssh_key_file = "/home/ubuntu/.ssh/id_ed25519.pub"</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>type va manba</h4><p><code>string</code>, <code>number</code>, <code>bool</code>, <code>list(...)</code>, <code>set(...)</code>. Qiymat: <code>default</code>, <code>-var</code>, <code>terraform.tfvars</code>, <code>TF_VAR_*</code>.</p></div>
+    <div class="card bad" data-n="2"><h4>tfvars — sir emas</h4><p>Terraform <code>terraform.tfvars</code> ni oʻzi oʻqiydi: kod bitta, qiymatlar — har oʻquvchida oʻzining. Token bu yerda boʻlmaydi — u env da (Dars 1).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Locals</span>, data, output</div>
+  <h2>Ichki nom, mavjudni oʻqish, natija</h2>
+  <div class="row">
+    <pre class="term">locals {
+  prefix = "iac-${var.pool}"
+  vms    = { web = 1, db = 2 }
+}   # ishlatilishi: local.vms
+
+data "local_file" "ssh_key" {
+  filename = var.ssh_key_file
+}   # data.local_file.ssh_key.content</pre>
+    <pre class="term">output "web_ip" {
+  value = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+}
+
+$ terraform output web_ip
+$ terraform output -raw web_ip
+$ terraform output -json</pre>
+  </div>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>variable / locals</h4><p><code>variable</code> — tashqaridan kiradi. <code>locals</code> — kod ichida hisoblanadi.</p></div>
+    <div class="card" data-n="2"><h4>resource / data</h4><p>resource — Terraform yaratadi. <code>data</code> — faqat oʻqiydi: fayl, node roʻyxati, boshqa loyiha natijasi.</p></div>
+    <div class="card" data-n="3"><h4>output</h4><p>IP kodda yozilmaydi: <code>apply</code> dan keyin <span class="lat">Proxmox</span> dan olinadi. Keyin shu IP <span class="lat">Ansible</span> ga beriladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · for_each va count</div>
+  <h2>Bir nechta VM — kalit boʻyicha yoki indeks bilan</h2>
+  <div class="row">
+    <pre class="term">resource "proxmox_virtual_environment_vm" "vm" {
+  for_each  = local.vms
+  name      = "iac-${each.key}"
+  node_name = var.node
+  pool_id   = var.pool
+  vm_id     = var.vmid_base + each.value
+
+  clone {
+    vm_id = var.template_id
+  }
+  # agent va initialization — keyingi slaydda
+}</pre>
+    <pre class="term">resource "local_file" "note" {
+  count    = 3
+  filename = "${path.module}/note-${count.index}.txt"
+  content  = "n"
+}</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>for_each</h4><p>Har VM oʻz kaliti bilan: <code>vm["web"]</code>, <code>vm["db"]</code>. <code>local.vms</code> dan birini olib tashlasangiz — faqat shu VM oʻchadi.</p></div>
+    <div class="card bad" data-n="2"><h4>count — xavfli</h4><p>Roʻyxat oʻrtasidan element olinsa, indekslar siljiydi — keyingi hamma resurs qayta yaratiladi (VM da: oʻchirish). Nom kerak boʻlsa — <code>for_each</code>; oddiy «N ta nusxa» — <code>count</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Cloud-init</div>
+  <h2>VM ga kirish: ssh kalit va IP</h2>
+  <div class="row w64">
+    <pre class="term">  agent {
+    enabled = true
+  }
+
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4><span class="lat">initialization</span></h4><p>VM birinchi yoqilganda foydalanuvchi va ssh kalitini oʻrnatadi (cloud-init). IP — DHCP dan.</p></div>
+      <div class="card" data-n="2"><h4>agent = true</h4><p>Terraform agent orqali VM ning <code>ipv4_addresses</code> ini bilib oladi (<code>[1][0]</code> — birinchi tarmoq kartasi).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T6–T8</span></div>
+  <h2>IaC · Dars 2 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T6"><p><code>variable</code> bloklari: <code>node</code>, <code>pool</code>, <code>template_id</code>, <code>vmid_base</code>, <code>ssh_key_file</code>. Resursda <code>var.*</code> ishlating.</p><div class="chk"><code>./iac-part2-lab.sh --check T6</code></div><div class="hint"><code>variable "node" { type = string }</code></div></div>
+    <div class="task" data-id="T7"><p><code>data "local_file" "ssh_key"</code> va <code>locals</code> da <code>vms = { web = 1, db = 2 }</code>.</p><div class="chk"><code>./iac-part2-lab.sh --check T7</code></div><div class="hint"><code>data.local_file.ssh_key.content</code></div></div>
+    <div class="task" data-id="T8"><p>VM resource <code>"vm"</code> — <code>for_each = local.vms</code>, <code>vm_id = var.vmid_base + each.value</code>, <code>initialization</code>, agent yoqilgan.</p><div class="chk"><code>./iac-part2-lab.sh --check T8</code></div><div class="hint"><code>keys = [trimspace(data.local_file.ssh_key.content)]</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T9–T10</span></div>
+  <h2>IaC · Dars 2 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T9"><p><code>count = 2</code> bilan <code>local_file</code> <code>"note"</code>: <code>note-${count.index}.txt</code>.</p><div class="chk"><code>./iac-part2-lab.sh --check T9</code></div><div class="hint"><code>count.index</code></div></div>
+    <div class="task" data-id="T10"><p><code>output "web_ip"</code> yozing va <code>apply</code> bajaring: ikkala VM yaratilgan, IP chiqadi.</p><div class="chk"><code>./iac-part2-lab.sh --check T10</code></div><div class="hint"><code>terraform apply</code>, keyin <code>terraform output web_ip</code> (papka: ~/iac-lab/t2)</div></div>
+  </div>
+  <div class="box bad"><b>Diqqat:</b> bu darsda <code>destroy</code> qilmang — VM lar <span class="lat">Ansible</span> darslarida (5–6) kerak boʻladi. Local rejimda (<code>--target local</code>): variable <code>vmid_base</code>, <code>ssh_key_file</code>; for_each — <code>vm-web.txt</code>, <code>vm-db.txt</code>; count — <code>note-0.txt</code>; <code>output "first_file"</code>. cloud-init va IP — faqat <span class="lat">Proxmox</span> rejimida.</div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> <code>local.vms</code> ga <code>app = 3</code> qoʻshing — <code>plan</code> da faqat bitta <code>+</code>; <code>-var pool=...</code> bilan farqni yozing. <b>2.</b> Oʻrtadagi elementni olib tashlaganda <code>count</code> va <code>for_each</code> nima qiladi? Ikki gapda.</div>
+  <div class="box">Keyingi dars: state fayl, remote state (GitLab), <span class="lat">locking</span>, import, drift.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 2 · Xulosa</div>
+  <h2>Kod qayta ishlatiladi, natija chiqariladi</h2>
+  <div class="box">variable — tashqi kirish (qiymatlar <span class="lat">tfvars</span> da). <span class="lat">locals</span> — ichki nom. data — mavjudni oʻqish. output — natija (VM ning IP si). for_each — kalit boʻyicha koʻplik; count — indeks boʻyicha, ehtiyot boʻling. <span class="lat">initialization</span> + agent — VM ga kirish va IP.</div>
+</section>
+
+
+</body>
+</html>

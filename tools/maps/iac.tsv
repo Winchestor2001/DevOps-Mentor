@@ -1,0 +1,53 @@
+# IaC moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Manba: KURS-REJASI.md, "8 · IaC — 7 dars". Qoida: har tushuncha/buyruq bitta "uy" darsda; keyingi darsda "Keyingi dars: ..." matn havolasi.
+# Faqat Proxmox (bpg/proxmox): AWS/LocalStack IaC modulida ishlatilmaydi. Dars 1–2 da qo'shimcha --target local (hashicorp/local).
+# Dars 1: IaC nima, Terraform asoslari (provider, resource, init/plan/apply/destroy)
+terraform (init|plan|apply|destroy)	1	(asosiy oqim)
+provider "proxmox"	1	(provider)
+proxmox_virtual_environment_vm	1	(birinchi resource)
+\.terraform\.lock\.hcl	1	(lock fayl, init natijasi)
+PROXMOX_VE_API_TOKEN	1	(provider kaliti env orqali)
+pool_id	1	(Proxmox pool)
+clone \{	1	(shablondan clone)
+local_file	1	(local rejim resursi)
+# Dars 2: variables, outputs, data sources, locals, for_each / count, cloud-init
+variable "	2	(kirish o'zgaruvchisi)
+output "	2	(chiqish)
+terraform output	2	(chiqishni o'qish)
+data "	2	(data source)
+locals \{	2	(locals blok)
+for_each	2	(ko'p resurs)
+count\s*=	2	(count)
+tfvars	2	(qiymatlar fayli)
+initialization	2	(cloud-init: DHCP + ssh kalit)
+ipv4_addresses	2	(VM IP si)
+# Dars 3: state — local/remote (GitLab HTTP backend), locking, import, drift
+terraform state	3	(state buyruqlari)
+terraform\.tfstate	3	(state fayl)
+backend "http"	3	(remote state)
+terraform import	3	(mavjud resursni olish)
+lock_address	3	(state lock)
+TF_HTTP_	3	(backend kaliti env orqali)
+migrate-state	3	(local -> remote)
+force-unlock	3	(qulfni majburan ochish)
+# Dars 4: modules, muhitlar, workspaces, CI da Terraform
+module "	4	(modul)
+terraform workspace	4	(workspace)
+terraform (fmt|validate)	4	(format va tekshiruv)
+# Ansible (IaC moduli, 5–6 darslar)
+# Dars 5: Ansible asoslari — inventory, ad-hoc buyruqlar, playbook, idempotency
+ansible -i|ansible [a-z0-9_*-]+ -m|ansible-playbook	5	(ad-hoc va playbook)
+inventory	5	(host ro'yxati)
+idempotent|changed=0	5	(qayta ishga tushirish)
+# Dars 6: roles, templates (Jinja2), handlers, Ansible Vault; Terraform + Ansible birga
+roles/|roles:|ansible-galaxy	6	(rollar)
+templates/|\.j2	6	(Jinja2 shablon)
+handlers|notify:	6	(handler)
+ansible-vault|vault_	6	(sirlarni shifrlash)
+templatefile	6	(Terraform -> inventory)
+# Dars 7: shablon VM, statik IP (cloud-init chuqurroq), OpenTofu, yakuniy lab
+proxmox_download_file	7	(cloud image yuklash)
+template\s*=\s*true	7	(VM shablon)
+gateway\s*=	7	(statik IP)
+\btofu\b|OpenTofu	7	(Terraform muqobili)
+[Pp]acker	7	(faqat matn)

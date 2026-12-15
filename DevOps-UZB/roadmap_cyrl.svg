@@ -1,0 +1,533 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 3266" width="1240" height="3266" font-family="'Balsamiq Sans','Comic Neue','Segoe UI',system-ui,sans-serif">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&amp;display=swap');
+  .h1{font-size:40px;font-weight:700;fill:#111111}
+  .h2{font-size:20px;fill:#111111}
+  .meta{font-size:15px;fill:#6b6b6b}
+  .leg{font-size:14px;fill:#111111}
+  .mod{font-size:21px;font-weight:700;fill:#111111}
+  .mnum{font-size:15px;font-weight:700;fill:#6b6b6b}
+  .mcount{font-size:12px;fill:#6b6b6b}
+  .item{font-size:15px;fill:#111111}
+  .num{font-size:13px;font-weight:700;fill:#6b6b6b}
+  .dim{fill:#5a5a5a}
+  .fin{font-size:14px;fill:#111111}
+  .link{fill:none;stroke:#2b78e4;stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round}
+  .spine{stroke:#2b78e4;stroke-width:4}
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="620" y1="180" x2="620" y2="203" class="spine"/>
+<line x1="620" y1="253" x2="620" y2="447" class="spine"/>
+<line x1="620" y1="497" x2="620" y2="737" class="spine"/>
+<line x1="620" y1="787" x2="620" y2="912" class="spine"/>
+<line x1="620" y1="962" x2="620" y2="1087" class="spine"/>
+<line x1="620" y1="1137" x2="620" y2="1331" class="spine"/>
+<line x1="620" y1="1381" x2="620" y2="1598" class="spine"/>
+<line x1="620" y1="1648" x2="620" y2="1842" class="spine"/>
+<line x1="620" y1="1892" x2="620" y2="2086" class="spine"/>
+<line x1="620" y1="2136" x2="620" y2="2376" class="spine"/>
+<line x1="620" y1="2426" x2="620" y2="2666" class="spine"/>
+<line x1="620" y1="2716" x2="620" y2="2910" class="spine"/>
+<line x1="620" y1="2960" x2="620" y2="3102" class="spine"/>
+<text x="620" y="70" class="h1" text-anchor="middle">DevOps муҳандиси</text>
+<text x="620" y="104" class="h2" text-anchor="middle">Fido-Biznes Academy · йўл харитаси</text>
+<text x="620" y="130" class="meta" text-anchor="middle">12 модул · 87 дарс · 33 тайёр</text>
+<rect x="924" y="16" width="276" height="134" rx="6" fill="#fff" stroke="#111111" stroke-width="1.5"/>
+<circle cx="944" cy="36" r="8" fill="#26a269"/><path d="M940 36 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="962" y="41" class="leg">Тайёр</text>
+<circle cx="944" cy="58" r="8" fill="#e5a50a"/><path d="M940.5 61.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="947" cy="55" r="2" fill="#fff"/>
+<text x="962" y="63" class="leg">Тайёр, тузатилмоқда</text>
+<circle cx="944" cy="80" r="8" fill="#9a9a9a"/><circle cx="944" cy="80" r="2" fill="#fff"/>
+<text x="962" y="85" class="leg">Режада</text>
+<rect x="936" y="94" width="16" height="14" rx="3" fill="#ffe599" stroke="#111111" stroke-width="1.5"/>
+<text x="962" y="107" class="leg">Асосий дарс (А)</text>
+<rect x="936" y="116" width="16" height="14" rx="3" fill="#fff8dd" stroke="#111111" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="962" y="129" class="leg">Қўшимча дарс (Қ)</text>
+<path d="M400 228 C452.5 228 452.5 228 505 228" class="link"/>
+<rect x="70" y="210" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="233" class="num">1</text>
+<text x="110" y="233" class="item">DevOpsʼга кириш</text>
+<circle cx="382" cy="228" r="8" fill="#26a269"/><path d="M378 228 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="505" y="203" width="230" height="50" rx="6" fill="#fdff00" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="234" class="mnum">0</text>
+<text x="628" y="235" class="mod" text-anchor="middle">Кириш</text>
+<text x="725" y="233" class="mcount" text-anchor="end">1</text>
+<path d="M400 334 C452.5 334 452.5 472 505 472" class="link"/>
+<rect x="70" y="316" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="339" class="num">1</text>
+<text x="110" y="339" class="item">Linux билан илк қадамлар</text>
+<circle cx="382" cy="334" r="8" fill="#26a269"/><path d="M378 334 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 380 C452.5 380 452.5 472 505 472" class="link"/>
+<rect x="70" y="362" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="385" class="num">3</text>
+<text x="110" y="385" class="item">Файллар ва оқимлар</text>
+<circle cx="382" cy="380" r="8" fill="#26a269"/><path d="M378 380 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 426 C452.5 426 452.5 472 505 472" class="link"/>
+<rect x="70" y="408" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="431" class="num">5</text>
+<text x="110" y="431" class="item">Фойдаланувчилар ва ҳуқуқлар</text>
+<circle cx="382" cy="426" r="8" fill="#26a269"/><path d="M378 426 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 472 C452.5 472 452.5 472 505 472" class="link"/>
+<rect x="70" y="454" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="477" class="num">7</text>
+<text x="110" y="477" class="item">Тармоқ (Linux даражасида)</text>
+<circle cx="382" cy="472" r="8" fill="#26a269"/><path d="M378 472 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 518 C452.5 518 452.5 472 505 472" class="link"/>
+<rect x="70" y="500" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="523" class="num">9</text>
+<text x="110" y="523" class="item">Bash скриптлар</text>
+<circle cx="382" cy="518" r="8" fill="#e5a50a"/><path d="M378.5 521.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="515" r="2" fill="#fff"/>
+<path d="M400 564 C452.5 564 452.5 472 505 472" class="link"/>
+<rect x="70" y="546" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="569" class="num">11</text>
+<text x="110" y="569" class="item">Архивлаш ва захира</text>
+<circle cx="382" cy="564" r="8" fill="#26a269"/><path d="M378 564 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 610 C452.5 610 452.5 472 505 472" class="link"/>
+<rect x="70" y="592" width="330" height="36" rx="5" fill="#fff8dd" stroke="#111111" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="615" class="num">13</text>
+<text x="110" y="615" class="item">Дисклар, LVM, RAID</text>
+<circle cx="382" cy="610" r="8" fill="#26a269"/><path d="M378 610 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 334 C787.5 334 787.5 472 735 472" class="link"/>
+<rect x="840" y="316" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="339" class="num">2</text>
+<text x="880" y="339" class="item">Файл тизими ва пакетлар</text>
+<circle cx="1152" cy="334" r="8" fill="#26a269"/><path d="M1148 334 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 380 C787.5 380 787.5 472 735 472" class="link"/>
+<rect x="840" y="362" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="385" class="num">4</text>
+<text x="880" y="385" class="item">Матн билан ишлаш</text>
+<circle cx="1152" cy="380" r="8" fill="#26a269"/><path d="M1148 380 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 426 C787.5 426 787.5 472 735 472" class="link"/>
+<rect x="840" y="408" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="431" class="num">6</text>
+<text x="880" y="431" class="item">Жараёнлар</text>
+<circle cx="1152" cy="426" r="8" fill="#26a269"/><path d="M1148 426 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 472 C787.5 472 787.5 472 735 472" class="link"/>
+<rect x="840" y="454" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="477" class="num dim">8</text>
+<text x="880" y="477" class="item dim">SSH ва калитлар</text>
+<circle cx="1152" cy="472" r="8" fill="#9a9a9a"/><circle cx="1152" cy="472" r="2" fill="#fff"/>
+<path d="M840 518 C787.5 518 787.5 472 735 472" class="link"/>
+<rect x="840" y="500" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="523" class="num">10</text>
+<text x="880" y="523" class="item">Cron</text>
+<circle cx="1152" cy="518" r="8" fill="#26a269"/><path d="M1148 518 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 564 C787.5 564 787.5 472 735 472" class="link"/>
+<rect x="840" y="546" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="569" class="num">12</text>
+<text x="880" y="569" class="item">systemd</text>
+<circle cx="1152" cy="564" r="8" fill="#26a269"/><path d="M1148 564 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 610 C787.5 610 787.5 472 735 472" class="link"/>
+<rect x="840" y="592" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="854" y="615" class="num dim">14</text>
+<text x="880" y="615" class="item dim">Troubleshooting, унумдорлик</text>
+<circle cx="1152" cy="610" r="8" fill="#9a9a9a"/><circle cx="1152" cy="610" r="2" fill="#fff"/>
+<rect x="505" y="447" width="230" height="50" rx="6" fill="#fdff00" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="478" class="mnum">1</text>
+<text x="628" y="479" class="mod" text-anchor="middle">Linux</text>
+<text x="725" y="477" class="mcount" text-anchor="end">14</text>
+<path d="M400 716 C452.5 716 452.5 762 505 762" class="link"/>
+<rect x="70" y="698" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="721" class="num dim">1</text>
+<text x="110" y="721" class="item dim">OSI, TCP/IP, CIDR ва subnet</text>
+<circle cx="382" cy="716" r="8" fill="#9a9a9a"/><circle cx="382" cy="716" r="2" fill="#fff"/>
+<path d="M400 762 C452.5 762 452.5 762 505 762" class="link"/>
+<rect x="70" y="744" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="767" class="num dim">3</text>
+<text x="110" y="767" class="item dim">TLS сертификатлар, certbot</text>
+<circle cx="382" cy="762" r="8" fill="#9a9a9a"/><circle cx="382" cy="762" r="2" fill="#fff"/>
+<path d="M400 808 C452.5 808 452.5 762 505 762" class="link"/>
+<rect x="70" y="790" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="813" class="num dim">5</text>
+<text x="110" y="813" class="item dim">Диагностика: tcpdump, mtr</text>
+<circle cx="382" cy="808" r="8" fill="#9a9a9a"/><circle cx="382" cy="808" r="2" fill="#fff"/>
+<path d="M840 739 C787.5 739 787.5 762 735 762" class="link"/>
+<rect x="840" y="721" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="744" class="num dim">2</text>
+<text x="880" y="744" class="item dim">DNS, HTTP/HTTPS, curl</text>
+<circle cx="1152" cy="739" r="8" fill="#9a9a9a"/><circle cx="1152" cy="739" r="2" fill="#fff"/>
+<path d="M840 785 C787.5 785 787.5 762 735 762" class="link"/>
+<rect x="840" y="767" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="790" class="num dim">4</text>
+<text x="880" y="790" class="item dim">nginx: reverse proxy, LB</text>
+<circle cx="1152" cy="785" r="8" fill="#9a9a9a"/><circle cx="1152" cy="785" r="2" fill="#fff"/>
+<rect x="505" y="737" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="768" class="mnum">2</text>
+<text x="628" y="769" class="mod" text-anchor="middle">Networking</text>
+<text x="725" y="767" class="mcount" text-anchor="end">5</text>
+<path d="M400 914 C452.5 914 452.5 937 505 937" class="link"/>
+<rect x="70" y="896" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="919" class="num dim">1</text>
+<text x="110" y="919" class="item dim">Bash чуқур: set -euo, trap</text>
+<circle cx="382" cy="914" r="8" fill="#9a9a9a"/><circle cx="382" cy="914" r="2" fill="#fff"/>
+<path d="M400 960 C452.5 960 452.5 937 505 937" class="link"/>
+<rect x="70" y="942" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="965" class="num dim">3</text>
+<text x="110" y="965" class="item dim">Python автоматлаштириш</text>
+<circle cx="382" cy="960" r="8" fill="#9a9a9a"/><circle cx="382" cy="960" r="2" fill="#fff"/>
+<path d="M840 914 C787.5 914 787.5 937 735 937" class="link"/>
+<rect x="840" y="896" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="919" class="num dim">2</text>
+<text x="880" y="919" class="item dim">JSON/jq, YAML/yq, .env</text>
+<circle cx="1152" cy="914" r="8" fill="#9a9a9a"/><circle cx="1152" cy="914" r="2" fill="#fff"/>
+<path d="M840 960 C787.5 960 787.5 937 735 937" class="link"/>
+<rect x="840" y="942" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="854" y="965" class="num dim">4</text>
+<text x="880" y="965" class="item dim">Makefile, shellcheck, тестлар</text>
+<circle cx="1152" cy="960" r="8" fill="#9a9a9a"/><circle cx="1152" cy="960" r="2" fill="#fff"/>
+<rect x="505" y="912" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="943" class="mnum">3</text>
+<text x="628" y="944" class="mod" text-anchor="middle">Scripting</text>
+<text x="725" y="942" class="mcount" text-anchor="end">4</text>
+<path d="M400 1066 C452.5 1066 452.5 1112 505 1112" class="link"/>
+<rect x="70" y="1048" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1071" class="num">1</text>
+<text x="110" y="1071" class="item">Версия назорати ва Git</text>
+<circle cx="382" cy="1066" r="8" fill="#e5a50a"/><path d="M378.5 1069.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1063" r="2" fill="#fff"/>
+<path d="M400 1112 C452.5 1112 452.5 1112 505 1112" class="link"/>
+<rect x="70" y="1094" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1117" class="num">3</text>
+<text x="110" y="1117" class="item">Тарихни ўқиш</text>
+<circle cx="382" cy="1112" r="8" fill="#e5a50a"/><path d="M378.5 1115.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1109" r="2" fill="#fff"/>
+<path d="M400 1158 C452.5 1158 452.5 1112 505 1112" class="link"/>
+<rect x="70" y="1140" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1163" class="num">5</text>
+<text x="110" y="1163" class="item">Бранчларни бирлаштириш</text>
+<circle cx="382" cy="1158" r="8" fill="#e5a50a"/><path d="M378.5 1161.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1155" r="2" fill="#fff"/>
+<path d="M840 1066 C787.5 1066 787.5 1112 735 1112" class="link"/>
+<rect x="840" y="1048" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1071" class="num">2</text>
+<text x="880" y="1071" class="item">Git ичида нима бор</text>
+<circle cx="1152" cy="1066" r="8" fill="#e5a50a"/><path d="M1148.5 1069.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1063" r="2" fill="#fff"/>
+<path d="M840 1112 C787.5 1112 787.5 1112 735 1112" class="link"/>
+<rect x="840" y="1094" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1117" class="num">4</text>
+<text x="880" y="1117" class="item">Хатони бекор қилиш</text>
+<circle cx="1152" cy="1112" r="8" fill="#e5a50a"/><path d="M1148.5 1115.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1109" r="2" fill="#fff"/>
+<path d="M840 1158 C787.5 1158 787.5 1112 735 1112" class="link"/>
+<rect x="840" y="1140" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1163" class="num">6</text>
+<text x="880" y="1163" class="item">Remote ва жамоавий иш</text>
+<circle cx="1152" cy="1158" r="8" fill="#e5a50a"/><path d="M1148.5 1161.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1155" r="2" fill="#fff"/>
+<rect x="505" y="1087" width="230" height="50" rx="6" fill="#fdff00" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="1118" class="mnum">4</text>
+<text x="628" y="1119" class="mod" text-anchor="middle">Git</text>
+<text x="725" y="1117" class="mcount" text-anchor="end">6</text>
+<path d="M400 1264 C452.5 1264 452.5 1356 505 1356" class="link"/>
+<rect x="70" y="1246" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1269" class="num">1</text>
+<text x="110" y="1269" class="item">Контейнерларга кириш</text>
+<circle cx="382" cy="1264" r="8" fill="#26a269"/><path d="M378 1264 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 1310 C452.5 1310 452.5 1356 505 1356" class="link"/>
+<rect x="70" y="1292" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1315" class="num">3</text>
+<text x="110" y="1315" class="item">Imageʼлар ва registry</text>
+<circle cx="382" cy="1310" r="8" fill="#e5a50a"/><path d="M378.5 1313.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1307" r="2" fill="#fff"/>
+<path d="M400 1356 C452.5 1356 452.5 1356 505 1356" class="link"/>
+<rect x="70" y="1338" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1361" class="num">5</text>
+<text x="110" y="1361" class="item">Контейнерлар ва volume</text>
+<circle cx="382" cy="1356" r="8" fill="#e5a50a"/><path d="M378.5 1359.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1353" r="2" fill="#fff"/>
+<path d="M400 1402 C452.5 1402 452.5 1356 505 1356" class="link"/>
+<rect x="70" y="1384" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1407" class="num">7</text>
+<text x="110" y="1407" class="item">Docker Compose</text>
+<circle cx="382" cy="1402" r="8" fill="#e5a50a"/><path d="M378.5 1405.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1399" r="2" fill="#fff"/>
+<path d="M400 1448 C452.5 1448 452.5 1356 505 1356" class="link"/>
+<rect x="70" y="1430" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1453" class="num">9</text>
+<text x="110" y="1453" class="item">Оптимизатсия ва production</text>
+<circle cx="382" cy="1448" r="8" fill="#e5a50a"/><path d="M378.5 1451.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="385" cy="1445" r="2" fill="#fff"/>
+<path d="M840 1264 C787.5 1264 787.5 1356 735 1356" class="link"/>
+<rect x="840" y="1246" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1269" class="num">2</text>
+<text x="880" y="1269" class="item">Docker асослари</text>
+<circle cx="1152" cy="1264" r="8" fill="#e5a50a"/><path d="M1148.5 1267.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1261" r="2" fill="#fff"/>
+<path d="M840 1310 C787.5 1310 787.5 1356 735 1356" class="link"/>
+<rect x="840" y="1292" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1315" class="num">4</text>
+<text x="880" y="1315" class="item">Dockerfile</text>
+<circle cx="1152" cy="1310" r="8" fill="#e5a50a"/><path d="M1148.5 1313.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1307" r="2" fill="#fff"/>
+<path d="M840 1356 C787.5 1356 787.5 1356 735 1356" class="link"/>
+<rect x="840" y="1338" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1361" class="num">6</text>
+<text x="880" y="1361" class="item">Docker networking</text>
+<circle cx="1152" cy="1356" r="8" fill="#e5a50a"/><path d="M1148.5 1359.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1353" r="2" fill="#fff"/>
+<path d="M840 1402 C787.5 1402 787.5 1356 735 1356" class="link"/>
+<rect x="840" y="1384" width="330" height="36" rx="5" fill="#fff8dd" stroke="#111111" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="854" y="1407" class="num">8</text>
+<text x="880" y="1407" class="item">Debugging ва troubleshooting</text>
+<circle cx="1152" cy="1402" r="8" fill="#e5a50a"/><path d="M1148.5 1405.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1399" r="2" fill="#fff"/>
+<path d="M840 1448 C787.5 1448 787.5 1356 735 1356" class="link"/>
+<rect x="840" y="1430" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1453" class="num">10</text>
+<text x="880" y="1453" class="item">Якуний лаб + мини-лойиҳа</text>
+<circle cx="1152" cy="1448" r="8" fill="#e5a50a"/><path d="M1148.5 1451.5 l7 -7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="1155" cy="1445" r="2" fill="#fff"/>
+<rect x="505" y="1331" width="230" height="50" rx="6" fill="#fdff00" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="1362" class="mnum">5</text>
+<text x="628" y="1363" class="mod" text-anchor="middle">Docker</text>
+<text x="725" y="1361" class="mcount" text-anchor="end">10</text>
+<path d="M400 1554 C452.5 1554 452.5 1623 505 1623" class="link"/>
+<rect x="70" y="1536" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1559" class="num">1</text>
+<text x="110" y="1559" class="item">CI/CD назарияси, DORA</text>
+<circle cx="382" cy="1554" r="8" fill="#26a269"/><path d="M378 1554 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 1600 C452.5 1600 452.5 1623 505 1623" class="link"/>
+<rect x="70" y="1582" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="84" y="1605" class="num">3</text>
+<text x="110" y="1605" class="item">Стенд ва runner</text>
+<circle cx="382" cy="1600" r="8" fill="#26a269"/><path d="M378 1600 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 1646 C452.5 1646 452.5 1623 505 1623" class="link"/>
+<rect x="70" y="1628" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="1651" class="num dim">5</text>
+<text x="110" y="1651" class="item dim">Deploy стратегиялари</text>
+<circle cx="382" cy="1646" r="8" fill="#9a9a9a"/><circle cx="382" cy="1646" r="2" fill="#fff"/>
+<path d="M400 1692 C452.5 1692 452.5 1623 505 1623" class="link"/>
+<rect x="70" y="1674" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="1697" class="num dim">7</text>
+<text x="110" y="1697" class="item dim">Pipeline сифати, кеш</text>
+<circle cx="382" cy="1692" r="8" fill="#9a9a9a"/><circle cx="382" cy="1692" r="2" fill="#fff"/>
+<path d="M840 1577 C787.5 1577 787.5 1623 735 1623" class="link"/>
+<rect x="840" y="1559" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1582" class="num">2</text>
+<text x="880" y="1582" class="item">GitLab CI: имкониятлар</text>
+<circle cx="1152" cy="1577" r="8" fill="#26a269"/><path d="M1148 1577 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 1623 C787.5 1623 787.5 1623 735 1623" class="link"/>
+<rect x="840" y="1605" width="330" height="36" rx="5" fill="#ffe599" stroke="#111111" stroke-width="1.6"/>
+<text x="854" y="1628" class="num">4</text>
+<text x="880" y="1628" class="item">Биринчи pipeline + лойиҳа</text>
+<circle cx="1152" cy="1623" r="8" fill="#26a269"/><path d="M1148 1623 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M840 1669 C787.5 1669 787.5 1623 735 1623" class="link"/>
+<rect x="840" y="1651" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="854" y="1674" class="num dim">6</text>
+<text x="880" y="1674" class="item dim">GitHub Actions ва Jenkins</text>
+<circle cx="1152" cy="1669" r="8" fill="#9a9a9a"/><circle cx="1152" cy="1669" r="2" fill="#fff"/>
+<rect x="505" y="1598" width="230" height="50" rx="6" fill="#fdff00" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="1629" class="mnum">6</text>
+<text x="628" y="1630" class="mod" text-anchor="middle">CI/CD</text>
+<text x="725" y="1628" class="mcount" text-anchor="end">7</text>
+<path d="M400 1798 C452.5 1798 452.5 1867 505 1867" class="link"/>
+<rect x="70" y="1780" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="1803" class="num dim">1</text>
+<text x="110" y="1803" class="item dim">Булут асослари, IAM, буджет</text>
+<circle cx="382" cy="1798" r="8" fill="#9a9a9a"/><circle cx="382" cy="1798" r="2" fill="#fff"/>
+<path d="M400 1844 C452.5 1844 452.5 1867 505 1867" class="link"/>
+<rect x="70" y="1826" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="1849" class="num dim">3</text>
+<text x="110" y="1849" class="item dim">VPC: subnet, route, NAT</text>
+<circle cx="382" cy="1844" r="8" fill="#9a9a9a"/><circle cx="382" cy="1844" r="2" fill="#fff"/>
+<path d="M400 1890 C452.5 1890 452.5 1867 505 1867" class="link"/>
+<rect x="70" y="1872" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="1895" class="num dim">5</text>
+<text x="110" y="1895" class="item dim">ELB, Auto Scaling, Route 53</text>
+<circle cx="382" cy="1890" r="8" fill="#9a9a9a"/><circle cx="382" cy="1890" r="2" fill="#fff"/>
+<path d="M400 1936 C452.5 1936 452.5 1867 505 1867" class="link"/>
+<rect x="70" y="1918" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="1941" class="num dim">7</text>
+<text x="110" y="1941" class="item dim">Lambda, SQS/SNS, харажатлар</text>
+<circle cx="382" cy="1936" r="8" fill="#9a9a9a"/><circle cx="382" cy="1936" r="2" fill="#fff"/>
+<path d="M840 1821 C787.5 1821 787.5 1867 735 1867" class="link"/>
+<rect x="840" y="1803" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="1826" class="num dim">2</text>
+<text x="880" y="1826" class="item dim">EC2, Security Groups, EBS</text>
+<circle cx="1152" cy="1821" r="8" fill="#9a9a9a"/><circle cx="1152" cy="1821" r="2" fill="#fff"/>
+<path d="M840 1867 C787.5 1867 787.5 1867 735 1867" class="link"/>
+<rect x="840" y="1849" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="1872" class="num dim">4</text>
+<text x="880" y="1872" class="item dim">S3 ва захира</text>
+<circle cx="1152" cy="1867" r="8" fill="#9a9a9a"/><circle cx="1152" cy="1867" r="2" fill="#fff"/>
+<path d="M840 1913 C787.5 1913 787.5 1867 735 1867" class="link"/>
+<rect x="840" y="1895" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="1918" class="num dim">6</text>
+<text x="880" y="1918" class="item dim">RDS, Secrets Manager, CloudWatch</text>
+<circle cx="1152" cy="1913" r="8" fill="#9a9a9a"/><circle cx="1152" cy="1913" r="2" fill="#fff"/>
+<rect x="505" y="1842" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="1873" class="mnum">7</text>
+<text x="628" y="1874" class="mod" text-anchor="middle">Cloud (AWS)</text>
+<text x="725" y="1872" class="mcount" text-anchor="end">7</text>
+<path d="M400 2042 C452.5 2042 452.5 2111 505 2111" class="link"/>
+<rect x="70" y="2024" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2047" class="num dim">1</text>
+<text x="110" y="2047" class="item dim">Terraform асослари</text>
+<circle cx="382" cy="2042" r="8" fill="#9a9a9a"/><circle cx="382" cy="2042" r="2" fill="#fff"/>
+<path d="M400 2088 C452.5 2088 452.5 2111 505 2111" class="link"/>
+<rect x="70" y="2070" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2093" class="num dim">3</text>
+<text x="110" y="2093" class="item dim">State: remote, locking, drift</text>
+<circle cx="382" cy="2088" r="8" fill="#9a9a9a"/><circle cx="382" cy="2088" r="2" fill="#fff"/>
+<path d="M400 2134 C452.5 2134 452.5 2111 505 2111" class="link"/>
+<rect x="70" y="2116" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2139" class="num dim">5</text>
+<text x="110" y="2139" class="item dim">Ansible асослари</text>
+<circle cx="382" cy="2134" r="8" fill="#9a9a9a"/><circle cx="382" cy="2134" r="2" fill="#fff"/>
+<path d="M400 2180 C452.5 2180 452.5 2111 505 2111" class="link"/>
+<rect x="70" y="2162" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="2185" class="num dim">7</text>
+<text x="110" y="2185" class="item dim">CloudFormation, Pulumi, OpenTofu</text>
+<circle cx="382" cy="2180" r="8" fill="#9a9a9a"/><circle cx="382" cy="2180" r="2" fill="#fff"/>
+<path d="M840 2065 C787.5 2065 787.5 2111 735 2111" class="link"/>
+<rect x="840" y="2047" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2070" class="num dim">2</text>
+<text x="880" y="2070" class="item dim">Variables, outputs, for_each</text>
+<circle cx="1152" cy="2065" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2065" r="2" fill="#fff"/>
+<path d="M840 2111 C787.5 2111 787.5 2111 735 2111" class="link"/>
+<rect x="840" y="2093" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2116" class="num dim">4</text>
+<text x="880" y="2116" class="item dim">Modules ва муҳитлар, CI</text>
+<circle cx="1152" cy="2111" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2111" r="2" fill="#fff"/>
+<path d="M840 2157 C787.5 2157 787.5 2111 735 2111" class="link"/>
+<rect x="840" y="2139" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2162" class="num dim">6</text>
+<text x="880" y="2162" class="item dim">Ansible roles, Vault</text>
+<circle cx="1152" cy="2157" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2157" r="2" fill="#fff"/>
+<rect x="505" y="2086" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="2117" class="mnum">8</text>
+<text x="628" y="2118" class="mod" text-anchor="middle">IaC</text>
+<text x="725" y="2116" class="mcount" text-anchor="end">7</text>
+<path d="M400 2286 C452.5 2286 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2268" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2291" class="num dim">1</text>
+<text x="110" y="2291" class="item dim">Архитектура, kind, kubectl</text>
+<circle cx="382" cy="2286" r="8" fill="#9a9a9a"/><circle cx="382" cy="2286" r="2" fill="#fff"/>
+<path d="M400 2332 C452.5 2332 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2314" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2337" class="num dim">3</text>
+<text x="110" y="2337" class="item dim">Deployments, rolling update</text>
+<circle cx="382" cy="2332" r="8" fill="#9a9a9a"/><circle cx="382" cy="2332" r="2" fill="#fff"/>
+<path d="M400 2378 C452.5 2378 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2360" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2383" class="num dim">5</text>
+<text x="110" y="2383" class="item dim">ConfigMaps, Secrets, Namespaces</text>
+<circle cx="382" cy="2378" r="8" fill="#9a9a9a"/><circle cx="382" cy="2378" r="2" fill="#fff"/>
+<path d="M400 2424 C452.5 2424 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2406" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2429" class="num dim">7</text>
+<text x="110" y="2429" class="item dim">PV/PVC, StatefulSets</text>
+<circle cx="382" cy="2424" r="8" fill="#9a9a9a"/><circle cx="382" cy="2424" r="2" fill="#fff"/>
+<path d="M400 2470 C452.5 2470 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2452" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2475" class="num dim">9</text>
+<text x="110" y="2475" class="item dim">DaemonSets, Jobs, RBAC</text>
+<circle cx="382" cy="2470" r="8" fill="#9a9a9a"/><circle cx="382" cy="2470" r="2" fill="#fff"/>
+<path d="M400 2516 C452.5 2516 452.5 2401 505 2401" class="link"/>
+<rect x="70" y="2498" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2521" class="num dim">11</text>
+<text x="110" y="2521" class="item dim">GitOps — ArgoCD, troubleshooting</text>
+<circle cx="382" cy="2516" r="8" fill="#9a9a9a"/><circle cx="382" cy="2516" r="2" fill="#fff"/>
+<path d="M840 2309 C787.5 2309 787.5 2401 735 2401" class="link"/>
+<rect x="840" y="2291" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2314" class="num dim">2</text>
+<text x="880" y="2314" class="item dim">Pods ва YAML манифест</text>
+<circle cx="1152" cy="2309" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2309" r="2" fill="#fff"/>
+<path d="M840 2355 C787.5 2355 787.5 2401 735 2401" class="link"/>
+<rect x="840" y="2337" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2360" class="num dim">4</text>
+<text x="880" y="2360" class="item dim">Services ва кластер DNS</text>
+<circle cx="1152" cy="2355" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2355" r="2" fill="#fff"/>
+<path d="M840 2401 C787.5 2401 787.5 2401 735 2401" class="link"/>
+<rect x="840" y="2383" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2406" class="num dim">6</text>
+<text x="880" y="2406" class="item dim">Ingress, cert-manager</text>
+<circle cx="1152" cy="2401" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2401" r="2" fill="#fff"/>
+<path d="M840 2447 C787.5 2447 787.5 2401 735 2401" class="link"/>
+<rect x="840" y="2429" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2452" class="num dim">8</text>
+<text x="880" y="2452" class="item dim">Probes, limits, HPA</text>
+<circle cx="1152" cy="2447" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2447" r="2" fill="#fff"/>
+<path d="M840 2493 C787.5 2493 787.5 2401 735 2401" class="link"/>
+<rect x="840" y="2475" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2498" class="num dim">10</text>
+<text x="880" y="2498" class="item dim">Helm</text>
+<circle cx="1152" cy="2493" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2493" r="2" fill="#fff"/>
+<rect x="505" y="2376" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="2407" class="mnum">9</text>
+<text x="628" y="2408" class="mod" text-anchor="middle">Kubernetes</text>
+<text x="725" y="2406" class="mcount" text-anchor="end">11</text>
+<path d="M400 2622 C452.5 2622 452.5 2691 505 2691" class="link"/>
+<rect x="70" y="2604" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2627" class="num dim">1</text>
+<text x="110" y="2627" class="item dim">Observability, SLI/SLO, error budget</text>
+<circle cx="382" cy="2622" r="8" fill="#9a9a9a"/><circle cx="382" cy="2622" r="2" fill="#fff"/>
+<path d="M400 2668 C452.5 2668 452.5 2691 505 2691" class="link"/>
+<rect x="70" y="2650" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2673" class="num dim">3</text>
+<text x="110" y="2673" class="item dim">PromQL, recording rules</text>
+<circle cx="382" cy="2668" r="8" fill="#9a9a9a"/><circle cx="382" cy="2668" r="2" fill="#fff"/>
+<path d="M400 2714 C452.5 2714 452.5 2691 505 2691" class="link"/>
+<rect x="70" y="2696" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2719" class="num dim">5</text>
+<text x="110" y="2719" class="item dim">Alertmanager, on-call</text>
+<circle cx="382" cy="2714" r="8" fill="#9a9a9a"/><circle cx="382" cy="2714" r="2" fill="#fff"/>
+<path d="M400 2760 C452.5 2760 452.5 2691 505 2691" class="link"/>
+<rect x="70" y="2742" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="2765" class="num dim">7</text>
+<text x="110" y="2765" class="item dim">Трейслар: OpenTelemetry, Tempo</text>
+<circle cx="382" cy="2760" r="8" fill="#9a9a9a"/><circle cx="382" cy="2760" r="2" fill="#fff"/>
+<path d="M840 2622 C787.5 2622 787.5 2691 735 2691" class="link"/>
+<rect x="840" y="2604" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2627" class="num dim">2</text>
+<text x="880" y="2627" class="item dim">Prometheus, exporterlar</text>
+<circle cx="1152" cy="2622" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2622" r="2" fill="#fff"/>
+<path d="M840 2668 C787.5 2668 787.5 2691 735 2691" class="link"/>
+<rect x="840" y="2650" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2673" class="num dim">4</text>
+<text x="880" y="2673" class="item dim">Grafana dashboardlar</text>
+<circle cx="1152" cy="2668" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2668" r="2" fill="#fff"/>
+<path d="M840 2714 C787.5 2714 787.5 2691 735 2691" class="link"/>
+<rect x="840" y="2696" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2719" class="num dim">6</text>
+<text x="880" y="2719" class="item dim">Логлар: Loki, ELK</text>
+<circle cx="1152" cy="2714" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2714" r="2" fill="#fff"/>
+<path d="M840 2760 C787.5 2760 787.5 2691 735 2691" class="link"/>
+<rect x="840" y="2742" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2765" class="num dim">8</text>
+<text x="880" y="2765" class="item dim">Incident response, postmortem</text>
+<circle cx="1152" cy="2760" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2760" r="2" fill="#fff"/>
+<rect x="505" y="2666" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="2697" class="mnum">10</text>
+<text x="628" y="2698" class="mod" text-anchor="middle">Monitoring</text>
+<text x="725" y="2696" class="mcount" text-anchor="end">8</text>
+<path d="M400 2866 C452.5 2866 452.5 2935 505 2935" class="link"/>
+<rect x="70" y="2848" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2871" class="num dim">1</text>
+<text x="110" y="2871" class="item dim">Shift-left, OWASP Top 10</text>
+<circle cx="382" cy="2866" r="8" fill="#9a9a9a"/><circle cx="382" cy="2866" r="2" fill="#fff"/>
+<path d="M400 2912 C452.5 2912 452.5 2935 505 2935" class="link"/>
+<rect x="70" y="2894" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2917" class="num dim">3</text>
+<text x="110" y="2917" class="item dim">SAST/SCA: Semgrep, SonarQube</text>
+<circle cx="382" cy="2912" r="8" fill="#9a9a9a"/><circle cx="382" cy="2912" r="2" fill="#fff"/>
+<path d="M400 2958 C452.5 2958 452.5 2935 505 2935" class="link"/>
+<rect x="70" y="2940" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="84" y="2963" class="num dim">5</text>
+<text x="110" y="2963" class="item dim">IaC хавфсизлиги, OPA/Kyverno</text>
+<circle cx="382" cy="2958" r="8" fill="#9a9a9a"/><circle cx="382" cy="2958" r="2" fill="#fff"/>
+<path d="M400 3004 C452.5 3004 452.5 2935 505 2935" class="link"/>
+<rect x="70" y="2986" width="330" height="36" rx="5" fill="#fafafa" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="84" y="3009" class="num dim">7</text>
+<text x="110" y="3009" class="item dim">DAST (ZAP), compliance</text>
+<circle cx="382" cy="3004" r="8" fill="#9a9a9a"/><circle cx="382" cy="3004" r="2" fill="#fff"/>
+<path d="M840 2889 C787.5 2889 787.5 2935 735 2935" class="link"/>
+<rect x="840" y="2871" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2894" class="num dim">2</text>
+<text x="880" y="2894" class="item dim">Сирлар: Vault, gitleaks</text>
+<circle cx="1152" cy="2889" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2889" r="2" fill="#fff"/>
+<path d="M840 2935 C787.5 2935 787.5 2935 735 2935" class="link"/>
+<rect x="840" y="2917" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2940" class="num dim">4</text>
+<text x="880" y="2940" class="item dim">Trivy, SBOM, cosign</text>
+<circle cx="1152" cy="2935" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2935" r="2" fill="#fff"/>
+<path d="M840 2981 C787.5 2981 787.5 2935 735 2935" class="link"/>
+<rect x="840" y="2963" width="330" height="36" rx="5" fill="#f3f3f3" stroke="#8a8a8a" stroke-width="1.6"/>
+<text x="854" y="2986" class="num dim">6</text>
+<text x="880" y="2986" class="item dim">K8s хавфсизлиги, Falco</text>
+<circle cx="1152" cy="2981" r="8" fill="#9a9a9a"/><circle cx="1152" cy="2981" r="2" fill="#fff"/>
+<rect x="505" y="2910" width="230" height="50" rx="6" fill="#fdfdb0" stroke="#111111" stroke-width="2.4"/>
+<text x="521" y="2941" class="mnum">11</text>
+<text x="628" y="2942" class="mod" text-anchor="middle">DevSecOps</text>
+<text x="725" y="2940" class="mcount" text-anchor="end">7</text>
+<rect x="320" y="3102" width="600" height="74" rx="8" fill="#fdff00" stroke="#111111" stroke-width="2.8"/>
+<text x="620" y="3133" class="mod" text-anchor="middle">Якуний лойиҳа 🏁</text>
+<text x="620" y="3157" class="fin" text-anchor="middle">код → CI → registry → Terraform → K8s → monitoring → postmortem</text>
+<text x="620" y="3226" class="meta" text-anchor="middle">Қ дарсларни ментор гуруҳга қараб ўтказиб юбориши мумкин — кейинги А дарслар уларга таянмайди.</text>
+</svg>

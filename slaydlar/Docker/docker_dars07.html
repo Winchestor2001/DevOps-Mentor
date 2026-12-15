@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 7 — Docker Compose · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker compose up/down/ps/ls/logs/stop/start/restart/build/pull/images/config/exec/run/port/top, -p/-f, --build, --force-recreate,
+     --scale, --wait, --profile, COMPOSE_PROFILES, down -v, run --rm/--service-ports; compose.yaml: services/image/build(context,dockerfile,args)/ports/
+     environment/env_file/volumes/networks(internal)/secrets/configs/depends_on(condition)/healthcheck/profiles/command/entrypoint/container_name/name/
+     external/stop_grace_period; .env, ${VAR}, ${VAR:-d}, ${VAR:?err}, compose.override.yaml, _FILE andozasi
+     Kerak boʻladi: Docker · Dars 2 (run -d --name, exec, logs, inspect -f, ps -a, -p), Dars 3–4 (image, build, Dockerfile, kesh), Dars 5 (named volume,
+     bind mount :ro, -p 127.0.0.1:, --env-file, --user/UID), Dars 6 (network create, user-defined bridge, DNS 127.0.0.11, nslookup, --internal, uch qatlam);
+     Linux · Dars 5 (chmod, UID, fayl ruxsatlari) -->
+<body data-modul="Docker" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 7 · 2 soat</div>
+  <h1>Docker Compose</h1>
+  <div class="sub" style="max-width:600px">Bir nechta konteynerdan iborat ilovani bitta faylda tasvirlash va bitta buyruq bilan boshqarish</div>
+  <div class="goal"><b>Bob maqsadi:</b> <code>compose.yaml</code> yozish, servislarni nom bilan bogʻlash, maʼlumotni volume da saqlash, sozlama va secret larni koddan ajratish — va stack ni toʻgʻri tartibda ishga tushirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>compose.yaml</code></span><span><code>up</code> / <code>down</code></span><span><code>build</code></span><span>DNS</span><span><code>volumes</code></span><span><code>.env</code></span><span><code>secrets</code></span><span><code>healthcheck</code></span><span><code>profiles</code></span><span>override</span><span><code>scale</code></span><span>lab</span></div>
+  <div class="date">Docker · Dars 7 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega Compose</div>
+  <h2>Bitta stack — besh buyruq yoki bitta fayl</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# Docker · Dars 6 uslubi — har safar qoʻlda
+$ docker network create cmp_default
+$ docker volume create cmp_redis-data
+$ docker run -d --name redis --network cmp_default \
+    -v cmp_redis-data:/data redis:7-alpine
+$ docker build -t cmp-web ./app
+$ docker run -d --name web --network cmp_default \
+    -e REDIS_HOST=redis -p 127.0.0.1:8091:8080 cmp-web
+# Compose — hammasi compose.yaml da
+$ docker compose up -d
+ Container cmp-redis-1  Started
+ Container cmp-web-1    Started</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>docker run</code> lar</th><th><code>docker compose</code></th></tr>
+        <tr><td>Qayerda yozilgan</td><td>terminal tarixi, wiki</td><td><code>compose.yaml</code> — git da</td></tr>
+        <tr><td>Tartib</td><td>oʻzingiz eslaysiz</td><td><code>depends_on</code> + <code>healthcheck</code></td></tr>
+        <tr><td>Oʻzgartirish</td><td><code>rm -f</code> + yangi <code>run</code></td><td><code>up -d</code> — faqat oʻzgarganini</td></tr>
+        <tr><td>Tozalash</td><td>har bir obyekt alohida</td><td><code>down</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Deklarativ</h4><p>Siz «qanday qilish» ni emas, «nima boʻlishi kerak» ni yozasiz. <code>up</code> mavjud holatni fayl bilan solishtiradi va farqni tuzatadi.</p></div>
+      <div class="card" data-n="2"><h4>Loyiha — bitta birlik</h4><p>Barcha konteyner, tarmoq va volume bitta loyiha nomi ostida. Bir buyruq bilan koʻtariladi, bir buyruq bilan olib tashlanadi.</p></div>
+      <div class="card" data-n="3"><h4>Qayerda ishlatiladi</h4><p>Lokal ishlab chiqish, test muhitlari, CI, kichik prod serverlar. Bir nechta server va avtomatik tiklanish — Kubernetes (keyingi modul).</p></div>
+      <div class="box"><span class="lbl">Versiya</span>Bugun — Compose <span class="lat">v2</span>: <code>docker compose</code> (probelli), Docker CLI plagini. Eski <code>docker-compose</code> (Python, chiziqchali) 2023-yilda toʻxtatilgan.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Fayl tuzilishi</div>
+  <h2><code>compose.yaml</code> anatomiyasi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:                       # konteynerlar
+  web:
+    build: ./app
+    ports: ["127.0.0.1:8091:8080"]
+    environment:
+      REDIS_HOST: redis
+  redis:
+    image: redis:7-alpine
+    volumes: [redis-data:/data]
+volumes:                        # named volume lar
+  redis-data: {}
+networks: {}                    # ixtiyoriy — default bor
+secrets: {}                     # maxfiy fayllar
+configs: {}                     # konfiguratsiya fayllari</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose config -q
+level=warning msg="compose.yaml: the attribute `version` is obsolete,
+it will be ignored, please remove it to avoid potential confusion"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Boʻlim</th><th>Nima</th><th>Docker obyekti</th></tr>
+        <tr><td><code>services</code></td><td>har bir servis — bir yoki bir necha konteyner</td><td>container</td></tr>
+        <tr><td><code>networks</code></td><td>loyiha tarmoqlari; yozilmasa — <code>default</code></td><td>network</td></tr>
+        <tr><td><code>volumes</code></td><td>named volume lar</td><td>volume</td></tr>
+        <tr><td><code>secrets</code></td><td>parol, kalit — <code>/run/secrets/</code> ga fayl</td><td>—</td></tr>
+        <tr><td><code>configs</code></td><td>konfiguratsiya fayllari (masalan <code>nginx.conf</code>)</td><td>—</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Fayl nomi</h4><p><code>compose.yaml</code> — tavsiya etilgan. <code>docker-compose.yml</code> ham oʻqiladi. Compose uni joriy papkadan (va yuqoridagi papkalardan) qidiradi.</p></div>
+      <div class="card" data-n="2"><h4><code>version:</code> yozmang</h4><p>Compose Specification da versiya yoʻq. Eski qoʻllanmalardagi <code>version: "3.8"</code> faqat ogohlantirish beradi.</p></div>
+      <div class="card" data-n="3"><h4>YAML — boʻsh joyga sezgir</h4><p>Faqat probel, tab emas. Xato boʻlsa: <code>docker compose config</code> qatorni koʻrsatadi.</p></div>
+      <div class="box"><span class="lbl">Odat</span>Har oʻzgarishdan keyin <code>docker compose config</code> — Compose faylni qanday tushunganini koʻrasiz.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Hayot sikli</div>
+  <h2><code>up</code>, <code>ps</code>, <code>logs</code>, <code>stop</code>, <code>down</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d
+ Container cmp-redis-1  Created
+ Container cmp-web-1    Created
+ Container cmp-redis-1  Started
+ Container cmp-web-1    Started
+$ docker compose ps
+NAME         IMAGE           SERVICE  STATUS      PORTS
+cmp-redis-1  redis:7-alpine  redis    Up 5 sec    6379/tcp
+cmp-web-1    cmp-web         web      Up 1 sec    127.0.0.1:8091->8080/tcp
+$ cd ~ &amp;&amp; docker compose ps
+no configuration file provided: not found
+$ docker compose ls
+NAME   STATUS       CONFIG FILES
+cmp    running(2)   /home/student/docker-lab/cmp/compose.yaml</pre>
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Konteyner</th><th>Tarmoq</th><th>Volume</th></tr>
+        <tr><td><code>stop</code> / <code>start</code></td><td>toʻxtaydi, qoladi</td><td>qoladi</td><td>qoladi</td></tr>
+        <tr><td><code>down</code></td><td>oʻchiriladi</td><td>oʻchiriladi</td><td>qoladi</td></tr>
+        <tr><td><code>down -v</code></td><td>oʻchiriladi</td><td>oʻchiriladi</td><td>oʻchiriladi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Loyiha nomi = papka nomi</h4><p><code>~/docker-lab/cmp</code> → loyiha <code>cmp</code>. Undan: konteyner <code>cmp-web-1</code>, tarmoq <code>cmp_default</code>, volume <code>cmp_redis-data</code>, image <code>cmp-web</code>.</p></div>
+      <div class="card" data-n="2"><h4>Nomni oʻzgartirish</h4><p><code>docker compose -p shop up -d</code> yoki faylda <code>name: shop</code>. <code>container_name:</code> ham bor, lekin u bilan <code>--scale</code> ishlamaydi.</p></div>
+      <div class="card" data-n="3"><h4><code>up</code> takrorlansa</h4><p>Oʻzgarmagan servis — <code>Running</code>, oʻzgargani qayta yaratiladi. <code>--force-recreate</code> — hammasini.</p></div>
+      <div class="alert"><b>Diqqat:</b> Compose buyruqlari joriy papkadagi faylni oʻqiydi. Boshqa joydan: <code>docker compose -f ~/docker-lab/cmp/compose.yaml ps</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Image va build</div>
+  <h2>Tayyor image yoki oʻz Dockerfile ingiz</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  redis:
+    image: redis:7-alpine           # registry dan
+  web:
+    build: ./app                    # ./app/Dockerfile dan
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.prod
+      args: {PY: "3.12"}
+    image: registry.local/api:1.4   # build natijasi nomi</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d --build
+ Image cmp-web Building
+#7 [web 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#7 CACHED
+ Image cmp-web Built
+$ docker compose images
+CONTAINER     REPOSITORY   TAG        SIZE
+cmp-redis-1   redis        7-alpine   58.2MB
+cmp-web-1     cmp-web      latest     239MB</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>docker compose build</code></td><td>faqat <code>build:</code> li servislarni yigʻadi</td></tr>
+        <tr><td><code>docker compose up -d --build</code></td><td>yigʻadi va oʻzgarganlarini qayta yaratadi</td></tr>
+        <tr><td><code>docker compose pull</code></td><td><code>image:</code> larning yangi versiyasini oladi</td></tr>
+        <tr><td><code>command:</code> · <code>entrypoint:</code></td><td>image dagi <code>CMD</code> / <code>ENTRYPOINT</code> ni almashtiradi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Image nomi</h4><p><code>build:</code> bor, <code>image:</code> yoʻq → nom <code>&lt;loyiha&gt;-&lt;servis&gt;</code>: <code>cmp-web</code>. Ikkalasi ham boʻlsa — yigʻilgan image shu nom bilan teglanadi.</p></div>
+      <div class="card" data-n="2"><h4><code>--build</code> ni unutmang</h4><p>Kod oʻzgardi, lekin <code>up -d</code> eski image ni ishlatadi: image bor — demak yigʻish shart emas. Kod oʻzgarsa — <code>up -d --build</code>.</p></div>
+      <div class="card" data-n="3"><h4>Bir Dockerfile — ikki servis</h4><p>Labda <code>web</code> va <code>worker</code> bitta <code>./app</code> dan yigʻiladi, faqat <code>command:</code> farq qiladi.</p></div>
+      <div class="box"><span class="lbl">Aloqa</span>Dockerfile, kesh va qatlamlar — Docker · Dars 3–4. Compose ularni oʻzgartirmaydi, faqat <code>docker build</code> ni siz uchun chaqiradi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Tarmoq va DNS</div>
+  <h2>Servis nomi — DNS nomi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>mijoz</b><i>curl 127.0.0.1:8091</i></div><div class="ar w"></div>
+          <div class="nd on"><b>web</b><i>cmp-web-1 :8080</i></div><div class="ar w" data-l="redis:6379"></div>
+          <div class="nd or"><b>redis</b><i>port chiqarilmagan</i></div>
+        </div>
+        <div class="flow-sub" style="margin-top:6px"><span style="flex:1"></span><span style="flex:2.4">web va redis — ikkalasi ham <b>cmp_default</b> da (Compose yaratgan bridge)</span></div>
+      </div>
+      <pre class="term">
+$ docker compose run --rm tools nslookup redis
+Server:    127.0.0.11
+Name:      redis
+Address:   172.19.0.2
+$ docker compose port web 8080
+127.0.0.1:8091
+# REDIS_HOST yozilmasa — ilova localhost ga ulanadi
+$ curl -s 127.0.0.1:8091/hits
+{"error": "Redis (localhost:6379): Error ... Connect call failed"}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tarmoq avtomatik</h4><p>Compose har bir loyihaga <code>&lt;loyiha&gt;_default</code> bridge yaratadi va barcha servislarni unga ulaydi — Docker · Dars 6 dagi <code>docker network create</code> siz.</p></div>
+      <div class="card" data-n="2"><h4>Servis nomi bilan murojaat</h4><p><code>web</code> ichidan <code>redis:6379</code>. Konteyner nomi ( <code>cmp-redis-1</code> ) ham ishlaydi, lekin servis nomi barqaror va <code>--scale</code> da ham toʻgʻri.</p></div>
+      <div class="card" data-n="3"><h4><code>localhost</code> — konteynerning oʻzi</h4><p><code>web</code> ichida <code>localhost</code> = <code>web</code>. Redis boshqa konteynerda — shuning uchun <code>REDIS_HOST=redis</code>.</p></div>
+      <div class="card" data-n="4"><h4>Port faqat kirish nuqtasiga</h4><p><code>redis</code> ga <code>ports:</code> kerak emas — <code>web</code> uni ichki tarmoqda koʻradi. Tashqariga faqat <code>web</code> chiqadi.</p></div>
+      <div class="box"><span class="lbl">Oʻz tarmoqlar</span><code>networks: {front: {}, back: {internal: true}}</code> va servisda <code>networks: [back]</code> — Docker · Dars 6 dagi uch qatlam endi bitta faylda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Volume lar</div>
+  <h2>Maʼlumot konteynerdan uzoq yashasin</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data        # named volume
+  web:
+    volumes:
+      - ./app:/app:ro           # bind mount
+volumes:
+  redis-data: {}                # eʼlon qilish shart</pre>
+      <pre class="term">
+$ docker volume ls --format '{{.Name}}'
+cmp_redis-data
+$ docker compose down
+ Container cmp-redis-1  Removed
+ Network cmp_default    Removed    # volume joyida
+$ docker compose down -v
+ Volume cmp_redis-data  Removed    # maʼlumot yoʻq</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>named: <code>redis-data:/data</code></th><th>bind: <code>./app:/app</code></th></tr>
+        <tr><td>Qayerda</td><td>Docker boshqaradi ( <code>/var/lib/docker/volumes</code> )</td><td>loyiha papkasida, nisbiy yoʻl</td></tr>
+        <tr><td>Nima uchun</td><td>baza, kesh — servis maʼlumoti</td><td>kod, konfiguratsiya — dev da</td></tr>
+        <tr><td>Yuqorida eʼlon</td><td>kerak ( <code>volumes:</code> boʻlimi)</td><td>kerak emas</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Nisbiy yoʻl — fayl joyidan</h4><p><code>./app</code> — <code>compose.yaml</code> turgan papkaga nisbatan. <code>docker compose config</code> toʻliq yoʻlni koʻrsatadi.</p></div>
+      <div class="card" data-n="2"><h4><code>:ro</code> — faqat oʻqish</h4><p>Konteyner bind qilingan kodni oʻzgartira olmaydi. Konfiguratsiya fayllari uchun ham shunday qiling.</p></div>
+      <div class="card" data-n="3"><h4>Nom prefiksi</h4><p><code>redis-data</code> → <code>cmp_redis-data</code>. Boshqa loyiha volume idan foydalanish: <code>external: true</code>.</p></div>
+      <div class="alert"><b>Xavfli odat:</b> <code>down -v</code> «toza boshlash» uchun qulay, lekin bazani ham oʻchiradi. Prod da faqat ataylab.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Oʻzgaruvchilar</div>
+  <h2><code>.env</code>, <code>environment</code> va <code>env_file</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ cat .env
+APP_TITLE=FBA Compose
+$ grep -A3 environment compose.yaml
+    environment:
+      REDIS_HOST: redis
+      APP_TITLE: ${APP_TITLE}
+$ docker compose exec web env | grep -E 'APP|REDIS'
+APP_TITLE=FBA Compose
+REDIS_HOST=redis
+$ mv .env env.bak; docker compose config --services
+level=warning msg="The "APP_TITLE" variable is not set.
+Defaulting to a blank string."</pre>
+      <table class="tbl">
+        <tr><th>Qayerda</th><th>Kim oʻqiydi</th><th>Nima uchun</th></tr>
+        <tr><td><code>.env</code> (loyiha papkasi)</td><td>Compose — faylni oʻqiyotganda</td><td><code>${VAR}</code> interpolyatsiyasi</td></tr>
+        <tr><td><code>environment:</code></td><td>konteyner</td><td>aniq qiymatlar, <code>${VAR}</code> bilan</td></tr>
+        <tr><td><code>env_file: [app.env]</code></td><td>konteyner</td><td>koʻp oʻzgaruvchi — alohida faylda</td></tr>
+        <tr><td>shell: <code>APP_TITLE=x docker compose up</code></td><td>Compose</td><td><code>.env</code> dan ustun</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>.env</code> ≠ konteyner muhiti</h4><p><code>.env</code> dagi qiymat konteynerga faqat <code>environment:</code> da <code>${APP_TITLE}</code> orqali yetadi. <code>env_file:</code> esa faylni toʻgʻridan-toʻgʻri konteynerga beradi.</p></div>
+      <div class="card" data-n="2"><h4>Standart qiymat va majburiylik</h4><p><code>${PORT:-8080}</code> — boʻsh boʻlsa <code>8080</code>. <code>${DB_PASS:?DB_PASS kerak}</code> — boʻsh boʻlsa Compose xato bilan toʻxtaydi.</p></div>
+      <div class="card" data-n="3"><h4>Natijani koʻring</h4><p><code>docker compose config</code> — barcha <code>${}</code> oʻrniga qoʻyilgan yakuniy fayl. Xatoni shu yerda topasiz.</p></div>
+      <div class="box"><span class="lbl">Git</span><code>.env</code> ni git ga qoʻshmang — <code>.env.example</code> qoʻying. Ogohlantirish xato emas: Compose boʻsh qator bilan davom etadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Secrets</div>
+  <h2>Parol muhit oʻzgaruvchisida emas, faylda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  web:
+    secrets: [api_key]
+secrets:
+  api_key:
+    file: ./secrets/api_key.txt</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose exec web ls -l /run/secrets
+-rw-r--r-- 1 1000 1000 14 Nov  2 07:33 api_key
+$ docker compose exec web id
+uid=10001(app) gid=999(app) groups=999(app)
+$ curl -s 127.0.0.1:8091/secret
+{"api_key": "set", "length": 13}
+# xost da chmod 600 secrets/api_key.txt
+$ curl -s 127.0.0.1:8091/secret
+{"api_key": "unreadable", "error": "Permission denied", "uid": 10001}</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>environment:</code></th><th><code>secrets:</code></th></tr>
+        <tr><td><code>docker inspect</code> da</td><td>koʻrinadi</td><td>yoʻq</td></tr>
+        <tr><td>Bola jarayonlar, crash log</td><td>meros oladi, chiqib ketishi mumkin</td><td>faqat faylni oʻqigan</td></tr>
+        <tr><td><code>compose.yaml</code> git da</td><td>qiymat yoki <code>.env</code> da</td><td>faqat fayl yoʻli</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qanday ishlaydi</h4><p>Compose (Swarm siz) secret faylni konteynerga <code>/run/secrets/&lt;nom&gt;</code> sifatida bind mount qiladi. Ilova uni fayl sifatida oʻqiydi.</p></div>
+      <div class="card" data-n="2"><h4>Ruxsatlar ham oʻtadi</h4><p>Fayl egasi xost dagi <code>1000</code>, ilova <code>10001</code> sifatida ishlaydi. <code>600</code> qoʻysangiz — <code>Permission denied</code>. Yechim: <code>644</code> yoki fayl egasini ilova UID iga moslash.</p></div>
+      <div class="card" data-n="3"><h4><code>_FILE</code> andozasi</h4><p>Rasmiy image lar: <code>POSTGRES_PASSWORD_FILE=/run/secrets/db_pass</code> — parolni fayldan oʻqiydi.</p></div>
+      <div class="box"><span class="lbl">Qoida</span><code>secrets/</code> papkasi <code>.gitignore</code> da. Git ga faqat <code>compose.yaml</code> va <code>secrets/README</code> tushadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Ishga tushish tartibi</div>
+  <h2><code>depends_on</code> va <code>healthcheck</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  web:
+    depends_on:
+      redis:
+        condition: service_healthy
+  redis:
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5</pre>
+      <pre class="term">
+$ docker compose up -d
+ Container cmp-redis-1  Started
+ Container cmp-redis-1  Waiting
+ Container cmp-redis-1  Healthy
+ Container cmp-web-1    Starting
+ Container cmp-web-1    Started
+$ docker inspect -f '{{.State.Health.Status}}' cmp-redis-1
+healthy</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>condition</code></th><th><code>web</code> qachon ishga tushadi</th></tr>
+        <tr><td><code>service_started</code> (qisqa shakl)</td><td><code>redis</code> konteyneri ishga tushishi bilan — ichidagi Redis tayyor boʻlmasligi mumkin</td></tr>
+        <tr><td><code>service_healthy</code></td><td><code>redis</code> healthcheck i <code>healthy</code> boʻlgach</td></tr>
+        <tr><td><code>service_completed_successfully</code></td><td>bir martalik servis (migratsiya) 0 kod bilan tugagach</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Qisqa shakl yetarli emas</h4><p><code>depends_on: [redis]</code> faqat tartibni beradi. Redis yoki Postgres jarayoni hali portni ochmagan boʻlishi mumkin — ilova birinchi soʻrovda yiqiladi.</p></div>
+      <div class="card" data-n="2"><h4>Healthcheck — servis tilida</h4><p><code>redis-cli ping</code>, <code>pg_isready</code>, <code>curl -f localhost/health</code>. <code>retries</code> dan keyin holat <code>unhealthy</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>up --wait</code></h4><p>Barcha servislar <code>running</code> / <code>healthy</code> boʻlguncha kutadi. CI va skriptlar uchun qulay.</p></div>
+      <div class="alert"><b>Faqat start paytida:</b> <code>depends_on</code> ishlash davomida qayta ulanishni kafolatlamaydi: Redis qayta ishga tushsa, ilova oʻzi qayta ulanishi kerak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Profiles va override</div>
+  <h2>Bitta loyiha — turli muhitlar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ grep -A3 '  tools:' compose.yaml
+  tools:
+    image: alpine:3.20
+    command: ["sleep", "1d"]
+    profiles: [debug]
+$ docker compose config --services
+redis
+web
+worker
+$ COMPOSE_PROFILES=debug docker compose config --services
+redis
+tools
+web
+worker
+$ docker compose down
+ Network cmp_default  Resource is still in use
+$ docker compose --profile debug down
+ Container cmp-tools-1  Removed
+ Network cmp_default    Removed</pre>
+      <pre class="term yml" data-title="compose.override.yaml" style="font-size:8.5px">
+services:
+  web:
+    environment:
+      APP_ENV: dev
+    volumes:
+      - ./app:/app:ro</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Profil — ixtiyoriy servis</h4><p><code>profiles:</code> li servis oddiy <code>up</code> da ishga tushmaydi. Faqat <code>--profile debug</code> yoki <code>COMPOSE_PROFILES=debug</code> bilan. Admin panel, debug vositalari, migratsiya uchun.</p></div>
+      <div class="card" data-n="2"><h4><code>down</code> ham profilni hurmat qiladi</h4><p>Profilsiz <code>down</code> <code>tools</code> ga tegmaydi va tarmoq «band» qoladi. Hammasini olib tashlash: <code>--profile debug down</code>.</p></div>
+      <div class="card" data-n="3"><h4>Override — avtomatik</h4><p><code>compose.override.yaml</code> mavjud boʻlsa, Compose uni <code>compose.yaml</code> ustiga qoʻshadi. Dev sozlamalari asosiy faylni buzmaydi.</p></div>
+      <div class="card" data-n="4"><h4>Prod uchun boshqa fayl</h4><p><code>docker compose -f compose.yaml -f compose.prod.yaml up -d</code>. <code>-f</code> berilsa, override avtomatik oʻqilmaydi.</p></div>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose ls
+NAME   STATUS       CONFIG FILES
+cmp    running(1)   …/compose.yaml,…/compose.override.yaml</pre>
+      <div class="box"><span class="lbl">Birlashtirish qoidasi</span>Oddiy qiymatlar almashtiriladi, <code>environment</code> va <code>ports</code> kabi roʻyxatlar qoʻshiladi. Natija — <code>docker compose config</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Scale, exec, run</div>
+  <h2>Nusxalar, ichkariga kirish va bir martalik buyruqlar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d --scale worker=3
+ Container cmp-worker-2  Started
+ Container cmp-worker-3  Started
+$ docker compose logs --tail 1 worker
+worker-1  | f210641ca45d: job 122
+worker-3  | caecde84f484: job 124
+worker-2  | 65132925b826: job 123
+$ docker compose up -d --scale web=2
+ Container cmp-web-2  Starting
+Error response from daemon: failed to set up container networking:
+driver failed programming external connectivity on endpoint cmp-web-2
+$ docker compose stop
+$ docker compose ps -a --format '{{.Name}} {{.Status}}'
+cmp-web-1 Exited (0) 10 seconds ago
+cmp-worker-1 Exited (137) Less than a second ago</pre>
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Konteyner</th></tr>
+        <tr><td><code>exec web sh</code></td><td>ishlab turgan <code>web</code> ichida</td></tr>
+        <tr><td><code>run --rm tools nslookup redis</code></td><td>yangi, bir martalik, keyin oʻchadi</td></tr>
+        <tr><td><code>run --rm web python -m pytest</code></td><td>servis sozlamalari bilan test</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>--scale</code> — bir xil nusxalar</h4><p>Navbatdan ish oladigan <code>worker</code> lar uchun ideal. DNS da <code>worker</code> nomi barcha nusxalarni qaytaradi.</p></div>
+      <div class="card" data-n="2"><h4>Qattiq port + scale = xato</h4><p><code>127.0.0.1:8091</code> ni faqat bitta konteyner egallaydi. Masshtablanadigan servisga port bermang yoki oldiga proxy qoʻying.</p></div>
+      <div class="card" data-n="3"><h4><code>137</code> — <code>SIGKILL</code></h4><p><code>worker</code> <code>SIGTERM</code> ni ushlamaydi, Compose 10 s kutib oʻldiradi. Ilovada signal ishlovchisi yoki <code>stop_grace_period</code>.</p></div>
+      <div class="box"><span class="lbl"><code>run</code> va <code>ports</code></span><code>docker compose run</code> sukut boʻyicha servis portlarini chiqarmaydi — bandlik toʻqnashmaydi. Kerak boʻlsa <code>--service-ports</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tashxis</div>
+  <h2>Compose loyihasi ishlamasa — 5 qadam</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Savol</th><th>Buyruq</th><th>Nimaga qarang</th></tr>
+    <tr><td>1</td><td>Compose faylni qanday tushundi?</td><td><code>docker compose config</code></td><td><code>${}</code> qiymatlari, yoʻllar, birlashgan override</td></tr>
+    <tr><td>2</td><td>Qaysi servis ishlamayapti?</td><td><code>docker compose ps -a</code></td><td><code>Exited (1)</code>, <code>Restarting</code>, <code>unhealthy</code></td></tr>
+    <tr><td>3</td><td>Nega yiqildi?</td><td><code>docker compose logs --tail 50 web</code></td><td>traceback, <code>connection refused</code>, kalit xatosi</td></tr>
+    <tr><td>4</td><td>Ichkarida nima bor?</td><td><code>docker compose exec web env</code> · <code>run --rm tools nslookup redis</code></td><td>oʻzgaruvchilar, DNS, fayllar</td></tr>
+    <tr><td>5</td><td>Tashqaridan ochiladimi?</td><td><code>docker compose port web 8080</code> · <code>curl -s 127.0.0.1:8091/</code></td><td>port, <code>127.0.0.1</code> va <code>0.0.0.0</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.25">
+$ docker compose top redis
+SERVICE  #  UID  PID    CMD
+redis    1  999  26092  redis-server *:6379
+$ docker compose logs --tail 3 web
+web-1  | web: REDIS_HOST=redis APP_ENV=dev
+web-1  | ======== Running on http://0.0.0.0:8080 ========
+web-1  | (Press CTRL+C to quit)
+$ docker inspect -f '{{index .Config.Labels "com.docker.compose.depends_on"}}' \
+    cmp-web-1
+redis:service_healthy:false</pre>
+    <table class="tbl">
+      <tr><th>Belgi</th><th>Odatda sabab</th></tr>
+      <tr><td><code>no configuration file provided</code></td><td>notoʻgʻri papka yoki <code>-f</code> kerak</td></tr>
+      <tr><td><code>variable is not set</code></td><td><code>.env</code> yoʻq yoki nom xato</td></tr>
+      <tr><td><code>port is already allocated</code></td><td>port band yoki <code>--scale</code> qattiq port bilan</td></tr>
+      <tr><td><code>Resource is still in use</code></td><td>profil servisi qolgan: <code>--profile … down</code></td></tr>
+      <tr><td>oʻzgarish taʼsir qilmadi</td><td><code>--build</code> yoki <code>--force-recreate</code> kerak</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Compose da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Eskirgan <code>version:</code></h4><div class="bad">version: "3.8"
+services: …</div><div class="good">services: …</div><p>Compose Spec da maydon yoʻq: <code>the attribute version is obsolete</code>. Oʻchiring.</p></div>
+    <div class="err"><h4>Ichkarida <code>localhost</code></h4><div class="bad">REDIS_HOST: localhost</div><div class="good">REDIS_HOST: redis</div><p><code>localhost</code> — konteynerning oʻzi. Servis nomi — DNS nomi.</p></div>
+    <div class="err"><h4><code>down -v</code> odat boʻlib qolgan</h4><div class="bad">docker compose down -v</div><div class="good">docker compose down</div><p><code>-v</code> named volume larni ham oʻchiradi — baza yoʻqoladi.</p></div>
+    <div class="err"><h4>Parol faylda ochiq</h4><div class="bad">environment:
+  API_KEY: s3cr3t</div><div class="good">secrets: [api_key]</div><p>Qiymat git ga va <code>docker inspect</code> ga tushadi. Secret yoki git dan tashqaridagi fayl.</p></div>
+    <div class="err"><h4>Scale + qattiq port</h4><div class="bad">ports: ["8091:8080"]
+--scale web=2</div><div class="good"><span class="uz">proxy</span> :8091 → web:8080</div><p>Ikkinchi nusxa portni ololmaydi. Port — faqat proxy da.</p></div>
+    <div class="err"><h4>Faqat <code>depends_on: [db]</code></h4><div class="bad">depends_on: [db]</div><div class="good">condition: service_healthy</div><p>Konteyner ishga tushdi ≠ baza tayyor. Healthcheck qoʻshing.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term" style="font-size:8.5px">
+$ ./docker-part4-lab.sh --setup C
+C — Docker, 7-dars: Docker Compose
+  ✓ ~/docker-lab/cmp/app: app.py  worker.py  Dockerfile  requirements.txt
+  ✓ ~/docker-lab/cmp/.env  ~/docker-lab/cmp/secrets/api_key.txt
+  ✓ ~/docker-lab/javoblar4.txt
+compose.yaml ni oʻzingiz yozasiz.
+# ~/docker-lab/cmp tuzilmasi
+cmp/
+├── .env                # APP_TITLE=FBA Compose
+├── app
+│   ├── Dockerfile      # python:3.12-slim, uid 10001
+│   ├── app.py          # / · /hits · /secret · /health
+│   ├── requirements.txt
+│   └── worker.py       # Redis navbatidan ish oladi
+└── secrets
+    └── api_key.txt
+$ ./docker-part4-lab.sh --task C1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ilova tayyor</h4><p><code>app.py</code> — kichik veb-servis: <code>/hits</code> Redis dagi hisoblagichni oshiradi, <code>/secret</code> kalit fayli oʻqilganini koʻrsatadi. Kodni oʻzgartirmaysiz.</p></div>
+      <div class="card" data-n="2"><h4><code>compose.yaml</code> — sizdan</h4><p>Skript uni yaratmaydi. <span class="lat">C1</span> dan <span class="lat">C10</span> gacha bitta faylni bosqichma-bosqich toʻldirasiz, <span class="lat">C10</span> da yoniga <code>compose.override.yaml</code>.</p></div>
+      <div class="card" data-n="3"><h4>Tekshiruv</h4><p>Skript fayl matniga emas, natijaga qaraydi: konteyner label lari, <code>docker compose config</code>, real HTTP soʻrovlar. <code>javoblar4.txt</code> da faqat <span class="lat">C5</span>.</p></div>
+      <div class="box"><span class="lbl">Tartib</span>Barcha buyruqlar <code>~/docker-lab/cmp</code> ichida. Har topshiriqdan keyin <code>docker compose up -d</code> va <code>--check</code>. Skript — <code>docker-part4-lab.sh</code>, <code>--check C</code> — butun blok.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C1–C5</span></div>
+  <h2>Docker · Dars 7 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p><code>compose.yaml</code> : <code>web</code> servisi <code>./app</code> dan build qilinadi, 8080-port faqat <code>127.0.0.1:8091</code> ga chiqadi. <code>version:</code> yozmang.</p><div class="chk"><code>./docker-part4-lab.sh --check C1</code></div><div class="hint"><code>build: ./app</code> ; <code>ports: ["127.0.0.1:8091:8080"]</code> ; <code>docker compose up -d</code></div></div>
+    <div class="task" data-id="C2"><p><code>redis</code> servisi ( <code>redis:7-alpine</code> ). <code>web</code> unga <code>REDIS_HOST</code> orqali ulansin — <code>curl 127.0.0.1:8091/hits</code> har safar oshsin.</p><div class="chk"><code>./docker-part4-lab.sh --check C2</code></div><div class="hint"><code>environment: REDIS_HOST: redis</code> — <code>localhost</code> emas</div></div>
+    <div class="task" data-id="C3"><p><code>redis</code> ning <code>/data</code> papkasi <code>redis-data</code> named volume da. <code>docker compose down</code> va <code>up -d</code> dan keyin <code>hits</code> yoʻqolmasin.</p><div class="chk"><code>./docker-part4-lab.sh --check C3</code></div><div class="hint"><code>volumes: [redis-data:/data]</code> + yuqori darajadagi <code>volumes:</code> ; <code>down</code> — <code>-v</code> siz</div></div>
+    <div class="task" data-id="C4"><p><code>web</code> dagi <code>APP_TITLE</code> <code>.env</code> faylidan olinsin. Sarlavha matnini <code>compose.yaml</code> ga yozmang.</p><div class="chk"><code>./docker-part4-lab.sh --check C4</code></div><div class="hint"><code>APP_TITLE: ${APP_TITLE}</code> ; natija — <code>docker compose config</code></div></div>
+    <div class="task" data-id="C5"><p>Compose <code>web</code> ni qaysi tarmoqqa ulagan? Nomini <code>javoblar4.txt</code> dagi <code>C5:</code> ga yozing.</p><div class="chk"><code>./docker-part4-lab.sh --check C5</code></div><div class="hint"><code>docker network ls</code> · <code>docker inspect cmp-web-1</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C6–C10</span> ★</div>
+  <h2>Docker · Dars 7 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C6 ★"><p><code>redis</code> ga healthcheck ( <code>redis-cli ping</code> ). <code>web</code> faqat <code>redis</code> healthy boʻlgach ishga tushsin.</p><div class="chk"><code>./docker-part4-lab.sh --check C6</code></div><div class="hint"><code>healthcheck: test: ["CMD", "redis-cli", "ping"]</code> ; <code>depends_on: redis: condition: service_healthy</code></div></div>
+    <div class="task" data-id="C7 ★"><p><code>secrets/api_key.txt</code> ni <code>web</code> ga secret sifatida bering. Kalit muhit oʻzgaruvchisida boʻlmasin; <code>/secret</code> → <code>"api_key": "set"</code>.</p><div class="chk"><code>./docker-part4-lab.sh --check C7</code></div><div class="hint">yuqorida <code>secrets: api_key: file: …</code> ; <code>web</code> da <code>secrets: [api_key]</code> ; fayl ruxsatlari!</div></div>
+    <div class="task" data-id="C8 ★"><p><code>tools</code> ( <code>alpine:3.20</code>, <code>sleep 1d</code> ) faqat <code>debug</code> profilida: oddiy <code>up</code> da ishga tushmasin. Uni profil bilan ishga tushiring.</p><div class="chk"><code>./docker-part4-lab.sh --check C8</code></div><div class="hint"><code>profiles: [debug]</code> ; <code>docker compose --profile debug up -d</code></div></div>
+    <div class="task" data-id="C9 ★"><p><code>worker</code> : <code>web</code> bilan bir xil build, buyruq <code>python worker.py</code>, Redis ga ulanadi, port yoʻq. 3 nusxada ishlasin.</p><div class="chk"><code>./docker-part4-lab.sh --check C9</code></div><div class="hint"><code>command: ["python", "worker.py"]</code> ; <code>up -d --scale worker=3</code></div></div>
+    <div class="task" data-id="C10 ★"><p><code>compose.override.yaml</code> : <code>web</code> ga <code>APP_ENV=dev</code> va <code>./app</code> → <code>/app</code> faqat oʻqish uchun. <code>compose.yaml</code> ni oʻzgartirmang.</p><div class="chk"><code>./docker-part4-lab.sh --check C10</code></div><div class="hint"><code>volumes: [./app:/app:ro]</code> ; <code>docker compose config</code> da natijani koʻring</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 7 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">C6–C10</span>: <code>./docker-part4-lab.sh --check C</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Tartibni his qiling</h4><p><span class="lat">C6</span> dagi <code>condition: service_healthy</code> ni vaqtincha qisqa <code>depends_on: [redis]</code> ga almashtiring, <code>down</code> va <code>up -d</code> qiling. <code>docker compose up</code> chiqishidagi <code>Waiting</code> / <code>Healthy</code> qatorlari qanday oʻzgardi? 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: Docker · Dars 6 dagi stack — Compose da</h4><ul class="dots">
+      <li>Oʻtgan dars uy vazifasidagi proxy + notes + db ni bitta <code>compose.yaml</code> ga koʻchiring.</li>
+      <li>Tarmoqlar: <code>front</code> va <code>back</code> ( <code>internal: true</code> ). proxy — faqat <code>front</code>, db — faqat <code>back</code>.</li>
+      <li>db ( <code>postgres:17-alpine</code> ): <code>pgdata</code> volume, parol — secret va <code>POSTGRES_PASSWORD_FILE</code>, healthcheck — <code>pg_isready</code>.</li>
+      <li>notes faqat db <code>healthy</code> boʻlgach ishga tushsin; adminer — <code>debug</code> profilida.</li>
+      <li>Isbotlang: <code>down</code> + <code>up -d</code> dan keyin maʼlumot joyida; <code>docker inspect</code> da parol yoʻq; <code>docker compose config -q</code> toza.</li>
+      <li><code>README.md</code> : ishga tushirish, <code>.env.example</code>, <code>.gitignore</code> ( <code>secrets/</code>, <code>.env</code> ).</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Debugging va troubleshooting — loglar, exit kodlar, unhealthy konteynerlar va «port ochilmayapti» zanjiri.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 7</div>
+  <h2>Docker Compose — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Hayot sikli</h5><dl>
+      <dt><code>docker compose up -d [--build]</code></dt><dd>yaratish / yangilash</dd>
+      <dt><code>docker compose ps [-a] · ls</code></dt><dd>holat · loyihalar</dd>
+      <dt><code>docker compose stop · start · restart</code></dt><dd>toʻxtatish, qoldirish</dd>
+      <dt><code>docker compose down [-v]</code></dt><dd>oʻchirish [+ volume lar]</dd>
+      <dt><code>docker compose -p NAME · -f FILE</code></dt><dd>loyiha nomi · fayl</dd></dl></div>
+    <div class="cs"><h5>Ichkariga qarash</h5><dl>
+      <dt><code>docker compose config [--services]</code></dt><dd>yakuniy fayl</dd>
+      <dt><code>docker compose logs -f --tail 50 web</code></dt><dd>loglar</dd>
+      <dt><code>docker compose exec web sh</code></dt><dd>ishlab turgan konteyner</dd>
+      <dt><code>docker compose run --rm tools CMD</code></dt><dd>bir martalik konteyner</dd>
+      <dt><code>docker compose top · port web 8080 · images</code></dt><dd>jarayonlar, port, image</dd></dl></div>
+    <div class="cs"><h5><code>compose.yaml</code> kalitlari</h5><dl>
+      <dt><code>build: ./app · image: redis:7-alpine</code></dt><dd>manba</dd>
+      <dt><code>ports: ["127.0.0.1:8091:8080"]</code></dt><dd>tashqariga</dd>
+      <dt><code>environment: {A: ${A}} · env_file</code></dt><dd>sozlama</dd>
+      <dt><code>volumes: [data:/data, ./app:/app:ro]</code></dt><dd>maʼlumot, kod</dd>
+      <dt><code>secrets: [api_key]</code></dt><dd><code>/run/secrets/api_key</code></dd></dl></div>
+    <div class="cs"><h5>Tartib va muhitlar</h5><dl>
+      <dt><code>depends_on: {db: {condition: service_healthy}}</code></dt><dd>tayyor boʻlgach</dd>
+      <dt><code>healthcheck: {test: [CMD, redis-cli, ping]}</code></dt><dd>sogʻliq</dd>
+      <dt><code>profiles: [debug] · --profile debug</code></dt><dd>ixtiyoriy servis</dd>
+      <dt><code>compose.override.yaml</code></dt><dd>avtomatik qoʻshiladi</dd>
+      <dt><code>up -d --scale worker=3 · --wait</code></dt><dd>nusxalar · kutish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 7 · Xulosa</div>
+  <h2>Butun stack — bitta faylda, bitta buyruqda</h2>
+  <p class="lead"><code>compose.yaml</code> — infratuzilmaning hujjati va kodi bir vaqtda. Servislar nom bilan bogʻlanadi, maʼlumot volume da yashaydi, sozlama va secret lar koddan tashqarida, ishga tushish tartibi esa healthcheck bilan kafolatlanadi.</p>
+  <div class="points"><div>servis nomi = DNS nomi</div><div><code>down</code> ≠ <code>down -v</code></div><div>har doim — <code>docker compose config</code></div></div>
+</section>
+
+</body>
+</html>

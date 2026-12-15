@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 5 — Pipeline chuqurroq: rules, variables, artifacts, cache · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): $CI_PIPELINE_SOURCE, $CI_COMMIT_BRANCH/TAG/SHORT_SHA/OPEN_MERGE_REQUESTS (predefined variables), rules (if, when, changes), when: manual/never/on_success/always,
+     allow_failure, workflow:rules (MR va branch pipeline dublikati), needs (DAG), extends, default, include (local, project), yashirin job (.nom),
+     variables (yaml va loyiha darajasi), masked, protected, cache (key:files, paths, PIP_CACHE_DIR), artifacts chuqurroq (when, dependencies, reports)
+     Kerak boʻladi: GitLab · Dars 4 (pipeline/stage/job, stages/script/tags/image/default/artifacts, runner, Pipeline editor, --plan push:main); Git (branch, MR, teg)
+     (rules dagi "schedule" — faqat hodisa manbasi; jadval yaratish — Dars 6) -->
+<body data-modul="GitLab" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 5 · 2 soat</div>
+  <h1>Pipeline chuqurroq</h1>
+  <div class="sub" style="max-width:620px">Qachon ishlasin, nima uzatilsin, nima yashirilsin va nima tezlashtirilsin — <code>rules</code>, <code>variables</code>, <code>artifacts</code>, <code>cache</code></div>
+  <div class="goal"><b>Bob maqsadi:</b> job larni hodisaga qarab tanlash (<code>rules</code>, <code>workflow</code>), tartibni <code>needs</code> bilan tezlashtirish, takrorni <code>extends</code> bilan yoʻqotish, sirlarni <code>masked</code> / <code>protected</code> oʻzgaruvchilarda saqlash va <code>cache</code> bilan <code>artifacts</code> ni farqlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>rules</code></span><span><code>$CI_*</code></span><span><code>when</code></span><span><code>workflow</code></span><span><code>needs</code></span><span><code>extends</code> · <code>include</code></span><span><code>variables</code></span><span><code>masked</code> · <code>protected</code></span><span><code>cache</code></span><span>lab</span></div>
+  <div class="date">GitLab · Dars 5 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Hodisa va oʻzgaruvchilar</div>
+  <h2>Pipeline nima uchun yaratildi: <code>$CI_PIPELINE_SOURCE</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>$CI_PIPELINE_SOURCE</code></th><th>Qachon</th></tr>
+        <tr><td><code>push</code></td><td>branch yoki teg ga push</td></tr>
+        <tr><td><code>merge_request_event</code></td><td>merge request ochildi / yangilandi</td></tr>
+        <tr><td><code>schedule</code></td><td>jadval boʻyicha (jadvalni Dars 6 da yaratamiz)</td></tr>
+        <tr><td><code>web</code></td><td>UI dan «Run pipeline»</td></tr>
+      </table>
+      <table class="tbl" style="margin-top:6px">
+        <tr><th>Tayyor oʻzgaruvchi</th><th>Qiymat</th></tr>
+        <tr><td><code>$CI_COMMIT_BRANCH</code></td><td>branch nomi (teg pipeline ida boʻsh)</td></tr>
+        <tr><td><code>$CI_COMMIT_TAG</code></td><td>teg nomi (branch pipeline ida boʻsh)</td></tr>
+        <tr><td><code>$CI_COMMIT_SHORT_SHA</code></td><td>commit ning 8 belgisi</td></tr>
+        <tr><td><code>$CI_PROJECT_DIR</code></td><td>repo klonlangan papka</td></tr>
+        <tr><td><code>$CI_OPEN_MERGE_REQUESTS</code></td><td>shu branch uchun ochiq MR lar</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+test:
+  script:
+    - echo "$CI_PIPELINE_SOURCE"
+    - echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"
+# job logida
+$ echo "$CI_PIPELINE_SOURCE"
+push
+$ echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"
+main / 4f2a9c1e</pre>
+      <div class="card" data-n="1"><h4>Predefined — bepul</h4><p>GitLab har job ga oʻnlab <code>CI_</code> oʻzgaruvchisini beradi: sozlash shart emas, ular har pipeline da tayyor.</p></div>
+      <div class="card" data-n="2"><h4>Hodisa — qaror asosi</h4><p>Qaysi job qachon ishlashini aynan shu qiymatlar bilan hal qilamiz — keyingi slaydlarda.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · rules</div>
+  <h2><code>rules</code>: job ni qachon qoʻshish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy-staging:
+  script: ["./deploy.sh staging"]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+lint:
+  script: ["ruff check ."]
+  rules:
+    - changes: ["**/*.py"]</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Operator</th><th>Maʼnosi</th></tr>
+        <tr><td><code>==</code> · <code>!=</code></td><td>teng / teng emas</td></tr>
+        <tr><td><code>=~</code> · <code>!~</code></td><td>regex ga mos / mos emas</td></tr>
+        <tr><td><code>&amp;&amp;</code> · <code>||</code></td><td>va / yoki</td></tr>
+        <tr><td><code>if: $VAR</code></td><td>oʻzgaruvchi boʻsh emas</td></tr>
+        <tr><td><code>changes</code></td><td>shu fayllar oʻzgargan boʻlsa</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Yuqoridan pastga, birinchi mos</h4><p>Qoidalar tartib bilan tekshiriladi; birinchi mos kelgani ishlaydi. Hech biri mos kelmasa — job <i>qoʻshilmaydi</i>.</p></div>
+      <div class="card" data-n="2"><h4><code>rules</code> yoʻq — hamma hodisada</h4><p>Dars 4 dagi pipeline shunday edi: job har push da ishlardi. <code>rules</code> bu standartni toraytiradi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Hodisalar boʻyicha</div>
+  <h2>Misol: qaysi job qaysi hodisada</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-prod:
+  script: ["./deploy.sh production"]
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual
+
+nightly-report:
+  script: ["./report.sh"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Hodisa</th><th>Ishlaydi</th></tr>
+        <tr><td>MR</td><td><code>test</code></td></tr>
+        <tr><td>push <code>main</code></td><td><code>test</code>, <code>deploy-staging</code></td></tr>
+        <tr><td>teg <code>v1.2.3</code></td><td><code>deploy-prod</code> — qoʻlda</td></tr>
+        <tr><td>jadval</td><td><code>nightly-report</code> — boshqa hech narsa</td></tr>
+        <tr><td>push <code>feature/x</code> (MR yoʻq)</td><td>hech narsa</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>when: never</code> — istisno</h4><p>Jadval pipeline ida ham <code>$CI_COMMIT_BRANCH</code> = <code>main</code>! <code>test</code> ni ajratish uchun uni <i>oldinroq</i> <code>never</code> bilan qaytaramiz.</p></div>
+      <div class="card" data-n="2"><h4>Teg — regex</h4><p><code>=~ /^v\d+\.\d+\.\d+$/</code>: faqat <code>v1.2.3</code> koʻrinishidagi teg. <code>v1.2</code> yoki <code>release-1</code> — mos emas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · when va allow_failure</div>
+  <h2>Qoʻlda bosiladigan job va «yashil» pipeline</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>when</code></th><th>Maʼnosi</th></tr>
+        <tr><td><code>on_success</code></td><td>oldingilar yaxshi boʻlsa (standart)</td></tr>
+        <tr><td><code>manual</code></td><td>faqat ▶ tugma bosilganda</td></tr>
+        <tr><td><code>always</code></td><td>oldingilar yiqilsa ham</td></tr>
+        <tr><td><code>on_failure</code></td><td>faqat oldingi yiqilsa</td></tr>
+        <tr><td><code>never</code></td><td>umuman qoʻshilmaydi (<code>rules</code> da)</td></tr>
+        <tr><td><code>delayed</code></td><td>kechiktirilgan boshlash</td></tr>
+      </table>
+      <pre class="term yml" data-title="ikki xil yozuv" style="font-size:9.5px">
+deploy-a:
+  script: ["./deploy.sh"]
+  when: manual            # allow_failure = true!
+
+deploy-b:
+  script: ["./deploy.sh"]
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual        # allow_failure = false</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tuzoq</h4><p>Job darajasidagi <code>when: manual</code> da <code>allow_failure</code> standarti <code>true</code>: tugma bosilmasa ham pipeline «passed». <code>rules</code> ichidagi <code>when: manual</code> da — <code>false</code>: pipeline tugma bosilguncha <i>tugamaydi</i>.</p></div>
+      <div class="card" data-n="2"><h4>Prod uchun — ikkinchisi</h4><p>Production ga chiqish bosilmagan holda «yashil» koʻrinmasligi kerak. Shuning uchun <code>deploy-prod</code> ni <code>rules</code> + <code>when: manual</code> bilan yozamiz.</p></div>
+      <div class="card" data-n="3"><h4><code>allow_failure: true</code></h4><p>Job yiqilsa ham pipeline davom etadi (sariq ogohlantirish). Majburiy boʻlmagan tekshiruvlar uchun.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · workflow</div>
+  <h2><code>workflow</code>: ikki pipeline oʻrniga bitta</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG</pre>
+      <table class="tbl">
+        <tr><th>Holat</th><th>Pipeline</th></tr>
+        <tr><td>MR ochildi</td><td>MR pipeline</td></tr>
+        <tr><td>MR ochiq branch ga push</td><td>yoʻq (dublikat emas)</td></tr>
+        <tr><td>MR siz branch ga push</td><td>branch pipeline</td></tr>
+        <tr><td>teg</td><td>teg pipeline</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Muammo</h4><p>MR ochiq branch ga push qilsangiz — <i>ikkita</i> pipeline: branch uchun va MR uchun. Resurs ikki baravar sarflanadi, natija chalkash.</p></div>
+      <div class="card" data-n="2"><h4><code>workflow:rules</code> — butun pipeline uchun</h4><p>Job dagi <code>rules</code> «qaysi job», <code>workflow:rules</code> esa «pipeline umuman kerakmi». Uni faylning boshiga bir marta yozasiz.</p></div>
+      <div class="card" data-n="3"><h4>Tartib muhim</h4><p>Ikkinchi qoida (<code>when: never</code>) uchinchisidan oldin turishi shart — aks holda branch qoidasi uni oʻzi qamrab oladi.</p></div>
+      <div class="alert"><b>Esda tuting:</b> MR pipeline ida <code>$CI_COMMIT_BRANCH</code> <i>boʻsh</i>. Shuning uchun <code>deploy</code> ning <code>main</code> shartini unga qoʻshib yozish shart emas — u ishga tushmaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · needs</div>
+  <h2><code>needs</code>: stage ni emas, job ni kutish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+lint:
+  stage: test
+  needs: []                    # hech kimni kutmaydi
+  script: ["ruff check ."]
+build-api:
+  stage: build
+  script: ["…2 daqiqa"]
+build-web:
+  stage: build
+  script: ["…12 daqiqa"]
+test-api:
+  stage: test
+  needs: [build-api]
+  script: ["…3 daqiqa"]
+deploy-api:
+  stage: deploy
+  needs: [test-api]
+  script: ["…deploy"]</pre>
+    </div>
+    <div class="col">
+      <div class="diagram">
+        <h5>Stage lar bilan va <code>needs</code> bilan</h5>
+        <div class="flow">
+          <div class="nd or"><b>build-web</b><i>12 daq</i></div><div class="ar w"></div>
+          <div class="nd"><b>test-web</b></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd on"><b>build-api</b><i>2 daq</i></div><div class="ar w" data-l="needs"></div>
+          <div class="nd on"><b>test-api</b></div><div class="ar w" data-l="needs"></div>
+          <div class="nd on"><b>deploy-api</b></div>
+        </div>
+      </div>
+      <div class="card" data-n="1"><h4>Stage — keng kutish</h4><p>Stage lar bilan <code>deploy-api</code> sekin <code>build-web</code> ni ham kutadi (12 daqiqa). <code>needs</code> bilan — faqat oʻz zanjirini.</p></div>
+      <div class="card" data-n="2"><h4>DAG</h4><p>Job lar orasidagi bogʻliqlik «yoʻnaltirilgan grafik». <code>stages</code> saqlanadi (tartib va koʻrinish uchun), lekin ishga tushirishni <code>needs</code> belgilaydi.</p></div>
+      <div class="alert"><b>Qaramlik — xato qoldirmang:</b> <code>needs: [biuld]</code> — mavjud boʻlmagan job: YAML rad etiladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · extends va include</div>
+  <h2>Takrorni yoʻqotish: <code>extends</code> va <code>include</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+.deploy:                      # yashirin job (nuqta bilan)
+  stage: deploy
+  image: alpine:3.20
+  variables: {APP: shop}
+  script: ["./deploy.sh $APP $TARGET_ENV"]
+
+deploy-dev:
+  extends: .deploy
+  variables: {TARGET_ENV: dev}
+  rules: [{if: $CI_COMMIT_BRANCH}]
+
+deploy-prod:
+  extends: .deploy
+  variables: {TARGET_ENV: prod}
+  rules: [{if: $CI_COMMIT_TAG, when: manual}]
+
+include:
+  - local: ci/common.yml
+  - project: fba/ci-templates
+    file: python.yml</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Yashirin job — shablon</h4><p>Nuqta bilan boshlangan job (<code>.deploy</code>) pipeline da ishlamaydi. U faqat <code>extends</code> uchun «andoza».</p></div>
+      <div class="card" data-n="2"><h4>Birlashtirish qoidasi</h4><p>Xaritalar (<code>variables</code>) <i>birlashadi</i>; roʻyxatlar (<code>script</code>) <i>almashtiriladi</i>. Natijani Pipeline editor da (<b>Full configuration</b>) koʻring.</p></div>
+      <div class="card" data-n="3"><h4><code>default</code> va <code>include</code></h4><p><code>default</code> — hamma job ga umumiy (Dars 4). <code>include</code> — boshqa fayl yoki boshqa loyihadagi shablon: bitta joyda yozilib, koʻp loyihada ishlatiladi.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Uch marta takror yozdingizmi — shablonga chiqaring. Natijaviy konfiguratsiya oʻzgarmasligi kerak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · variables</div>
+  <h2><code>variables</code>: sozlama va sirlar</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qayerda</th><th>Nima uchun</th></tr>
+        <tr><td><code>.gitlab-ci.yml</code> → <code>variables:</code></td><td>oddiy sozlama: versiya, papka. Hamma koʻradi — repo da</td></tr>
+        <tr><td>Settings → CI/CD → <b>Variables</b></td><td>sirlar: parol, token. Repo da emas</td></tr>
+        <tr><td>jadval, qoʻlda ishga tushirish</td><td>bir martalik qiymat</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+variables:
+  PY_VERSION: "3.12"        # ochiq sozlama
+test:
+  image: python:$PY_VERSION-slim
+  script:
+    - echo "Python $PY_VERSION"
+    - test -n "$APP_TOKEN"           # sir — UI dan</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Parametr</th><th>Taʼsiri</th></tr>
+        <tr><td><b>Masked</b></td><td>job logida qiymat <code>[MASKED]</code> deb chiqadi</td></tr>
+        <tr><td><b>Protected</b></td><td>faqat himoyalangan branch va teglardagi pipeline larga beriladi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Masked talablari</h4><p>Qiymat bir qatorli, kamida 8 belgi, ruxsat etilgan belgilardan iborat. Aks holda GitLab uni masked qilib saqlamaydi.</p></div>
+      <div class="card" data-n="2"><h4>Protected — MR da <i>boʻsh</i></h4><p>Feature branch dagi yoki MR pipeline ida protected oʻzgaruvchi <b>mavjud emas</b> (boʻsh). Prod sirlari faqat <code>main</code> va teglarda ishlaydi.</p></div>
+      <div class="alert"><b>Masked — mukammal emas:</b> qiymat boshqacha koʻrinishda (masalan, <code>base64</code>) chiqarilsa, niqob ishlamaydi. Sirning oʻzini hech qachon <code>echo</code> qilmang — natijasini (<code>sha256sum</code>) chiqaring.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Sirlar bilan ishlash</div>
+  <h2>Sirni emas, uning izini chiqaring</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+check-secret:
+  script:
+    - test -n "$APP_TOKEN"
+    - echo -n "$APP_TOKEN" | sha256sum
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ echo -n "$APP_TOKEN" | sha256sum
+7d1a…c9e0  -
+$ echo "$APP_TOKEN"
+[MASKED]
+# lokal tekshiruv
+$ echo -n "$(cat ~/gitlab-lab/app_token.txt)" | sha256sum
+7d1a…c9e0  -</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>test -n</code> — borligini tekshirish</h4><p>Oʻzgaruvchi boʻsh boʻlsa (protected, notoʻgʻri nom) job darrov yiqiladi — jimgina davom etmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Hash bilan solishtirish</h4><p><code>sha256sum</code> qiymatni oshkor qilmaydi, lekin toʻgʻri sir uzatilganini isbotlaydi.</p></div>
+      <div class="card" data-n="3"><h4>Sirlar — loyiha sozlamasida</h4><p>Repo ga, <code>.gitlab-ci.yml</code> ga, MR tavsifiga yozilgan sir — oshkor boʻlgan sir. Almashtiring (rotate).</p></div>
+      <div class="alert"><b>Log ham ochiq:</b> job logini loyihaga kira oladiganlar koʻradi. Maxfiy narsa logga tushmasligi kerak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · artifacts va cache</div>
+  <h2><code>artifacts</code> bilan <code>cache</code> — ikki xil vazifa</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>artifacts</code></th><th><code>cache</code></th></tr>
+        <tr><td>Maqsad</td><td>natijani uzatish</td><td>tezlashtirish</td></tr>
+        <tr><td>Kafolat</td><td>bor — keyingi job olishi shart</td><td>yoʻq — boʻlmasligi mumkin</td></tr>
+        <tr><td>Misol</td><td><code>dist/</code>, hisobot</td><td><code>node_modules/</code>, pip kesh</td></tr>
+        <tr><td>Yuklab olish</td><td>UI da bor</td><td>yoʻq</td></tr>
+        <tr><td>Kimga</td><td>shu pipeline ichida</td><td>keyingi pipeline larga ham</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+build:
+  script: ["npm run build"]
+  cache:
+    key: {files: [package-lock.json]}
+    paths: [node_modules/]
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+    when: always</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qoida</h4><p>«Keyingi job shunga muhtoj» — artifact. «Tezroq boʻlsa yaxshi» — cache.</p></div>
+      <div class="card" data-n="2"><h4><code>cache:key:files</code></h4><p>Kesh kaliti fayl mazmunidan hisoblanadi: <code>package-lock.json</code> oʻzgarsa — yangi kesh, oʻzgarmasa — eskisi qayta ishlatiladi.</p></div>
+      <div class="card" data-n="3"><h4><code>artifacts</code> chuqurroq</h4><p><code>when: always</code> — job yiqilsa ham saqlaydi (test hisobotlari). <code>dependencies: []</code> — oldingi artifact larni olmaslik. <code>needs</code> bilan — faqat kerakli job dan.</p></div>
+      <div class="alert"><b>Xato:</b> <code>node_modules/</code> ni artifact qilish — har job 400 MB yuklaydi; <code>dist/</code> ni cache qilish — deploy baʼzan boʻsh <code>dist/</code> bilan chiqadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · cache amalda</div>
+  <h2>pip kesh: ikkinchi pipeline tezroq</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+test:
+  cache:
+    key: {files: [requirements.txt]}
+    paths: [.cache/pip]
+  script:
+    - pip install -r requirements.txt
+    - pytest -q</pre>
+      <pre class="term" style="font-size:9.5px">
+# 1-pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+WARNING: Cache file does not exist
+Failed to extract cache
+Creating cache 0_requirements-34ade9f…-protected...
+Created cache
+# 2-pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+Successfully extracted cache
+Using cached pytest-8.3.3-py3-none-any.whl</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Yoʻl — loyiha ichida</h4><p>GitLab faqat <code>$CI_PROJECT_DIR</code> ichidagi yoʻlni keshlay oladi. Shuning uchun pip ning kesh papkasini <code>PIP_CACHE_DIR</code> bilan loyiha ichiga olamiz.</p></div>
+      <div class="card" data-n="2"><h4>Birinchi marta — «Created cache»</h4><p>Birinchi pipeline keshni yaratadi, ikkinchisi oladi: <code>Successfully extracted cache</code> — kesh ishlayapti.</p></div>
+      <div class="card" data-n="3"><h4>Kesh — runner bilan bogʻliq</h4><p>Standart holatda kesh runner mashinasida saqlanadi. Bir nechta runner da keng (taqsimlangan) kesh kerak boʻladi.</p></div>
+      <div class="box"><span class="lbl">Tekshirish</span>Build → Pipelines → <b>Run pipeline</b> (main): job logida <code>Successfully extracted cache</code> ni qidiring.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Tekshirish va tashxis</div>
+  <h2>Simulyator: <code>--plan</code> bilan <code>rules</code> ni sinash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ F=~/gitlab-lab/ci/c5/.gitlab-ci.yml
+$ ./gitlab-part2-lab.sh --plan $F push:main
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login
+$ ./gitlab-part2-lab.sh --plan $F tag:v1.2.3
+$ ./gitlab-part2-lab.sh --plan $F schedule
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login:mr
+Simulyatsiya · push feature/login · …
+  (pipeline yaratilmaydi)</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Hodisa argumenti</th><th>Maʼnosi</th></tr>
+        <tr><td><code>mr</code></td><td>merge request pipeline</td></tr>
+        <tr><td><code>push:main</code></td><td>main ga push</td></tr>
+        <tr><td><code>push:feature/x</code></td><td>branch ga push, MR yoʻq</td></tr>
+        <tr><td><code>push:feature/x:mr</code></td><td>branch ga push, MR ochiq</td></tr>
+        <tr><td><code>tag:v1.2.3</code></td><td>teg pipeline</td></tr>
+        <tr><td><code>schedule</code></td><td>jadval pipeline i</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Har hodisa — alohida sinov</h4><p>Beshta hodisa, beshta natija: «kutilgan — olingan» ni daftarga yozib chiqing. <code>rules</code> xatosini haqiqiy GitLab da emas, shu yerda toping.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Pipeline sozlashdagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Prod — «yashil», lekin chiqmagan</h4><div class="bad">job: when: manual</div><div class="good">rules: … when: manual</div><p>Job darajasida <code>allow_failure</code> standarti <code>true</code>.</p></div>
+    <div class="err"><h4>Jadvalda ham <code>test</code> ishlaydi</h4><div class="bad">if: $CI_COMMIT_BRANCH == "main"</div><div class="good">oldin: schedule → <code>when: never</code></div><p>Jadval pipeline ida ham <code>CI_COMMIT_BRANCH</code> bor.</p></div>
+    <div class="err"><h4>Ikki pipeline</h4><div class="bad"><span class="uz">workflow yoʻq</span></div><div class="good"><span class="uz">workflow:rules</span></div><p>MR ochiq branch ga push — dublikat pipeline.</p></div>
+    <div class="err"><h4>Sirni <code>echo</code> qilish</h4><div class="bad">echo "$APP_TOKEN"</div><div class="good">echo -n … | sha256sum</div><p>Masked ishonchsiz: boshqa shaklda sir sizib chiqadi.</p></div>
+    <div class="err"><h4>Protected — MR da <i>boʻsh</i></h4><div class="bad"><span class="uz">MR da prod sirini kutish</span></div><div class="good"><span class="uz">sirni faqat main va teglarda ishlating</span></div><p>Feature branch ga protected oʻzgaruvchi berilmaydi.</p></div>
+    <div class="err"><h4>cache va artifact — almashgan</h4><div class="bad">dist/ — cache</div><div class="good">dist/ — artifact; node_modules/ — cache</div><p>Kesh kafolatsiz: <code>deploy</code> boʻsh <code>dist/</code> bilan chiqishi mumkin.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: ikki skript, ikki rejim</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# serversiz: fayllar va simulyator
+$ ls ~/gitlab-lab/ci
+c1  c2  c3  c4  c5  c6  c7  c8  c9
+$ ./gitlab-part2-lab.sh --task C3
+# haqiqiy stend: Dars 4 dagi runner + hello
+$ ./gitlab-part3-lab.sh --setup G      # sir va registry
+$ ./gitlab-part3-lab.sh --task G3
+# umumiy ishlash tartibi
+$ ./gitlab-part2-lab.sh --plan FAYL HODISA
+$ ./gitlab-part2-lab.sh --check C
+$ ./gitlab-part3-lab.sh --check G</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4><span class="lat">C3–C9</span> — fayllar</h4><p>Har papkada tayyor <code>.gitlab-ci.yml</code>: tuzatasiz yoki toʻldirasiz. Haqiqiy GitLab shart emas — simulyator ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">G3–G5</span> — <code>hello</code> da</h4><p>Dars 4 dagi runner <b>online</b>, <code>main</code> da yashil pipeline boʻlishi kerak (<span class="lat">G1–G2</span>).</p></div>
+      <div class="card" data-n="3"><h4>Ketma-ketlik</h4><p>Avval simulyatorda sinang, keyin stendda. Xato simulyatorda 1 soniyada topiladi, stendda — 1 daqiqada.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">C3–C4</span></div>
+  <h2>GitLab · Dars 5 — bazaviy topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C3"><p><code>~/gitlab-lab/ci/c3/.gitlab-ci.yml</code> yozing: stage lar <code>build</code>, <code>test</code>, <code>deploy</code>; barcha job lar uchun image — <code>python:3.12-slim</code> (bir marta, <code>default:</code> da). <code>build</code> — <code>dist/</code> ni artifact qiladi (muddati bilan); <code>unit</code> va <code>lint</code> — test stage da parallel; <code>deploy</code> — faqat <code>main</code> branch da.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C3</code></div><div class="hint"><code>default:</code> → <code>image:</code> ; <code>artifacts:</code> → <code>paths</code>, <code>expire_in</code> ; <code>rules:</code> → <code>- if: $CI_COMMIT_BRANCH == "main"</code> ; sinash: <code>--plan … push:main</code> va <code>push:feature/login</code></div></div>
+    <div class="task" data-id="C4"><p><code>~/gitlab-lab/ci/c4/.gitlab-ci.yml</code> da 6 ta xato bor: GitLab uni qabul qilmaydi. Hammasini tuzating. Job larni oʻchirmang va nomlarini oʻzgartirmang.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C4</code></div><div class="hint">Avval YAML ning oʻzi: tabulyatsiya — YAML da taqiqlangan. Keyin: kalit nomlari (<code>artifacts</code>, <code>script</code>), stage nomi <code>stages:</code> dagidek, <code>needs</code> dagi job nomi, <code>if:</code> da taqqoslash — <code>==</code>. <code>--check C4</code> xatolarni birma-bir koʻrsatadi</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">C5–C6</span></div>
+  <h2>GitLab · Dars 5 — bazaviy topshiriqlar (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C5"><p><code>~/gitlab-lab/ci/c5/.gitlab-ci.yml</code> ga <code>rules</code> qoʻshing: <code>test</code> — MR da va <code>main</code> ga push da; <code>build-image</code> — <code>main</code> da va har qanday teg da; <code>deploy-staging</code> — faqat <code>main</code> da, avtomatik; <code>deploy-prod</code> — faqat <code>v1.2.3</code> koʻrinishidagi teg da, qoʻlda, va bosilmaguncha pipeline «passed» boʻlmasin; <code>nightly-report</code> — faqat schedule da, schedule da boshqa hech narsa ishlamasin. Boshqa branch lar (<code>feature/login</code>) ga push — pipeline siz.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C5</code></div><div class="hint"><code>$CI_PIPELINE_SOURCE == "merge_request_event"</code> · <code>$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</code> ; schedule da <code>CI_COMMIT_BRANCH=main</code> — <code>test</code> ni <code>when: never</code> bilan ajrating. Sinash: <code>--plan … schedule</code></div></div>
+    <div class="task" data-id="C6"><p><code>~/gitlab-lab/ci/c6/.gitlab-ci.yml</code> — monorepo. <code>api</code> qismi <code>web</code> ning sekin build ini kutmasin: <code>test-api</code> faqat <code>build-api</code> ni, <code>deploy-api</code> faqat <code>test-api</code> ni kutsin (web uchun ham xuddi shunday). <code>lint</code> pipeline boshlanishi bilan ishlasin. Stage lar oʻzgarmasin.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C6</code></div><div class="hint"><code>needs: [build-api]</code> ; <code>needs: []</code> — hech kimni kutmaydi. Sinash: <code>--plan … push:main</code> (needs ustunda koʻrinadi)</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G3</span></div>
+  <h2>GitLab · Dars 5 — bazaviy topshiriq (stendda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G3"><p><code>~/gitlab-lab/app_token.txt</code> dagi qiymatni loyihaga <code>APP_TOKEN</code> CI/CD variable qilib qoʻshing: masked va protected. Pipeline dagi bir job tokenning oʻzini emas, uning <code>sha256</code> summasini chiqarsin. Job logida token ochiq koʻrinmasin.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G3</code></div><div class="hint">Settings → CI/CD → Variables → Add variable: Key <code>APP_TOKEN</code>, Visibility «Masked», «Protect variable» ✓. Job da: <code>echo -n "$APP_TOKEN" | sha256sum</code>. <code>main</code> himoyalangan (standart)</div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Tekshiring</span>Feature branch da yangi pipeline ishga tushiring: <code>APP_TOKEN</code> shu yerda boʻshmi? Nega? Natijani 2 jumlada yozing.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C7–C9</span> ★</div>
+  <h2>GitLab · Dars 5 — murakkab topshiriqlar (serversiz)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C7 ★"><p><code>~/gitlab-lab/ci/c7/.gitlab-ci.yml</code> dagi uchta deploy job deyarli bir xil. Umumiy qismni yashirin shablonga (<code>.deploy</code>) chiqaring va <code>extends</code> bilan ishlating. Natijaviy konfiguratsiya (extends dan keyin) aslidan farq qilmasin, fayl esa kamida 30% qisqarsin.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C7</code></div><div class="hint"><code>.deploy:</code> — yashirin job. <code>variables</code> xaritalari birlashadi, roʻyxatlar (<code>script</code>) — almashtiriladi. Har job da: <code>extends: .deploy</code> va oʻzi farq qiladigan qismi</div></div>
+    <div class="task" data-id="C8 ★"><p><code>~/gitlab-lab/ci/c8/.gitlab-ci.yml</code> ga <code>workflow: rules</code> yozing: MR uchun — MR pipeline; MR ochiq branch ga push — pipeline siz (dublikat yoʻq); MR siz branch — branch pipeline; teg — teg pipeline. <code>test</code> va <code>build</code> barcha shu pipeline larda ishlasin, <code>deploy</code> — faqat <code>main</code> da.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C8</code></div><div class="hint">MR hodisasi → ha; <code>$CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS</code> → <code>when: never</code>; <code>$CI_COMMIT_BRANCH</code> → ha; teg uchun alohida qoida. Sinash: <code>--plan … push:feature/login:mr</code></div></div>
+    <div class="task" data-id="C9 ★"><p><code>~/gitlab-lab/ci/c9/.gitlab-ci.yml</code> da cache va artifact joyini almashtirib qoʻyishgan. Tuzating: <code>node_modules/</code> — cache (kaliti <code>package-lock.json</code> dan, <code>install</code>, <code>build</code>, <code>test</code> da); <code>dist/</code> — <code>build</code> ning artifact i (muddati bilan), <code>deploy</code> uni <code>needs</code> orqali olsin.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C9</code></div><div class="hint"><code>cache: {key: {files: [package-lock.json]}, paths: [node_modules/]}</code> — uni shablonga (<code>.npm-cache</code>) chiqarib, <code>extends</code> bilan uchala job ga bering</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G4–G5</span> ★</div>
+  <h2>GitLab · Dars 5 — murakkab topshiriqlar (stendda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G4 ★"><p>Yangi branch da oʻzgarish qiling va MR oching. MR uchun pipeline ishlasin va «passed» boʻlsin, unda <code>deploy</code> boʻlmasin. MR ochiq turganda branch ga yana push qiling: yangi MR pipeline boʻlsin, alohida branch pipeline esa yaratilmasin (dublikat yoʻq). <code>main</code> va teg pipeline lari avvalgidek ishlayversin.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G4</code></div><div class="hint">C8 (simulyator) dagi <code>workflow: rules</code>. <code>deploy</code> ga: <code>rules: [{if: '$CI_COMMIT_BRANCH == "main"'}]</code>. MR ni avval oching, keyin branch ga yana push qiling</div></div>
+    <div class="task" data-id="G5 ★"><p><code>test</code> job dagi <code>pip install</code> har safar internetdan yuklamasin: pip cache ni GitLab cache ga saqlang (kaliti <code>requirements.txt</code> dan). <code>main</code> pipeline ini qayta ishga tushiring — job logida «Successfully extracted cache» chiqishi kerak.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G5</code></div><div class="hint"><code>variables: {PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"}</code> va <code>cache: {key: {files: [requirements.txt]}, paths: [.cache/pip]}</code>. Birinchi pipeline keshni yaratadi, ikkinchisi oladi</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 5 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">C7–C9</span> (<code>--check C</code>) va <span class="lat">G4–G5</span> (<code>--check G</code>), keyin <code>--check all</code>. Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. <code>allow_failure</code> sinovi</h4><p><code>deploy-prod</code> ni ikki xil yozing (job darajasida va <code>rules</code> ichida <code>when: manual</code>). <code>--plan</code> da farqini koʻring va 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. <code>needs</code> va <code>include</code></h4><ul class="dots">
+      <li><code>hello</code> da <code>test</code> ni <code>unit</code> va <code>lint</code> ga ajrating; <code>deploy</code> ni <code>needs: [unit]</code> bilan <code>lint</code> ni kutmasdan ishlating. Pipeline sxemasida qanday oʻzgardi?</li>
+      <li>Umumiy qismni (<code>default</code>, <code>.python</code> shablon) <code>ci/common.yml</code> ga chiqaring va <code>include: local:</code> bilan ulang.</li>
+      <li>Ikkinchi loyiha <code>fba/ci-templates</code> yarating va shablonni <code>include: project:</code> bilan <code>hello</code> ga ulang.</li>
+      <li>Pipeline editor dagi <b>Full configuration</b> da <code>extends</code> va <code>include</code> dan keyingi natijaviy YAML ni daftarga koʻchiring.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: image yigʻish, registry, environment lar, qoʻlda production deploy, jadval va oraliq loyiha.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 5</div>
+  <h2><code>rules</code>, <code>variables</code>, <code>cache</code> — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Hodisa va oʻzgaruvchilar</h5><dl>
+      <dt><code>$CI_PIPELINE_SOURCE</code></dt><dd>push · merge_request_event · schedule · web</dd>
+      <dt><code>$CI_COMMIT_BRANCH · $CI_COMMIT_TAG</code></dt><dd>branch · teg</dd>
+      <dt><code>$CI_COMMIT_SHORT_SHA · $CI_PROJECT_DIR</code></dt><dd>8 belgi · papka</dd>
+      <dt><code>$CI_OPEN_MERGE_REQUESTS</code></dt><dd>ochiq MR lar</dd></dl></div>
+    <div class="cs"><h5>rules va when</h5><dl>
+      <dt><code>rules: [{if: '$VAR == "x"'}]</code></dt><dd>birinchi mos</dd>
+      <dt><code>=~ /^v\d+\.\d+\.\d+$/</code></dt><dd>regex</dd>
+      <dt><code>when: manual · never · always · on_failure</code></dt><dd>qachon</dd>
+      <dt><code>allow_failure: true</code></dt><dd>yiqilsa ham davom</dd>
+      <dt><code>workflow: rules:</code></dt><dd>pipeline kerakmi</dd></dl></div>
+    <div class="cs"><h5>Tuzilma</h5><dl>
+      <dt><code>needs: [job] · needs: []</code></dt><dd>DAG</dd>
+      <dt><code>.shablon:</code> + <code>extends: .shablon</code></dt><dd>takrorsiz</dd>
+      <dt><code>include: local · project</code></dt><dd>boshqa fayl</dd>
+      <dt><code>default:</code></dt><dd>hamma job ga</dd></dl></div>
+    <div class="cs"><h5>Sirlar va tezlik</h5><dl>
+      <dt>Variables: <b>masked</b> · <b>protected</b></dt><dd>[MASKED] · faqat main/teg</dd>
+      <dt><code>echo -n "$X" | sha256sum</code></dt><dd>sirning izi</dd>
+      <dt><code>cache: {key: {files: […]}, paths: […]}</code></dt><dd>tezlashtirish</dd>
+      <dt><code>artifacts: {paths, expire_in, when}</code></dt><dd>natija</dd>
+      <dt><code>PIP_CACHE_DIR</code></dt><dd>pip kesh papkasi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 5 · Xulosa</div>
+  <h2>Kerakli job — kerakli vaqtda, sir — yashirin</h2>
+  <p class="lead"><code>rules</code> va <code>workflow</code> pipeline ni hodisaga moslaydi, <code>needs</code> uni tezlashtiradi, <code>extends</code> takrorni yoʻqotadi. Sirlar <code>masked</code> / <code>protected</code> oʻzgaruvchilarda, natija — <code>artifacts</code> da, tezlik — <code>cache</code> da.</p>
+  <div class="points"><div><code>rules</code> — birinchi mos</div><div>prod — <code>rules</code> + <code>manual</code></div><div>artifact — kafolat, cache — tezlik</div></div>
+</section>
+
+</body>
+</html>

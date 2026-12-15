@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 4 — CI/CD, Runner va birinchi pipeline · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): CI / Continuous Delivery / Continuous Deployment, pipeline/stage/job/runner/artifact lugʻati, DORA, gitlab-runner (register), glrt- token, config.toml,
+     executor (shell), runner ni apt paketidan oʻrnatish (systemd xizmati, gitlab-runner foydalanuvchisi), url, concurrent, .gitlab-ci.yml, stages/script/tags/default/artifacts(paths, expire_in), Pipeline editor / CI Lint, --plan simulyatori
+     Kerak boʻladi: GitLab · Dars 2 (Omnibus VM, repo skripti, apt install), Dars 3 (loyiha fba/hello, push); Linux · Dars 2 (apt), Dars 7 (curl), Dars 10 (ssh), Dars 11 (systemctl, journalctl); Git (branch, MR).
+     Amaliyot — ikki VM: GitLab VM (Dars 2–3) va alohida runner VM (ustozdan). Docker yoʻq -->
+<body data-modul="GitLab" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 4 · 2 soat</div>
+  <h1>CI/CD, Runner va birinchi pipeline</h1>
+  <div class="sub" style="max-width:620px">«Menda ishlaydi» dan har push avtomatik tekshiriladigan tizimgacha — GitLab serverimiz endi kod ishga tushiradi</div>
+  <div class="goal"><b>Bob maqsadi:</b> CI, Delivery va Deployment farqini bilish, pipeline lugʻatini oʻzlashtirish, jamoani DORA bilan oʻlchash, alohida VM ga runner oʻrnatib roʻyxatdan oʻtkazish va <code>hello</code> uchun birinchi uch bosqichli pipeline yozish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>CI · CD</span><span>pipeline · stage · job</span><span>DORA</span><span><code>gitlab-runner</code></span><span><code>glrt-</code></span><span><code>config.toml</code></span><span>executor · <code>shell</code></span><span><code>.gitlab-ci.yml</code></span><span><code>artifacts</code></span><span>lab</span></div>
+  <div class="date">GitLab · Dars 4 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>CI/CD siz: juma kuni kechqurungi reliz</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Integratsiya doʻzaxi</h4><p>Har kim oʻz branch ida haftalab ishlaydi. Birlashtirish kuni — yuzlab konflikt va «kim buzdi?» savoli.</p></div>
+      <div class="card" data-n="2"><h4>Qoʻlda reliz</h4><p>SSH, <code>git pull</code>, <code>pip install</code>, qayta yoqish — har safar biroz boshqacha. Bitta qadam unutilsa, prod yiqiladi.</p></div>
+      <div class="card" data-n="3"><h4>Kech fikr-mulohaza</h4><p>Xato commit dan ikki hafta keyin, testerlar qoʻlida topiladi. Kim, qachon, nima uchun — hech kim eslamaydi.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Belgi</th><th>Natija</th></tr>
+        <tr><td>«Menda ishlaydi»</td><td>har muhitda har xil natija</td></tr>
+        <tr><td>Reliz — oyiga bir marta</td><td>katta, xavfli oʻzgarishlar</td></tr>
+        <tr><td>Testlar — «vaqt boʻlsa»</td><td>xato prod da topiladi</td></tr>
+        <tr><td>Orqaga qaytarish — «qanday qilgan edik?»</td><td>uzoq toʻxtash</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Gʻoya</span>Har oʻzgarishni darhol, avtomatik va bir xil usulda yigʻish, tekshirish va chiqarish. Shunda xato kichik va arzon boʻladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Uch daraja</div>
+  <h2>CI → Continuous Delivery → Continuous Deployment</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>commit</b><i>git push</i></div><div class="ar w"></div>
+      <div class="nd on"><b>build</b><i>yigʻish</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>avtomatik</i></div><div class="ar w"></div>
+      <div class="nd on"><b>artifact</b><i>paket, hisobot</i></div><div class="ar w"></div>
+      <div class="nd or"><b>staging</b><i>avtomatik</i></div><div class="ar w"></div>
+      <div class="nd dash"><b>production</b><i>?</i></div>
+    </div>
+  </div>
+  <table class="tbl" style="margin-top:8px">
+    <tr><th>Daraja</th><th>Nima avtomatik</th><th>Prod ga chiqish</th></tr>
+    <tr><td><b>CI</b> — Continuous Integration</td><td>har push da build va test; kuniga bir necha marta <code>main</code> ga birlashtirish</td><td>—</td></tr>
+    <tr><td><b>CD</b> — Continuous Delivery</td><td>CI + har oʻzgarish relizga tayyor artifact; staging ga avtomatik</td><td>inson tugmani bosadi</td></tr>
+    <tr><td><b>CD</b> — Continuous Deployment</td><td>yuqoridagilarning hammasi + prod ga ham avtomatik</td><td>testlar oʻtsa — darhol</td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Muhim:</b> Continuous Deployment — maqsad emas, tanlov. Bank va tibbiyotda koʻpincha Delivery yetarli: prod ga chiqishni inson tasdiqlaydi.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Pipeline</div>
+  <h2>Pipeline — oʻzgarishning yoʻli</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+build:
+  stage: build
+  script: ["make build"]
+
+unit:                       # test stage — parallel
+  stage: test
+  script: ["make test"]
+lint:
+  stage: test
+  script: ["make lint"]
+
+deploy:
+  stage: deploy
+  script: ["./deploy.sh staging"]</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Stage lar — navbat bilan</h4><p><code>build</code> tugamaguncha <code>test</code> boshlanmaydi. Bir stage xato bilan tugasa, keyingilari ishlamaydi.</p></div>
+      <div class="card" data-n="2"><h4>Job lar — stage ichida parallel</h4><p><code>unit</code> va <code>lint</code> bir vaqtda ishlay oladi — runner da bir nechta job ga joy boʻlsa (<code>concurrent</code>, 10-slayd).</p></div>
+      <div class="card" data-n="3"><h4>Fail fast</h4><p>Tez va arzon tekshiruvlar (lint, unit) — oldinda; sekin va qimmatlari (e2e, deploy) — oxirida.</p></div>
+      <div class="box"><span class="lbl">Tushuncha</span>Pipeline — kod bilan birga repo da turuvchi YAML fayl. U ham commit, ham review ga tushadi: «jarayon» ham kod.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Lugʻat</div>
+  <h2>Asosiy atamalar</h2>
+  <table class="tbl">
+    <tr><th>Atama</th><th>Nima</th><th>Misol</th></tr>
+    <tr><td>pipeline</td><td>bitta commit (yoki MR, teg) uchun ishga tushgan job lar toʻplami</td><td>#1482 · main · passed</td></tr>
+    <tr><td>stage</td><td>job lar guruhi; stage lar ketma-ket bajariladi</td><td><code>build</code>, <code>test</code>, <code>deploy</code></td></tr>
+    <tr><td>job</td><td>bitta vazifa: buyruqlar ketma-ketligi</td><td><code>unit</code>: <code>pytest -q</code></td></tr>
+    <tr><td>runner</td><td>job ni bajaradigan agent: GitLab dan alohida mashinadagi dastur</td><td><code>gitlab-runner</code> xizmati</td></tr>
+    <tr><td>executor</td><td>runner job ni <i>qanday</i> ishga tushirishi: bizda — runner mashinasining qobigʻida</td><td><code>shell</code></td></tr>
+    <tr><td>artifact</td><td>job natijasi; keyingi job larga uzatiladi va yuklab olinadi</td><td><code>dist/</code>, <code>report.xml</code></td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Eslab qoling:</b> GitLab serverining oʻzi job bajarmaydi — u faqat navbatni boshqaradi. Ishni runner qiladi. Runner yoʻq boʻlsa, job lar <code>pending</code> holatida qoladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Qanday ishlaydi</div>
+  <h2><code>git push</code> dan yashil belgigacha</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>dasturchi</b><i>git push</i></div><div class="ar w"></div>
+          <div class="nd on"><b>GitLab</b><i>pipeline yaratadi</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd or"><b>runner</b><i>«ish bormi?» (poll)</i></div><div class="ar w" data-l="job"></div>
+          <div class="nd"><b>job</b><i>klon + script</i></div><div class="ar w" data-l="log · artifact"></div>
+          <div class="nd on"><b>GitLab</b><i>holat: passed / failed</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>1. Trigger</h4><p>Push, merge request, teg yoki qoʻlda «Run pipeline».</p></div>
+      <div class="card" data-n="2"><h4>2. Reja</h4><p>GitLab YAML ni oʻqiydi va job lar roʻyxatini tuzadi; ular navbatda <code>pending</code>.</p></div>
+      <div class="card" data-n="3"><h4>3. Bajarish</h4><p>Runner job ni <i>oʻzi soʻrab</i> oladi, oʻz ish papkasida repo ni klonlaydi va <code>script</code> ni yuritadi.</p></div>
+      <div class="card" data-n="4"><h4>4. Natija</h4><p>Exit code 0 — yashil. Boshqa — qizil va keyingi stage lar toʻxtaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · DORA</div>
+  <h2>DORA: tezlik va barqarorlikni oʻlchash</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Metrika</th><th>Savol</th><th>Formula</th></tr>
+        <tr><td>Deployment frequency</td><td>qanchalik tez-tez prod ga chiqamiz?</td><td>deploy lar / hafta</td></tr>
+        <tr><td>Lead time for changes</td><td>commit dan prod gacha qancha vaqt?</td><td><code>deployed_at − commit_at</code> medianasi</td></tr>
+        <tr><td>Change failure rate</td><td>deploy larning necha foizi muammo beradi?</td><td><code>failed</code> / barcha × 100</td></tr>
+        <tr><td>Time to restore (<span class="lat">MTTR</span>)</td><td>muammodan keyin qancha vaqtda tiklanamiz?</td><td>faqat <code>failed</code>: <code>restored_at − deployed_at</code> medianasi</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+deploy_id,commit_at,deployed_at,result,restored_at
+101,2026-09-07 09:00,2026-09-07 15:30,success,
+102,2026-09-08 11:00,2026-09-09 10:00,failed,2026-09-09 10:47</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega mediana</h4><p>Bitta 3 kunlik deploy oʻrtachani buzadi. Mediana «odatdagi» holatni koʻrsatadi.</p></div>
+      <div class="card" data-n="2"><h4>Ikkalasi birga</h4><p>Tez, lekin tez-tez buziladigan jamoa yaxshi emas; sekin, lekin barqaror — ham. Kuchli jamoa ikkala oʻqda ham yaxshi.</p></div>
+      <div class="card" data-n="3"><h4>Jamoani emas, tizimni oʻlchang</h4><p>Metrika jarayonni yaxshilash uchun. Odamlarni jazolash uchun ishlatilsa, raqamlar chiroyli boʻladi, haqiqat esa yashirinadi.</p></div>
+      <div class="box"><span class="lbl">Manba</span>DevOps Research and Assessment (Google). Maʼlumot: Git (commit), CI/CD (deploy), incident tizimi (tiklanish).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Runner</div>
+  <h2>Runner: kim va qayerda job ni bajaradi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Runner turi</th><th>Kim foydalanadi</th></tr>
+        <tr><td><b>Instance</b></td><td>butun serverdagi barcha loyihalar</td></tr>
+        <tr><td><b>Group</b></td><td>guruhdagi barcha loyihalar</td></tr>
+        <tr><td><b>Project</b></td><td>faqat shu loyiha — biz shuni tanlaymiz</td></tr>
+      </table>
+      <table class="tbl" style="margin-top:6px">
+        <tr><th>Executor</th><th>Job qayerda ishlaydi</th></tr>
+        <tr><td><code>shell</code></td><td>runner turgan mashinaning oʻzida, qobiqda, <code>gitlab-runner</code> foydalanuvchisi nomidan — toza emas; oddiy va tez. Biz shuni tanlaymiz</td></tr>
+        <tr><td><code>kubernetes</code></td><td>har job — alohida pod (Kubernetes modulida)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Pull modeli</h4><p>Runner GitLab ga <i>oʻzi</i> murojaat qiladi. Shuning uchun runner NAT ortida, boshqa tarmoqda ham ishlay oladi: unga kiruvchi ulanish kerak emas.</p></div>
+      <div class="card" data-n="2"><h4>Tag lar</h4><p>Runner ga tag beriladi (<code>shell</code>); job <code>tags:</code> bilan qaysi runner ga kerakligini aytadi. Mos runner yoʻq — job <code>pending</code>.</p></div>
+      <div class="card" data-n="3"><h4>Runner — alohida mashina</h4><p>Production da runner GitLab serveridan <i>alohida</i> turadi: u resursni koʻp yeydi va oʻzi ham xavf manbai (u kodni ishga tushiradi). Bizda ham shunday: GitLab — bir VM da, runner — boshqasida.</p></div>
+      <div class="alert"><b>Shell va xavfsizlik:</b> job kodi runner VM da toʻgʻridan-toʻgʻri ishlaydi. Faqat ishonchli kod (oʻz jamoangiz) uchun; runner foydalanuvchisiga <code>sudo</code> bermang; runner ni loyiha yoki guruhga bogʻlang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Runner oʻrnatish</div>
+  <h2>Runner — alohida VM da, <code>apt</code> paketidan</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# runner VM da (ssh &lt;login&gt;@&lt;runner IP&gt;, Linux · Dars 10)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates git python3 python3-venv
+# repo — Dars 2 dagidek: yuklang, oʻqing, ishga tushiring
+$ curl -fsSL https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh -o script.deb.sh
+$ less script.deb.sh
+$ sudo bash script.deb.sh
+$ sudo apt install -y gitlab-runner
+$ gitlab-runner --version
+Version:      19.5.2
+$ systemctl status gitlab-runner --no-pager
+● gitlab-runner.service - GitLab Runner
+     Active: active (running)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Paket — xizmat va foydalanuvchi</h4><p>Paket <code>gitlab-runner</code> foydalanuvchisini va <code>systemd</code> xizmatini oʻzi yaratadi (Linux · Dars 11). Job lar shu foydalanuvchi nomidan ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4>Job uchun asboblar — shu VM da</h4><p>Shell executor da <code>image</code> yoʻq: job runner VM dagi dasturlardan foydalanadi. Shuning uchun <code>git</code> va <code>python3-venv</code> ni oldindan oʻrnatamiz.</p></div>
+      <div class="card" data-n="3"><h4>Versiya GitLab ga mos</h4><p>Runner va GitLab — bir xil minor versiyada (19.5). Aniq versiya kerak boʻlsa: <code>apt-cache madison gitlab-runner</code>, keyin <code>apt install gitlab-runner=&lt;versiya&gt; gitlab-runner-helper-images=&lt;versiya&gt;</code> — ikkalasi bir xil (Dars 2 dagi qoida).</p></div>
+      <div class="alert"><b>Mashina:</b> runner VM — GitLab VM emas. Ikkalasi bir-birini tarmoqda koʻrishi kerak: runner → GitLab, port 80.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Roʻyxatdan oʻtkazish</div>
+  <h2>Token olish va <code>gitlab-runner register</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Qayerda</th></tr>
+        <tr><td>1</td><td>loyiha <code>fba/hello</code> → <b>Settings → CI/CD → Runners</b></td></tr>
+        <tr><td>2</td><td><b>New project runner</b> → Tags: <code>shell</code> → <b>Create runner</b></td></tr>
+        <tr><td>3</td><td>ekranda <code>glrt-…</code> token — <i>bir marta</i></td></tr>
+        <tr><td>4</td><td>runner VM da token bilan <code>register</code> (pastda)</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ curl -sI http://&lt;GitLab IP&gt;/users/sign_in | head -1
+HTTP/1.1 200 OK
+$ sudo gitlab-runner register \
+    --non-interactive \
+    --url http://&lt;GitLab IP&gt; \
+    --token glrt-xxxxxxxxxxxxxxxxxxxx \
+    --executor shell
+Runner registered successfully.
+Configuration (with the authentication token) was saved in "/etc/gitlab-runner/config.toml"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>glrt-</code> — runner tokeni</h4><p>Dars 3 dagi <code>glpat-</code> shaxsiy token bilan adashtirmang: u akkaunt uchun, bu — bitta runner uchun.</p></div>
+      <div class="card" data-n="2"><h4>Avval — ulanishni tekshiring</h4><p><code>&lt;GitLab IP&gt;</code> — Dars 2 dagi server manzili (Dars 3 dagi <code>&lt;VM IP&gt;</code>). <code>curl</code> 200 qaytarmasa — <code>register</code> ham yiqiladi: tarmoqni tuzating.</p></div>
+      <div class="card" data-n="3"><h4><code>sudo</code> va interaktiv emas</h4><p>Fayl <code>/etc/gitlab-runner/</code> da — yozish uchun <code>root</code>. <code>--non-interactive</code> va hamma qiymat flag da: savol chiqmaydi, skriptlash mumkin.</p></div>
+      <div class="box"><span class="lbl">Tekshirish</span>Loyihada Settings → CI/CD → Runners: runner yonida yashil nuqta — <b>online</b>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · config.toml</div>
+  <h2><code>config.toml</code>: <code>url</code>, <code>concurrent</code>, <code>executor</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo cat /etc/gitlab-runner/config.toml
+concurrent = 1
+[[runners]]
+  name = "runner-vm"           # runner VM hostname i
+  url = "http://&lt;GitLab IP&gt;"
+  token = "glrt-…"
+  executor = "shell"
+$ sudo systemctl restart gitlab-runner
+$ sudo journalctl -u gitlab-runner -n 5 --no-pager</pre>
+      <div class="diagram" style="margin-top:6px">
+        <div class="flow">
+          <div class="nd or"><b>runner VM</b><i><code>url</code> bilan GitLab ga</i></div><div class="ar w" data-l="port 80"></div>
+          <div class="nd on"><b>GitLab VM</b><i>navbat va repo</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>url</code> — runner dan GitLab ga</h4><p>Runner ham, repo ni klonlash ham shu manzil orqali: runner VM GitLab ni IP yoki nom bilan koʻradi. <code>localhost</code> bu yerda ishlamaydi: u — runner VM ning oʻzi.</p></div>
+      <div class="card" data-n="2"><h4><code>concurrent</code> — bir vaqtdagi job lar</h4><p><code>1</code> — navbat bilan, bittadan. Parallel job lar kerak boʻlsa oshiring, lekin VM ning CPU va RAM iga qarab.</p></div>
+      <div class="card" data-n="3"><h4>Oʻzgartirdingiz — <code>restart</code></h4><p>Fayl oʻzgargach xizmatni qayta yoqing; sabab yoʻq tuyulsa — <code>journalctl -u gitlab-runner</code> (Linux · Dars 11).</p></div>
+      <div class="alert"><b>Belgi:</b> job <code>Getting source…</code> da qotib qolsa — odatda <code>url</code> yoki tarmoq (runner VM → GitLab, port 80) notoʻgʻri.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Birinchi pipeline</div>
+  <h2><code>hello</code> uchun <code>.gitlab-ci.yml</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+default:
+  tags: [shell]
+
+build:
+  stage: build
+  script:
+    - mkdir -p dist &amp;&amp; cp -r app dist/
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+
+test:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q
+
+deploy:
+  stage: deploy
+  script:
+    - echo "deploy — hozircha echo"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Kalit</th><th>Nima</th></tr>
+        <tr><td><code>stages</code></td><td>stage lar tartibi</td></tr>
+        <tr><td><code>default</code></td><td>hamma job ga umumiy: <code>tags</code></td></tr>
+        <tr><td><code>stage</code></td><td>job qaysi stage da</td></tr>
+        <tr><td><code>script</code></td><td>buyruqlar roʻyxati; birinchi xatoda job toʻxtaydi</td></tr>
+        <tr><td><code>tags</code></td><td>qaysi runner ishlatadi</td></tr>
+        <tr><td><code>artifacts</code></td><td><code>paths</code> — nima saqlanadi; <code>expire_in</code> — qancha</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>default</code> — bir marta</h4><p>Har job ga <code>tags</code> yozish oʻrniga bir marta. Job oʻz qiymati bilan uni almashtira oladi.</p></div>
+      <div class="card" data-n="2"><h4>Artifact — <code>build</code> dan <code>test</code> ga</h4><p><code>dist/</code> keyingi stage dagi job lar uchun avtomatik yuklanadi va UI dan yuklab olinadi.</p></div>
+      <div class="alert"><b>Shell — toza emas:</b> paketni tizimga emas, <code>.venv</code> ga oʻrnating (loyiha papkasida): global oʻrnatish runner VM ni ifloslaydi va job lar bir-biriga halaqit beradi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Pipeline editor va log</div>
+  <h2>Yozdingiz, tekshirdingiz, loga qaradingiz</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+Running with gitlab-runner 19.5.2 (66ad5002)
+  on runner-vm D0uS9Hpmr
+Preparing the "shell" executor
+Using Shell (bash) executor...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /home/gitlab-runner/builds/D0uS9Hpmr/0/fba/hello/.git/
+Executing "step_script" stage of the job script
+$ python3 -m venv .venv
+$ .venv/bin/pip install -r requirements.txt
+Successfully installed pytest-8.3.3
+$ .venv/bin/pytest -q
+..                                                    [100%]
+2 passed in 0.02s
+Job succeeded</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Pipeline editor</h4><p>Loyiha → <b>Build → Pipeline editor</b>: YAML ni brauzerda yozasiz, <b>Validate</b> xatoni koʻrsatadi, <b>Visualize</b> — job lar sxemasini chizadi. <b>CI Lint</b> — shunchaki tekshiruv.</p></div>
+      <div class="card" data-n="2"><h4>Job logi — birinchi tashxis</h4><p>Pipeline → job ustiga bosing. Qizil qator — xato; undan <i>yuqoridagi</i> 10–20 qator — sabab. Birinchi xato chiqqan qatorni nusxalang.</p></div>
+      <div class="card" data-n="3"><h4>Pipeline holatlari</h4><p><code>pending</code> — runner kutilmoqda; <code>running</code>; <code>passed</code>; <code>failed</code>; <code>skipped</code>.</p></div>
+      <div class="alert"><b>Odat:</b> <code>.gitlab-ci.yml</code> ni <code>push</code> qilishdan oldin editor da <b>Validate</b> qiling — qizil pipeline tarixi tozaroq qoladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">13 · Serversiz tekshirish</div>
+  <h2>Simulyator: qaysi job qachon ishlaydi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ ./gitlab-part2-lab.sh --setup C
+$ ./gitlab-part2-lab.sh --plan FAYL push:main
+Simulyatsiya · push main · FAYL
+  [stage-nomi]
+     • job-nomi
+  [stage-nomi]
+     • job-nomi   (stage lar tartibida, har stage dagi job lar)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega kerak</h4><p>Haqiqiy GitLab ni kutmasdan YAML ni oʻqish va <i>qaysi job lar</i> ishlashini koʻrish. Tezkor mashq uchun — <span class="lat">C1</span>, <span class="lat">C2</span> shu bilan.</p></div>
+      <div class="card" data-n="2"><h4>Hodisa — argument</h4><p>Hozircha faqat <code>push:main</code> (main ga push). <code>mr</code>, <code>tag:…</code> va boshqa hodisalarni keyingi darsda ishlatamiz.</p></div>
+      <div class="box"><span class="lbl">Talab</span><code>python3</code> va <code>PyYAML</code>. Yoʻq boʻlsa — <code>sudo apt install -y python3 python3-yaml</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Tipik xatolar</div>
+  <h2>Runner va pipeline da 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Job <code>pending</code> da turibdi</h4><div class="bad">runner yoʻq yoki tag mos emas</div><div class="good"><code>tags: [shell]</code> = runner tagi</div><p>Settings → CI/CD → Runners: <b>online</b> mi? Tag lar mosmi?</p></div>
+    <div class="err"><h4>Runner GitLab ni koʻrmaydi</h4><div class="bad">url = http://localhost</div><div class="good">url = http://&lt;GitLab IP&gt;</div><p><code>localhost</code> — runner VM ning oʻzi. Avval <code>curl</code> bilan tekshiring.</p></div>
+    <div class="err"><h4>Tab bilan YAML</h4><div class="bad"><span class="uz">odatdagi Tab belgisi</span></div><div class="good"><span class="uz">faqat probel</span></div><p>YAML Tab ni qabul qilmaydi. Editor da <b>Validate</b>.</p></div>
+    <div class="err"><h4>Nomaʼlum stage</h4><div class="bad">stage: tets</div><div class="good">stage: test</div><p>Stage nomi <code>stages</code> roʻyxatida boʻlishi shart.</p></div>
+    <div class="err"><h4>Runner VM tayyor emas</h4><div class="bad"><code>git</code> / <code>python3-venv</code> yoʻq</div><div class="good">asboblar oldindan oʻrnatilgan</div><p>Job <code>command not found</code> bilan yiqiladi: shell executor da <code>image</code> yoʻq.</p></div>
+    <div class="err"><h4><code>glrt-</code> token ochiq</h4><div class="bad">token chatda yoki repo da</div><div class="good">faqat <code>config.toml</code> da</div><p>Token bilan kimdir runner nomidan job oladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# 2-qism: serversiz simulyator (C1–C2) — istalgan VM da
+$ ./gitlab-part2-lab.sh --setup C
+  ✓ ~/gitlab-lab/ci: c1 … c9
+$ ./gitlab-part2-lab.sh --task C1
+# 3-qism: haqiqiy GitLab (G1–G2) — GitLab VM da
+$ ./gitlab-part1-lab.sh --check A3    # Dars 3: fba/hello tayyor
+$ ./gitlab-part3-lab.sh --setup G
+  ✓ ~/gitlab-lab/app_token.txt
+$ ./gitlab-part3-lab.sh --task G1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ikki skript — ikki rejim</h4><p><code>part2</code> — GitLab siz, fayllar ustida (<span class="lat">C</span>). <code>part3</code> — haqiqiy GitLab da (<span class="lat">G</span>): u <i>GitLab VM</i> da ishlaydi va runner ni GitLab API orqali tekshiradi.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">G</span> uchun shart</h4><p>Dars 3: GitLab VM da <code>fba/hello</code> yaratilgan va push qilingan (<span class="lat">A1–A3</span>). <code>--check A3</code> yashil boʻlsin.</p></div>
+      <div class="card" data-n="3"><h4>Runner VM — ustozdan</h4><p>Alohida toza Ubuntu VM: login va <code>&lt;runner IP&gt;</code>. Runner oʻrnatish — oʻsha VM da; <code>--check G1</code> — GitLab VM da.</p></div>
+      <div class="box"><span class="lbl">Tartib</span><code>--task</code>, <code>--hint</code>, <code>--check</code>; blok — <code>--check C</code> va <code>--check G</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">C1–C2</span></div>
+  <h2>GitLab · Dars 4 — bazaviy topshiriqlar (serversiz)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p><code>~/gitlab-lab/ci/c1/.gitlab-ci.yml</code> ni oʻqing. Unda nechta stage va nechta job bor? Javob: <code>~/gitlab-lab/javoblar2.txt</code> → <code>C1: &lt;stage lar&gt; &lt;job lar&gt;</code> (masalan <code>C1: 4 9</code>).</p><div class="chk"><code>./gitlab-part2-lab.sh --check C1</code></div><div class="hint"><code>stages:</code> roʻyxatini sanang. Job — nuqta bilan boshlanmaydigan va <code>stages</code>, <code>default</code> kabi kalit soʻz boʻlmagan har bir yuqori darajadagi kalit. <code>.node-cache</code> — shablon, job emas</div></div>
+    <div class="task" data-id="C2"><p><code>~/gitlab-lab/ci/c2/deploys.csv</code> — 4 haftalik deploy jurnali. Toʻrtta DORA metrikasini hisoblang va <code>c2/dora.txt</code> ga yozing: haftasiga deploy lar soni, lead time (soat, mediana), change failure rate (%), MTTR (daqiqa, mediana).</p><div class="chk"><code>./gitlab-part2-lab.sh --check C2</code></div><div class="hint">Hafta — 4. Lead time: har qatorda <code>deployed_at − commit_at</code>, keyin mediana. <code>failed</code> / barcha × 100. MTTR — faqat <code>failed</code> lar. Format: <code>lead_time_hours = 20.5</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G1–G2</span></div>
+  <h2>GitLab · Dars 4 — bazaviy topshiriqlar (runner VM + GitLab)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Runner VM ga <code>gitlab-runner</code> paketini oʻrnating (repo skripti, <code>git</code> va <code>python3-venv</code> bilan). <code>fba/hello</code> uchun project runner yarating (tegi <code>shell</code>) va uni runner VM da <code>sudo gitlab-runner register</code> bilan roʻyxatdan oʻtkazing: executor — <code>shell</code>. Runner GitLab da «online» boʻlsin. <code>--check G1</code> — GitLab VM da.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G1</code></div><div class="hint">8-slayd: <code>script.deb.sh</code> → <code>apt install gitlab-runner</code> ; Settings → CI/CD → Runners → New project runner → <code>glrt-…</code> ; <code>sudo gitlab-runner register --non-interactive --url http://&lt;GitLab IP&gt; --token glrt-… --executor shell</code> ; <code>curl</code> bilan ulanishni tekshiring</div></div>
+    <div class="task" data-id="G2"><p><code>hello</code> ga <code>.gitlab-ci.yml</code> qoʻshing: stage lar <code>build</code>, <code>test</code>, <code>deploy</code>. <code>build</code> — <code>dist/</code> ga ilovani yigʻadi va artifact qiladi; <code>test</code> — <code>pytest</code> (<code>.venv</code> ichida); <code>deploy</code> — hozircha <code>echo</code>. <code>main</code> dagi pipeline «passed» boʻlsin.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G2</code></div><div class="hint"><code>default: {tags: [shell]}</code> ; <code>artifacts: {paths: [dist/], expire_in: 1 week}</code> ; <code>python3 -m venv .venv</code> va <code>.venv/bin/pytest -q</code>. Job «pending» da qolsa — tag yoki runner (G1)</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 4 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Bazaviy topshiriqlar</h4><p><span class="lat">C1–C2</span> (<code>--check C</code>) va <span class="lat">G1–G2</span> (<code>--check G</code>) — natija guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Buzib koʻring</h4><p><code>test</code> jobiga ataylab <code>exit 1</code> qoʻshing: pipeline qanday tugadi, <code>deploy</code> ishladimi? Soʻng <code>stage: tets</code> yozing — GitLab nima deydi? Ikkala holatni 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Pipeline ni yaxshilang</h4><ul class="dots">
+      <li><code>test</code> ni ikkiga bolib, <code>unit</code> va <code>lint</code> (<code>python -m pyflakes</code> yoki <code>ruff</code>) qiling: ikkalasi bir stage da va parallel ishlasinmi? Pipeline sxemasida koʻring.</li>
+      <li><code>build</code> dagi <code>expire_in</code> ni oʻzgartirib, artifact UI da qancha turishini kuzating.</li>
+      <li>Runner VM da <code>concurrent</code> ni 2 ga oshirib, <code>sudo systemctl restart gitlab-runner</code> qiling: <code>unit</code> va <code>lint</code> endi parallel ishlaydimi? Pipeline sxemasida va job vaqtlarida koʻring. VM resursi nimaga yetadi? Qaytaring.</li>
+      <li>C2 dagi hisobni oʻz loyihangiz uchun qiling: oxirgi 5 ta deploy sanasi va tiklash vaqtini taxminan yozing.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: pipeline chuqurroq — qachon ishlash (<code>rules</code>), sirlar, <code>artifacts</code> va <code>cache</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 4</div>
+  <h2>CI/CD, runner, pipeline — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Tushunchalar</h5><dl>
+      <dt>CI · Delivery · Deployment</dt><dd>test · tayyor · avtomatik prod</dd>
+      <dt>pipeline → stage → job</dt><dd>stage — ketma-ket, job — parallel</dd>
+      <dt>runner · executor</dt><dd>kim · qanday</dd>
+      <dt>DORA</dt><dd>chastota · lead time · CFR · MTTR</dd></dl></div>
+    <div class="cs"><h5>Runner</h5><dl>
+      <dt><code>script.deb.sh</code> → <code>apt install gitlab-runner</code></dt><dd>paket</dd>
+      <dt>New project runner → <code>glrt-…</code></dt><dd>token</dd>
+      <dt><code>sudo gitlab-runner register --url … --token … --executor shell</code></dt><dd>roʻyxatdan oʻtkazish</dd>
+      <dt><code>systemctl status gitlab-runner</code></dt><dd>xizmat</dd></dl></div>
+    <div class="cs"><h5><code>config.toml</code></h5><dl>
+      <dt><code>/etc/gitlab-runner/config.toml</code></dt><dd>sozlama</dd>
+      <dt><code>url = http://&lt;GitLab IP&gt;</code></dt><dd>runner → GitLab</dd>
+      <dt><code>concurrent = 1</code></dt><dd>bir vaqtdagi job lar</dd>
+      <dt><code>executor = "shell"</code> · <code>journalctl -u gitlab-runner</code></dt><dd>qanday · log</dd></dl></div>
+    <div class="cs"><h5><code>.gitlab-ci.yml</code></h5><dl>
+      <dt><code>stages: [build, test, deploy]</code></dt><dd>tartib</dd>
+      <dt><code>default: {tags: [shell]}</code></dt><dd>umumiy</dd>
+      <dt><code>stage: · script: · tags:</code></dt><dd>job</dd>
+      <dt><code>artifacts: {paths: [dist/], expire_in: 1 week}</code></dt><dd>natija</dd>
+      <dt>Pipeline editor → Validate</dt><dd>tekshiruv</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 4 · Xulosa</div>
+  <h2>Push — pipeline — yashil belgi</h2>
+  <p class="lead">GitLab navbatni boshqaradi, runner ishni bajaradi. Runner — alohida VM da, paketdan oʻrnatilgan <code>systemd</code> xizmati: u <code>glrt-</code> token bilan roʻyxatdan oʻtadi, <code>url</code> orqali GitLab ga ulanadi va job larni <code>shell</code> da bajaradi; <code>.gitlab-ci.yml</code> esa jarayonning oʻzini kod sifatida tasvirlaydi.</p>
+  <div class="points"><div>runner — pull modeli</div><div>runner VM → GitLab: <code>url</code>, port 80</div><div>pipeline — YAML, repo da</div></div>
+</section>
+
+</body>
+</html>

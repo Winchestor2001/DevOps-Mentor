@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 5 — ELB, Auto Scaling, Route 53, CloudFront · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 2 — EC2 instance, Security Group, teglar; Cloud · Dars 3 — VPC, public/private subnet, route table, IGW, NAT
+     Yangi (shu darsda): Application Load Balancer (listener, target group, health check), Auto Scaling group (min/desired/max), Route 53 (hosted zone, record, health check), CloudFront (origin, cache — tushuncha)
+     Eslatma: LocalStack bepul versiyasida elbv2, autoscaling, cloudfront yo'q — ularning labi faqat --target aws da; Route 53 lokal sinaladi. -->
+<body data-modul="Cloud" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 5 · 2 soat</div>
+  <h1>Yuklama, DNS va CDN</h1>
+  <div class="sub">ELB, Auto Scaling, Route 53, CloudFront</div>
+  <div class="goal"><b>Bob maqsadi:</b> bir nechta serverga trafikni taqsimlash; yuklamaga qarab serverlar sonini avtomatik boshqarish; domen nomini ulash va kontentni foydalanuvchiga yaqinlashtirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>ALB</span><span>target group</span><span>Auto Scaling</span><span>Route 53</span><span>health check</span><span>CloudFront</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Yuklama balansi</div>
+  <h2>Trafik bir nechta serverga</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ALB</h4><p>Application Load Balancer — HTTP/HTTPS, yoʻl va sarlavhaga qarab yoʻnaltiradi.</p></div>
+    <div class="card" data-n="2"><h4>NLB</h4><p>Network Load Balancer — TCP/UDP, juda tez, IP darajasida. Bu darsda ALB bilan cheklanamiz.</p></div>
+    <div class="card" data-n="3"><h4>Internal</h4><p>Faqat VPC ichidan kiriladi — private subnet dagi backend uchun.</p></div>
+  </div>
+  <div class="box">ALB kamida <b>ikki AZ</b> da boʻlishi shart. Shuning uchun ikki subnetda yaratiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Listener va target group</div>
+  <h2>Kim qabul qiladi, kimga yuboradi</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Listener</td><td>ALB qaysi port (80/443) da eshitadi va nima qiladi</td></tr>
+    <tr><td>Target group</td><td>serverlar toʻplami — instance yoki IP</td></tr>
+    <tr><td>Health check</td><td>target ga <code>/health</code> soʻrovi; javob yomon boʻlsa — trafik yuborilmaydi</td></tr>
+  </table>
+  <div class="box bad"><b>Tipik xato:</b> health check yoʻlini notoʻgʻri qoʻyish — hamma serverlar «sogʻlom emas» deb belgilanadi va sayt ishlamaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Auto Scaling</div>
+  <h2>Serverlar soni yuklamaga qarab</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Launch template</h4><p>Yangi server qanday yaratilishi: AMI, tur, SG, user data (Dars 2 dagi kabi).</p></div>
+    <div class="card" data-n="2"><h4>Min / Desired / Max</h4><p>Eng kam, hozirgi va eng koʻp server soni. Desired — avtomatik oʻzgaradi.</p></div>
+    <div class="card" data-n="3"><h4>Scaling policy</h4><p>CPU oshsa — qoʻshadi, tushsa — kamaytiradi.</p></div>
+  </div>
+  <pre class="term">$ aws autoscaling create-auto-scaling-group --auto-scaling-group-name lab-asg \
+    --launch-template LaunchTemplateName=lab-lt,Version=1 \
+    --min-size 1 --max-size 2 --desired-capacity 1 \
+    --vpc-zone-identifier subnet-XXXX --target-group-arns arn:aws:elasticloadbalancing:…</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Route 53</div>
+  <h2>Domen nomini IP yoki ALB ga ulash</h2>
+  <table class="tbl">
+    <tr><th>Yozuv turi</th><th>Qachon ishlatiladi</th></tr>
+    <tr><td><code>A</code></td><td>domen → IPv4 manzil</td></tr>
+    <tr><td><code>CNAME</code></td><td>domen → boshqa domen (masalan, ALB DNS nomi)</td></tr>
+    <tr><td>Alias</td><td>AWS resursi (ALB, CloudFront) ga — AWS ichida, bepul so'rov</td></tr>
+  </table>
+  <pre class="term">$ aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1
+$ aws route53 change-resource-record-sets --hosted-zone-id Z123 --change-batch file://record.json</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Hosted zone — domen uchun yozuvlar konteyneri. Haqiqiy domen uchun NS yozuvlarini registratorda sozlash kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Route 53 health check</div>
+  <h2>Sogʻlom boʻlmagan manzilni chiqarib tashlash</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Health check</h4><p>Route 53 manzilga muntazam soʻrov yuboradi. Javob yomon boʻlsa — manzil «sogʻlom emas» deb belgilanadi.</p></div>
+    <div class="card" data-n="2"><h4>TTL</h4><p>Qisqa TTL (60s) — oʻzgarish tez tarqaladi, lekin soʻrovlar koʻp boʻladi.</p></div>
+  </div>
+  <pre class="term">$ aws route53 create-health-check --caller-reference hc-1 \
+    --health-check-config Type=HTTP,FullyQualifiedDomainName=www.lab.example.test,Port=80,ResourcePath=/health</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · CloudFront</div>
+  <h2>CDN — kontentni foydalanuvchiga yaqin</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Edge location</h4><p>Dunyo boʻylab kesh serverlari. Foydalanuvchi eng yaqinidan oladi.</p></div>
+    <div class="card" data-n="2"><h4>Origin</h4><p>Asl manba: ALB, S3 bucket yoki boshqa server.</p></div>
+    <div class="card bad" data-n="3"><h4>S3 ochiq emas</h4><p>S3 bucket ni CloudFront orqali ulang (OAC), bucket ni ochiq qilmang (4-dars).</p></div>
+  </div>
+  <div class="box">CloudFront ni bu labda sinamaymiz: LocalStack bepulida yo'q, va u haqiqiy AWS da tarqatish (distribution) yaratishni talab qiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Lokal chegara</div>
+  <h2>LocalStack nimani sinamaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>Route 53: hosted zone, yozuv (CNAME), health check.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>ALB, target group, Auto Scaling, CloudFront — ular faqat haqiqiy AWS da (<code>--target aws</code>).</p></div>
+  </div>
+  <div class="box">Shuning uchun lab ikki qismga bo'lingan: L1–L3 lokalda, L4–L5 faqat AWS da. Lokalda L4–L5 "o'tkazib yuborildi" deb ko'rinadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L1–L5</span></div>
+  <h2>Cloud · Dars 5 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p>Hosted zone <code>lab.example.test</code> yarating.</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L1</code></div><div class="hint"><code>aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1</code></div></div>
+    <div class="task" data-id="L2"><p><code>www.lab.example.test</code> — CNAME, TTL 60, qiymat ALB DNS nomi (<code>…elb.amazonaws.com</code>).</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L2</code></div><div class="hint"><code>change-resource-record-sets</code>, UPSERT</div></div>
+    <div class="task" data-id="L3"><p><code>www.lab.example.test</code> uchun HTTP health check: yo'l <code>/health</code>, port 80.</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L3</code></div><div class="hint"><code>create-health-check --health-check-config Type=HTTP,…</code></div></div>
+    <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — <code>lab-public</code> va <code>lab-private</code> subnetlarida (AWS da).</p><div class="chk"><code>./cloud-part5-lab.sh --target aws --check L4</code></div><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></div>
+    <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, target group <code>lab-tg</code> ga ulangan (AWS da).</p><div class="chk"><code>./cloud-part5-lab.sh --target aws --check L5</code></div><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>lab-asg</code> ga CPU ga asoslangan scaling policy qoʻshing (target 50%). Haqiqiy AWS da sinab koʻring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — health check nega kerak? Load balancer boʻlmasa nima boʻladi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: RDS, DynamoDB, Secrets Manager, CloudWatch.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Dars 5 · Xulosa</div>
+  <h2>Trafik — taqsimlanadi, kengayadi, topiladi</h2>
+  <div class="box">ALB — ikki AZ, listener, target group, health check. Auto Scaling — min/desired/max va policy. Route 53 — domen yozuvlari va health check. CloudFront — kesh va origin.</div>
+</section>
+
+</body>
+</html>

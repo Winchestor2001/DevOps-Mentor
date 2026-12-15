@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 6 — Docker networking · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  /* bridge sxemasi: konteynerlar → veth → docker0 → host */
+  .br{display:grid;grid-template-columns:1fr 46px 1.1fr 46px 1fr;grid-template-rows:auto auto;gap:6px 0;align-items:center}
+  .br .c{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px;text-align:center;font-family:var(--mono);font-size:9px;color:var(--navy);font-weight:600}
+  .br .c i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:2px}
+  .br .sw{grid-column:3;grid-row:1/3;background:var(--navy);color:#fff;border-radius:9px;padding:12px 6px;text-align:center;font-family:var(--mono);font-size:10px;font-weight:600}
+  .br .sw i{display:block;font-style:normal;font-size:7.5px;opacity:.85;font-weight:400;margin-top:3px}
+  .br .h{grid-column:5;grid-row:1/3;border:1.5px solid var(--orange);color:var(--orange);background:#fff;border-radius:9px;padding:12px 6px;text-align:center;font-family:var(--mono);font-size:10px;font-weight:600}
+  .br .h i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:3px}
+  .br .w{height:2px;background:var(--orange);position:relative;margin:0 3px}
+  .br .w::before{content:attr(data-l);position:absolute;bottom:5px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-size:7px;font-weight:600;color:var(--orange)}
+  .br .w.a::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--orange);border-right:0}
+  .br .w4{grid-column:4;grid-row:1/3}
+  /* ikki tarmoq: frontend va backend, gw — kesishmada */
+  .nets{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:96px;font-family:var(--mono)}
+  .nets .net{grid-row:1;border:1.5px dashed var(--navy);border-radius:12px;position:relative}
+  .nets .net span{position:absolute;top:5px;font-size:8.5px;font-weight:600;color:var(--navy)}
+  .nets .net.f{grid-column:1/3;margin-right:28px;background:rgba(30,58,110,.04)}.nets .net.f span{left:10px}
+  .nets .net.b{grid-column:2/4;margin-left:28px;border-color:var(--orange);background:rgba(232,106,40,.05)}.nets .net.b span{right:10px;color:var(--orange)}
+  .nets .n{grid-row:1;align-self:center;justify-self:center;z-index:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;text-align:center;font-size:10px;font-weight:600;color:var(--navy)}
+  .nets .n i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:2px}
+  .nets .n.g{grid-column:2;background:var(--navy);color:#fff;border-color:var(--navy)}.nets .n.g i{color:#fff;opacity:.85}
+  .nets .n.u{grid-column:1}.nets .n.d{grid-column:3;border-color:var(--orange);color:var(--orange)}
+</style>
+</head>
+<!-- Yangi (shu darsda): docker network ls/create/inspect/rm/prune/connect/disconnect, --network (bridge/host/none/container:X), drayverlar (bridge, host, none,
+     overlay/macvlan — tasavvur), docker0, veth, default bridge vs user-defined, ichki DNS 127.0.0.11, --network-alias, round-robin DNS, --subnet/--gateway/--ip,
+     --internal, connect --alias, NAT: DNAT/MASQUERADE, docker-proxy, --add-host host-gateway, nicolaka/netshoot, tashxis 5 qadami
+     Kerak boʻladi: Docker · Dars 1 (namespace), Dars 2 (run -d --name, exec, logs, inspect -f, ps -a, -p oddiy), Dars 3 (pull), Dars 4 (build vaqtida paketlar),
+     Dars 5 (-p 127.0.0.1:, docker port, ufw/NAT, --env-file, -v :ro, named volume, lab3/notes:1); Linux · Dars 5 (eng kam imtiyoz), Dars 6 (pgrep) -->
+<body data-modul="Docker" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 6 · 2 soat</div>
+  <h1>Docker networking</h1>
+  <div class="sub">Konteynerlarni bir-biri bilan bogʻlash, nom orqali topish va keraksiz aloqalardan ajratish</div>
+  <div class="goal"><b>Bob maqsadi:</b> oʻz tarmogʻini yaratish, xizmatlarni DNS nomi bilan bogʻlash, ichki qismni tashqi dunyodan yopish — va «ulanmayapti» muammosini qadamma-qadam topish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>bridge</code></span><span><code>host</code></span><span><code>none</code></span><span><code>docker network</code></span><span>DNS <code>127.0.0.11</code></span><span><code>--network-alias</code></span><span><code>--internal</code></span><span><code>connect</code> / <code>disconnect</code></span><span>NAT</span><span>tashxis</span><span>lab</span></div>
+  <div class="date">Docker · Dars 6 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Tarmoq turlari</div>
+  <h2>Konteyner qaysi tarmoqda ishlaydi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network ls
+NETWORK ID     NAME      DRIVER    SCOPE
+e470321c943f   bridge    bridge    local
+f2d905f9a8d5   host      host      local
+acc62c6680c4   none      null      local</pre>
+      <table class="tbl">
+        <tr><th>Drayver</th><th>Nima beradi</th><th>Qachon</th></tr>
+        <tr><td><code>bridge</code></td><td>alohida IP, host ichidagi virtual tarmoq</td><td>bitta server — asosiy tanlov</td></tr>
+        <tr><td><code>host</code></td><td>host tarmogʻining oʻzi, izolyatsiyasiz</td><td>kamdan-kam, tezlik kerak boʻlsa</td></tr>
+        <tr><td><code>none</code></td><td>faqat <code>lo</code>, tashqi aloqa yoʻq</td><td>paket ishlov, tarmoq kerak emas</td></tr>
+        <tr><td><code>overlay</code></td><td>bir nechta server orasida</td><td>Swarm (Kubernetes da oʻz CNI si)</td></tr>
+        <tr><td><code>macvlan</code></td><td>konteynerga LAN dagi MAC va IP</td><td>eski tizimlar bilan integratsiya</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Uchta tayyor tarmoq</h4><p>Docker <code>bridge</code>, <code>host</code>, <code>none</code> ni oʻzi yaratadi; ularni oʻchirib boʻlmaydi. <code>--network</code> berilmasa, konteyner <code>bridge</code> ga tushadi.</p></div>
+      <div class="card" data-n="2"><h4><code>--network</code> — namespace tanlovi</h4><p>Har bir konteynerning oʻz network namespace i bor (Docker · Dars 1). Drayver shu namespace qanday ulanishini belgilaydi.</p></div>
+      <div class="card" data-n="3"><h4>Bugungi asosiy mavzu</h4><p>User-defined bridge: <code>docker network create</code>. Compose ham (Docker · Dars 7) har bir loyihaga aynan shunday tarmoq yaratadi.</p></div>
+      <div class="box"><span class="lbl">Aloqa</span>Bitta server → <code>bridge</code>. <code>overlay</code> va <code>macvlan</code> — umumiy tasavvur uchun, labda yoʻq.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Bridge ichida</div>
+  <h2><code>docker0</code>, <code>veth</code> va virtual kommutator</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram br">
+        <div class="c" style="grid-column:1;grid-row:1">konteyner 1<i>eth0 · 172.17.0.2</i></div>
+        <div class="w" style="grid-column:2;grid-row:1" data-l="veth"></div>
+        <div class="c" style="grid-column:1;grid-row:2">konteyner 2<i>eth0 · 172.17.0.3</i></div>
+        <div class="w" style="grid-column:2;grid-row:2" data-l="veth"></div>
+        <div class="sw">docker0<i>172.17.0.1 · bridge<br>virtual kommutator</i></div>
+        <div class="w a w4" data-l="NAT"></div>
+        <div class="h">host eth0<i>tashqariga</i></div>
+      </div>
+      <pre class="term">
+$ ip -4 a show docker0
+inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+$ docker run --rm alpine:3.20 ip -4 a show eth0
+inet 172.17.0.2/16 brd 172.17.255.255 scope global eth0
+$ docker run --rm alpine:3.20 ip route
+default via 172.17.0.1 dev eth0
+172.17.0.0/16 dev eth0 scope link src 172.17.0.2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bridge — virtual kommutator</h4><p>Bitta tarmoqdagi konteynerlar host ichidagi <span class="lat">L2</span> switch orqali toʻgʻridan-toʻgʻri gaplashadi. Port chiqarish shart emas.</p></div>
+      <div class="card" data-n="2"><h4><code>veth</code> — virtual kabel</h4><p>Bir uchi konteynerda <code>eth0</code>, ikkinchisi host da <code>vethXXX</code>. Konteyner oʻchsa, kabel ham oʻchadi.</p></div>
+      <div class="card" data-n="3"><h4>Gateway — host</h4><p>Tashqariga chiqish: konteyner → bridge → host → NAT ( <code>MASQUERADE</code> ) → internet. Slayd 12 da batafsil.</p></div>
+      <div class="box"><span class="lbl">Har bir tarmoq</span><code>docker network create</code> alohida bridge ( <code>br-9aae210f2b53</code> ) va alohida subnet yaratadi. <code>ip -br link</code> bilan koʻring.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Default vs oʻz tarmoq</div>
+  <h2>Default bridge da DNS yoʻq</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# default bridge — nom ishlamaydi
+$ docker run -d --name old-web nginx:1.27-alpine
+$ docker run -d --name old-client alpine:3.20 sleep 1d
+$ docker exec old-client wget -qO- -T2 http://old-web
+wget: bad address 'old-web'
+# oʻz tarmoq — nom ishlaydi
+$ docker network create dev
+$ docker run -d --name api --network dev nginx:1.27-alpine
+$ docker run -d --name client --network dev alpine:3.20 sleep 1d
+$ docker exec client sh -c 'wget -qO- http://api | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;</pre>
+      <table class="tbl">
+        <tr><th></th><th>default bridge</th><th>oʻz tarmoq ( <code>dev</code> )</th></tr>
+        <tr><td>Nom boʻyicha aloqa</td><td>yoʻq — faqat IP</td><td>bor (ichki DNS)</td></tr>
+        <tr><td>Izolyatsiya</td><td>hamma bitta tarmoqda</td><td>faqat shu tarmoq aʼzolari</td></tr>
+        <tr><td>Sozlamalar</td><td>bitta, <code>daemon.json</code> da — hamma uchun</td><td>har bir tarmoq uchun alohida</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Default — faqat tajriba uchun</h4><p>Prod da konteynerni default bridge ga qoʻymang: nom yoʻq, IP har safar oʻzgarishi mumkin, begona konteynerlar ham shu tarmoqda.</p></div>
+      <div class="card" data-n="2"><h4><code>--link</code> kerak emas</h4><p>Eski qoʻllanmalardagi <code>--link</code> — legacy. Uning oʻrniga oʻz tarmoq.</p></div>
+      <div class="card" data-n="3"><h4>IP ga bogʻlanmang</h4><p>Tajribada: <code>api</code> ni qayta yaratdik — <code>172.18.0.2</code> → <code>172.18.0.4</code>. Nom oʻzgarmaydi, IP oʻzgaradi.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Birinchi qadam — doim <code>docker network create</code>. Bir buyruq, lekin DNS va izolyatsiya bepul.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Tarmoq yaratish</div>
+  <h2><code>docker network create</code> va <code>inspect</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker network create --subnet 172.30.0.0/24 \
+    --gateway 172.30.0.1 backend
+$ docker run -d --name db1 --network backend \
+    --ip 172.30.0.10 alpine:3.20 sleep 1d
+$ docker network inspect backend -f \
+    '{{.Driver}} {{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}'
+bridge 172.30.0.0/24 172.30.0.1
+$ docker network inspect dev -f \
+    '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{println}}{{end}}'
+client 172.18.0.3/16
+api 172.18.0.2/16</pre>
+      <table class="tbl">
+        <tr><th>Bayroq</th><th>Nima uchun</th></tr>
+        <tr><td><code>--subnet</code> · <code>--gateway</code></td><td>manzil oraligʻini oʻzingiz tanlaysiz</td></tr>
+        <tr><td><code>--ip</code></td><td>doimiy IP (faqat oʻz <code>--subnet</code> bilan)</td></tr>
+        <tr><td><code>--internal</code></td><td>tashqi chiqishsiz (slayd 10)</td></tr>
+        <tr><td><code>--opt com.docker.network.driver.mtu=1400</code></td><td>VPN / bulut tarmoqlari uchun MTU</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Sukut boʻyicha — avtomatik</h4><p>Subnet ni Docker oʻzi tanlaydi: <code>172.17</code>, <code>172.18</code>, … Odatda shu yetarli.</p></div>
+      <div class="card" data-n="2"><h4>Qachon oʻzingiz tanlaysiz</h4><p>Docker subnet i ofis yoki VPN tarmogʻi bilan toʻqnashsa, u yerga yoʻl yoʻqoladi. Bu holatda subnet ni qoʻlda bering.</p></div>
+      <div class="card" data-n="3"><h4>Oʻchirish tartibi</h4><p><code>docker network rm</code> faol konteynerda ishlamaydi: <code>network backend has active endpoints</code>. Avval konteynerlarni oʻchiring. <code>docker network prune</code> — ishlatilmaganlarini.</p></div>
+      <div class="alert"><b>Tipik xato:</b> <code>Pool overlaps with other one on this address space</code> — bu subnet boshqa tarmoqda band. <code>--ip</code> subnet tashqarisida: <code>no configured subnet contains IP address</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Ichki DNS</div>
+  <h2><code>127.0.0.11</code> — Docker ning DNS serveri</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>client</b><i>wget http://api</i></div><div class="ar w" data-l="soʻrov"></div>
+          <div class="nd on"><b>127.0.0.11</b><i>Docker DNS</i></div><div class="ar w" data-l="tarmoqda bor"></div>
+          <div class="nd or"><b>api = 172.18.0.2</b><i>dev tarmogʻi</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd dash" style="flex:0 0 170px"><b>nom topilmasa</b><i>masalan google.com</i></div><div class="ar w" data-l="uzatadi"></div>
+          <div class="nd dash"><b>host DNS</b><i>tashqi nomlar</i></div>
+        </div>
+      </div>
+      <pre class="term">
+$ docker exec client cat /etc/resolv.conf
+nameserver 127.0.0.11
+options ndots:0
+$ docker exec client nslookup api
+Server:    127.0.0.11
+Address:   127.0.0.11:53
+Name:      api
+Address:   172.18.0.2
+$ docker exec client wget -qO- -T2 http://nosuch
+wget: bad address 'nosuch'</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Avtomatik yozuv</h4><p>Konteyner oʻz tarmoqqa ulanishi bilan uning nomi DNS ga tushadi. Oʻchirilganda yozuv ham ketadi.</p></div>
+      <div class="card" data-n="2"><h4>Faqat shu tarmoq</h4><p>DNS tarmoq chegarasini hurmat qiladi: boshqa tarmoqdagi konteyner nomi <code>bad address</code> beradi — bu xato emas, izolyatsiya.</p></div>
+      <div class="card" data-n="3"><h4>Tashqi nomlar</h4><p><code>google.com</code> kabi nomlarni Docker host ning DNS iga uzatadi. Default bridge da esa <code>resolv.conf</code> host dan toʻgʻridan-toʻgʻri nusxalanadi.</p></div>
+      <div class="box"><span class="lbl">Sinov vositasi</span><code>alpine</code> da <code>nslookup</code> va <code>wget</code> bor. Toʻliq toʻplam: <code>docker run --rm --network dev nicolaka/netshoot dig +short api</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Alias va round-robin</div>
+  <h2>Bitta konteyner — bir necha nom, bitta nom — bir necha konteyner</h2>
+  <div class="row">
+    <pre class="term">
+# qoʻshimcha nom
+$ docker run -d --name api2 --network dev \
+    --network-alias web nginx:1.27-alpine
+$ docker exec client sh -c 'wget -qO- http://web | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+# bitta nom — ikki konteyner
+$ docker run -d --name p1 --network dev \
+    --network-alias pool nginx:1.27-alpine
+$ docker run -d --name p2 --network dev \
+    --network-alias pool nginx:1.27-alpine
+$ docker exec client nslookup -type=A pool 127.0.0.11
+Name:      pool
+Address:   172.18.0.5
+Name:      pool
+Address:   172.18.0.4
+$ docker exec client sh -c 'ping -c1 pool | head -1'   # 4 marta
+PING pool (172.18.0.5): 56 data bytes
+PING pool (172.18.0.4): 56 data bytes
+PING pool (172.18.0.5): 56 data bytes
+PING pool (172.18.0.4): 56 data bytes</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Alias — vazifa nomi</h4><p>Konteyner nomi <code>api-v2-blue</code> boʻlsa ham, ilova <code>db</code>, <code>cache</code>, <code>api</code> ga murojaat qiladi. Nom oʻzgarsa, kod oʻzgarmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Round-robin DNS</h4><p>Bir xil alias li bir necha konteyner — DNS manzillarni navbat bilan qaytaradi. Oddiy taqsimlash, qoʻshimcha vositasiz.</p></div>
+      <div class="card" data-n="3"><h4>Bu toʻliq balanser emas</h4><p>DNS sogʻlikni tekshirmaydi va mijoz manzilni keshlashi mumkin. Prod da oldida nginx yoki Traefik turadi.</p></div>
+      <div class="box"><span class="lbl">Alias — tarmoqqa bogʻliq</span><code>--network-alias</code> faqat <code>--network</code> bilan ishlaydi. Har bir tarmoqda alohida alias: <code>docker network connect --alias db backend app</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Izolyatsiya</div>
+  <h2>Ikki tarmoq — ichki qismni yopamiz</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram nets">
+        <div class="net f"><span>frontend</span></div>
+        <div class="net b"><span>backend</span></div>
+        <div class="n u">ui<i>faqat frontend</i></div>
+        <div class="n g">gw<i>ikkala tarmoqda</i></div>
+        <div class="n d">db1<i>172.30.0.10</i></div>
+      </div>
+      <pre class="term">
+$ docker network create frontend
+$ docker run -d --name ui --network frontend alpine:3.20 sleep 1d
+$ docker run -d --name gw --network frontend alpine:3.20 sleep 1d
+$ docker network connect backend gw
+$ docker exec gw ping -c1 -W2 db1
+64 bytes from 172.30.0.10: seq=0 ttl=64 time=0.054 ms
+$ docker exec ui ping -c1 -W2 db1
+ping: bad address 'db1'
+$ docker exec ui ping -c1 -W2 172.30.0.10
+1 packets transmitted, 0 packets received, 100% packet loss</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tarmoq — xavfsizlik chegarasi</h4><p><code>ui</code> buzib kirilsa ham, <code>db1</code> ga na nom, na IP orqali yeta oladi. Faqat <code>gw</code> ikkala tarmoqni koʻradi.</p></div>
+      <div class="card" data-n="2"><h4>Klassik uch qatlam</h4><p>Internet → proxy ( <code>frontend</code> ) → app ( <code>frontend</code> + <code>backend</code> ) → db ( <code>backend</code> ). DB ga port umuman chiqmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Yoʻnaltirish yoʻq</h4><p>Docker tarmoqlar orasida paketni oʻtkazmaydi. <code>gw</code> ning ikki tarmoqqa ulanishi <code>ui</code> uchun yoʻl ochmaydi.</p></div>
+      <div class="box"><span class="lbl">Tamoyil</span>Linux · Dars 5 dagi «eng kam imtiyoz» — tarmoqda ham: konteyner faqat kerakli tarmoqlarda boʻlsin.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Connect va disconnect</div>
+  <h2>Tarmoqni qayta yaratmasdan oʻzgartirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network connect backend gw
+$ docker exec gw ip -4 a | grep inet
+inet 127.0.0.1/8 scope host lo
+inet 172.19.0.3/16 brd 172.19.255.255 scope global eth0
+inet 172.30.0.2/24 brd 172.30.0.255 scope global eth1
+$ docker network disconnect backend gw
+$ docker exec gw ping -c1 -W2 db1
+ping: bad address 'db1'
+$ docker network connect dev api
+Error response from daemon: endpoint with name api already exists in network dev</pre>
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Natija</th></tr>
+        <tr><td><code>docker network connect NET CTR</code></td><td>yangi <code>eth1</code> ishlayotganda paydo boʻladi</td></tr>
+        <tr><td><code>docker network disconnect NET CTR</code></td><td>interfeys va DNS yozuvi oʻchadi</td></tr>
+        <tr><td><code>connect --alias db --ip 172.30.0.5</code></td><td>shu tarmoq uchun alias va IP</td></tr>
+        <tr><td><code>docker run --network a --network b</code></td><td>ikki tarmoq bilan darhol ishga tushirish</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Konteyner qayta yaratilmaydi</h4><p><code>-p</code>, <code>-v</code>, <code>-e</code> dan farqli (Docker · Dars 5): tarmoqni ishlab turgan konteynerda oʻzgartirish mumkin. ID va maʼlumot joyida.</p></div>
+      <div class="card" data-n="2"><h4>Hodisa paytida foydali</h4><p>Konteynerni nosoz tarmoqdan ajratish yoki unga yangi tarmoq ulash — restart va uzilishsiz.</p></div>
+      <div class="card" data-n="3"><h4>Ilova tayyormi?</h4><p>Ilova <code>0.0.0.0</code> da tinglasa, yangi <code>eth1</code> da darhol javob beradi. Muayyan IP da tinglasa — restart kerak.</p></div>
+      <div class="box"><span class="lbl">Tuzatish uchun ham</span>Labda <span class="lat">N8</span>: ilova va baza turli tarmoqda — bitta <code>connect</code> buyrugʻi bilan tuzatiladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Tashqi chiqishsiz</div>
+  <h2><code>--internal</code> va <code>--network none</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network create --internal secure
+$ docker run -d --name vault --network secure alpine:3.20 sleep 1d
+$ docker exec vault ip route
+172.20.0.0/16 dev eth0 scope link src 172.20.0.2   # default yoʻq
+$ docker exec vault ping -c1 -W2 1.1.1.1
+ping: sendto: Network unreachable
+$ docker run --rm --network none alpine:3.20 ip -4 a
+1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536
+    inet 127.0.0.1/8 scope host lo
+$ docker run --rm --network none alpine:3.20 ip route
+$</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>--internal</code></th><th><code>--network none</code></th></tr>
+        <tr><td>Bir-birini koʻradimi</td><td>ha, DNS ham bor</td><td>yoʻq — faqat <code>lo</code></td></tr>
+        <tr><td>Internet</td><td>yoʻq ( <code>default</code> yoʻq)</td><td>yoʻq</td></tr>
+        <tr><td>Qachon</td><td>DB, kesh, ichki xizmatlar</td><td><code>tar</code>, hisoblash, ishonchsiz kod</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>--internal</code> — ichki orol</h4><p>Tarmoq ichida aloqa ishlaydi, tashqariga marshrut yoʻq. DB tashqi manzilga maʼlumot yubora olmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Birgalikda ishlatish</h4><p><code>app</code> ikki tarmoqda: <code>frontend</code> va <code>--internal backend</code>. Tashqi dunyo bilan faqat <code>app</code> gaplashadi.</p></div>
+      <div class="card" data-n="3"><h4><code>none</code> — maksimal izolyatsiya</h4><p>Tarmoq interfeysi yoʻq, faqat <code>lo</code>. Maʼlumotni volume orqali oladigan bir martalik vazifalar uchun.</p></div>
+      <div class="alert"><b>Ogohlantirish:</b> konteyner ichida <code>apt</code>, <code>pip</code> va tashqi API ishlamaydi. Paketlar — build vaqtida (Docker · Dars 4), runtime da emas.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Namespace ni boʻlishish</div>
+  <h2><code>--network host</code> va <code>--network container:</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --network host -p 9999:80 nginx:1.27-alpine
+WARNING: Published ports are discarded when using host network mode
+# api bilan bitta network namespace
+$ docker run -d --name side --network container:api alpine:3.20 sleep 1d
+$ docker exec side sh -c 'wget -qO- http://127.0.0.1 | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+$ docker run --rm --network container:api nicolaka/netshoot ss -ltn
+LISTEN 0 4096   127.0.0.11:36733   0.0.0.0:*
+LISTEN 0 511       0.0.0.0:80      0.0.0.0:*
+$ docker run --rm --network container:api -p 80:80 alpine:3.20 true
+docker: Error response from daemon: conflicting options:
+port publishing and the container type network mode</pre>
+      <table class="tbl">
+        <tr><th>Rejim</th><th>Afzalligi</th><th>Narxi</th></tr>
+        <tr><td><code>host</code></td><td>NAT siz, eng tez; koʻp port (monitoring agentlari)</td><td>izolyatsiya yoʻq, port toʻqnashuvi; Docker Desktop da farqli</td></tr>
+        <tr><td><code>container:X</code></td><td><code>localhost</code> orqali aloqa, tashxis</td><td>X qayta yaratilsa — bu ham qayta yaratiladi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>host</code> — izolyatsiya yoʻq</h4><p>Konteyner host ning <code>eth0</code> va portlarini ishlatadi; <code>-p</code> eʼtiborsiz qoldiriladi. Ilova 80 da tinglasa, bu host ning 80-porti.</p></div>
+      <div class="card" data-n="2"><h4><code>container:</code> — sidecar</h4><p>Ikki konteyner bitta <code>localhost</code> da. Kubernetes dagi Pod aynan shunday ishlaydi (keyingi modul).</p></div>
+      <div class="card" data-n="3"><h4>Tashxisning eng yaxshi usuli</h4><p>Buzilgan konteyner ichida <code>ss</code>, <code>dig</code>, <code>curl</code> yoʻqmi? <code>netshoot</code> ni uning namespace iga ulang — image ga tegmaysiz.</p></div>
+      <div class="box"><span class="lbl">Tanlov</span>Avval oʻz <code>bridge</code>. <code>host</code> ni oʻlchangan ehtiyoj boʻlsagina tanlang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Port ichkaridan</div>
+  <h2><code>-p</code> nima qiladi: DNAT, MASQUERADE, docker-proxy</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>mijoz</b><i>curl host:8087</i></div><div class="ar w"></div>
+          <div class="nd on"><b>iptables DNAT</b><i>8087 → 172.18.0.6:80</i></div><div class="ar w"></div>
+          <div class="nd or"><b>pub</b><i>nginx :80</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker run -d --name pub --network dev -p 8087:80 nginx:1.27-alpine
+$ sudo iptables -t nat -S | grep -E 'DNAT|MASQ'
+-A POSTROUTING -s 172.18.0.0/16 ! -o br-9aae210f2b53 -j MASQUERADE
+-A DOCKER ! -i br-9aae210f2b53 -p tcp --dport 8087 -j DNAT
+   --to-destination 172.18.0.6:80
+$ pgrep -a docker-proxy
+/usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 8087 …
+$ docker run -d -p 8087:80 nginx:1.27-alpine
+docker: Error response from daemon: … Bind for 0.0.0.0:8087 failed:
+port is already allocated</pre>
+      <div class="box"><span class="lbl">Konteynerdan host ga</span><code>--add-host=host.docker.internal:host-gateway</code> → <code>/etc/hosts</code> ga bridge gateway yoziladi. Host dagi xizmat <code>0.0.0.0</code> yoki bridge IP da tinglashi kerak.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Kirish — DNAT</h4><p>Tashqi paketning manzili konteyner IP siga almashtiriladi. Shu sababli INPUT qoidalari ishlamaydi ( <code>ufw</code> — Docker · Dars 5).</p></div>
+      <div class="card" data-n="2"><h4>Chiqish — MASQUERADE</h4><p>Tashqariga chiqqan paketning manbasi host IP siga almashadi. Internet konteyner IP sini koʻrmaydi.</p></div>
+      <div class="card" data-n="3"><h4><code>docker-proxy</code></h4><p>Host ning oʻzidan <code>localhost:8087</code> ga kelgan ulanishlar va ayrim holatlar uchun. Har bir port uchun alohida jarayon (IPv4 va IPv6 ga bittadan).</p></div>
+      <div class="card" data-n="4"><h4>Ichkarida <code>-p</code> kerak emas</h4><p><code>client</code> → <code>http://api:80</code> — konteyner porti. <code>-p</code> faqat host va tashqi dunyo uchun.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Tashqaridan: <code>host:HOST_PORT</code>. Ichkaridan: <code>nom:KONTEYNER_PORT</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tashxis</div>
+  <h2>«Ulanmayapti» — pastdan yuqoriga 5 qadam</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Savol</th><th>Buyruq</th><th>Xato belgisi</th></tr>
+    <tr><td>1</td><td>Konteyner tirikmi?</td><td><code>docker ps -a</code> · <code>docker logs api</code></td><td><code>Exited</code>, restart sikli</td></tr>
+    <tr><td>2</td><td>Bitta tarmoqdami?</td><td><code>docker inspect -f '{{json .NetworkSettings.Networks}}' api</code></td><td>umumiy tarmoq yoʻq</td></tr>
+    <tr><td>3</td><td>Nom topiladimi?</td><td><code>docker exec client nslookup api</code></td><td><code>bad address</code> → 2-qadam yoki default bridge</td></tr>
+    <tr><td>4</td><td>Ilova tinglayaptimi va qayerda?</td><td><code>docker run --rm --network container:api nicolaka/netshoot ss -ltn</code></td><td><code>127.0.0.1:…</code> yoki boshqa port</td></tr>
+    <tr><td>5</td><td>Port toʻgʻrimi?</td><td><code>docker exec client wget -qO- -T2 http://api:80</code> · <code>docker port api</code></td><td><code>Connection refused</code>, <code>curl: (56)</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.25">
+$ docker logs --tail 2 shop-app
+06:55:12 XATO: shop-db ga ulanib boʻlmadi: wget: bad address 'shop-db'
+06:55:15 XATO: shop-db ga ulanib boʻlmadi: wget: bad address 'shop-db'
+$ F='{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+$ docker inspect -f "$F" shop-app shop-db
+shop-front
+shop-back
+$ docker network connect shop-back shop-app
+$ docker logs --tail 1 shop-app
+06:55:18 OK: shop-db javob berdi</pre>
+    <table class="tbl">
+      <tr><th>Xabar</th><th>Odatda sabab</th></tr>
+      <tr><td><code>bad address</code></td><td>DNS: boshqa tarmoq, default bridge yoki nomda xato</td></tr>
+      <tr><td><code>Connection refused</code></td><td>IP bor, port yopiq: notoʻgʻri port yoki ilova ishlamayapti</td></tr>
+      <tr><td><code>timeout</code> / <code>100% packet loss</code></td><td>paket yoʻqoldi: izolyatsiya, firewall</td></tr>
+      <tr><td><code>Network unreachable</code></td><td>marshrut yoʻq: <code>--internal</code>, <code>none</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Docker tarmogʻida 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Default bridge da nom</h4><div class="bad">docker run --name api …</div><div class="good">docker run --name api --network dev …</div><p>Default bridge da DNS yoʻq: <code>wget: bad address 'api'</code>.</p></div>
+    <div class="err"><h4>Ichkarida host porti</h4><div class="bad">wget http://api:8087</div><div class="good">wget http://api:80</div><p><code>-p 8087:80</code> faqat tashqi uchun. Ichkaridan — <code>Connection refused</code>.</p></div>
+    <div class="err"><h4>IP ga bogʻlanish</h4><div class="bad">DB_HOST=172.18.0.2</div><div class="good">DB_HOST=db</div><p>Konteyner qayta yaratilsa IP oʻzgaradi. Nom oʻzgarmaydi.</p></div>
+    <div class="err"><h4>nginx eski IP ni eslaydi</h4><div class="bad">proxy_pass http://api;</div><div class="good">resolver 127.0.0.11 valid=10s;<br>set $up http://api; proxy_pass $up;</div><p>nginx nomni start da hal qiladi: <code>api</code> yangilansa, soʻrov osilib qoladi.</p></div>
+    <div class="err"><h4>DB porti ochiq</h4><div class="bad">docker run -p 5432:5432 postgres</div><div class="good">--network backend</div><p>Ilova bitta tarmoqda boʻlsa, <code>-p</code> kerak emas. DB internetga ochilmaydi.</p></div>
+    <div class="err"><h4>Subnet toʻqnashuvi</h4><div class="bad">VPN: 172.18.0.0/16 + Docker</div><div class="good">--subnet 10.50.0.0/24</div><p>Host VPN ga yoʻlini yoʻqotadi: SSH uziladi. <code>daemon.json</code> da <code>default-address-pools</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+$ ./docker-part3-lab.sh --setup N
+N — Docker, 6-dars: tarmoq
+  docker pull alpine:3.20 …
+  docker pull nginx:1.27-alpine …
+  ✓ old-web  old-client (default bridge)
+  ✓ shop-app (shop-front)  shop-db (shop-back)
+  ✓ ~/docker-lab/javoblar3.txt
+$ docker ps --format '{{.Names}}'
+shop-app
+shop-db
+old-client
+old-web
+$ ./docker-part3-lab.sh --task N1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tayyor konteynerlar</h4><p><code>old-web</code>, <code>old-client</code> — default bridge da (<span class="lat">N3</span>). <code>shop-app</code>, <code>shop-db</code> — turli tarmoqda, nosoz (<span class="lat">N8</span>). Qolganini oʻzingiz yaratasiz.</p></div>
+      <div class="card" data-n="2"><h4>Javoblar</h4><p><code>javoblar3.txt</code> da faqat <span class="lat">N2</span> va <span class="lat">N3</span>. Qolganini skript konteyner, tarmoq va real soʻrovlar orqali tekshiradi.</p></div>
+      <div class="card" data-n="3"><h4>Skript bir xil</h4><p><code>docker-part3-lab.sh</code> — Docker · Dars 5 dagi skript, unga <span class="lat">N</span> bloki qoʻshildi. <code>--check N</code> — faqat shu dars, <code>--check all</code> — <span class="lat">V</span> + <span class="lat">N</span>.</p></div>
+      <div class="box"><span class="lbl">Tartib muhim</span><span class="lat">N1</span> → <span class="lat">N2</span> → <span class="lat">N5</span>: <code>api</code>, <code>client</code>, <code>dev</code> keyingi topshiriqlarda kerak. <span class="lat">N6</span> uchun <span class="lat">N4</span> dagi <code>db1</code> kerak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">N1–N5</span></div>
+  <h2>Docker · Dars 6 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N1"><p><code>dev</code> — oʻz bridge tarmogʻingiz. Unda <code>api</code> : <code>nginx:1.27-alpine</code>, fonda, port chiqarmasdan.</p><div class="chk"><code>./docker-part3-lab.sh --check N1</code></div><div class="hint"><code>docker network create dev</code> ; <code>docker run -d --name api --network dev …</code></div></div>
+    <div class="task" data-id="N2"><p><code>client</code> : <code>alpine:3.20</code>, <code>dev</code> da, <code>sleep 1d</code>. Undan <code>http://api</code> ochilsin. Qaysi DNS serverdan foydalanadi? → <code>javoblar3.txt</code> dagi <code>N2:</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check N2</code></div><div class="hint"><code>docker exec client cat /etc/resolv.conf</code></div></div>
+    <div class="task" data-id="N3"><p><code>old-client</code> dan <code>http://old-web</code> nega ochilmaydi? <code>old-web</code> IP sini <code>N3:</code> ga yozing, ikkalasini qayta yaratmasdan <code>dev</code> ga ulang.</p><div class="chk"><code>./docker-part3-lab.sh --check N3</code></div><div class="hint"><code>docker network connect dev old-web</code> ; <code>docker network connect dev old-client</code></div></div>
+    <div class="task" data-id="N4"><p><code>backend</code> : subnet <code>172.30.0.0/24</code>, gateway <code>172.30.0.1</code>. Unda <code>db1</code> : <code>alpine:3.20</code>, <code>sleep 1d</code>, doimiy IP <code>172.30.0.10</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check N4</code></div><div class="hint"><code>--subnet --gateway</code> ; <code>--network backend --ip 172.30.0.10</code></div></div>
+    <div class="task" data-id="N5"><p><code>api2</code> : <code>nginx:1.27-alpine</code>, <code>dev</code> da, qoʻshimcha <code>web</code> nomi bilan. <code>client</code> dan <code>http://web</code> ochilsin.</p><div class="chk"><code>./docker-part3-lab.sh --check N5</code></div><div class="hint"><code>--network-alias web</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">N6–N10</span> ★</div>
+  <h2>Docker · Dars 6 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N6 ★"><p><code>frontend</code> tarmogʻi. <code>ui</code> — faqat <code>frontend</code> da, <code>gw</code> — <code>frontend</code> va <code>backend</code> da ( <code>alpine:3.20</code>, <code>sleep 1d</code> ). <code>gw</code> <code>db1</code> ni koʻrsin, <code>ui</code> — yoʻq.</p><div class="chk"><code>./docker-part3-lab.sh --check N6</code></div><div class="hint"><code>docker network connect backend gw</code> ; <code>docker exec ui ping -c1 db1</code> → <code>bad address</code></div></div>
+    <div class="task" data-id="N7 ★"><p><code>secure</code> — <code>--internal</code> tarmoq. <code>vault</code>, <code>vault2</code> ( <code>alpine:3.20</code>, <code>sleep 1d</code> ): bir-birini nom bilan koʻrsin, default route boʻlmasin.</p><div class="chk"><code>./docker-part3-lab.sh --check N7</code></div><div class="hint"><code>docker exec vault ip route</code> ; <code>docker exec vault ping -c1 vault2</code></div></div>
+    <div class="task" data-id="N8 ★"><p><code>shop-app</code> <code>shop-db</code> ga ulana olmayapti. Sababini toping, konteynerlarni qayta yaratmasdan tuzating.</p><div class="chk"><code>./docker-part3-lab.sh --check N8</code></div><div class="hint"><code>docker logs shop-app</code> → slayd 13 dagi 5 qadam</div></div>
+    <div class="task" data-id="N9 ★"><p><code>p1</code>, <code>p2</code> ( <code>nginx:1.27-alpine</code>, <code>dev</code> da) umumiy <code>pool</code> nomiga ega. <code>client</code> da <code>nslookup pool</code> ikkita manzil qaytarsin.</p><div class="chk"><code>./docker-part3-lab.sh --check N9</code></div><div class="hint"><code>--network-alias pool</code> ikkalasida ham</div></div>
+    <div class="task" data-id="N10 ★"><p><code>side</code> : <code>alpine:3.20</code>, <code>sleep 1d</code>, <code>api</code> ning network namespace ida. Ichidan <code>http://127.0.0.1</code> nginx ni ochsin.</p><div class="chk"><code>./docker-part3-lab.sh --check N10</code></div><div class="hint"><code>--network container:api</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 6 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">N6–N10</span>: <code>./docker-part3-lab.sh --check N</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Tashxis tajribasi</h4><p><code>nicolaka/netshoot</code> ni <code>dev</code> ga va <code>api</code> namespace iga ulang. <code>dig</code>, <code>ss -ltn</code>, <code>ip route</code> natijalarini saqlang. Nega ikki holatda <code>ss</code> chiqishi farq qiladi? 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: uch qatlamli stack (Compose siz)</h4><ul class="dots">
+      <li><code>frontend</code> va <code>--internal</code> <code>backend</code> tarmoqlari.</li>
+      <li>proxy ( <code>nginx:1.27-alpine</code> ): faqat <code>frontend</code>, <code>-p 127.0.0.1:8088:80</code>, konfiguratsiya — bind mount <code>:ro</code>.</li>
+      <li>notes ( <code>lab3/notes:1</code>, avval <code>--setup V</code> ): <code>frontend</code> + <code>backend</code>, port chiqarmasdan. proxy unga <code>http://notes:8080</code> orqali ulanadi.</li>
+      <li>db ( <code>postgres:17-alpine</code> ): faqat <code>backend</code>, <code>pgdata</code> volume, parol env-faylda.</li>
+      <li>Isbotlang: <code>curl 127.0.0.1:8088/notes</code> ishlaydi; proxy dan db koʻrinmaydi; db dan internet yoʻq; notes yangilansa proxy ishlashda davom etadi.</li>
+      <li><code>README.md</code> : tarmoq sxemasi va barcha buyruqlar.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Docker Compose — bugungi barcha tarmoq va konteyner buyruqlari bitta <code>compose.yaml</code> faylida.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 6</div>
+  <h2>Docker networking — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Tarmoqni boshqarish</h5><dl>
+      <dt><code>docker network ls</code></dt><dd>roʻyxat</dd>
+      <dt><code>docker network create dev</code></dt><dd>oʻz bridge</dd>
+      <dt><code>--subnet 172.30.0.0/24 --gateway …</code></dt><dd>oʻz manzil oraligʻi</dd>
+      <dt><code>docker network inspect dev</code></dt><dd>subnet, aʼzolar</dd>
+      <dt><code>docker network rm dev · prune</code></dt><dd>oʻchirish</dd></dl></div>
+    <div class="cs"><h5>Konteynerni ulash</h5><dl>
+      <dt><code>docker run --network dev …</code></dt><dd>yaratishda</dd>
+      <dt><code>docker network connect dev web</code></dt><dd>ishlayotganda</dd>
+      <dt><code>docker network disconnect dev web</code></dt><dd>ajratish</dd>
+      <dt><code>--network-alias db</code></dt><dd>qoʻshimcha DNS nomi</dd>
+      <dt><code>--ip 172.30.0.10</code></dt><dd>doimiy IP</dd></dl></div>
+    <div class="cs"><h5>Rejimlar va chegaralar</h5><dl>
+      <dt><code>--network host</code></dt><dd>izolyatsiyasiz, <code>-p</code> yoʻq</dd>
+      <dt><code>--network none</code></dt><dd>faqat <code>lo</code></dd>
+      <dt><code>--network container:api</code></dt><dd>bitta namespace</dd>
+      <dt><code>docker network create --internal s</code></dt><dd>internetsiz tarmoq</dd>
+      <dt><code>-p 127.0.0.1:8080:80</code></dt><dd>tashqariga, faqat lokal</dd></dl></div>
+    <div class="cs"><h5>Tashxis</h5><dl>
+      <dt><code>cat /etc/resolv.conf</code></dt><dd><code>127.0.0.11</code></dd>
+      <dt><code>nslookup api</code></dt><dd>nom → IP</dd>
+      <dt><code>wget -qO- -T2 http://api:80</code></dt><dd>port javob beradimi</dd>
+      <dt><code>… nicolaka/netshoot ss -ltn</code></dt><dd>kim tinglayapti</dd>
+      <dt><code>iptables -t nat -S | grep DNAT</code></dt><dd>chiqarilgan portlar</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 6 · Xulosa</div>
+  <h2>Nom bilan bogʻlang, tarmoq bilan ajrating</h2>
+  <p class="lead">Har bir loyiha — oʻz tarmogʻida. Xizmatlar bir-birini nom bilan topadi, IP ni hech kim yodlamaydi; tashqariga faqat kerakli port chiqadi, ichki qism yopiq qoladi.</p>
+  <div class="points"><div>default bridge = DNS yoʻq</div><div>ichkarida — konteyner porti</div><div>tashxis — pastdan yuqoriga</div></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 2 — Docker asoslari · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): arxitektura (CLI → dockerd → containerd → runc), docker.sock, context, docker info, image qatlamlari, tag/digest,
+     hayot sikli (create, start, stop, kill, restart, pause, rm, exit code), run flaglari (-p oddiy, -e oddiy, --restart, --init),
+     ps --format, logs, exec, attach, inspect -f, top, stats, update, restart policy, system df, prune, images -f dangling=true
+     Kerak boʻladi: Docker · Dars 1 (run -d/--name/--rm/-it, ps, rm, images), Linux · Dars 6 (signallar, kill, ss), Linux · Dars 11 (systemctl) -->
+<body data-modul="Docker" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 2 · 2 soat</div>
+  <h1>Docker asoslari</h1>
+  <div class="sub">Arxitektura, image va konteyner, hayot sikli va kundalik buyruqlar</div>
+  <div class="goal"><b>Bob maqsadi:</b> Docker qanday tuzilganini bilish va konteynerlarni ishonch bilan boshqarish: ishga tushirish, kuzatish, ichiga kirish, toʻxtatish va tozalash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>arxitektura</span><span><code>docker.sock</code></span><span>image qatlamlari</span><span>hayot sikli</span><span><code>docker run</code></span><span><code>logs</code>, <code>exec</code></span><span><code>inspect</code></span><span>stop vs kill</span><span>restart policy</span><span>tozalash</span><span>lab</span></div>
+  <div class="date">Docker · Dars 2 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Arxitektura</div>
+  <h2>Buyruq qayerga ketadi</h2>
+  <div>
+    <div class="flow">
+      <div class="nd"><b>docker CLI</b><i>siz</i></div><div class="ar"></div>
+      <div class="nd"><b>REST API</b><i>/var/run/docker.sock</i></div><div class="ar"></div>
+      <div class="nd on"><b>dockerd</b><i>Docker Engine</i></div><div class="ar"></div>
+      <div class="nd"><b>containerd</b><i>image, snapshot</i></div><div class="ar"></div>
+      <div class="nd"><b>runc</b><i>namespaces + cgroups</i></div>
+    </div>
+    <div class="flow-sub" style="margin-top:8px"><span style="flex:2.2"></span><span style="flex:1.6;color:var(--orange);font-weight:600">↓ pull / push<br><span style="display:inline-block;border:1.5px solid var(--orange);border-radius:8px;padding:5px 14px;margin-top:4px;color:var(--orange);font-size:10px">Registry<br><span style="font-size:7.5px;color:var(--muted);font-weight:400">Docker Hub, GitLab</span></span></span><span style="flex:2.2;padding-top:6px">konteyner = runc ishga<br>tushirgan oddiy jarayon</span></div>
+  </div>
+  <div class="row">
+    <pre class="term">
+$ docker version
+Client:  Version 29.x  API version 1.5x
+Server: Docker Engine - Community
+ Engine:     Version 29.x
+ containerd: Version 2.x
+ runc:       Version 1.x</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Client ≠ server</h4><p><code>docker</code> CLI faqat soʻrov yuboradi. Ishni <code>dockerd</code> qiladi — u boshqa mashinada ham boʻlishi mumkin.</p></div>
+      <div class="card" data-n="2"><h4>dockerd oʻchsa</h4><p>Konteynerlar <code>live-restore</code> boʻlmasa toʻxtaydi; <code>docker ps</code> — <code>Cannot connect to the Docker daemon</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Soket va context</div>
+  <h2>CLI dockerd bilan qanday gaplashadi</h2>
+  <div class="row">
+    <pre class="term">
+$ ls -l /var/run/docker.sock
+srw-rw---- 1 root docker 0 … /var/run/docker.sock
+$ curl -s --unix-socket /var/run/docker.sock \
+    http://localhost/version | head -c 80
+{"Platform":{"Name":"Docker Engine - Community"}…
+$ docker context ls
+$ docker -H ssh://admin@srv01 ps       # masofaviy</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>REST API</h4><p>Har <code>docker</code> buyrugʻi — soketga HTTP soʻrov. Portainer, GitLab Runner, Traefik ham shu API dan foydalanadi.</p></div>
+      <div class="card" data-n="2"><h4>Masofaviy</h4><p><code>docker context create srv01 --docker host=ssh://admin@srv01</code> — SSH orqali, xavfsiz.</p></div>
+    </div>
+  </div>
+  <div class="alert"><code>-H tcp://0.0.0.0:2375</code> (TLS siz) — internetga ochiq root. Bunday serverlar bir necha soatda kripto-mayner bilan buziladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · docker info</div>
+  <h2>Tizim haqida nimalarni koʻrish kerak</h2>
+  <div class="row">
+    <pre class="term">
+$ docker info
+ Containers: 7  Running: 3  Stopped: 4
+ Images: 12
+ Server Version: 29.x
+ Storage Driver: overlayfs
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Docker Root Dir: /var/lib/docker
+ Registry Mirrors: …</pre>
+    <table class="tbl">
+      <tr><th>Maydon</th><th>Nega muhim</th></tr>
+      <tr><td>Containers / Images</td><td>serverda nima yigʻilgan</td></tr>
+      <tr><td>Storage Driver</td><td>image qatlamlari qanday saqlanadi</td></tr>
+      <tr><td>Logging Driver</td><td>loglar qayerga ketadi (disk toʻlishi!)</td></tr>
+      <tr><td>Cgroup Driver/Version</td><td>systemd + <span class="lat">v2</span> — zamonaviy standart</td></tr>
+      <tr><td>Docker Root Dir</td><td><code>/var/lib/docker</code> — alohida diskda boʻlgani yaxshi</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Image va konteyner</div>
+  <h2>Shablon va uning nusxasi</h2>
+  <div class="row">
+    <div class="diagram" style="display:flex;flex-direction:column;justify-content:center;gap:6px">
+      <div class="hrow" style="align-items:center"><div class="blk or" style="flex:2;padding:9px">RW qatlam (konteyner)</div><div class="muted small" style="flex:1">yoziladi, <code>rm</code> bilan yoʻqoladi</div></div>
+      <div class="hrow" style="align-items:center"><div class="blk o" style="flex:2;padding:9px">ilova fayllari · 2 MB</div><div style="flex:1"></div></div>
+      <div class="hrow" style="align-items:center"><div class="blk o" style="flex:2;padding:9px">python3 paketi · 40 MB</div><div class="muted small" style="flex:1">image — read-only</div></div>
+      <div class="hrow" style="align-items:center"><div class="blk" style="flex:2;padding:9px">alpine:3.20 (asos) · 8 MB</div><div style="flex:1"></div></div>
+      <p class="note" style="margin-top:6px">100 ta konteyner = bitta image + 100 ta yupqa RW qatlam</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image</h4><p>Oʻzgarmas (read-only) qatlamlar toʻplami + metadata (ishga tushadigan buyruq, muhit oʻzgaruvchilari, port). Nomi: <code>repo:tag</code> → <code>nginx:1.27-alpine</code>.</p></div>
+      <div class="card" data-n="2"><h4>Konteyner</h4><p>Image + yupqa yoziladigan qatlam + jarayon. Oʻchirilganda RW qatlam ham yoʻqoladi.</p></div>
+      <div class="card" data-n="3"><h4>Tag vs digest</h4><p><code>nginx:latest</code> — koʻchib yuradigan nom. <code>nginx@sha256:…</code> — aniq, oʻzgarmas. Prod da — aniq tag yoki digest.</p></div>
+    </div>
+  </div>
+  <div class="alert">Konteyner ichida paket oʻrnatib, natijani saqlab boʻlmaydi — konteyner oʻchsa yoʻqoladi. Oʻzgarish — faqat yangi image yigʻish orqali (Docker · Dars 4).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Hayot sikli</div>
+  <h2>Konteyner holatlari</h2>
+  <div>
+    <div class="flow" style="padding-top:14px">
+      <div class="nd pill"><b>created</b></div><div class="ar" style="flex-basis:90px" data-l="start"></div>
+      <div class="nd pill on"><b>running</b></div><div class="ar" style="flex-basis:130px" data-l="stop / kill / exit"></div>
+      <div class="nd pill"><b>exited</b></div><div class="ar" style="flex-basis:90px" data-l="rm"></div>
+      <div class="nd pill"><b>removed</b></div>
+    </div>
+    <div class="flow-sub" style="margin-top:6px">
+      <span style="flex:1">docker create<br>docker run = create + start</span>
+      <span style="flex:1.2"><span class="nd" style="display:inline-block;border:1px dashed var(--line);border-radius:14px;padding:3px 14px;background:#fff;color:var(--navy);font-weight:600">paused</span><br>pause / unpause</span>
+      <span style="flex:1;color:var(--orange);font-weight:600">exited → running:<br>start / restart</span>
+      <span style="flex:.8"></span>
+    </div>
+  </div>
+  <table class="tbl">
+    <tr><th>Exit code</th><th>Maʼnosi</th><th>Odatiy sabab</th></tr>
+    <tr><td><code>0</code></td><td>muvaffaqiyatli tugadi</td><td>vazifa bajarildi yoki toza toʻxtatildi</td></tr>
+    <tr><td><code>1</code>, <code>2</code>, <code>3</code> …</td><td>ilova xatosi</td><td>konfig yoʻq, exception — <code>docker logs</code></td></tr>
+    <tr><td><code>137</code></td><td>128 + 9 = SIGKILL</td><td><code>docker kill</code>, xotira tugadi (OOM), stop timeout</td></tr>
+    <tr><td><code>143</code></td><td>128 + 15 = SIGTERM</td><td><code>docker stop</code> va jarayon signalga javob berdi</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · docker run</div>
+  <h2>Eng koʻp ishlatiladigan flaglar</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d \
+    --name web \
+    -p 8080:80 \
+    -e TZ=Asia/Tashkent \
+    --restart unless-stopped \
+    nginx:1.27-alpine
+$ curl -I http://localhost:8080
+HTTP/1.1 200 OK</pre>
+    <table class="tbl">
+      <tr><th>Flag</th><th>Nima</th></tr>
+      <tr><td><code>-d</code></td><td>fonda (detached) — Dars 1</td></tr>
+      <tr><td><code>--name</code></td><td>nom — aks holda tasodifiy ( <code>quirky_turing</code> )</td></tr>
+      <tr><td><code>-p host:konteyner</code></td><td>port chiqarish</td></tr>
+      <tr><td><code>-e KEY=val</code></td><td>muhit oʻzgaruvchisi</td></tr>
+      <tr><td><code>--rm</code> / <code>-it</code></td><td>vaqtinchalik / interaktiv — Dars 1</td></tr>
+      <tr><td><code>--restart</code></td><td>qayta ishga tushirish siyosati (10-qism)</td></tr>
+      <tr><td><code>--init</code></td><td>PID 1 da kichik init — signallar uchun (09-qism)</td></tr>
+    </table>
+  </div>
+  <p class="note">Volume, resurs limitlari, port va env ning chuqur qismi — Docker · Dars 5 da. Tartib muhim: flaglar image dan oldin, image dan keyingisi — konteyner ichidagi buyruq.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · ps, logs, exec</div>
+  <h2>Kuzatish va ichiga kirish</h2>
+  <div class="row">
+    <pre class="term">
+$ docker ps -a --format \
+    'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES   STATUS                PORTS
+web     Up 5 minutes          0.0.0.0:8080->80/tcp
+crash   Exited (3) 2 min ago
+$ docker logs -f --tail 20 web
+$ docker logs --since 10m web
+$ docker exec -it web sh
+/ # nginx -t
+$ docker exec web cat /etc/nginx/nginx.conf</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>logs</h4><p>Konteyner stdout/stderr ni oʻqiydi. Ilova faylga yozsa — <code>docker logs</code> boʻsh boʻladi.</p></div>
+      <div class="card" data-n="2"><h4>exec</h4><p>Ishlayotgan konteynerda yangi jarayon. Konteyner toʻxtagan boʻlsa — ishlamaydi.</p></div>
+      <div class="card" data-n="3"><h4>attach</h4><p>PID 1 ning stdin/stdout iga ulanadi; <kbd>Ctrl+C</kbd> konteynerni toʻxtatishi mumkin. Odatda — <code>exec</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · inspect</div>
+  <h2>Konteyner haqida hammasi — JSON da</h2>
+  <div class="row">
+    <pre class="term">
+$ docker inspect web | less
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' crash
+exited 3
+$ docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web
+172.17.0.2
+$ docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' web
+unless-stopped
+$ docker inspect -f '{{json .Config.Env}}' web
+["TZ=Asia/Tashkent","PATH=/usr/local/sbin:…"]</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yoʻl</th><th>Nima</th></tr>
+        <tr><td><code>.State.Status</code> / <code>.Pid</code></td><td>holat, host PID</td></tr>
+        <tr><td><code>.State.ExitCode</code></td><td>nega toʻxtadi</td></tr>
+        <tr><td><code>.Config.Env</code> / <code>.Cmd</code></td><td>muhit, buyruq</td></tr>
+        <tr><td><code>.HostConfig.RestartPolicy</code></td><td>restart siyosati</td></tr>
+        <tr><td><code>.NetworkSettings.Networks</code></td><td>IP, tarmoqlar</td></tr>
+      </table>
+      <p class="note">Docker 29 da eski <code>{{.NetworkSettings.IPAddress}}</code> olib tashlangan — <code>range .Networks</code> ishlating. <code>Pid</code> — Dars 1 dagi <code>pgrep</code> ning qisqa yoʻli.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · <span class="lat">top, stats, stop, kill</span></div>
+  <h2>Resurslar va toʻxtatish</h2>
+  <div class="row">
+    <pre class="term">
+$ docker top web
+$ docker stats --no-stream
+NAME  CPU %  MEM USAGE / LIMIT    NET I/O
+web   0.01%  9.8MiB / 3.8GiB      1.2kB / 648B
+$ docker run -d --name s1 alpine sleep 300
+$ time docker stop s1          # ~10 s
+$ docker inspect -f '{{.State.ExitCode}}' s1
+137
+$ docker run -d --init --name s2 alpine sleep 300
+$ time docker stop s2          # darhol → 143</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>stop</h4><p>SIGTERM → 10 soniya kutish → SIGKILL. <code>-t 30</code> — kutishni oʻzgartirish.</p></div>
+      <div class="card" data-n="2"><h4>kill</h4><p>Darhol SIGKILL (yoki <code>-s HUP</code> — boshqa signal, Linux · Dars 6).</p></div>
+      <div class="card" data-n="3"><h4>PID 1 muammosi</h4><p>Yadro PID 1 ga handlersiz signal yubormaydi: <code>sleep</code> SIGTERM ni «eshitmaydi». <code>--init</code> ( <code>tini</code> ) signalni uzatadi.</p></div>
+    </div>
+  </div>
+  <p class="note"><code>LIMIT</code> ustunida — hostning butun xotirasi: konteyner limitsiz (Dars 1, cgroups). Cheklov qoʻyish — Docker · Dars 5.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Restart policy</div>
+  <h2>Konteyner yiqilsa yoki server qayta yuklansa</h2>
+  <div class="row" style="grid-template-columns:1.2fr 1fr">
+    <table class="tbl">
+      <tr><th>Siyosat</th><th>Yiqilsa</th><th>dockerd / <code>reboot</code> dan keyin</th></tr>
+      <tr><td><code>no</code> (standart)</td><td>—</td><td>—</td></tr>
+      <tr><td><code>on-failure</code></td><td>exit ≠ 0 boʻlsa</td><td>—</td></tr>
+      <tr><td><code>unless-stopped</code></td><td>ha</td><td>ha, agar siz stop qilmagan boʻlsangiz</td></tr>
+      <tr><td><code>always</code></td><td>ha</td><td>ha, hatto stop qilingan boʻlsa ham</td></tr>
+    </table>
+    <div class="col">
+      <pre class="term">
+$ docker update --restart unless-stopped web
+$ docker inspect -f \
+  '{{.HostConfig.RestartPolicy.Name}}' web
+unless-stopped
+$ docker ps
+web  Restarting (1) 3 seconds ago  # crash-loop</pre>
+      <div class="alert"><code>systemctl enable docker</code> ham kerak — dockerd oʻzi ishga tushmasa, restart policy ham ishlamaydi.</div>
+    </div>
+  </div>
+  <p class="note"><code>docker update</code> — konteynerni qayta yaratmasdan sozlamasini oʻzgartiradi. Urinishlar soni va kutish (backoff) — Docker · Dars 5.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tozalash</div>
+  <h2>Disk qayerga ketdi</h2>
+  <div class="row">
+    <pre class="term">
+$ docker system df
+TYPE         TOTAL  ACTIVE  SIZE    RECLAIMABLE
+Images       12     3       2.1GB   1.6GB (76%)
+Containers   7      3       12MB    4MB
+Build Cache  41     0       850MB   850MB
+$ docker container prune      # toʻxtaganlar
+$ docker images -f dangling=true
+$ docker image prune          # dangling (&lt;none&gt;)
+$ docker image prune -a       # ishlatilmayotgan HAMMA image
+$ docker system prune         # hammasi (volume siz)</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>dangling</h4><p>Teg yoʻq image ( <code>&lt;none&gt;</code> ) — odatda eski yigʻishlar. Xavfsiz oʻchiriladi.</p></div>
+      <div class="card" data-n="2"><h4><code>-a</code> ehtiyot</h4><p>Hozir toʻxtagan konteyner image ini ham oʻchiradi — keyingi ishga tushirishda qayta yuklanadi.</p></div>
+      <div class="card" data-n="3"><h4>Volume lar</h4><p><code>prune</code> volume ga tegmaydi — maʼlumotlar bazasi xavfsiz (volume — Docker · Dars 5).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Docker asoslarida 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Flag image dan keyin</h4><div class="bad">docker run nginx -p 8080:80</div><div class="good">docker run -p 8080:80 nginx</div><p><code>-p</code> nginx ga argument boʻlib ketadi.</p></div>
+    <div class="err"><h4>Port band</h4><div class="bad">docker run -p 80:80 nginx  # in use</div><div class="good">ss -ltnp; -p 8080:80</div><p>Hostda 80 ni boshqa servis egallagan.</p></div>
+    <div class="err"><h4>Toʻxtagan konteynerga exec</h4><div class="bad">docker exec crash sh</div><div class="good">docker logs crash</div><p><code>exec</code> faqat running konteynerda.</p></div>
+    <div class="err"><h4>latest prod da</h4><div class="bad">nginx:latest</div><div class="good">nginx:1.27.2-alpine</div><p>Ertaga boshqa versiya keladi.</p></div>
+    <div class="err"><h4>Konteyner ichida tuzatish</h4><div class="bad">docker exec web apk add …</div><div class="good"><span class="uz">yangi image (Docker · Dars 4)</span></div><p>Konteyner qayta yaratilsa — yoʻqoladi.</p></div>
+    <div class="err"><h4>--rm + restart</h4><div class="bad">docker run --rm --restart always …</div><div class="good"><span class="uz">bittasini tanlang</span></div><p>Docker xato beradi: bir-biriga zid.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+$ ./docker-part1-lab.sh --setup B
+  nginx yuklanmoqda …
+  ✓ old-web (ishlayapti), crash (yiqilgan)
+  ✓ lab/unused:1, dangling image lar: 3
+$ docker ps -a
+$ ./docker-part1-lab.sh --task B1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/docker-lab/javoblar.txt</code> : <code>B2:</code>, <code>B4:</code>, <code>B6:</code>, <code>B8:</code>.</p></div>
+      <div class="card" data-n="2"><h4>8080 band boʻlsa</h4><p><code>ss -ltnp | grep 8080</code> — boshqa servisni toʻxtating; topshiriq aynan 8080 ni tekshiradi.</p></div>
+      <div class="card" data-n="3"><h4>curl</h4><p>Yoʻq boʻlsa: <code>sudo apt install -y curl</code> / <code>sudo dnf install -y curl</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">B1–B5</span></div>
+  <h2>Docker · Dars 2 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B1"><p><code>web</code> : <code>nginx</code>, fonda, <code>-p 8080:80</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B1</code></div><div class="hint"><code>docker run -d --name web -p 8080:80 nginx</code></div></div>
+    <div class="task" data-id="B2"><p>≥5 soʻrov; loglardagi <code>GET</code> soni → <code>B2:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B2</code></div><div class="hint"><code>docker logs web | grep -c …</code></div></div>
+    <div class="task" data-id="B3"><p><code>web</code> ichida <code>hello.html</code> = <code>Salom DevOps</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B3</code></div><div class="hint"><code>docker exec web sh -c …</code></div></div>
+    <div class="task" data-id="B4"><p><code>web</code> ning IP manzili → <code>B4:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B4</code></div><div class="hint"><code>docker inspect -f …Networks…</code></div></div>
+    <div class="task" data-id="B5"><p><code>old-web</code> ni toʻxtatib oʻchiring.</p><div class="chk"><code>./docker-part1-lab.sh --check B5</code></div><div class="hint"><code>docker stop</code>, <code>docker rm</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">B6–B10</span> ★</div>
+  <h2>Docker · Dars 2 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B6 ★"><p><code>crash</code> exit code i → <code>B6:</code> ; sababi — loglardan.</p><div class="chk"><code>./docker-part1-lab.sh --check B6</code></div><div class="hint"><code>docker inspect</code>, <code>docker logs crash</code></div></div>
+    <div class="task" data-id="B7 ★"><p><code>web</code> → <code>--restart unless-stopped</code>, qayta yaratmasdan.</p><div class="chk"><code>./docker-part1-lab.sh --check B7</code></div><div class="hint"><code>docker update</code></div></div>
+    <div class="task" data-id="B8 ★"><p><code>s1</code> va <code>s2</code> ( <code>--init</code> ) ni stop: <code>s1</code> exit code → <code>B8:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B8</code></div><div class="hint"><code>time docker stop</code></div></div>
+    <div class="task" data-id="B9 ★"><p><code>~/docker-lab/ps.txt</code> : NAMES, IMAGE, STATUS jadvali.</p><div class="chk"><code>./docker-part1-lab.sh --check B9</code></div><div class="hint"><code>docker ps -a --format 'table …'</code></div></div>
+    <div class="task" data-id="B10 ★"><p>Faqat dangling image larni oʻchiring.</p><div class="chk"><code>./docker-part1-lab.sh --check B10</code></div><div class="hint"><code>docker image prune</code> ( <code>-a</code> siz)</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 2 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">B6–B10</span>: <code>./docker-part1-lab.sh --check B</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Signal tajribasi</h4><p><code>docker run -d --name t alpine sh -c 'trap "echo bye; exit 0" TERM; sleep 1000 &amp; wait'</code> — <code>docker stop t</code> dan keyin exit code va log nima? Nega?</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: statik sayt + runbook</h4><ul class="dots">
+      <li><code>nginx:alpine</code> da <code>site</code> konteyneri: port 8081, <code>--restart unless-stopped</code>.</li>
+      <li><code>docker exec</code> bilan oʻz <code>index.html</code> ingizni joylang (ism, guruh, sana).</li>
+      <li>Server qayta yuklangandan keyin ( <code>sudo reboot</code> ) sayt oʻzi ochilishini isbotlang.</li>
+      <li><code>runbook.md</code> : ishga tushirish, loglarni koʻrish, qayta ishga tushirish, toʻliq oʻchirish buyruqlari.</li>
+      <li>Savol: konteynerni qayta yaratsak <code>index.html</code> nima boʻladi? (javob — Docker · Dars 5: volume)</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: image lar va registry — pull, push, qatlamlar va kesh, history.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 2</div>
+  <h2>Docker asoslari — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Ishga tushirish</h5><dl>
+      <dt><code>docker run -d --name n -p 8080:80 im</code></dt><dd>fonda</dd>
+      <dt><code>-e K=v</code></dt><dd>muhit</dd>
+      <dt><code>--restart unless-stopped</code></dt><dd>avto</dd>
+      <dt><code>--init</code></dt><dd>signallar</dd>
+      <dt><code>docker create / start</code></dt><dd>ikki qadam</dd>
+      <dt><code>docker update --restart … n</code></dt><dd>siyosat</dd></dl></div>
+    <div class="cs"><h5>Kuzatish</h5><dl>
+      <dt><code>docker ps -a --format …</code></dt><dd>roʻyxat</dd>
+      <dt><code>docker logs -f --tail 20 n</code></dt><dd>loglar</dd>
+      <dt><code>docker exec -it n sh</code></dt><dd>ichiga</dd>
+      <dt><code>docker top / stats</code></dt><dd>jarayon, resurs</dd>
+      <dt><code>docker inspect -f '{{…}}' n</code></dt><dd>maʼlumot</dd>
+      <dt><code>docker info</code></dt><dd>tizim</dd></dl></div>
+    <div class="cs"><h5>Toʻxtatish va tozalash</h5><dl>
+      <dt><code>docker stop [-t 30] n</code></dt><dd>TERM → KILL</dd>
+      <dt><code>docker kill n</code></dt><dd>SIGKILL</dd>
+      <dt><code>docker restart n</code></dt><dd>qayta</dd>
+      <dt><code>docker rm [-f] n</code></dt><dd>oʻchirish</dd>
+      <dt><code>docker system df</code></dt><dd>joy</dd>
+      <dt><code>docker container prune</code></dt><dd>toʻxtaganlar</dd>
+      <dt><code>docker image prune</code></dt><dd>dangling</dd>
+      <dt><code>docker image prune -a</code></dt><dd>⚠ hammasi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 2 · Xulosa</div>
+  <h2>Image — shablon, konteyner — jarayon</h2>
+  <p class="lead">CLI soʻraydi, dockerd bajaradi. Image oʻzgarmaydi, konteyner — vaqtinchalik: ishga tushadi, kuzatiladi, toʻxtatiladi va oʻchiriladi. Holatni <code>inspect</code> va <code>logs</code> aytib beradi.</p>
+  <div class="points"><div><code>docker run -d --name -p</code></div><div><code>logs</code> → <code>inspect</code> → <code>exec</code></div><div>exit 137 = SIGKILL</div></div>
+</section>
+
+</body>
+</html>

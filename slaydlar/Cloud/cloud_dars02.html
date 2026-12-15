@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 2 — EC2: serverlar, kalit, xavfsizlik guruhi · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — aws configure, region, IAM user, aws sts get-caller-identity; Linux · Dars 1–2 — terminal, fayl, chmod
+     Yangi (shu darsda): EC2 instance (run/describe/terminate), AMI, instance turi, key pair, Security Group, user data, EBS volume (create/attach), SSH ulanish (qisqa)
+     Eslatma: SSH va chmod tushunchasi qisqa blokda beriladi; to'liq SSH kursi — Linux modulida (keyinroq). -->
+<body data-modul="Cloud" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 2 · 2 soat</div>
+  <h1>EC2 — serverlar</h1>
+  <div class="sub">AMI, instance turi, key pair, Security Group, user data, EBS</div>
+  <div class="goal"><b>Bob maqsadi:</b> AWS da virtual server (EC2) yaratish, unga xavfsiz kirish va boshlangʻich sozlash berish, diskni ulash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>EC2</span><span>AMI</span><span>key pair</span><span>Security Group</span><span>user data</span><span>EBS</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · EC2 nima</div>
+  <h2>Virtual server — bir necha daqiqada</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Instance</h4><p>Ishlayotgan virtual mashina. Har birining oʻz IP manzili va ID si bor (<code>i-…</code>).</p></div>
+    <div class="card" data-n="2"><h4>AMI</h4><p>Boshlangʻich disk tasviri: OS va oldindan oʻrnatilgan dasturlar. Undan instance nusxa koʻchiradi.</p></div>
+    <div class="card" data-n="3"><h4>Instance turi</h4><p>CPU va RAM miqdori, masalan <code>t3.micro</code>. Soatlik narx turga bogʻliq.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Serverni «ijara» deb oʻylang: u ishlab turganda pul yechiladi. Kerak boʻlmasa — toʻxtating yoki oʻchiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Hayot sikli</div>
+  <h2>Instance holatlari</h2>
+  <table class="tbl">
+    <tr><th>Holat</th><th>Maʼnosi</th><th>Pul</th></tr>
+    <tr><td>pending / running</td><td>ishga tushyapti / ishlayapti</td><td>ha</td></tr>
+    <tr><td>stopped</td><td>toʻxtatilgan, disk saqlangan</td><td>faqat disk uchun</td></tr>
+    <tr><td>terminated</td><td>butunlay oʻchirilgan, qaytarib boʻlmaydi</td><td>yoʻq</td></tr>
+  </table>
+  <div class="box bad"><b>Tipik xato:</b> «toʻxtatdim» deb oʻylab, aslida <code>terminate</code> qilish — ma'lumot yoʻqoladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Key pair va SSH</div>
+  <h2>Serverga kalit bilan kirish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Public key</h4><p>AWS instance ichiga qoʻyadi. Parol oʻrniga ishlatiladi.</p></div>
+    <div class="card" data-n="2"><h4>Private key (.pem)</h4><p>Faqat sizda qoladi. Bir marta yuklab olinadi — qayta olib boʻlmaydi.</p></div>
+    <div class="card bad" data-n="3"><h4>Xavf</h4><p><code>.pem</code> ni gitga yoki chatga tashlamang.</p></div>
+  </div>
+  <pre class="term">$ chmod 400 ~/cloud-lab/keys/lab-key.pem
+$ ssh -i ~/cloud-lab/keys/lab-key.pem ec2-user@&lt;PUBLIC_IP&gt;</pre>
+  <div class="box"><span class="lbl">Qisqa</span><code>chmod 400</code> — faqat egasi oʻqisin. SSH ulanish chuqur mavzu: u Linux modulida toʻliq oʻrganiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Security Group</div>
+  <h2>Virtual firewall</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Inbound</h4><p>Ichkariga kim kira oladi. Standart: hech kim — faqat ruxsat berilganlar.</p></div>
+    <div class="card" data-n="2"><h4>Outbound</h4><p>Tashqariga chiqish. Standart: hammasi ruxsat.</p></div>
+    <div class="card" data-n="3"><h4>Stateful</h4><p>Ruxsat berilgan ulanishning javobi avtomatik oʻtadi.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 authorize-security-group-ingress --group-id sg-XXXX --protocol tcp --port 22 --cidr 203.0.113.10/32</pre>
+  <div class="box bad"><b>Xato:</b> port 22 ni <code>0.0.0.0/0</code> ga ochish — butun internet SSH urinishi qiladi. Faqat oʻz IP ni yozing.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Instance buyruqlari</div>
+  <h2>Yaratish, koʻrish, oʻchirish</h2>
+  <pre class="term">$ aws ec2 run-instances --image-id ami-XXXX --instance-type t3.micro \
+    --key-name lab-key --security-group-ids sg-XXXX --count 1 \
+    --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=lab-web}]'
+$ aws ec2 describe-instances --filters Name=tag:Name,Values=lab-web \
+    --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+$ aws ec2 terminate-instances --instance-ids i-XXXX</pre>
+  <div class="box"><span class="lbl">Qoida</span><code>--tag-specifications</code> bilan nomlang: keyin <code>describe-instances</code> da topish oson.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · User data</div>
+  <h2>Birinchi ishga tushirishda avtomatik skript</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima</h4><p>Instance birinchi marta yoqilganda bir marta ishlaydigan skript (root huquqida).</p></div>
+    <div class="card bad" data-n="2"><h4>Ogohlantirish</h4><p>User data ni hamma instance ichidan oʻqishi mumkin. Parol va kalitni unga yozmang.</p></div>
+  </div>
+  <pre class="term">$ cat boot.sh
+#!/bin/bash
+echo "salom" &gt; /home/ec2-user/salom.txt
+$ aws ec2 run-instances ... --user-data file://boot.sh</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · EBS</div>
+  <h2>Disk — instance dan alohida</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>EBS volume</h4><p>Blok disk. Instance oʻchsa ham saqlanib qoladi (agar oʻchirish belgilanmagan boʻlsa).</p></div>
+    <div class="card bad" data-n="2"><h4>AZ qoidasi</h4><p>Volume va instance bir xil Availability Zone da boʻlishi shart. Akssiz ulab boʻlmaydi.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 create-volume --availability-zone eu-central-1a --size 1 \
+    --tag-specifications 'ResourceType=volume,Tags=[{Key=Name,Value=lab-data}]'
+$ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/sdf</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Xarajat</div>
+  <h2>Qaysi resurs pul yechadi</h2>
+  <table class="tbl">
+    <tr><th>Resurs</th><th>Qachon pul yechiladi</th></tr>
+    <tr><td>Instance (running)</td><td>soatlik, turiga qarab</td></tr>
+    <tr><td>EBS volume</td><td>yaratilgan vaqtdan, toʻxtatilsa ham</td></tr>
+    <tr><td>Public IP</td><td>ayrim tariflarda — doim ishlatiladigan IP uchun</td></tr>
+  </table>
+  <div class="box good"><span class="lbl">Qoida</span>Lab tugagach: <code>terminate-instances</code> va <code>delete-volume</code>. Budjet ogohlantirishi (1-dars) hali ham ishlaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal chegara</div>
+  <h2>LocalStack nimani sinamaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>Instance, key pair, Security Group qoidalari, teglar, user data saqlanishi, volume ulash.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Haqiqiy SSH ulanish, user data ning haqiqatan ishlashi, AMI roʻyxati (LocalStack da nomlar haqiqiydan farq qiladi).</p></div>
+  </div>
+  <div class="box">Shuning uchun lab faqat <b>API holatini</b> tekshiradi. Haqiqiy serverga ulanishni AWS da (<code>--target aws</code>) qoʻlda sinang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">E1–E5</span></div>
+  <h2>Cloud · Dars 2 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="E1"><p>Key pair <code>lab-key</code> yarating. Private key ni <code>~/cloud-lab/keys/lab-key.pem</code> ga saqlang.</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E1</code></div><div class="hint"><code>aws ec2 create-key-pair --key-name lab-key</code></div></div>
+    <div class="task" data-id="E2"><p>Security Group <code>lab-sg</code>: port 22 faqat <code>203.0.113.10/32</code> dan ochiq (<code>0.0.0.0/0</code> emas).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E2</code></div><div class="hint"><code>aws ec2 create-security-group</code>, keyin <code>authorize-security-group-ingress</code></div></div>
+    <div class="task" data-id="E3"><p><code>lab-web</code> nomli instance ishga tushiring (<code>lab-key</code>, <code>lab-sg</code>, <code>t3.micro</code>).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E3</code></div><div class="hint"><code>--tag-specifications</code> bilan Name=lab-web</div></div>
+    <div class="task" data-id="E4"><p><code>lab-boot</code> nomli instance yarating, unga <code>~/cloud-lab/e4/boot.sh</code> ni user data sifatida bering.</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E4</code></div><div class="hint"><code>--user-data file://…/boot.sh</code></div></div>
+    <div class="task" data-id="E5"><p>1 GiB EBS volume <code>lab-data</code> yarating va <code>lab-web</code> ga <code>/dev/sdf</code> sifatida ulang (bir AZ da).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E5</code></div><div class="hint"><code>create-volume</code>, keyin <code>attach-volume</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>boot.sh</code> ga <code>nginx</code> oʻrnatish buyrugʻini qoʻshing. Haqiqiy AWS da ishga tushirib, brauzerda tekshiring.</p></div>
+    <div class="task"><p><b>2. Xavf</b> — port 22 ni <code>0.0.0.0/0</code> ga ochish nima uchun xavfli? Bir gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: VPC — subnet, route table, Internet Gateway, NAT gateway.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Dars 2 · Xulosa</div>
+  <h2>Server — kalit, firewall, disk</h2>
+  <div class="box">Instance — AMI dan yaratiladi. Kirish — key pair bilan, SSH port faqat oʻz IP dan. User data — birinchi ishga tushirish skripti. EBS — alohida disk, bir AZ da. Lab tugagach — resurslarni oʻchiring.</div>
+</section>
+
+</body>
+</html>

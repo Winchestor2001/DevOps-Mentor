@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 1 — Infrastructure as Code va Terraform asoslari · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Linux (terminal, export, ssh); Git · Dars 1 — fayl va commit tushunchasi; amaliyot — akademiya Proxmox stendi (shablon VM, API token, pool — mentor beradi)
+     Yangi (shu darsda): IaC gʻoyasi, Terraform HCL, provider (bpg/proxmox), resource (VM clone), pool_id, PROXMOX_VE_API_TOKEN (env), init / plan / apply / destroy, .terraform.lock.hcl, local_file (Proxmox siz mashq)
+     Eslatma: variables, outputs, state va modullar keyingi darslarda. -->
+<body data-modul="IaC" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 1 · 2 soat</div>
+  <h1><span class="lat">Infrastructure</span> as Code</h1>
+  <div class="sub">Terraform asoslari: <span class="lat">provider</span>, resource, init, plan, apply, <span class="lat">destroy</span></div>
+  <div class="goal"><b>Bob maqsadi:</b> <span class="lat">Proxmox</span> da virtual mashinani (VM) tugma bosib emas, kod bilan yaratish; Terraform oqimini (init → plan → apply → <span class="lat">destroy</span>) bajarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>IaC</span><span><span class="lat">HCL</span></span><span><span class="lat">provider</span></span><span>resource</span><span>plan / apply</span><span>lab</span></div>
+  <div class="date">IaC · Dars 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · IaC va Terraform</div>
+  <h2>Infratuzilma — kod sifatida</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Konsol orqali</h4><p><span class="lat">Proxmox</span> veb-interfeysida tugma bosib yaratiladi. Hech kim yozmaydi, takrorlash qiyin.</p></div>
+    <div class="card" data-n="2"><h4>Kod orqali</h4><p>Fayl ichida yoziladi, git da saqlanadi, koʻrib chiqiladi, qayta yaratiladi. Dev va prod bir xil.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td><span class="lat">HCL</span></td><td>Terraform tili. Bloklar: <code>provider</code>, <code>resource</code>.</td></tr>
+    <tr><td><span class="lat">Provider</span></td><td>platforma bilan ulanish (plagin, <code>init</code> yuklab oladi). Bizda — <span class="lat">Proxmox</span>.</td></tr>
+    <tr><td>Resource</td><td>bitta infratuzilma elementi (bizda — VM)</td></tr>
+    <tr><td><span class="lat">Desired</span> state</td><td>kodda yozilgan holat. Terraform haqiqiyini shunga keltiradi: <i>nima kerak</i> — siz yozasiz, <i>qanday</i> — Terraform.</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Provider</span> va kirish</div>
+  <h2><span class="lat">Provider</span> — kod ichida, kalit — env da</h2>
+  <div class="row">
+    <pre class="term">terraform {
+  required_providers {
+    proxmox = {
+      source  = "bpg/proxmox"
+      version = "0.125.2"
+    }
+  }
+}
+
+provider "proxmox" {}</pre>
+    <pre class="term">export PROXMOX_VE_ENDPOINT="https://&lt;PVE IP&gt;:8006/"
+export PROXMOX_VE_API_TOKEN="&lt;user&gt;@pve!&lt;token-id&gt;=&lt;secret&gt;"
+export PROXMOX_VE_INSECURE="true"</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Versiya aniq</h4><p><code>0.125.2</code> — <span class="lat">provider</span> bloki boʻsh: manzil va token kodda emas, env dan olinadi.</p></div>
+    <div class="card bad" data-n="2"><h4>Token — sir</h4><p>Parol oʻrniga API token (huquqi faqat oʻz <code>pool</code> ida). <code>.tf</code> ga yozmang, git ga qoʻshmang. <code>INSECURE</code> — stenddagi oʻz-oʻzidan imzolangan sertifikat uchun.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Resource</div>
+  <h2>Birinchi resource — VM</h2>
+  <div class="row w64">
+    <pre class="term">resource "proxmox_virtual_environment_vm" "app" {
+  name      = "iac-t1"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9100
+
+  clone {
+    vm_id = 9000
+  }
+
+  agent {
+    enabled = false
+  }
+}</pre>
+    <table class="tbl">
+      <tr><th>Maydon</th><th>Nima</th></tr>
+      <tr><td><code>app</code></td><td>kod ichidagi ism</td></tr>
+      <tr><td><code>name</code></td><td><span class="lat">Proxmox</span> da koʻrinadigan nom</td></tr>
+      <tr><td><code>node_name</code></td><td>qaysi serverda (node)</td></tr>
+      <tr><td><code>pool_id</code></td><td>VM tushadigan pool; huquq shu bilan cheklangan</td></tr>
+      <tr><td><code>vm_id</code></td><td><span class="lat">VMID</span>; har oʻquvchiga alohida diapazon</td></tr>
+      <tr><td><code>clone</code></td><td>mentor tayyorlagan shablondan nusxa (<code>vm_id</code> — shablon raqami)</td></tr>
+      <tr><td><code>agent</code></td><td>hozircha <code>false</code>: <code>apply</code> agent javobini kutmasin</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Ish oqimi</div>
+  <h2>init → plan → apply → <span class="lat">destroy</span></h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+      <tr><td><code>terraform init</code></td><td><span class="lat">provider</span> ni yuklaydi, <code>.terraform.lock.hcl</code> yozadi</td></tr>
+      <tr><td><code>terraform plan</code></td><td>nima oʻzgarishini koʻrsatadi, hech narsa qilmaydi</td></tr>
+      <tr><td><code>terraform apply</code></td><td>oʻzgarishni bajaradi (tasdiq soʻraydi)</td></tr>
+      <tr><td><code>terraform destroy</code></td><td>yaratilgan hamma resursni oʻchiradi</td></tr>
+    </table>
+    <pre class="term">  # proxmox_virtual_environment_vm.app will be created
+  + resource "proxmox_virtual_environment_vm" "app" {
+      + name    = "iac-t1"
+      + vm_id   = 9100
+      # (boshqa maydonlar qisqartirildi)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>+ &nbsp; ~ &nbsp; -</h4><p><code>+</code> yaratiladi, <code>~</code> oʻzgaradi, <code>-</code> oʻchiriladi. <code>apply</code> dan oldin <code>plan</code> ni oʻqing — oʻqimasangiz prod da VM oʻchib ketishi mumkin.</p></div>
+    <div class="card" data-n="2"><h4>Lock fayl</h4><p><code>.terraform.lock.hcl</code> versiyani qulflaydi — git da saqlang. Ikkinchi <code>plan</code> — <b>No <span class="lat">changes</span></b>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Local rejim</div>
+  <h2><span class="lat">Proxmox</span> siz mashq: <code>local_file</code></h2>
+  <pre class="term">terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "2.9.1"
+    }
+  }
+}
+
+resource "local_file" "app" {
+  filename = "${path.module}/app.txt"
+  content  = "salom"
+}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Bir xil oqim</h4><p>init → plan → apply → <span class="lat">destroy</span>. Faqat resurs VM emas, fayl.</p></div>
+    <div class="card" data-n="2"><h4>Qachon kerak</h4><p>Stendga kira olmasangiz yoki oqimni tez mashq qilmoqchi boʻlsangiz. Lab: <code>--target local</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T1–T3</span></div>
+  <h2>IaC · Dars 1 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Muhit</span><code>~/.fba-iac.env</code> ga mentor bergan qiymatlarni yozing (namuna — <code>.env.example</code>), <code>./iac-part1-lab.sh --setup T</code> — <code>~/iac-lab/t1</code> va <code>provider.tf</code> tayyor. <span class="lat">VMID</span> — diapazoningiz boshi (<code>PVE_VMID_BASE</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p><code>~/iac-lab/t1/main.tf</code> ga VM resource yozing (<code>app</code>): shablondan clone, oʻz node, pool va <span class="lat">VMID</span>.</p><div class="chk"><code>./iac-part1-lab.sh --check T1</code></div><div class="hint"><code>resource "proxmox_virtual_environment_vm" "app" { … }</code></div></div>
+    <div class="task" data-id="T2"><p><code>init</code> bajarilgan — <code>.terraform.lock.hcl</code> bor.</p><div class="chk"><code>./iac-part1-lab.sh --check T2</code></div><div class="hint"><code>terraform init</code> (papka: ~/iac-lab/t1)</div></div>
+    <div class="task" data-id="T3"><p><code>apply</code> bajarilgan — VM <span class="lat">Proxmox</span> da haqiqatan yaratilgan.</p><div class="chk"><code>./iac-part1-lab.sh --check T3</code></div><div class="hint"><code>terraform plan</code> → <code>terraform apply</code></div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">T4–T5</span></div>
+  <h2>IaC · Dars 1 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T4"><p>Ikkinchi <code>plan</code> — <b>No <span class="lat">changes</span></b>: oʻzgarish yoʻq.</p><div class="chk"><code>./iac-part1-lab.sh --check T4</code></div><div class="hint"><code>terraform plan</code></div></div>
+    <div class="task" data-id="T5"><p>Oxirida <code>destroy</code> — VM oʻchirilgan (lab tugadi).</p><div class="chk"><code>./iac-part1-lab.sh --check T5</code></div><div class="hint"><code>terraform destroy</code></div></div>
+  </div>
+  <div class="box"><span class="lbl">Local</span><span class="lat">Proxmox</span> siz: har buyruqqa (setup ga ham) <code>--target local</code> qoʻshing; resurs — <code>local_file</code> (oldingi slayd).</div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> VM ga <code>description = "…"</code> qoʻshing, <code>plan</code> da <code>~</code> ni koʻring. <b>2.</b> Qoʻlda yaratilgan VM kodda boʻlmasa, <code>plan</code> da nima koʻrinadi? Bir gapda yozing.</div>
+  <div class="box">Keyingi dars: variables, outputs, data sources, <span class="lat">locals</span>, for_each / count.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 1 · Xulosa</div>
+  <h2>Kod yozing, plan oʻqing, apply qiling</h2>
+  <div class="box">IaC — infratuzilma kodda. Terraform — <span class="lat">desired</span> state. <span class="lat">Provider</span> — <span class="lat">Proxmox</span> bilan ulanish, kalit env da. Resource — bitta VM. init → plan → apply → <span class="lat">destroy</span>. Lock fayl — versiyani qulflaydi.</div>
+</section>
+
+
+</body>
+</html>

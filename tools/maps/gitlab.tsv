@@ -1,0 +1,48 @@
+# GitLab moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Dars 1 (Docker orqali ko'tarish): gitlab/gitlab-ce image, compose, GITLAB_OMNIBUS_CONFIG, external_url, shm_size,
+#   initial_root_password, gitlab-ctl status/tail, birinchi kirish, Admin Area. (Docker dan: compose, volume, port, exec, healthcheck)
+# NB: compose dagi `image:` va `environment:` — Dars 1 da bor, shuning uchun CI kalitlari alohida regex bilan ushlanadi.
+
+# Dars 2 — Dockersiz (Omnibus paket, akademiya VM ida; Docker exec ishlatilmaydi)
+gitlab-ctl (reconfigure|restart|stop|start|hup)	2	(gitlab-ctl boshqaruvi)
+gitlab\.rb	2	(konfiguratsiya fayli)
+EXTERNAL_URL	2	(paket oʻrnatishda)
+(apt|apt-get|dnf|yum) install \S*gitlab	2	(paket oʻrnatish)
+packages\.gitlab\.com|script\.(deb|rpm)\.sh	2	(repo)
+letsencrypt|ssl_certificate|nginx\[	2	(HTTPS)
+gitlab-runsvdir|systemctl \S+ gitlab	2	(servis)
+
+# Dars 3 — Boshqaruv: user/group/project, token, backup, upgrade
+gitlab-backup	3	(zaxira)
+gitlab-secrets\.json	3	(sirlar fayli)
+(?<![/\w])gitlab-(rake|rails)(?![/\w.-])	3	(rake/rails buyruqi; /var/opt/gitlab/gitlab-rails/ yoʻli — Dars 2 dagi tekshiruvda ruxsat)
+glpat-|[Pp]ersonal [Aa]ccess [Tt]oken|\bPAT\b	3	(token)
+SMTP|smtp_	3	(pochta)
+[Uu]pgrade path|[Mm]aintenance mode|background migrations	3	(yangilash)
+
+# Dars 4 — CI/CD nazariyasi, Runner (Dockersiz: apt paket, systemd, executor shell, alohida VM), birinchi pipeline
+gitlab-runner	4	(runner)
+glrt-	4	(runner token)
+config\.toml	4	(runner konfigi)
+\bexecutor\b	4	(executor)
+\.gitlab-ci\.yml	4	(pipeline fayli)
+(?m)^\s*(stages|stage|script|tags|default|artifacts|paths|expire_in):	4	(asosiy kalitlar; artifacts/default — oddiy shakli, G2/C3 uchun)
+DORA	4	(metrikalar)
+Pipeline editor|CI Lint	4	(editor)
+
+# Dars 5 — Pipeline chuqurroq: rules, variables, artifacts, cache
+(?m)^\s*(rules|workflow|needs|extends|include|cache|variables|parallel|matrix|allow_failure|retry|timeout|interruptible):	5	(yaml kalitlar)
+\$CI_[A-Z_]+	5	(predefined variables)
+when: ?(manual|never|always|on_failure|delayed)	5	(when)
+\bmasked\b|\bprotected\b	5	(variable himoyasi)
+
+# Dars 6 — Reliz artefakti, Package Registry, SSH deploy (systemd), environments, rollback, schedule (Dockersiz)
+packages/generic|Package Registry|JOB-TOKEN|CI_API_V4_URL	6	(reliz artefaktini GitLab Package Registry ga yuklash)
+ssh-keyscan|known_hosts|SSH_PRIVATE_KEY|SSH_KNOWN_HOSTS	6	(CI dan SSH: kalit va host kaliti)
+sudoers|visudo|NOPASSWD	6	(eng kam huquq: faqat bitta buyruq)
+ln -sfn|/releases/	6	(reliz papkalari va current symlink)
+CI_COMMIT_TAG	5	(rules da teg — C5)
+semver	6	(teg bilan reliz)
+on_stop|deployment_tier|environment:\s+name:|Deployments\b	6	(environments)
+\brollback\b	6	(rollback)
+Pipeline schedules|[Cc]ron\b|schedules/	6	(jadval yaratish; rules dagi "schedule" manbasi — Dars 5)

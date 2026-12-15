@@ -1,0 +1,33 @@
+# Git moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Manba: ROADMAP.md, Git bloki (Dars 13–18 = modul ichida 1–6).
+# Dars 1: init, status, add, commit, config, --version, restore (--staged/fayl), 3 zona, log --oneline, diff, amend
+git --version|git config|git init|git status|git add|git commit\b	1	(asosiy buyruqlar)
+git commit --amend|--amend	1	(commit ni tuzatish)
+git restore( |$)	1	(fayl/--staged holatini qaytarish)
+git log --oneline	1	(qisqa tarix)
+git diff( |$)|git diff --staged	1	(zonalar orasidagi farq)
+git clone	6	(remote bilan — Dars 6; Dars 1 da faqat tushuncha, lab da emas)
+# Dars 2: ichki obyektlar, branch koʻrsatkich, switch, .gitignore, rm --cached, lfs, detached HEAD
+git switch|git checkout -b	2	(branch almashtirish, detached HEAD)
+\bbranch\b	2	(branch — koʻrsatkich; Dars 1 da faqat tushuncha)
+git (hash-object|cat-file|ls-files|write-tree|commit-tree|update-ref|symbolic-ref|count-objects|gc|check-ignore|update-index)	2	(porcelain ichidagi plumbing)
+\.gitignore	2	(keraksiz fayllarni chetlash)
+git rm --cached	2	(kuzatishni toʻxtatish)
+git lfs	2	(katta fayllar — umumiy tasavvur)
+# Dars 3: tarixni oʻqish, log filtrlari, show, blame, tag, HEAD~ va rev-parse, shortlog, format-patch
+git log (-p|-S|-G|--grep|--author|--since|--follow|--pretty|--format|-format|--stat|-L|-E)	3	(log filtrlari)
+git show|git blame|git shortlog|git format-patch|git describe	3	(bitta obyekt va muallif)
+git rev-parse|HEAD~	3	(commitga murojaat)
+git tag	3	(relizga nom — annotated tag)
+git diff (v[0-9]|main|REV|[a-f0-9]{7})	3	(ikki nuqta orasidagi farq)
+# Dars 4: reset (soft/mixed/hard), revert, reflog, restore --source, clean, branch -d/-D/-m
+git reset|git revert|git reflog	4	(xatoni bekor qilish)
+git restore --source	4	(oʻtmishdan fayl olish)
+git clean	4	(untracked fayllarni tozalash)
+git branch (-d|-D|-m|--merged|-v)	4	(branchlarni boshqarish)
+# Dars 5: merge, rebase, cherry-pick, bisect, stash, squash/fixup
+git merge|fast-forward	5	(branchlarni birlashtirish)
+git rebase|git cherry-pick|git bisect|git stash|git commit --fixup|git merge --squash	5	(tarixni qayta yozish, choʻntak, binar qidiruv)
+# Dars 6: remote, fetch/pull/push, force-with-lease, worktree/submodule (oxirida qisqa)
+git remote|git fetch|git pull|git push|--force-with-lease|--follow-tags	6	(remote va jamoaviy ish)
+git (worktree|submodule|subtree|sparse-checkout)	6	(qisqa tanishtirish)

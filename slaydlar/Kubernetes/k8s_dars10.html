@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 10 — Helm · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — manifest, apply; Dars 3 — Deployment, replicas, rollout undo; Dars 5 — Namespace; Dars 9 — RBAC (chart o'rnatish huquqi)
+     Yangi (shu darsda): Helm chart tuzilmasi (Chart.yaml, values.yaml, templates/), Go template ({{ .Values }}, {{ .Release }}), helm install/upgrade/rollback/history/list/template, --set, release revision
+     Eslatma: Helm 4 CLI. Lab: qo'lda yozilgan hello-chart (helm create emas). -->
+<body data-modul="Kubernetes" data-dars="10">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 10 · 2 soat</div>
+  <h1>Helm — Kubernetes paket menejeri</h1>
+  <div class="sub">Bir xil manifest, turli muhit: chart, values, release</div>
+  <div class="goal"><b>Bob maqsadi:</b> chart tuzilmasini o'qish va yozish; values orqali muhitga moslashtirish; release ni install, upgrade va rollback qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Chart</span><span>values.yaml</span><span>templates</span><span>release</span><span>rollback</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 10 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>Dev, test, prod — har biri uchun alohida YAML?</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Nusxa-ko'chirma</h4><p>Har muhit uchun 10 ta YAML: replicas, image, domen — bir joyda o'zgarsa, boshqasida unutiladi.</p></div>
+    <div class="card" data-n="2"><h4>Helm</h4><p>Manifest lar shablon (template) bo'ladi, farqlar values faylida. Bitta chart — ko'p muhit.</p></div>
+  </div>
+  <div class="box">Helm — Kubernetes uchun paket menejeri (apt, npm o'xshash). Paket = chart, o'rnatilgan nusxa = release.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Chart tuzilmasi</div>
+  <h2>Chart — papka</h2>
+  <pre class="term">hello-chart/
+├── Chart.yaml          # chart nomi va versiyasi
+├── values.yaml         # standart qiymatlar
+└── templates/
+    └── deployment.yaml # Kubernetes manifest shabloni</pre>
+  <div class="box">Hamma fayl bir papkada. <code>templates/</code> ichidagi har fayl — Go template; Helm uni values bilan to'ldirib, oddiy YAML hosil qiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Chart.yaml va values.yaml</div>
+  <h2>Metadata va standart qiymatlar</h2>
+  <pre class="term"># Chart.yaml
+apiVersion: v2
+name: hello-chart
+version: 0.1.0              # chart versiyasi
+appVersion: "1.0"
+
+# values.yaml
+replicaCount: 1
+image: busybox:1.36</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Chart.yaml</h4><p><code>name</code> va <code>version</code> — chart ning kimligi. Chart o'zgarganda <code>version</code> oshiriladi.</p></div>
+    <div class="card" data-n="2"><h4>values.yaml</h4><p>Standart sozlamalar. Muhitga xos qiymatni install paytida <code>-f</code> yoki <code>--set</code> bilan berasiz.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · templates</div>
+  <h2>{{ .Values }} va {{ .Release }}</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-app       # hello-app
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-app
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-app
+    spec:
+      containers:
+      - name: app
+        image: {{ .Values.image }}</pre>
+  <div class="box"><code>.Values</code> — values.yaml dan, <code>.Release.Name</code> — install paytida berilgan nom. Bir chart dan bir nechta release (hello, hello2) yaratish mumkin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Install</div>
+  <h2>helm install — release yaratish</h2>
+  <pre class="term">$ helm install hello ./hello-chart -n helm-lab --create-namespace
+NAME: hello
+STATUS: deployed
+REVISION: 1
+
+$ helm list -n helm-lab
+NAME    NAMESPACE   REVISION   STATUS
+hello   helm-lab    1          deployed</pre>
+  <div class="box"><code>hello</code> — release nomi. Bir chart ning ikki nusxasi kerak bo'lsa, boshqa nom bilan install qilasiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Upgrade</div>
+  <h2>Qiymatni o'zgartirish — yangi revision</h2>
+  <pre class="term">$ helm upgrade hello ./hello-chart -n helm-lab --set replicaCount=2
+REVISION: 2
+
+$ kubectl get deploy hello-app -n helm-lab
+hello-app   2/2</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--set</h4><p>Bitta qiymat: <code>--set replicaCount=2</code>. Ko'p qiymat uchun <code>-f prod-values.yaml</code>.</p></div>
+    <div class="card" data-n="2"><h4>Revision</h4><p>Har install/upgrade yangi revision yaratadi. Eski revision lar tarixda saqlanadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Rollback</div>
+  <h2>Orqaga qaytish — tarixdan</h2>
+  <pre class="term">$ helm history hello -n helm-lab
+REVISION   STATUS       DESCRIPTION
+1          superseded   Install complete
+2          superseded   Upgrade complete
+3          deployed     Rollback to 1
+
+$ helm rollback hello 1 -n helm-lab</pre>
+  <div class="box bad"><b>Eslatma:</b> rollback yangi revision yaratadi (3-chi), eski raqamga emas. Tarix o'chmaydi — shuning uchun rollback ham tarixda ko'rinadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · template</div>
+  <h2>helm template — klasterga tegmasdan ko'rish</h2>
+  <pre class="term">$ helm template hello ./hello-chart --set replicaCount=3 &gt; rendered.yaml
+$ grep replicas rendered.yaml
+  replicas: 3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Afzallik</h4><p>Render natijasini tekshirish, CI da lint, git da saqlash. Klaster kerak emas.</p></div>
+    <div class="card bad" data-n="2"><h4>Cheklov</h4><p>Render faqat YAML hosil qiladi. Klasterdagi holat bilan solishtirish uchun <code>helm diff</code> kerak (bu darsda yo'q).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>Chart fayllari va helm lint, install holati (deployed), upgrade (replicaCount=2 revision 2 da), rollback (tarix, replicas), helm template natijasi.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Tayyor chart repozitoriylari (internet), hooks, chart ni paketlash va yuklash (helm package/push), secret qiymatlarini chartda saqlash.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K49–K50</span></div>
+  <h2>Kubernetes · Dars 10 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K49"><p><code>~/k8s-lab/hello-chart</code>: <code>Chart.yaml</code> (name: hello-chart), <code>values.yaml</code> (replicaCount: 1, image: busybox:1.36), <code>templates/deployment.yaml</code> (Deployment <code>{{ .Release.Name }}-app</code>). <code>helm lint</code> o'tsin.</p><div class="chk"><code>./k8s-part10-lab.sh --check K49</code></div><div class="hint"><code>helm lint ~/k8s-lab/hello-chart</code></div></div>
+    <div class="task" data-id="K50"><p>Chartni <code>hello</code> release nomi bilan <code>helm-lab</code> namespace ga o'rnating. Status: deployed.</p><div class="chk"><code>./k8s-part10-lab.sh --check K50</code></div><div class="hint"><code>helm install hello ~/k8s-lab/hello-chart -n helm-lab --create-namespace --kube-context kind-fido</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K51–K53</span></div>
+  <h2>Kubernetes · Dars 10 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K51"><p><code>helm upgrade</code> bilan <code>replicaCount=2</code> — revision 2 da shu qiymat saqlansin.</p><div class="chk"><code>./k8s-part10-lab.sh --check K51</code></div><div class="hint"><code>helm upgrade hello ~/k8s-lab/hello-chart -n helm-lab --set replicaCount=2 --kube-context kind-fido</code></div></div>
+    <div class="task" data-id="K52"><p><code>helm rollback</code> bilan 1-revisionga qayting: <code>hello-app</code> 1 replica, tarixda kamida 3 yozuv.</p><div class="chk"><code>./k8s-part10-lab.sh --check K52</code></div><div class="hint"><code>helm rollback hello 1 -n helm-lab --kube-context kind-fido</code></div></div>
+    <div class="task" data-id="K53"><p>Klasterga tegmasdan: <code>helm template</code> natijasini <code>~/k8s-lab/rendered.yaml</code> ga yozing (ichida <code>kind: Deployment</code>).</p><div class="chk"><code>./k8s-part10-lab.sh --check K53</code></div><div class="hint"><code>helm template hello ~/k8s-lab/hello-chart &gt; ~/k8s-lab/rendered.yaml</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>helm uninstall hello -n helm-lab</code>, <code>kubectl delete namespace helm-lab</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 10 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>values.yaml</code> ga <code>message: salom</code> qo'shing va uni konteyner <code>env</code> ga uzating (<code>{{ .Values.message }}</code>).</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Nega rollback yangi revision yaratadi, eski raqamni qayta ishlatmaydi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: GitOps (ArgoCD), Application resursi va Kubernetes muammolarini tuzatish (CrashLoopBackOff, ImagePullBackOff).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 10 · Xulosa</div>
+  <h2>Chart — shablon, values — sozlama, release — o'rnatilgan nusxa</h2>
+  <div class="box">Helm bitta chartni turli muhitda ishlatadi. install, upgrade va rollback har safar revision yozadi. helm template — klasterga tegmasdan natijani ko'rish usuli.</div>
+</section>
+
+</body>
+</html>

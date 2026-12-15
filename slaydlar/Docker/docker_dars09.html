@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 9 — Optimizatsiya va production · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker image ls (DISK USAGE / CONTENT SIZE), base image tanlash (-slim, alpine/musl, distroless, ubi-micro, scratch), CGO_ENABLED=0,
+     -ldflags "-s -w", -trimpath, COPY --from=build, scratch tuzoqlari (passwd, zoneinfo, CA, /tmp), qatlam tartibi va kesh, build context (.dockerignore ning oqibati),
+     RUN --mount=type=cache / secret / ssh, --secret id=,src=, --cap-drop / --cap-add, --security-opt no-new-privileges, skanerlash (trivy, scout, grype), cosign, SBOM,
+     docker push --all-tags, semver teglar (1.0.1 / 1.0 / 1 / sha-… / rc), suzuvchi teglar, OCI label lar, -X main.version, digest bilan deploy, rollback, canary, release.sh
+     Kerak boʻlsa (oldingi darslardan): Docker · Dars 3 (registry, login, --password-stdin, tag, push, /v2/ API, RepoDigests, history), Dars 4 (build, Dockerfile, multi-stage, ARG, LABEL,
+     USER, HEALTHCHECK, .dockerignore, --build-arg), Dars 5 (--read-only, --tmpfs, --memory, --pids-limit, --user, UID), Dars 8 (inspect, --network container:X, healthcheck);
+     Git moduli (tag, switch, rev-parse); Linux (curl, jq, bash) -->
+<body data-modul="Docker" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 9 · 2 soat</div>
+  <h1>Optimizatsiya va<br>production</h1>
+  <div class="sub" style="max-width:640px">500 MB lik «ishlaydi» dan 8 MB lik, versiyalangan va xavfsiz reliz gacha</div>
+  <div class="goal"><b>Bob maqsadi:</b> image hajmini oʻlchash va kamaytirish (multi-stage, <code>scratch</code>, <code>distroless</code>), build context va keshni boshqarish, konteynerni minimal huquqlar bilan ishga tushirish, image ni semver teglar, OCI label lar va digest bilan relizga chiqarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>hajm</span><span>base image</span><span>multi-stage</span><span>scratch</span><span><code>.dockerignore</code></span><span>BuildKit</span><span><code>--read-only</code></span><span><code>--cap-drop</code></span><span>registry</span><span>semver</span><span>OCI label</span><span>digest</span><span><code>release.sh</code></span><span>lab</span></div>
+  <div class="date">Docker · Dars 9 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Nega optimizatsiya</div>
+  <h2>Avval oʻlchang: 508 MB ning ichida nima bor</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker image ls prod/app
+IMAGE            ID             DISK USAGE   CONTENT SIZE
+prod/app:1.0.0   f8dcac58b6c2       8.29MB         2.45MB
+prod/app:fat     af3a6bf1b08d        508MB          118MB
+$ docker history --format '{{.Size}}\t{{.CreatedBy}}' prod/app:fat
+0B      CMD ["app"]
+96.2MB  RUN /bin/sh -c go build -o /usr/local/bin/app .   # build kesh
+31.8MB  COPY . . # buildkit                           # .git, testdata
+8.19kB  WORKDIR /src
+251MB   COPY /target/ / # buildkit                    # Go toolchain
+1.33MB  RUN /bin/sh -c apk add --no-cache ca-certificates
+9.31MB  ADD alpine-minirootfs-….tar.gz /</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker history --format '{{.Size}}\t{{.CreatedBy}}' prod/app:1.0.0
+0B      ENTRYPOINT ["/app"]
+0B      USER 65532:65532
+6.3MB   COPY /out/app /app # buildkit                 # faqat binar</pre>
+      <div class="alert"><b>Docker 29+</b> <code>docker image ls</code> ikki ustun koʻrsatadi: <code>DISK USAGE</code> — diskdagi (ochilgan) hajm, <code>CONTENT SIZE</code> — registry dan tortiladigan siqilgan hajm. Eski versiyalarda bitta <code>SIZE</code> — diskdagi hajm.</div>
+      <div class="box"><span class="lbl">Ushbu darsda</span>Bitta Go servis ( <code>prod-app</code> ) ni 508 MB dan 8 MB gacha kichraytiramiz, keyin uni versiya, teglar va digest bilan relizga chiqaramiz.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Katta image</th><th>Natija</th></tr>
+        <tr><td>sekin <code>pull</code> va deploy</td><td>har bir yangi server, har bir autoscale — yuzlab MB tarmoq orqali</td></tr>
+        <tr><td>disk va registry xarajati</td><td>har reliz — yangi qatlamlar; registry va node disklari toʻladi</td></tr>
+        <tr><td>hujum yuzasi</td><td>shell, paket menejeri, kompilyator — buzgʻunchi uchun tayyor vositalar</td></tr>
+        <tr><td>CVE shovqini</td><td>skaner ilova ishlatmaydigan yuzlab paketlardagi zaifliklarni topadi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Oʻlchash — <code>docker history</code></h4><p>Har qatlam — Dockerfile dagi bitta koʻrsatma va uning hajmi. Eng katta qatorlar — birinchi nomzodlar.</p></div>
+      <div class="card" data-n="2"><h4>Build va runtime — har xil</h4><p>Kompilyator, <code>go mod</code> keshi, test maʼlumotlari faqat yigʻish uchun kerak. Ishga tushirish uchun — faqat binar va uning bogʻliqliklari.</p></div>
+      <div class="card" data-n="3"><h4>Maqsad — kichik emas, keraklisi</h4><p>Optimizatsiya oʻz-oʻzidan maqsad emas: image da ilova ishlashi uchun kerak boʻlgan narsa boʻlsin, ortigʻi yoʻq.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Base image</div>
+  <h2>Base image tanlash: nima kiradi, nima qoladi</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <table class="tbl">
+        <tr><th>Image</th><th>Hajm*</th><th>Shell</th><th>Paket menejeri</th><th>libc</th></tr>
+        <tr><td><code>python:3.12</code></td><td>1.62 GB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>python:3.12-slim</code></td><td>205 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>python:3.12-alpine</code></td><td>79.5 MB</td><td>sh</td><td>apk</td><td>musl</td></tr>
+        <tr><td><code>ubuntu:24.04</code></td><td>141 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>debian:bookworm-slim</code></td><td>138 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>ubi9/ubi-minimal</code></td><td>154 MB</td><td>bash</td><td>microdnf</td><td>glibc</td></tr>
+        <tr><td><code>ubi9/ubi-micro</code></td><td>33 MB</td><td>bash</td><td>—</td><td>glibc</td></tr>
+        <tr><td><code>alpine:3.20</code></td><td>13.7 MB</td><td>sh</td><td>apk</td><td>musl</td></tr>
+        <tr><td><code>distroless/base-debian12</code></td><td>43.5 MB</td><td>—</td><td>—</td><td>glibc</td></tr>
+        <tr><td><code>distroless/static-debian12</code></td><td>6.18 MB</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td><code>scratch</code></td><td>0</td><td>—</td><td>—</td><td>—</td></tr>
+      </table>
+      <p style="font-size:10px;margin-top:6px">* <code>DISK USAGE</code>, stendda oʻlchangan; arxitektura va versiyaga qarab biroz farq qiladi. <code>ubi9/*</code> — <code>registry.access.redhat.com</code>, <code>distroless/*</code> — <code>gcr.io</code>.</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>-slim</code> — birinchi qadam</h4><p>Toʻliq <code>python:3.12</code> da kompilyator, header lar, dokumentatsiya bor. <code>-slim</code> — xuddi shu Debian, ortiqchasiz: 1.62 GB → 205 MB.</p></div>
+      <div class="card" data-n="2"><h4><code>alpine</code> — musl</h4><p>Juda kichik, lekin glibc emas. Tayyor binar paketlar (Python wheel, Node native modullar) qayta kompilyatsiya qilinishi yoki boshqacha ishlashi mumkin.</p></div>
+      <div class="card" data-n="3"><h4><code>distroless</code> va <code>ubi-micro</code></h4><p>Ilova runtime i bor, vositalar yoʻq. <code>distroless</code> da shell ham yoʻq — buzgʻunchi ham, siz ham <code>exec sh</code> qila olmaysiz. <code>ubi-micro</code> — RHEL muhitlari uchun.</p></div>
+      <div class="card" data-n="4"><h4><code>scratch</code> — boʻsh</h4><p>Fayl tizimi umuman boʻsh. Faqat statik binar uchun: Go ( <code>CGO_ENABLED=0</code> ), Rust ( <code>musl</code> ). Hamma narsani oʻzingiz qoʻshasiz.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Teg aniq boʻlsin: <code>python:3.12-slim</code>, <code>alpine:3.20</code> — <code>latest</code> emas. Base image ham sizning bogʻliqligingiz: u yangilanganda image ni qayta yigʻib, sinab chiqing.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Multi-stage → scratch</div>
+  <h2>Builder da yigʻamiz, <code>scratch</code> ga faqat binarni olamiz</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term df" style="font-size:8.5px" data-title="Dockerfile">
+# 1-bosqich: toolchain
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+RUN go mod download                    # bogʻliqliklar qatlami
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/app .
+
+# 2-bosqich: boʻsh
+FROM scratch
+COPY --from=build /out/app /app
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/app"]</pre>
+      <pre class="term" style="font-size:8px">
+$ docker build -t demo/app:scratch .
+$ docker image ls demo/app
+IMAGE              DISK USAGE   CONTENT SIZE
+demo/app:scratch       8.29MB         2.45MB
+$ docker run --rm --entrypoint /bin/sh demo/app:scratch
+docker: Error response from daemon: … exec: "/bin/sh": stat /bin/sh:
+no such file or directory</pre>
+      <div class="alert"><b>Diqqat:</b> <code>scratch</code> da shell yoʻq: <code>RUN</code>, shell-formadagi <code>CMD</code> / <code>HEALTHCHECK</code> va <code>exec … sh</code> ishlamaydi — faqat exec-forma.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Flag</th><th>Nima beradi</th></tr>
+        <tr><td><code>CGO_ENABLED=0</code></td><td>statik binar: libc ga bogʻlanmaydi — <code>scratch</code> da ishlaydi</td></tr>
+        <tr><td><code>-ldflags "-s -w"</code></td><td>debug maʼlumot va simvollar jadvalini olib tashlaydi: 13.1 → 8.29 MB</td></tr>
+        <tr><td><code>-trimpath</code></td><td>binar ichidan yoʻllarni ( <code>/src/…</code> ) olib tashlaydi</td></tr>
+        <tr><td><code>AS build</code> + <code>COPY --from=build</code></td><td>faqat koʻrsatilgan fayl yakuniy image ga oʻtadi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Yakuniy image = oxirgi <code>FROM</code></h4><p>Builder bosqichining qatlamlari yakuniy image ga kirmaydi. 251 MB toolchain va 96 MB kesh — yigʻish mashinasida qoladi.</p></div>
+      <div class="card" data-n="2"><h4>Dinamik binar <code>scratch</code> da</h4><p>CGO yoqilgan binar <code>ld-musl</code> yoki <code>ld-linux</code> ni qidiradi. <code>scratch</code> da u yoʻq: <code>exec /app: no such file or directory</code> — Dars 8 dagi interpretator tuzogʻi.</p></div>
+      <div class="card" data-n="3"><h4>Interpretatorli tillar</h4><p>Python, Node uchun runtime kerak: <code>scratch</code> emas, <code>-slim</code> yoki <code>distroless</code> yakuniy bosqich (Dars 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Scratch tuzoqlari</div>
+  <h2><code>scratch</code> da yoʻq narsalar va ularning belgilari</h2>
+  <table class="tbl">
+    <tr><th>Yoʻq narsa</th><th>Belgi</th><th>Yechim</th></tr>
+    <tr><td><code>/etc/passwd</code></td><td><code>unable to find user app: no matching entries in passwd file</code></td><td><code>USER 65532:65532</code> — nom emas, raqam (yoki builder dan <code>passwd</code> faylini koʻchiring)</td></tr>
+    <tr><td><code>/bin/sh</code></td><td>healthcheck <code>unhealthy</code>: <code>exec: "/bin/sh": stat /bin/sh: no such file or directory</code></td><td>exec-forma: <code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code> — ilova oʻzi tekshiradi</td></tr>
+    <tr><td><code>/usr/share/zoneinfo</code></td><td><code>time.LoadLocation("Asia/Tashkent")</code> xato → <code>/time</code> <code>500</code></td><td><code>go build -tags timetzdata</code> yoki <code>COPY --from=build /usr/share/zoneinfo …</code></td></tr>
+    <tr><td>CA sertifikatlar</td><td>tashqi HTTPS soʻrovlar sertifikat xatosi bilan yiqiladi</td><td><code>COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/</code></td></tr>
+    <tr><td><code>/tmp</code></td><td>vaqtinchalik fayl yaratib boʻlmaydi</td><td><code>--tmpfs /tmp</code> yoki ilovada <code>os.TempDir</code> ni sozlash</td></tr>
+    <tr><td><code>curl</code>, <code>ps</code>, <code>ls</code></td><td><code>docker exec</code> bilan ichkariga kirib boʻlmaydi</td><td>yondosh konteyner: <code>--network container:X</code>, <code>--pid container:X</code> (Dars 8)</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="col" style="flex:1.2">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm tmp/un        # USER app — scratch da
+docker: Error response from daemon: unable to find user app:
+no matching entries in passwd file
+$ docker inspect -f '{{.State.Health.Status}} | {{(index .State.Health.Log 0).Output}}' tmp-sh
+unhealthy | OCI runtime exec failed: … exec: "/bin/sh": stat /bin/sh: no such file or directory
+$ curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8098/time    # 1.0.0
+500</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega <code>65532</code></h4><p><code>distroless</code> dagi <code>nonroot</code> foydalanuvchining UID si. Har qanday raqam boʻladi — muhimi <code>0</code> emas. Volume ga yozish kerak boʻlsa, papka egasi shu UID boʻlsin.</p></div>
+      <div class="card" data-n="2"><h4>Sinash — bitta buyruq</h4><p><code>docker run --rm IMAGE</code> va <code>docker run --rm IMAGE health</code>: nima yetishmasligini birinchi ishga tushirishning oʻzi koʻrsatadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Kesh va context</div>
+  <h2>Qatlam tartibi, kesh va <code>.dockerignore</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8px">
+# .dockerignore siz
+$ docker build --progress=plain -t prod/app:dev . 2&gt;&amp;1 | grep 'transferring context'
+#6 transferring context: 31.50MB 0.1s done
+# .dockerignore bilan
+$ cat .dockerignore
+.git
+secrets/
+testdata/
+*.log
+Dockerfile*
+.dockerignore
+$ docker build --progress=plain -t prod/app:dev . 2&gt;&amp;1 | grep 'transferring context'
+#6 transferring context: 112B done</pre>
+      <pre class="term df" data-title="Tartib: kam oʻzgaradigan — tepada">
+# kamdan-kam oʻzgaradi
+COPY go.mod go.sum ./
+RUN go mod download       # kesh — bogʻliqliklar oʻzgarmasa
+# har commit da oʻzgaradi
+COPY . .
+RUN go build …</pre>
+      <div class="alert"><b>Diqqat:</b> <code>.dockerignore</code> da <code>main.go</code> yoki <code>go.mod</code> ni chiqarib tashlasangiz, build <code>COPY</code> da yiqiladi. Roʻyxat ehtiyotkorlik bilan: avval chiqaring, keyin build ni tekshiring.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>.dockerignore</code> siz</th><th>Oqibat</th></tr>
+        <tr><td><code>.git/</code></td><td>har commit context ni oʻzgartiradi → <code>COPY . .</code> keshi buziladi; tarix image ga tushadi</td></tr>
+        <tr><td><code>secrets/</code>, <code>.env</code></td><td><code>COPY . .</code> sirlarni image qatlamiga yozadi — <code>docker history</code> va <code>save</code> bilan oʻqiladi</td></tr>
+        <tr><td><code>testdata/</code>, <code>node_modules/</code></td><td>yuzlab MB daemon ga har build da yuboriladi</td></tr>
+        <tr><td><code>*.log</code>, <code>build/</code></td><td>ahamiyatsiz fayl oʻzgarishi ham keshni buzadi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Kesh qanday ishlaydi</h4><p>Docker koʻrsatmani va unga kirgan fayllarni solishtiradi. Bitta qatlam oʻzgarsa — undan keyingi hammasi qayta bajariladi.</p></div>
+      <div class="card" data-n="2"><h4>Context — daemon ga yuboriladi</h4><p><code>docker build .</code> dagi <code>.</code> — context. Docker undagi hamma narsani (ignore qilinmaganini) BuildKit ga uzatadi, <code>COPY</code> ishlatmasa ham.</p></div>
+      <div class="card" data-n="3"><h4><code>.gitignore</code> ≠ <code>.dockerignore</code></h4><p>Docker <code>.gitignore</code> ni oʻqimaydi. Git da yoʻq fayl ( <code>secrets/</code> ) diskda bor — va context ga tushadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · BuildKit</div>
+  <h2>Cache mount va secret mount</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="Cache mount">
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -o /out/app .</pre>
+      <pre class="term" style="font-size:8.5px">
+# main.go har safar oʻzgaradi
+cache mount siz:   build 1: 5592 ms   build 2: 5597 ms
+cache mount bilan: build 1: 3857 ms   build 2:  600 ms</pre>
+      <pre class="term" style="font-size:8.5px">
+# ✗ ARG bilan
+$ docker build --build-arg TOKEN=s3cr3t-abc -t tmp/leak .
+$ docker history --no-trunc --format '{{.CreatedBy}}' tmp/leak | head -2
+RUN |1 TOKEN=s3cr3t-abc /bin/sh -c echo "using $TOKEN" > /dev/null
+ARG TOKEN=s3cr3t-abc
+# ✓ secret mount bilan
+$ docker build --secret id=token,src=./token -t tmp/sec .
+$ docker history --no-trunc --format '{{.CreatedBy}}' tmp/sec | head -1
+RUN /bin/sh -c test -n "$TOKEN" &amp;&amp; echo token-uzunligi=${#TOKEN}</pre>
+      <pre class="term df" data-title="Secret mount">
+RUN --mount=type=secret,id=token,env=TOKEN \
+    test -n "$TOKEN" &amp;&amp; …</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Cache mount — qatlam emas</h4><p><code>target</code> dagi papka build lar orasida saqlanadi, lekin image ga kirmaydi. <code>go-build</code>, <code>pip</code>, <code>npm</code>, <code>apt</code> keshlari uchun: kod oʻzgarsa ham qayta yuklash yoʻq.</p></div>
+      <div class="card" data-n="2"><h4><code>ARG</code> va <code>ENV</code> — sir emas</h4><p><code>--build-arg</code> qiymati image metadata siga yoziladi: <code>docker history</code> ni oʻqiy olgan har kim uni koʻradi. <code>ENV</code> — yana yomonroq: konteyner ichida ham.</p></div>
+      <div class="card" data-n="3"><h4>Secret mount</h4><p>Fayl yoki env faqat shu <code>RUN</code> vaqtida mavjud, qatlamga yozilmaydi. Manba: <code>--secret id=token,src=FILE</code> yoki <code>env=VAR</code>. Ichkarida: <code>/run/secrets/token</code> yoki <code>env=TOKEN</code>.</p></div>
+      <div class="card" data-n="4"><h4><code>--ssh</code></h4><p>Xususiy git repolarni klonlash uchun SSH agent ni build ga uzatadi: <code>RUN --mount=type=ssh git clone …</code>, <code>docker build --ssh default</code>.</p></div>
+      <div class="alert"><b>Diqqat:</b> Sirni <code>COPY</code> qilib, keyingi <code>RUN rm</code> bilan oʻchirish yordam bermaydi: u oldingi qatlamda qoladi va <code>docker save</code> bilan chiqariladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Runtime xavfsizlik</div>
+  <h2>Minimal huquqlar bilan ishga tushirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm --read-only alpine:3.20 touch /x
+touch: /x: Read-only file system
+$ docker run --rm --read-only --tmpfs /tmp \
+    alpine:3.20 sh -c 'touch /tmp/x &amp;&amp; echo tmp-ok'
+tmp-ok
+$ docker run --rm alpine:3.20 grep CapEff /proc/self/status
+CapEff: 00000000a80425fb            # sukut boʻyicha 14 ta capability
+$ docker run --rm --cap-drop ALL alpine:3.20 grep CapEff /proc/self/status
+CapEff: 0000000000000000
+$ docker run --rm --cap-drop ALL alpine:3.20 chown 1:1 /etc/hosts
+chown: /etc/hosts: Operation not permitted     # root ham!
+$ docker run --rm --pids-limit 20 alpine:3.20 \
+    sh -c 'for i in $(seq 40); do sleep 5 &amp; done; wait'
+sh: can't fork: Resource temporarily unavailable</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.PIDs}}'
+NAME          MEM USAGE / LIMIT    PIDS
+prod-app      6.539MiB / 64MiB     5
+prod-canary   3.98MiB / 7.748GiB   5      # chegarasiz</pre>
+      <div class="card" data-n="1"><h4>Skanerlash</h4><p><code>trivy image prod/app:1.0.1</code>, <code>docker scout cves IMAGE</code>, <code>grype IMAGE</code> — image dagi paketlarni CVE bazasi bilan solishtiradi.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Flag</th><th>Nimadan himoya qiladi</th></tr>
+        <tr><td><code>--user 65532:65532</code> / <code>USER</code></td><td>konteyner ichidagi root — yadro uchun ham root</td></tr>
+        <tr><td><code>--read-only</code> (+ <code>--tmpfs /tmp</code> )</td><td>buzgʻunchi fayl tizimiga skript yoki binar yozolmaydi</td></tr>
+        <tr><td><code>--cap-drop ALL</code> (+ <code>--cap-add …</code> )</td><td><code>chown</code>, raw socket, <code>NET_BIND_SERVICE</code> va boshqa huquqlar yoʻq</td></tr>
+        <tr><td><code>--security-opt no-new-privileges</code></td><td>setuid binarlar ( <code>sudo</code>, <code>su</code> ) orqali huquq oshirish yoʻq</td></tr>
+        <tr><td><code>--memory 64m</code> · <code>--cpus 0.5</code></td><td>bitta konteyner butun xost resursini yeb qoʻymaydi</td></tr>
+        <tr><td><code>--pids-limit 64</code></td><td>fork bomb va jarayonlar oqibati</td></tr>
+        <tr><td><code>-p 127.0.0.1:8098:8080</code></td><td>port faqat xostdan; tashqariga — reverse proxy orqali</td></tr>
+      </table>
+      <div class="card" data-n="2"><h4>Imzolash va SBOM</h4><p><code>cosign sign</code> — image digest iga imzo; deploy da <code>cosign verify</code>. SBOM ( <code>docker buildx build --sbom=true</code> ) — image ichidagi komponentlar roʻyxati.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Registry</div>
+  <h2>Registry: image larni saqlash va tarqatish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Registry</th><th>Qayerda</th><th>Xususiyati</th></tr>
+        <tr><td>Docker Hub</td><td><code>docker.io</code></td><td>sukut boʻyicha; anonim <code>pull</code> limitlari</td></tr>
+        <tr><td>GitHub (GHCR)</td><td><code>ghcr.io</code></td><td>repo bilan bogʻliq, token bilan push</td></tr>
+        <tr><td>GitLab</td><td><code>registry.gitlab.com</code></td><td>har loyihada oʻz registry si</td></tr>
+        <tr><td>AWS ECR · GCP Artifact Registry · ACR</td><td>bulut</td><td>IAM bilan kirish, immutable teglar, skan</td></tr>
+        <tr><td>Harbor</td><td>oʻz serveringiz</td><td>loyihalar, RBAC, retention, skan, replikatsiya</td></tr>
+        <tr><td><code>registry:3</code></td><td>oʻz serveringiz</td><td>minimal; lab da <code>127.0.0.1:5050</code> (Dars 3)</td></tr>
+      </table>
+      <pre class="term" style="font-size:8.5px">
+$ docker push 127.0.0.1:5050/prod/app:1.0.1
+61146b36efb1: Layer already exists
+1.0.1: digest: sha256:3cdb482ecb13… size: 855
+$ curl -s 127.0.0.1:5050/v2/prod/app/tags/list
+{"name":"prod/app","tags":["1","1.0","1.0.0","1.0.1","1.1.0-rc.1","sha-9b26fc1"]}
+$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    127.0.0.1:5050/v2/prod/app/manifests/1.0 | grep -i digest
+Docker-Content-Digest: sha256:3cdb482ecb13…</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image nomi = manzil</h4><p><code>ghcr.io/fba/prod-app:1.0.1</code> — registry, repo, teg. Registry koʻrsatilmasa — <code>docker.io</code>. Push qilish uchun image ni shu nom bilan <code>docker tag</code> qilasiz.</p></div>
+      <div class="card" data-n="2"><h4>Retention</h4><p>Har commit dagi image — yuzlab GB. Qoidalar: oxirgi N ta <code>sha-*</code> ni saqlash, <code>X</code> kundan eski teglarni oʻchirish. Reliz teglari ( <code>1.0.1</code> ) — saqlanadi.</p></div>
+      <div class="card" data-n="3"><h4>Immutable teglar</h4><p>Harbor, ECR va boshqalarda teg qayta yozilishini taqiqlash mumkin: <code>1.0.0</code> ga ikkinchi marta push — xato. <code>registry:3</code> buni bilmaydi — intizom sizda.</p></div>
+      <div class="card" data-n="4"><h4>Sirlar</h4><p><code>docker login</code> tokenni <code>~/.docker/config.json</code> ga yozadi (base64 — shifr emas). Ishlab chiqarish serverida: qisqa muddatli token, faqat kerakli huquq ( <code>write:packages</code> ), oxirida <code>docker logout</code>.</p></div>
+      <div class="alert"><b>Dars 3 dan eslatma:</b> <code>docker login -p PAROL</code> — parol shell tarixida va <code>ps</code> da koʻrinadi. Har doim <code>--password-stdin</code>.</div>
+      <pre class="term" style="font-size:8.5px" data-title="Login — parolsiz, stdin dan">
+$ echo "$GHCR_TOKEN" | docker login ghcr.io -u fba-bot --password-stdin
+Login Succeeded</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Teglash</div>
+  <h2>Semver teglar: <code>latest</code> — kontrakt emas</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Teg</th><th>Oʻzgaradimi</th><th>Kim uchun</th></tr>
+        <tr><td><code>1.0.1</code></td><td><b>hech qachon</b></td><td>reliz: aniq versiya, rollback</td></tr>
+        <tr><td><code>1.0</code></td><td>har patch da</td><td>«1.0 ning eng yangi tuzatmasi»</td></tr>
+        <tr><td><code>1</code></td><td>har minor va patch da</td><td>«1.x — buzilmaydigan yangilanishlar»</td></tr>
+        <tr><td><code>sha-9b26fc1</code></td><td>hech qachon</td><td>commit → image: kuzatish</td></tr>
+        <tr><td><code>1.1.0-rc.1</code></td><td>hech qachon</td><td>sinov (canary, staging)</td></tr>
+        <tr><td><code>latest</code></td><td>har push da</td><td>lokal tajriba; production da — yoʻq</td></tr>
+      </table>
+      <pre class="term" style="font-size:8.5px">
+# v1.0.0 reliz
+$ for t in 1.0.0 1.0 1 sha-9b26fc1; do docker tag prod/app:1.0.0 $R:$t; done
+$ docker push --all-tags $R
+# v1.0.1 patch — suzuvchi teglar koʻchadi, 1.0.0 — joyida
+$ for t in 1.0.1 1.0 1; do docker tag prod/app:1.0.1 $R:$t; done
+$ for t in 1.0.1 1.0 1; do docker push $R:$t; done
+$ for t in 1.0.0 1.0.1 1.0 1 1.1.0-rc.1; do echo "$t $(reg_digest $t)"; done
+1.0.0       sha256:f8dcac58b6c2…
+1.0.1       sha256:3cdb482ecb13…
+1.0         sha256:3cdb482ecb13…        # = 1.0.1
+1           sha256:3cdb482ecb13…        # = 1.0.1
+1.1.0-rc.1  sha256:3b8b48b46e3e…        # hech qaysi suzuvchi teg emas</pre>
+      <p style="font-size:10px;margin-top:6px"><code>R=127.0.0.1:5050/prod/app</code> ; <code>reg_digest</code> — <code>curl -sI</code> bilan <code>Docker-Content-Digest</code> sarlavhasi (08-slayd).</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Semver: MAJOR.MINOR.PATCH</h4><p>PATCH — xato tuzatildi, interfeys oʻzgarmadi. MINOR — yangi imkoniyat, eskisi ishlaydi. MAJOR — buzuvchi oʻzgarish. Teg — foydalanuvchiga vaʼda.</p></div>
+      <div class="card" data-n="2"><h4>Suzuvchi teglar</h4><p><code>1.0</code> va <code>1</code> — koʻrsatkich: yangi patch chiqqanda ularni koʻchirasiz. Shuning uchun ularga deploy qilish xavfli: bir kun kelib boshqa image ni olasiz.</p></div>
+      <div class="card" data-n="3"><h4>Pre-release</h4><p><code>1.1.0-rc.1</code> — hali sinovda. U <code>1</code>, <code>1.1</code>, <code>latest</code> ni olmaydi: aks holda <code>1</code> ga obuna boʻlganlar sinalmagan kodni oladi.</p></div>
+      <div class="card" data-n="4"><h4><code>latest</code> — shunchaki nom</h4><p>Docker uni avtomatik yangilamaydi va «eng yangi» ekanini kafolatlamaydi. Bu — teg koʻrsatilmaganda ishlatiladigan sukut.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Chiqarilgan teg qayta push qilinmaydi. <code>1.0.0</code> da xato bormi — <code>1.0.1</code> chiqaring. Aks holda kecha va bugun «1.0.0» ni tortgan serverlarda turli kod ishlaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Versiya va label</div>
+  <h2>Image ichida: versiya, commit, OCI label lar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" style="font-size:8.5px" data-title="Dockerfile">
+FROM golang:1.25-alpine AS build
+…
+ARG VERSION=dev
+ARG COMMIT=none
+RUN CGO_ENABLED=0 go build -trimpath -o /out/app \
+    -ldflags "-s -w -X main.version=${VERSION} \
+    -X main.commit=${COMMIT}" .
+
+FROM scratch
+# har bosqichda qayta eʼlon
+ARG VERSION=dev
+ARG COMMIT=none
+LABEL org.opencontainers.image.title="prod-app" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}"
+COPY --from=build /out/app /app</pre>
+      <pre class="term" style="font-size:8px">
+$ git switch -q --detach v1.0.1
+$ docker build -t prod/app:1.0.1 \
+    --build-arg VERSION=1.0.1 --build-arg COMMIT=$(git rev-parse HEAD) .
+$ curl -s 127.0.0.1:8098/version
+{"commit":"e75ce43aedd1c59ddc53d322dac4934a1bc6441a","version":"1.0.1"}
+$ docker inspect -f '{{json .Config.Labels}}' $R:1.0.1 | jq
+{
+  "org.opencontainers.image.revision": "e75ce43aedd1c59d…",
+  "org.opencontainers.image.title": "prod-app",
+  "org.opencontainers.image.version": "1.0.1"
+}</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Label <code>org.opencontainers.image.*</code></th><th>Qiymat</th></tr>
+        <tr><td><code>version</code></td><td><code>1.0.1</code> — semver, git tegidan</td></tr>
+        <tr><td><code>revision</code></td><td>toʻliq commit SHA</td></tr>
+        <tr><td><code>source</code></td><td>repo URL: <code>https://github.com/fba/prod-app</code></td></tr>
+        <tr><td><code>created</code></td><td>build vaqti, RFC 3339</td></tr>
+        <tr><td><code>title</code> · <code>description</code> · <code>licenses</code></td><td>nom, tavsif, litsenziya</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Ikki joyda — bitta manba</h4><p>Label — image ni ishga tushirmasdan <code>inspect</code> bilan oʻqish uchun. <code>/version</code> — ishlab turgan servisdan soʻrash uchun. Ikkalasi bitta <code>--build-arg</code> dan.</p></div>
+      <div class="card" data-n="2"><h4><code>ARG</code> bosqich bilan tugaydi</h4><p><code>FROM</code> dan oldin yoki boshqa bosqichda eʼlon qilingan <code>ARG</code> yangi bosqichda boʻsh. Label da <code>dev</code> koʻrinsa — birinchi gumon shu.</p></div>
+      <div class="card" data-n="3"><h4>Teg yoʻqolishi mumkin, label — yoʻq</h4><p>Image boshqa nom bilan qayta teglansa ham, <code>revision</code> uning qaysi commit dan yigʻilganini aytadi.</p></div>
+      <div class="alert"><b>Diqqat:</b> Versiyani qoʻlda yozmang: <code>VERSION</code> git tegidan, <code>COMMIT</code> — <code>git rev-parse HEAD</code> dan. <code>release.sh</code> da bular avtomatik (12-slayd).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Digest va rollback</div>
+  <h2>Teg bilan emas — digest bilan deploy</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{index .RepoDigests 0}}' $R:1.0.1
+127.0.0.1:5050/prod/app@sha256:3cdb482ecb135b52c3b22fe83b38c03e886ff7994e1d806125321a8371acf654
+$ docker run -d --name prod-app --restart unless-stopped \
+    -p 127.0.0.1:8098:8080 --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --memory 64m --pids-limit 64 \
+    $R@sha256:3cdb482ecb13…
+$ docker inspect -f '{{.Config.Image}}' prod-app
+127.0.0.1:5050/prod/app@sha256:3cdb482ecb135b52c3b22fe83b38c03e886ff7994e1d806125321a8371acf654</pre>
+      <pre class="term" style="font-size:8.5px">
+# canary: rc yonida, boshqa portda, prod ga tegmasdan
+$ docker run -d --name prod-canary -p 127.0.0.1:8099:8080 $R:1.1.0-rc.1
+$ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+NAMES         IMAGE                                   STATUS
+prod-app      127.0.0.1:5050/prod/app                 Up 4 minutes (healthy)
+prod-canary   127.0.0.1:5050/prod/app:1.1.0-rc.1      Up 12 minutes (unhealthy)
+$ curl -s 127.0.0.1:8099/health
+{"reason":"cache warmup: CACHE_URL is not set","status":"fail"}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Digest — kontent manzili</h4><p><code>sha256:…</code> — manifest ning xeshi. Bitta bayt oʻzgarsa — boshqa digest. Teg koʻchishi mumkin, digest — yoʻq: <code>@sha256:</code> bilan har safar aynan oʻsha image.</p></div>
+      <div class="card" data-n="2"><h4>Qayerdan olinadi</h4><p><code>docker push</code> chiqishida, <code>RepoDigests</code> da, registry <code>Docker-Content-Digest</code> sarlavhasida.</p></div>
+      <div class="card" data-n="3"><h4>Rollback = oldingi digest</h4><p>Reliz jurnali: versiya → digest → sana. Qaytish — oldingi qatordagi digest bilan <code>rm</code> + <code>run</code>. Qayta build yoʻq, «oʻsha teg hozir nimaga qaraydi?» savoli yoʻq.</p></div>
+      <div class="card" data-n="4"><h4>Canary</h4><p>Yangi versiya prod yonida, kichik trafik bilan yoki faqat sinov uchun. <code>unhealthy</code> — prod ga chiqarmaslik uchun yetarli sabab.</p></div>
+      <table class="tbl">
+        <tr><th></th><th>Teg bilan</th><th>Digest bilan</th></tr>
+        <tr><td>Takrorlanuvchanlik</td><td>teg koʻchsa — boshqa image</td><td>har doim aynan bitta image</td></tr>
+        <tr><td>Rollback</td><td>«oldingi teg nimaga qaragan edi?»</td><td>jurnaldagi oldingi digest</td></tr>
+        <tr><td>Audit</td><td>qaysi kod ishlayapti — noma'lum</td><td><code>digest</code> → label → commit</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Reliz skripti</div>
+  <h2><code>release.sh</code>: tag → build → push</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px" data-title="release.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+V=${1:?usage: release.sh 1.0.1}          # versiya: git tegi v$V
+R=127.0.0.1:5050/prod/app
+git rev-parse -q --verify "refs/tags/v$V" >/dev/null \
+  || { echo "teg yoʻq: v$V" >&2; exit 1; }              # tegsiz reliz yoʻq
+orig=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
+git switch -q --detach "v$V"
+trap 'git switch -q "$orig"' EXIT        # oxirida oldingi shoxga qaytish
+C=$(git rev-parse HEAD)
+docker build -t "$R:$V" --build-arg VERSION="$V" --build-arg COMMIT="$C" .
+tags="$V"
+case $V in
+  *-*) ;;                                # rc: faqat oʻz tegi
+  *) tags="$V ${V%.*} ${V%%.*} sha-${C:0:7}" ;;
+esac
+for t in $tags; do
+  docker tag "$R:$V" "$R:$t"
+  docker push "$R:$t"
+done
+docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
+      <div class="box"><span class="lbl">Keyingi qadam</span>→ GitLab · Dars 4 da: shu qadamlar serverda avtomatik ishlaydi. Bu darsda tag → build → push ni qoʻlda bajaramiz.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Nima qiladi</th></tr>
+        <tr><td><code>git rev-parse … refs/tags/v$V</code></td><td>teg yoʻq boʻlsa — skript toʻxtaydi (<code>set -e</code>)</td></tr>
+        <tr><td><code>git switch --detach v$V</code></td><td>aynan reliz commit idan yigʻish</td></tr>
+        <tr><td><code>--build-arg VERSION / COMMIT</code></td><td>binar va OCI label lar uchun (10-slayd)</td></tr>
+        <tr><td><code>${V%.*}</code> · <code>${V%%.*}</code></td><td><code>1.0.1</code> → <code>1.0</code> → <code>1</code></td></tr>
+        <tr><td><code>docker push</code> har teg uchun</td><td>faqat kerakli teglar (<code>--all-tags</code> emas)</td></tr>
+        <tr><td><code>inspect … RepoDigests</code></td><td>oxirgi qator — digest: reliz jurnaliga (versiya → digest → sana)</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Reliz = git tegi</h4><p>Skript tegsiz commit dan image yigʻmaydi. <code>git tag v1.0.1</code> — avval, <code>./release.sh 1.0.1</code> — keyin: versiya har doim git bilan mos.</p></div>
+      <div class="card" data-n="2"><h4>Pre-release avtomatik</h4><p><code>1.1.0-rc.1</code> uchun faqat <code>1.1.0-rc.1</code> teg yaratiladi: <code>1.1</code>, <code>1</code> va <code>sha-…</code> chiqarilmaydi — suzuvchi teglar sinalmagan kodga koʻchmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Sirlar — skriptda emas</h4><p>Token skriptga, Dockerfile ga, <code>--build-arg</code> ga yozilmaydi. Login — oldindan, <code>--password-stdin</code> bilan. Build vaqtida kerak boʻlsa — <code>--secret</code> (06-slayd).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Production image da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4><code>latest</code> ga deploy</h4><div class="bad">docker run -d … prod/app:latest</div><div class="good">docker run -d … prod/app@sha256:3cdb…</div><p>Ertaga <code>latest</code> boshqa image ga qaraydi — va qaysi kod ishlayotganini hech kim bilmaydi.</p></div>
+    <div class="err"><h4>Sir <code>ARG</code> yoki <code>COPY</code> orqali</h4><div class="bad">docker build --build-arg TOKEN=$T .</div><div class="good">RUN --mount=type=secret,id=token …
+docker build --secret id=token,src=t .</div><p><code>ARG</code> qiymati <code>docker history</code> da ochiq, <code>COPY</code> qilingan fayl — qatlamda.</p></div>
+    <div class="err"><h4><code>.dockerignore</code> yoʻq</h4><div class="bad">COPY . .   <span class="uz"># .git, secrets/, testdata/</span></div><div class="good">.git
+secrets/
+testdata/
+*.log</div><p>Context 31.5 MB, kesh har commit da buziladi, sirlar image ga tushadi.</p></div>
+    <div class="err"><h4>Reliz tegini qayta yozish</h4><div class="bad">docker push $R:1.0.0   <span class="uz"># tuzatilgan</span></div><div class="good">git tag v1.0.1
+docker push $R:1.0.1</div><p>Turli serverlarda «1.0.0» nomi ostida turli kod. Rollback maʼnosini yoʻqotadi.</p></div>
+    <div class="err"><h4><code>scratch</code> da nom bilan <code>USER</code></h4><div class="bad">USER app</div><div class="good">USER 65532:65532</div><p><code>scratch</code> da <code>/etc/passwd</code> yoʻq: konteyner umuman ishga tushmaydi.</p></div>
+    <div class="err"><h4>rc ni suzuvchi tegga</h4><div class="bad">docker tag …:1.1.0-rc.1 $R:latest</div><div class="good">docker push $R:1.1.0-rc.1   <span class="uz"># faqat</span></div><p><code>latest</code> yoki <code>1</code> ni olganlar sinalmagan kodni oladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+    <pre class="term" style="font-size:8px">
+$ ./docker-part6-lab.sh --setup P
+P — Docker, 9-dars: Optimizatsiya va production
+  ✓ ~/docker-lab/prod: main.go  go.mod  Dockerfile.fat  README.md  secrets/  testdata/
+    (git: v1.0.0, release/1.1)
+  ✓ registry: prod-reg → 127.0.0.1:5050
+  ✓ ~/docker-lab/javoblar6.txt
+Dockerfile ni oʻzingiz yozasiz. Keyingi qadam: ./docker-part6-lab.sh --task P1
+# ~/docker-lab/prod tuzilmasi
+prod/
+├── main.go            # /, /version, /health, /time; `app health`
+├── go.mod
+├── Dockerfile.fat     # P1: «ishlaydi» — 508 MB
+├── README.md
+├── build.log
+├── secrets/deploy_token
+└── testdata/fixtures.bin   # 30 MB
+$ git -C ~/docker-lab/prod log --oneline --all --decorate
+2ea4385 (tag: v1.1.0-rc.1, release/1.1) 1.1: kesh (CACHE_URL)
+9b26fc1 (HEAD -> main, tag: v1.0.0) prod-app 1.0.0</pre>
+    <div class="box"><span class="lbl">Tartib</span>Dockerfile ni <code>~/docker-lab/prod/Dockerfile</code> ga yozasiz. Muhitni boshidan: <code>--setup P</code> (repo, registry va konteynerlar qayta yaratiladi). Skript — <code>docker-part6-lab.sh</code>, <code>--check P</code> — butun blok.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bitta servis — butun yoʻl</h4><p><code>prod-app</code> — kichik Go HTTP servis. P1–P5 da image ni kichraytirib, xavfsiz qilasiz; P6–P10 da uni relizga chiqarasiz.</p></div>
+      <div class="card" data-n="2"><h4>Git — versiya manbai</h4><p><code>v1.0.0</code> — birinchi reliz, <code>release/1.1</code> — keyingi minor ning nomzodi. <code>VERSION</code> va <code>COMMIT</code> git dan olinadi, qoʻlda emas.</p></div>
+      <div class="card" data-n="3"><h4>Lokal registry</h4><p><code>prod-reg</code> ( <code>registry:3</code> ) — <code>127.0.0.1:5050</code>. Tekshiruv registry API dan teglar va digest larni oʻqiydi.</p></div>
+      <div class="card" data-n="4"><h4>Tekshiruv natijaga qaraydi</h4><p>Image hajmi, <code>inspect</code>, label lar, real HTTP soʻrovlar, registry dagi digest lar. <code>javoblar6.txt</code> da faqat <span class="lat">P1</span> va <span class="lat">P9</span>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P1–P5</span></div>
+  <h2>Docker · Dars 9 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p><code>Dockerfile.fat</code> dan <code>prod/app:fat</code> ni yigʻing va uning diskdagi hajmini (MB) yozing.</p><div class="chk"><code>./docker-part6-lab.sh --check P1</code> → <code>javoblar6.txt</code> dagi <code>P1:</code></div><div class="hint"><code>docker image ls prod/app</code> — <code>DISK USAGE</code> · <code>docker history prod/app:fat</code></div></div>
+    <div class="task" data-id="P2"><p><code>~/docker-lab/prod/Dockerfile</code>: builder — <code>golang:1.25-alpine</code>, yakuniy — <code>scratch</code>. <code>prod/app:1.0.0</code> 20 MB dan kichik boʻlsin va ishlasin.</p><div class="chk"><code>./docker-part6-lab.sh --check P2</code></div><div class="hint"><code>CGO_ENABLED=0</code> · <code>COPY --from=build</code> · <code>ENTRYPOINT ["/app"]</code></div></div>
+    <div class="task" data-id="P3"><p><code>prod/app:1.0.0</code> root sifatida ishlamasin va oʻz <code>HEALTHCHECK</code> iga ega boʻlsin.</p><div class="chk"><code>./docker-part6-lab.sh --check P3</code></div><div class="hint"><code>scratch</code> da <code>/etc/passwd</code> va shell yoʻq: <code>USER 65532:65532</code>, <code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code></div></div>
+    <div class="task" data-id="P4"><p>Build context ga <code>.git</code>, <code>secrets/</code>, <code>testdata/</code>, <code>*.log</code> tushmasin; context 1 MB dan kichik boʻlsin.</p><div class="chk"><code>./docker-part6-lab.sh --check P4</code></div><div class="hint"><code>.dockerignore</code> · <code>--progress=plain</code> dagi <code>transferring context</code></div></div>
+    <div class="task" data-id="P5"><p><code>prod/app:1.0.0</code> ni <code>v1.0.0</code> commit idan yigʻing: <code>/version</code> → <code>1.0.0</code> va commit; OCI label lar <code>version</code> va <code>revision</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P5</code></div><div class="hint"><code>ARG VERSION</code> · <code>-ldflags "-X main.version=…"</code> · <code>--build-arg COMMIT=$(git rev-parse v1.0.0)</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P6–P10</span> ★</div>
+  <h2>Docker · Dars 9 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p><code>prod/app:1.0.0</code> ni <code>127.0.0.1:5050/prod/app</code> ga <code>1.0.0</code>, <code>1.0</code>, <code>1</code> va <code>sha-&lt;qisqa commit&gt;</code> teglari bilan push qiling.</p><div class="chk"><code>./docker-part6-lab.sh --check P6</code></div><div class="hint"><code>docker tag</code> · <code>docker push --all-tags</code> · <code>/v2/prod/app/tags/list</code></div></div>
+    <div class="task" data-id="P7 ★"><p><code>prod-app</code>: registry dagi <code>1.0.0</code>, <code>127.0.0.1:8098</code>, <code>healthy</code>, <code>--read-only</code>, <code>--cap-drop ALL</code>, <code>no-new-privileges</code>, xotira va PIDs chegarasi, <code>unless-stopped</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P7</code></div><div class="hint">07-slayd jadvali · <code>docker inspect -f '{{json .HostConfig}}' prod-app</code></div></div>
+    <div class="task" data-id="P8 ★"><p><code>prod-app</code> ni teg bilan emas, reliz digest i bilan qayta ishga tushiring. P7 talablari saqlansin.</p><div class="chk"><code>./docker-part6-lab.sh --check P8</code></div><div class="hint"><code>{{index .RepoDigests 0}}</code> · <code>$R@sha256:…</code></div></div>
+    <div class="task" data-id="P9 ★"><p><code>release/1.1</code> dan <code>1.1.0-rc.1</code> ni push qilib, <code>prod-canary</code> (<code>127.0.0.1:8099</code>) da sinang. Sogʻlom emasligi sababini yozing. <code>prod-app</code> va suzuvchi teglar rc ga koʻchmasin.</p><div class="chk"><code>./docker-part6-lab.sh --check P9</code> → <code>javoblar6.txt</code> dagi <code>P9:</code></div><div class="hint"><code>git switch release/1.1</code> · <code>curl 127.0.0.1:8099/health</code> · oxirida <code>git switch main</code></div></div>
+    <div class="task" data-id="P10 ★"><p>1.0.0 da <code>/time</code> ishlamaydi. Tuzating, <code>v1.0.1</code> tegi, <code>1.0.1</code> push, <code>1.0</code> va <code>1</code> ni koʻchiring, <code>prod-app</code> ni 1.0.1 digest iga yangilang. <code>1.0.0</code> oʻzgarmasin.</p><div class="chk"><code>./docker-part6-lab.sh --check P10</code></div><div class="hint">04-slayd: <code>-tags timetzdata</code> · <code>git tag v1.0.1</code> · <code>1.0.0</code> ni qayta push qilmang</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 9 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">P6–P10</span>: <code>./docker-part6-lab.sh --check P</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="📝"><h4>2. Reliz jurnali va rollback</h4><p><code>~/docker-lab/prod/RELEASES.md</code> yozing: versiya, digest, commit, sana, oʻzgarish. Keyin <code>prod-app</code> ni 1.0.0 ga qaytaring va yana 1.0.1 ga chiqaring — faqat jurnaldagi digest lar bilan. Ikkala buyruqni jurnalga qoʻshing.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: oʻz ilovangiz production ga</h4><ul class="dots">
+      <li>Dars 4–7 dagi ilovangizni oling (Python yoki Node). Hozirgi image hajmi va <code>docker history</code> ni yozib qoʻying.</li>
+      <li>Multi-stage, <code>-slim</code> yoki <code>distroless</code> yakuniy bosqich, <code>.dockerignore</code>, non-root <code>USER</code>, <code>HEALTHCHECK</code>, OCI label lar.</li>
+      <li><code>trivy image</code> (yoki <code>docker scout cves</code>) bilan oldin va keyin skanerlang: CRITICAL va HIGH soni qanchaga kamaydi?</li>
+      <li><code>release.sh</code> ni oʻz ilovangiz uchun moslang (12-slayd): <code>v*</code> tegidan semver teglar va <code>sha-…</code> bilan push.</li>
+      <li>Guruhga: hajm oldin va keyin, CVE oldin va keyin, registry dagi teglar skrinshoti.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Docker mini-loyiha — oʻz ilovangizni Compose, healthcheck, sirlar va registry bilan toʻliq konteynerlashtirish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 9</div>
+  <h2>Optimizatsiya va production — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Hajm va build</h5><dl>
+      <dt><code>docker image ls · docker history IMAGE</code></dt><dd>hajm, qatlamlar</dd>
+      <dt><code>FROM … AS build / COPY --from=build</code></dt><dd>multi-stage</dd>
+      <dt><code>CGO_ENABLED=0 go build -ldflags "-s -w"</code></dt><dd>statik binar → scratch</dd>
+      <dt><code>.dockerignore: .git secrets/ *.log</code></dt><dd>kichik context, kesh</dd>
+      <dt><code>RUN --mount=type=cache,target=…</code></dt><dd>bogʻliqliklar keshi</dd>
+      <dt><code>RUN --mount=type=secret,id=t · --secret id=t,src=F</code></dt><dd>build sirlari</dd></dl></div>
+    <div class="cs"><h5>Runtime xavfsizlik</h5><dl>
+      <dt><code>USER 65532:65532</code></dt><dd>root emas</dd>
+      <dt><code>--read-only --tmpfs /tmp</code></dt><dd>yozib boʻlmaydigan FS</dd>
+      <dt><code>--cap-drop ALL [--cap-add …]</code></dt><dd>capability lar</dd>
+      <dt><code>--security-opt no-new-privileges</code></dt><dd>setuid yoʻq</dd>
+      <dt><code>--memory 64m --pids-limit 64 --cpus 0.5</code></dt><dd>resurs chegaralari</dd>
+      <dt><code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code></dt><dd>shell siz tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Versiya va teglar</h5><dl>
+      <dt><code>ARG VERSION · -X main.version=${VERSION}</code></dt><dd>versiya binarda</dd>
+      <dt><code>LABEL org.opencontainers.image.version=…</code></dt><dd>versiya image da</dd>
+      <dt><code>--build-arg COMMIT=$(git rev-parse HEAD)</code></dt><dd>commit</dd>
+      <dt><code>1.0.1 → 1.0 → 1 · sha-&lt;commit&gt;</code></dt><dd>semver teglar</dd>
+      <dt><code>1.1.0-rc.1</code></dt><dd>pre-release: faqat oʻzi</dd></dl></div>
+    <div class="cs"><h5>Registry va deploy</h5><dl>
+      <dt><code>docker login R -u U --password-stdin</code></dt><dd>login</dd>
+      <dt><code>docker push --all-tags R/app</code></dt><dd>barcha teglar</dd>
+      <dt><code>curl R/v2/app/tags/list</code></dt><dd>teglar roʻyxati</dd>
+      <dt><code>docker inspect -f '{{index .RepoDigests 0}}' IMG</code></dt><dd>digest</dd>
+      <dt><code>docker run … R/app@sha256:…</code></dt><dd>digest bilan deploy</dd>
+      <dt><code>./release.sh 1.0.1</code></dt><dd>tag → build → push</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 9 · Xulosa</div>
+  <h2>Kichik, minimal huquqli, oʻzgarmas reliz</h2>
+  <p class="lead">Image da faqat ilovaga kerak boʻlgan narsa boʻlsin: multi-stage, <code>scratch</code> yoki <code>distroless</code>, toʻgʻri <code>.dockerignore</code>. Konteyner minimal huquqlar bilan ishlasin: root emas, <code>--read-only</code>, <code>--cap-drop ALL</code>, chegaralar. Reliz — git tegi, semver teglar, OCI label lar va digest: chiqarilgan narsa oʻzgarmaydi, rollback — oldingi digest.</p>
+  <div class="points"><div>508 MB → 8 MB</div><div><code>1.0.1</code> — oʻzgarmaydi</div><div><code>@sha256:</code> — deploy</div></div>
+</section>
+
+</body>
+</html>

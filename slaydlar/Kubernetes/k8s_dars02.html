@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 2 — Pod va YAML manifest · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darsdan): K8s · Dars 1 — kind klaster, kubectl get nodes, context; Docker · image, port, konteyner
+     Yangi (shu darsda): Pod (eng kichik birlik), YAML manifest (apiVersion, kind, metadata, spec), kubectl apply / get / describe / logs / exec / delete
+     Eslatma: Deployment va Service keyingi darslarda. Xato holatlari (image, crash) 11-darsda chuqur. -->
+<body data-modul="Kubernetes" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 2 · 2 soat</div>
+  <h1>Pod va YAML manifest</h1>
+  <div class="sub">Pod, manifest, apply / get / describe / logs / exec</div>
+  <div class="goal"><b>Bob maqsadi:</b> Pod nima ekanini tushunish; YAML manifest yozib klasterga qo'llash; pod ni ko'rish, tekshirish va unga kirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Pod</span><span>manifest</span><span>apply</span><span>describe</span><span>logs</span><span>exec</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Pod</div>
+  <h2>Eng kichik birlik — pod</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Pod</h4><p>Bir yoki bir necha konteyner, bitta IP va bitta tarmoq. Ko'pincha bitta konteyner.</p></div>
+    <div class="card" data-n="2"><h4>Hayot</h4><p>Pod vaqtinchalik. O'chsa — yangi pod boshqa IP bilan keladi.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> pod ni qo'lda yaratib, uni «doimiy server» deb o'ylash. Keyingi darslarda Deployment kerak (3-dars).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Manifest</div>
+  <h2>YAML — holatni yozish</h2>
+  <pre class="term">apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  labels:
+    app: web
+spec:
+  containers:
+  - name: web
+    image: nginx:1.27-alpine
+    ports:
+    - containerPort: 80</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>apiVersion / kind</h4><p>Qaysi obyekt turi.</p></div>
+    <div class="card" data-n="2"><h4>metadata</h4><p>Nomi va label lar (qidirish uchun).</p></div>
+    <div class="card" data-n="3"><h4>spec</h4><p>Istalgan holat: konteyner, image, port.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Apply</div>
+  <h2>Manifest ni klasterga qo'llash</h2>
+  <pre class="term">$ kubectl apply -f pod.yaml
+pod/hello created
+$ kubectl apply -f pod.yaml
+pod/hello unchanged</pre>
+  <div class="box"><span class="lbl">Qoida</span><code>apply</code> — idempotent (IaC dagi kabi): ikkinchi marta o'zgarish bo'lmasa — «unchanged». <code>create</code> esa ikkinchi marta xato beradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Ko'rish</div>
+  <h2>get va describe</h2>
+  <pre class="term">$ kubectl get pods
+NAME    READY   STATUS    RESTARTS   AGE
+hello   1/1     Running   0          1m
+$ kubectl get pod hello -o wide
+$ kubectl describe pod hello</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>get</h4><p>Qisqa ro'yxat. <code>-o wide</code> — node va IP.</p></div>
+    <div class="card" data-n="2"><h4>describe</h4><p>Batafsil: holat, events, image, label lar. Muammoni shu yerda qidiring.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · logs va exec</div>
+  <h2>Ichiga qarash va kirish</h2>
+  <pre class="term">$ kubectl logs hello
+$ kubectl exec hello -- cat /etc/nginx/nginx.conf
+$ kubectl exec -it hello -- sh</pre>
+  <div class="box bad"><b>Ehtiyot:</b> <code>exec -it</code> bilan konteyner ichida o'zgarish qilsangiz, pod o'chib qayta yaratilganda yo'qoladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Label</div>
+  <h2>Label — pod ni topish</h2>
+  <pre class="term">$ kubectl get pods -l app=web
+$ kubectl get pod hello -o jsonpath='{.metadata.labels.app}'
+web</pre>
+  <div class="box">Label — kalit=qiymat juftligi. Keyingi darslarda Service va Deployment aynan label lar orqali pod larni topadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Xato tekshiruvi</div>
+  <h2>Pod ishlamasa — avval describe</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Holat</h4><p><code>kubectl get pods</code> da STATUS ustuni.</p></div>
+    <div class="card" data-n="2"><h4>Sabab</h4><p><code>describe</code> pastidagi <b>Events</b> bo'limi.</p></div>
+  </div>
+  <div class="box">Image topilmasa, pod ishga tushmaydi. Sababni describe Events dan o'qiymiz (chuqur troubleshooting — 11-darsda).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lokal chegara</div>
+  <h2>Lab qanday ishlaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Lokal kind</h4><p>Image kind node iga tortiladi. Birinchi marta biroz kutish kerak.</p></div>
+    <div class="card bad" data-n="2"><h4>Chegara</h4><p>Pod ichidagi fayllar pod o'chganda yo'qoladi — doimiy saqlash 7-darsda.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K4–K6</span></div>
+  <h2>Kubernetes · Dars 2 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K4"><p><code>~/k8s-lab/pod.yaml</code> manifest: pod <code>hello</code>, image <code>nginx:1.27-alpine</code>, port 80. <code>kubectl apply -f</code> bilan qo'llang.</p><div class="chk"><code>./k8s-part2-lab.sh --check K4</code></div><div class="hint"><code>apiVersion: v1 / kind: Pod / metadata.name / spec.containers</code></div></div>
+    <div class="task" data-id="K5"><p>Pod <code>hello</code> ichida <code>/tmp/fido.txt</code> fayli <code>hi</code> matni bilan yaratilsin (<code>exec</code> orqali).</p><div class="chk"><code>./k8s-part2-lab.sh --check K5</code></div><div class="hint"><code>kubectl exec hello -- sh -c 'echo hi &gt; /tmp/fido.txt'</code></div></div>
+    <div class="task" data-id="K6"><p>Pod <code>hello</code> da <code>app=web</code> label bor (manifest ga yozing va qayta apply qiling).</p><div class="chk"><code>./k8s-part2-lab.sh --check K6</code></div><div class="hint"><code>metadata.labels: app: web</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K7–K8</span></div>
+  <h2>Kubernetes · Dars 2 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K7"><p>Pod <code>broken</code> yarating, image <code>nginx:bu-tag-yoq</code>. U ishga tushmaydi — <code>describe</code> bilan sababini toping va uni <code>~/k8s-lab/broken-reason.txt</code> fayliga yozing.</p><div class="chk"><code>./k8s-part2-lab.sh --check K7</code></div><div class="hint"><code>kubectl describe pod broken</code>, Events bo'limi</div></div>
+    <div class="task" data-id="K8"><p><code>broken</code> pod ni o'chiring. <code>hello</code> qoladi.</p><div class="chk"><code>./k8s-part2-lab.sh --check K8</code></div><div class="hint"><code>kubectl delete pod broken</code></div></div>
+  </div>
+  <div class="box">Lab tugagach <code>hello</code> ni ham o'chirishingiz mumkin: <code>kubectl delete pod hello</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — pod ga ikkinchi konteyner (<code>busybox</code>, <code>sleep 3600</code>) qo'shing; <code>kubectl logs hello -c</code> bilan ikkala konteynerni ko'ring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega pod ni to'g'ridan-to'g'ri yaratish o'rniga manifest saqlash kerak? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Deployment va ReplicaSet — rolling update va rollback.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 2 · Xulosa</div>
+  <h2>Manifest yozing, apply qiling, describe qiling</h2>
+  <div class="box">Pod — eng kichik birlik. Manifest — apiVersion, kind, metadata, spec. apply — idempotent. get/describe — ko'rish. logs/exec — ichiga qarash. Label — topish kaliti.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 6 — Reliz, paket registry, deploy va oraliq loyiha · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): reliz artefakti (tar.gz), GitLab Package Registry (generic: packages/generic, JOB-TOKEN, CI_API_V4_URL), sha va semver versiya ($CI_COMMIT_TAG dan "v" ni olib tashlash),
+     prod VM tayyorlash (deploy foydalanuvchisi, /opt/hello/releases + current symlink — ln -sfn, systemd unit, sudoers/visudo/NOPASSWD), CI dan SSH (SSH_PRIVATE_KEY File variable, ssh-keyscan/known_hosts),
+     environment: name/url, Deployments, rollback, qoʻlda production deploy, Pipeline schedules (cron, vaqt zonasi), pipeline diagnostikasi; oraliq loyiha (100 ball)
+     Kerak boʻladi: GitLab · Dars 5 (rules, workflow, needs, variables masked/protected, $CI_COMMIT_TAG/SHORT_SHA, extends); Dars 4 (runner, config.toml, artifacts, shell executor); Dars 3 (glpat- token);
+     Linux · Dars 3 (ln -s), Dars 5 (useradd, chown, sudoers), Dars 7 (curl), Dars 10 (ssh, scp, tar), Dars 11 (systemd unit, systemctl, journalctl); Git (teg, ssh-keygen). Amaliyot — uch VM: GitLab, runner, prod. Docker yoʻq -->
+<body data-modul="GitLab" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 6 · 2 soat</div>
+  <h1>Reliz, paket registry va deploy</h1>
+  <div class="sub" style="max-width:620px">Kod — paket — registry — production: pipeline endi mahsulotni haqiqiy serverga yetkazib beradi. Modulning oraliq loyihasi bilan yakun</div>
+  <div class="goal"><b>Bob maqsadi:</b> reliz artefaktini versiyalab Package Registry ga yuklash, prod serverni <code>systemd</code> va eng kam huquq bilan tayyorlash, SSH orqali deploy va rollback yozish, <code>environment</code> va qoʻlda production sozlash, jadval pipeline yaratish va butun zanjirni oraliq loyihada birlashtirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Package Registry</span><span><code>sha</code> · semver</span><span><code>systemd</code></span><span><code>sudoers</code></span><span>SSH deploy</span><span>environments</span><span>rollback</span><span>schedule</span><span>oraliq loyiha</span></div>
+  <div class="date">GitLab · Dars 6 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Maqsad</div>
+  <h2>Kod → paket → registry → deploy</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>push / teg</b><i>hodisa</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>Dars 5</i></div><div class="ar w"></div>
+      <div class="nd on"><b>package</b><i>hello.tar.gz</i></div><div class="ar w" data-l="PUT"></div>
+      <div class="nd or"><b>registry</b><i class="lat">hello/1.0.0</i></div><div class="ar w" data-l="ssh"></div>
+      <div class="nd"><b>prod VM</b><i>systemd</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Bir marta yigʻing</h4><p>Paket bitta yigʻiladi va <i>aynan oʻsha</i> fayl prod ga chiqadi. Prod da qayta yigʻish — «testda ishlagan, prod da yoʻq» ning manbai.</p></div>
+    <div class="card" data-n="2"><h4>Versiya — izlanadigan</h4><p><code>sha</code> — har commit uchun; semver (<code>1.0.0</code>) — reliz uchun. «Hozirgi eng yangisi» ga deploy qilinmaydi: aniq versiya.</p></div>
+    <div class="card" data-n="3"><h4>Prod — odam qarori</h4><p>Paket tayyor boʻladi — avtomatik; production ga chiqish qoʻlda tasdiqlanadi (Continuous Delivery, Dars 4).</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Artefakt va paket</div>
+  <h2>CI artefakti — vaqtinchalik; paket — reliz</h2>
+  <table class="tbl">
+    <tr><th></th><th>CI artefakti (Dars 4)</th><th>Package Registry</th></tr>
+    <tr><td>Nima uchun</td><td>job lar orasida uzatish, natijani koʻrish</td><td>reliz fayllarini saqlash va tarqatish</td></tr>
+    <tr><td>Muddat</td><td><code>expire_in</code> — oʻchib ketadi</td><td>oʻzingiz oʻchirmaguncha turadi</td></tr>
+    <tr><td>Nomi</td><td>pipeline va job ga bogʻliq</td><td>paket nomi + <b>versiya</b> + fayl nomi</td></tr>
+    <tr><td>Kim oladi</td><td>keyingi stage dagi job lar</td><td>istalgan job, server yoki odam (token bilan)</td></tr>
+    <tr><td>Qachon</td><td>ichki ish: <code>dist/</code></td><td>chiqarilgan relizlar: <code>hello 1.0.0</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Nega alohida saqlash</h4><p>Rollback uchun eski reliz doim topilishi kerak. Artefakt muddati tugasa, qaytish yoʻli ham yoʻqoladi.</p></div>
+    <div class="card" data-n="2"><h4>Generic paket</h4><p>GitLab har tur fayl uchun «generic» paket turini beradi: arxiv, binar. Tur-maxsus registry lar (deb, pypi …) ham bor — biz eng sodda turini olamiz.</p></div>
+    <div class="box"><span class="lbl">Qoida</span>Reliz bir marta yuklanadi va oʻzgarmaydi. Xato topilsa — yangi versiya.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Package Registry</div>
+  <h2>Faylni yuklash va olish: <code>curl</code> + <code>JOB-TOKEN</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+package:
+  stage: package
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - '[ -n "$VERSION" ] || VERSION="0.0.0-$CI_COMMIT_SHORT_SHA"'
+    - tar czf hello.tar.gz -C dist app
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN"
+        --upload-file hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</pre>
+      <pre class="term" style="font-size:9.5px">
+{"message":"201 Created"}
+# olish (boshqa job yoki mashinada)
+$ curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz \
+    "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/1.0.0/hello.tar.gz"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>URL — paket manzili</h4><p><code>…/packages/generic/&lt;nom&gt;/&lt;versiya&gt;/&lt;fayl&gt;</code>. <code>$CI_API_V4_URL</code> va <code>$CI_PROJECT_ID</code> — GitLab tayyor oʻzgaruvchilari (Dars 5).</p></div>
+      <div class="card" data-n="2"><h4><code>JOB-TOKEN</code></h4><p>Joriy job uchun vaqtinchalik kalit: job tugasa — yaroqsiz. Shaxsiy <code>glpat-</code> token (Dars 3) kerak emas va repo ga sir tushmaydi.</p></div>
+      <div class="card" data-n="3"><h4><code>--fail</code></h4><p>HTTP xatoda <code>curl</code> nolga teng boʻlmagan kod bilan chiqadi — job qizil boʻladi. Usiz 403 ham «muvaffaqiyat» koʻrinadi.</p></div>
+      <div class="alert"><b>YAML tuzogʻi:</b> ikki nuqta yoki <code>"</code> bor qator — bitta tirnoq ichida: <code>'…'</code> (Dars 4).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Versiyalar</div>
+  <h2>Qaysi versiya qaysi hodisada</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Hodisa</th><th>Paket versiyasi</th></tr>
+        <tr><td>push <code>main</code></td><td><code>0.0.0-4f2a9c1e</code> — <code>$CI_COMMIT_SHORT_SHA</code> bilan</td></tr>
+        <tr><td>teg <code>v1.0.0</code></td><td><code>1.0.0</code> — <code>v</code> siz</td></tr>
+        <tr><td>MR, branch</td><td>yigʻilmaydi</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ git tag v1.0.0
+$ git push origin v1.0.0
+# job ichida
+$ VERSION="${CI_COMMIT_TAG#v}"
+$ echo "$VERSION"
+1.0.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>sha</code> — har commit</h4><p>Qaysi kod qaysi paketda ekanini aniq koʻrsatadi. <code>main</code> ning har pipeline i yangi, takrorlanmas versiya yaratadi.</p></div>
+      <div class="card" data-n="2"><h4>Semver — reliz uchun</h4><p>Teg <code>v1.0.0</code> → paket <code>1.0.0</code>. <code>${CI_COMMIT_TAG#v}</code> — qobiqning «boshidan <code>v</code> ni kes» operatsiyasi.</p></div>
+      <div class="card" data-n="3"><h4>Versiya — oʻzgarmas</h4><p>Bir marta chiqqan <code>1.0.0</code> ni qayta yozmang. Xato topilsa — yangi teg: <code>v1.0.1</code>.</p></div>
+      <div class="alert"><b>Esda tuting:</b> teg pipeline ida <code>$CI_COMMIT_BRANCH</code> boʻsh, <code>$CI_COMMIT_TAG</code> toʻliq — Dars 5 dagi qoida. Ketma-ketlik — GitLab: <b>Deploy → Package registry</b>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Prod VM (1): foydalanuvchilar</div>
+  <h2>Prod server: kim nima qila oladi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# prod VM da (ssh, sudo bilan; Linux · Dars 5: useradd, chown)
+$ sudo useradd --system --home-dir /opt/hello --shell /usr/sbin/nologin hello
+$ sudo useradd --create-home --shell /bin/bash deploy
+$ sudo mkdir -p /opt/hello/releases
+$ sudo chown deploy: /opt/hello /opt/hello/releases
+# CI kaliti: runner VM da bir martalik juft
+$ ssh-keygen -t ed25519 -N "" -C "gitlab-ci" -f ~/deploy_key
+# ochiq qismi — prod VM ga
+$ sudo mkdir -p -m 700 /home/deploy/.ssh
+$ echo "ssh-ed25519 AAAA… gitlab-ci" | sudo tee -a /home/deploy/.ssh/authorized_keys
+$ sudo chown -R deploy: /home/deploy/.ssh
+$ sudo chmod 600 /home/deploy/.ssh/authorized_keys</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ikki foydalanuvchi — ikki vazifa</h4><p><code>hello</code> — ilova ishlaydi (kirish yoʻq, <code>nologin</code>); <code>deploy</code> — CI kiradi va fayllarni qoʻyadi. Ilova oʻz fayllarini oʻzgartira olmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Kalit — faqat CI uchun</h4><p>Alohida <code>ed25519</code> juft, parolsiz (CI parol kirita olmaydi) va faqat <code>deploy</code> ga. Ochiq qismi serverda; yopiq qismi — GitLab da (7-slayd).</p></div>
+      <div class="card" data-n="3"><h4>Papkalar</h4><p><code>/opt/hello/releases/&lt;versiya&gt;</code> — har reliz alohida papkada; <code>/opt/hello/current</code> — hozirgi relizga ishora (8-slayd).</p></div>
+      <div class="alert"><b>root bilan kirmang:</b> CI uchun alohida cheklangan foydalanuvchi. Kalit chiqib ketsa — zarar shu foydalanuvchi huquqi bilan chegaralanadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Prod VM (2): systemd</div>
+  <h2><code>hello.service</code> va bitta ruxsat: <code>sudoers</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo tee /etc/systemd/system/hello.service &lt;&lt;'EOF'
+[Unit]
+Description=FBA hello
+After=network.target
+[Service]
+User=hello
+WorkingDirectory=/opt/hello/current
+EnvironmentFile=/opt/hello/current/hello.env
+ExecStart=/usr/bin/python3 -m app.server
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable hello
+$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello' | sudo tee /etc/sudoers.d/hello
+$ sudo chmod 440 /etc/sudoers.d/hello
+$ sudo visudo -c</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Unit — Linux · Dars 11 dan</h4><p><code>WorkingDirectory</code> — <code>current</code> symlink; <code>EnvironmentFile</code> — versiyani oʻsha reliz papkasidan oladi. Symlink almashadi — ilova yangi relizni koʻradi.</p></div>
+      <div class="card" data-n="2"><h4><code>sudoers</code> — faqat bitta buyruq</h4><p><code>deploy</code> parolsiz <i>faqat</i> <code>systemctl restart hello</code> ni bajara oladi. <code>NOPASSWD: ALL</code> — <code>deploy</code> ga root bering degani.</p></div>
+      <div class="card" data-n="3"><h4><code>visudo -c</code> — tekshiruv</h4><p><code>sudoers</code> xatosi — <code>sudo</code> butunlay ishlamay qolishi. Faylni yozgach doim sintaksisni tekshiring.</p></div>
+      <div class="box"><span class="lbl">Eng kam huquq</span>Dars 4 dagi qoida shu yerda amalda: CI faqat kerakli ishni qila oladi, boshqasini — yoʻq.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · CI dan SSH</div>
+  <h2>Kalit va host kaliti — GitLab variable larida</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Variable</th><th>Turi va himoya</th><th>Qiymat</th></tr>
+        <tr><td><code>SSH_PRIVATE_KEY</code></td><td><b>File</b> · protected</td><td><code>~/deploy_key</code> ning butun matni</td></tr>
+        <tr><td><code>SSH_KNOWN_HOSTS</code></td><td>Variable</td><td><code>ssh-keyscan</code> chiqishi</td></tr>
+        <tr><td><code>PROD_HOST</code></td><td>Variable</td><td>prod VM manzili</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ ssh-keyscan &lt;prod IP&gt;
+&lt;prod IP&gt; ssh-ed25519 AAAAC3Nza…
+# tekshiruv: runner VM da, kalit bilan prod ga kirib koʻring
+$ ssh -i ~/deploy_key deploy@&lt;prod IP&gt; hostname
+# soʻng yopiq kalitni tarixdan oʻchiring
+$ rm ~/deploy_key ~/deploy_key.pub</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>File</code> turi</h4><p>GitLab qiymatni vaqtinchalik <i>faylga</i> yozadi, oʻzgaruvchida — shu fayl yoʻli. SSH kaliti aynan fayl boʻlishi kerak. Maskalab boʻlmaydi — <b>protected</b> qiling (Dars 5). Teg pipeline ida ishlashi uchun <code>v*</code> teglarni ham himoyalang: Settings → Repository → <b>Protected tags</b>. Kalit matni oxirida yangi qator bilan tugasin.</p></div>
+      <div class="card" data-n="2"><h4><code>known_hosts</code> — man-in-the-middle dan</h4><p><code>ssh-keyscan</code> serverning ochiq kalitini beradi. Uni oldindan variable ga qoʻyamiz: CI «ishonamanmi?» deb soʻramaydi va soxta serverga ulanmaydi. <code>StrictHostKeyChecking=no</code> yozmang.</p></div>
+      <div class="card" data-n="3"><h4>Kalit — qayerda qolmaydi</h4><p>Yopiq kalit faqat GitLab variable ida. Repo da, chatda, VM da qolmasin: yuqoridagi <code>rm</code> shu uchun.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Deploy job</div>
+  <h2>Registry dan olish → serverga yuborish → ulash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:8.5px">
+deploy-prod:
+  stage: deploy
+  needs: [package]
+  before_script:
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" &gt;&gt; ~/.ssh/known_hosts
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+    - scp -i "$SSH_PRIVATE_KEY" hello.tar.gz deploy@$PROD_HOST:/tmp/hello-$VERSION.tar.gz
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "VERSION=$VERSION bash -s" &lt; deploy.sh</pre>
+      <pre class="term" style="font-size:8.5px">
+# deploy.sh — repo da, prod VM da bajariladi
+set -e
+R=/opt/hello/releases/$VERSION
+mkdir -p $R && tar xzf /tmp/hello-$VERSION.tar.gz -C $R
+echo "APP_VERSION=$VERSION" &gt; $R/hello.env
+ln -sfn $R /opt/hello/current
+sudo systemctl restart hello</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Manba — registry</h4><p>Deploy faqat registry dagi paketni oladi — test qilingan fayl bilan bir xil. <code>needs: [package]</code> — paket yuklangach boshlanadi.</p></div>
+      <div class="card" data-n="2"><h4><code>ln -sfn</code> — almashtirish</h4><p>Yangi reliz oʻz papkasida tayyor; <code>current</code> symlink bir lahzada unga oʻtadi. Eski reliz papkasi qoladi — rollback shu.</p></div>
+      <div class="alert"><b><code>chmod 600</code> va sudo:</b> SSH ochiq huquqli kalitni rad etadi. <code>sudo</code> — faqat <code>systemctl restart hello</code> (6-slayd); boshqasi ishlamasligi kerak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Environments va qoʻlda production</div>
+  <h2><code>environment</code> va <code>when: manual</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-prod:
+  # … 8-slayddagi stage, needs, script
+  environment:
+    name: production
+    url: http://&lt;prod IP&gt;:8000
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+      <pre class="term" style="font-size:9.5px">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0
+# prod VM da (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ systemctl status hello --no-pager | head -3
+● hello.service - FBA hello
+     Active: active (running)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Environment — nom + manzil</h4><p>Job <code>environment: name:</code> bilan ishlasa, GitLab shu muhitga yangi <b>Deployment</b> yozadi: qaysi commit, kim, qachon. Koʻrinadi: <b>Operate → Environments</b>.</p></div>
+      <div class="card" data-n="2"><h4>Tugma — ▶</h4><p>Teg pipeline ida <code>deploy-prod</code> «manual» turadi. <code>rules</code> ichidagi <code>when: manual</code> (Dars 5) pipeline ni tugatmaydi — prod chiqmaganini darrov koʻrasiz.</p></div>
+      <div class="card" data-n="3"><h4>Nom — barqaror</h4><p><code>production</code> ni keyin <code>prod</code> ga oʻzgartirsangiz, ikki alohida muhit va ajralgan tarix paydo boʻladi.</p></div>
+      <div class="box"><span class="lbl">Tekshirish</span><code>curl</code> — yangi versiya javob beryaptimi; <b>Environments</b> da yangi Deployment bormi; <code>systemctl status hello</code> — <code>active</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">10 · Rollback</div>
+  <h2>Orqaga qaytish: eski versiyani qayta chiqarish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0                # xato topildi
+# 1-yoʻl: eski deployment ni qayta ishga tushirish
+Operate → Environments → production → Deployments
+   #12 v1.1.0 (hozir)   #11 v1.0.0 → ↻ Re-deploy
+# 2-yoʻl: prod VM da symlink ni qaytarish (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ ls /opt/hello/releases
+1.0.0  1.1.0
+$ sudo -u deploy ln -sfn /opt/hello/releases/1.0.0 /opt/hello/current
+$ sudo systemctl restart hello
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Rollback — oldingi reliz</h4><p>Eski <code>1.0.0</code> serverda papka sifatida ham, registry da paket sifatida ham turibdi: qayta yigʻish shart emas.</p></div>
+      <div class="card" data-n="2"><h4>Yoki — oldinga tuzatish</h4><p>Tezkor tuzatish bor boʻlsa — yangi teg <code>v1.1.1</code>. Ikkala yoʻl uchun ham eski relizlar saqlanishi shart.</p></div>
+      <div class="alert"><b>Bogʻliqlik:</b> kod rollback qilinadi, lekin maʼlumot bazasi migratsiyasi — alohida muammo. Orqaga qaytariladigan oʻzgarishlar yozing. Eski reliz papkalarini oyiga bir tozalang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Jadval (schedule)</div>
+  <h2>Pipeline schedules: har kuni 02:00</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Qiymat</th></tr>
+        <tr><td>Qayerda</td><td>Build → <b>Pipeline schedules</b> → New schedule</td></tr>
+        <tr><td>Interval</td><td><code>0 2 * * *</code> — har kuni 02:00</td></tr>
+        <tr><td>Cron timezone</td><td><code>Asia/Tashkent</code></td></tr>
+        <tr><td>Target branch</td><td><code>main</code></td></tr>
+        <tr><td>▶ Play</td><td>darhol bir marta ishga tushirish</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+nightly:
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip list --outdated
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+package:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main"
+# deploy va deploy-prod ga ham shu birinchi qoida</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Cron maydoni</th><th>Maʼnosi</th></tr>
+        <tr><td><code>0 2 * * *</code></td><td>daqiqa soat kun oy hafta kuni</td></tr>
+        <tr><td><code>*/15 * * * *</code></td><td>har 15 daqiqada</td></tr>
+        <tr><td><code>0 9 * * 1</code></td><td>dushanba 09:00</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Linux dagi bilan bir xil</h4><p>Cron yozuvi — Linux modulidagi <code>crontab</code> dagi shakl. Farqi — GitLab uni vaqt zonasi bilan hisoblaydi.</p></div>
+      <div class="card" data-n="2"><h4>Jadvalda — kam ish</h4><p>Tungi pipeline da paket va deploy ishlamasin: <code>when: never</code> (Dars 5). Faqat tekshiruv: testlar, eskirgan paketlar, xavfsizlik.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">12 · Diagnostika</div>
+  <h2>Pipeline yiqildi: tekshiruv tartibi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Alomat</th><th>Qayerga qarash</th></tr>
+        <tr><td>job <code>pending</code></td><td>runner <b>online</b> mi; tag lar mosmi (Dars 4)</td></tr>
+        <tr><td><code>Getting source</code> da qotadi</td><td>runner da <code>url</code> va tarmoq (Dars 4)</td></tr>
+        <tr><td>paket yuklash: 401 / 403 / 404</td><td><code>JOB-TOKEN</code> sarlavhasi; URL dagi nom, versiya; <code>--fail</code> bormi</td></tr>
+        <tr><td><code>Permission denied (publickey)</code></td><td><code>authorized_keys</code>, huquqlar; <code>SSH_PRIVATE_KEY</code> — File, <code>chmod 600</code></td></tr>
+        <tr><td><code>Host key verification failed</code></td><td><code>SSH_KNOWN_HOSTS</code> — <code>ssh-keyscan</code> chiqishi, toʻgʻri manzil</td></tr>
+        <tr><td><code>sudo: a password is required</code></td><td><code>sudoers.d/hello</code>: buyruq yoʻli va argumentlar aynan mosmi</td></tr>
+        <tr><td>job oʻzgaruvchisi boʻsh</td><td>protected? branch / teg himoyalanganmi (Dars 5)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# runner VM
+$ sudo journalctl -u gitlab-runner -n 20 --no-pager
+# GitLab VM
+$ sudo gitlab-ctl tail puma
+# prod VM
+$ systemctl status hello --no-pager
+$ journalctl -u hello -n 20 --no-pager
+$ curl -s http://localhost:8000/health
+ok</pre>
+      <div class="card" data-n="1"><h4>Yuqoridan pastga</h4><p>Pipeline → job logi → runner logi → GitLab logi → prod VM. Har qadamda «aynan nima koʻrsatadi?» ni yozib boring.</p></div>
+      <div class="box"><span class="lbl">Odat</span>Xato matnini <i>nusxalang</i>, taxmin qilmang. Birinchi qizil qator — odatda haqiqiy sabab.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Deploy zanjiridagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Har muhitga alohida build</h4><div class="bad">prod da qayta yigʻish</div><div class="good">bitta paket, hamma joyga — oʻsha</div><p>Test qilingan va chiqqan fayl bir xil boʻlishi shart.</p></div>
+    <div class="err"><h4>Fayllar ustiga yozish</h4><div class="bad">/opt/hello — yangi fayllar eskisi ustiga</div><div class="good">releases/&lt;versiya&gt; + <code>current</code></div><p>Yarim yozilgan deploy — buzilgan ilova; rollback — imkonsiz.</p></div>
+    <div class="err"><h4>Versiya qayta yoziladi</h4><div class="bad">v1.0.0 ni force bilan almashtirish</div><div class="good">yangi teg v1.0.1</div><p>Bir xil versiya — ikki xil fayl: izlanuvchanlik yoʻqoladi.</p></div>
+    <div class="err"><h4>Prod avtomatik</h4><div class="bad">tasdiqsiz — teg bilan darrov prod</div><div class="good">when: manual</div><p>Bir xato teg — darrov ishlab turgan xizmat buziladi.</p></div>
+    <div class="err"><h4>Hamma narsaga sudo</h4><div class="bad">deploy ALL=(ALL) NOPASSWD: ALL</div><div class="good">faqat <code>systemctl restart hello</code></div><p>CI kaliti chiqsa — server toʻliq qoʻlga tushadi.</p></div>
+    <div class="err"><h4>Kalit repo da</h4><div class="bad">deploy_key — repo yoki chatda</div><div class="good">File variable, protected</div><p>Kalitni almashtiring: eski kalit hamma joyda qoladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: runner, registry va prod VM</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# GitLab VM da
+$ ./gitlab-part3-lab.sh --check G      # G1–G5 oʻtganmi?
+$ ./gitlab-part3-lab.sh --task G6
+# prod VM — ustozdan: login va &lt;prod IP&gt;
+$ ssh &lt;login&gt;@&lt;prod IP&gt;
+$ sudo -v                              # sudo ishlaydimi?
+# tozalash — modul oxirida (GitLab VM da)
+$ ./gitlab-part3-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Uch VM</h4><p>GitLab VM (Dars 2–3), runner VM (Dars 4), <b>prod VM</b> — bu darsda yangi: ilova shu yerda ishlaydi. Toza Ubuntu, <code>python3</code> bor.</p></div>
+      <div class="card" data-n="2"><h4>Zanjir: <span class="lat">G6</span> → <span class="lat">G7</span></h4><p>Avval paket registry ga, keyin undan deploy. <span class="lat">G8</span> — alohida.</p></div>
+      <div class="card" data-n="3"><h4>Hammasi ★</h4><p>Bu darsda topshiriqlar murakkab: darsda birgalikda <span class="lat">G6</span> ni yozamiz, <span class="lat">G7–G8</span> va oraliq loyiha — uyda.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G6–G7</span> ★</div>
+  <h2>GitLab · Dars 6 — murakkab topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G6 ★"><p>Pipeline <code>hello</code> ilovasini <code>hello.tar.gz</code> qilib yigʻsin va GitLab Package Registry ga yuklasin: paket nomi <code>hello</code>; <code>main</code> da — versiya <code>0.0.0-$CI_COMMIT_SHORT_SHA</code>, <code>vX.Y.Z</code> teg da — <code>X.Y.Z</code> («v» siz). <code>v1.0.0</code> tegini yarating va push qiling.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G6</code></div><div class="hint">stages ga <code>package</code> qoʻshing ; <code>tar czf hello.tar.gz -C dist app</code> ; <code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file … "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"</code> ; <code>VERSION=${CI_COMMIT_TAG#v}</code> ; <code>git tag v1.0.0 &amp;&amp; git push origin v1.0.0</code></div></div>
+    <div class="task" data-id="G7 ★"><p>Prod VM ni tayyorlang (<code>deploy</code> va <code>hello</code> foydalanuvchilari, <code>hello.service</code>, <code>sudoers</code>, CI kaliti) va <code>SSH_PRIVATE_KEY</code> (File, protected), <code>SSH_KNOWN_HOSTS</code>, <code>PROD_HOST</code> variable larini kiriting; <code>v*</code> teglarni himoyalang (Settings → Repository → Protected tags). <code>deploy-prod</code> job: faqat <code>vX.Y.Z</code> teg pipeline ida, faqat qoʻlda (tugma bosilmaguncha pipeline tugallanmasin), <code>environment: production</code> (<code>url</code> — <code>http://&lt;prod IP&gt;:8000</code>), paketni registry dan olib prod VM ga qoʻyadi va <code>hello</code> xizmatini qayta ishga tushiradi. <code>v1.0.0</code> uchun deploy qiling.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G7</code></div><div class="hint">5–8-slaydlar. <code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> — rules ichidagi <code>when: manual</code> da <code>allow_failure</code> standarti false. <code>needs: [package]</code>; <code>deploy.sh</code> repo da; eski <code>deploy</code> (echo) job ni <code>deploy-prod</code> ga aylantiring. Tegni qayta yaratish: <code>git tag -d v1.0.0; git push origin :v1.0.0</code>. Prod VM da: <code>systemctl status hello</code>, <code>journalctl -u hello</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G8</span> ★</div>
+  <h2>GitLab · Dars 6 — murakkab topshiriq (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G8 ★"><p><code>main</code> uchun pipeline schedule yarating: har kuni 02:00, vaqt zonasi <code>Asia/Tashkent</code>. Schedule pipeline ida faqat <code>nightly</code> job (masalan, <code>pip list --outdated</code>) va testlar ishlasin — paket yuklash va deploy emas. Schedule ni «Play» bilan bir marta ishga tushiring, pipeline «passed» boʻlsin.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G8</code></div><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly</code>: <code>rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code> ; <code>package</code>, <code>deploy</code> va <code>deploy-prod</code> ga birinchi qoida — <code>schedule</code> + <code>when: never</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Tayyor pipeline da barcha hodisani ketma-ket sinab koʻring: MR, <code>main</code>, teg, jadval. Har birida qaysi job lar ishlaganini jadvalga yozing — bu oraliq loyihaning asosi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Oraliq loyiha</div>
+  <h2>Oraliq loyiha: oʻz ilovangiz — oʻz CI/CD da</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Vazifa</h4><p>Oʻz kichik ilovangizni (masalan, <code>hello</code> ga yangi endpoint va test qoʻshib) GitLab ga koʻchiring va butun yoʻlni pipeline ga yozing: test — paket — registry — SSH orqali prod VM ga deploy. Muddat — 1 hafta, 100 ball.</p></div>
+      <table class="tbl">
+        <tr><th>Hodisa</th><th>Pipeline da nima</th></tr>
+        <tr><td>Merge request</td><td><code>lint</code> + <code>test</code> (dublikatsiz)</td></tr>
+        <tr><td><code>main</code> ga push</td><td>test + paket (<code>0.0.0-sha</code>) registry ga</td></tr>
+        <tr><td>Teg <code>vX.Y.Z</code></td><td>paket (<code>X.Y.Z</code>) + <b>qoʻlda</b> production</td></tr>
+        <tr><td>Jadval</td><td>tungi tekshiruv (deploy siz)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Mezon</th><th>Ball</th></tr>
+        <tr><td>MR pipeline (lint + test, <code>workflow</code>)</td><td>20</td></tr>
+        <tr><td><code>main</code>: test + paket registry da</td><td>20</td></tr>
+        <tr><td>Teg: semver paket + qoʻlda production + <code>environment</code></td><td>20</td></tr>
+        <tr><td>Jadval pipeline i</td><td>10</td></tr>
+        <tr><td>Sirlar: <b>masked</b> / <b>protected</b>; repo da sir yoʻq; <code>sudoers</code> — bitta buyruq</td><td>10</td></tr>
+        <tr><td><code>README</code>: pipeline sxemasi, prod VM tayyorlash tartibi</td><td>10</td></tr>
+        <tr><td>★ Rollback mashqi (hujjatlangan, sinalgan)</td><td>10</td></tr>
+        <tr><td><b>Jami</b></td><td><b>100</b></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Oraliq loyiha · Topshirish</div>
+  <h2>Nima topshiriladi va qanday tekshiriladi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Topshirish</h4><p>Loyiha havolasi (<code>fba/…</code>), <code>.gitlab-ci.yml</code>, <code>deploy.sh</code>, <code>README.md</code>, pipeline skrinshotlari: MR, <code>main</code>, teg, jadval. Package Registry dagi versiyalar roʻyxati.</p></div>
+      <div class="card" data-n="2"><h4>Himoya</h4><p>3–5 daqiqa: teg yarating, pipeline ni koʻrsating, qoʻlda deploy bosing va <code>curl</code> bilan natijani isbotlang; keyin rollback.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="3"><h4>Yoʻl xaritasi</h4><p>1) pipeline ning bitta job i; 2) MR; 3) <code>main</code> + paket; 4) prod VM; 5) teg + qoʻlda deploy; 6) jadval; 7) sirlar; 8) <code>README</code>. Har bosqichdan keyin — commit.</p></div>
+      <div class="alert"><b>Esda tuting:</b> pipeline <code>main</code> da qizil boʻlsa — bu birinchi tuzatiladigan narsa. Sirlar repo da boʻlsa, ball yarmi kamayadi: ularni almashtiring.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 6 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">G6–G8</span>: <code>./gitlab-part3-lab.sh --check G</code>, keyin <code>--check all</code> (uchala lab skripti). Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Rollback sinovi</h4><p><code>v1.0.1</code> ni ataylab buzuq qilib chiqaring, keyin <b>Re-deploy</b> orqali <code>1.0.0</code> ga qayting. Soʻng xuddi shuni prod VM da <code>ln -sfn</code> bilan qiling. Har qadamda <code>curl</code> natijasini yozib boring. Avval <code>--check G7</code> ni oʻtkazing: rollback dan keyin u 1.0.0 ni talab qiladi.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Oraliq loyiha (100 ball)</h4><ul class="dots">
+      <li>Ilovangizni GitLab ga koʻchiring: <code>.gitlab-ci.yml</code> ni bosqichma-bosqich yozing (oʻtgan slayddagi yoʻl xaritasi).</li>
+      <li>Sirlarni <b>masked</b> / <b>protected</b> oʻzgaruvchilarga chiqaring; repo da hech qanday sir qolmasin.</li>
+      <li><code>README.md</code> ga pipeline sxemasini, prod VM tayyorlash va rollback tartibini yozing.</li>
+      <li>MR, <code>main</code>, teg va jadval pipeline larining skrinshotlarini toʻplang va guruhga topshiring.</li></ul></div>
+  </div>
+  <div class="next">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 6</div>
+  <h2>Paket, SSH deploy, rollback — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Paket va versiya</h5><dl>
+      <dt><code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file …</code></dt><dd>yuklash</dd>
+      <dt><code>$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/&lt;v&gt;/…</code></dt><dd>manzil</dd>
+      <dt><code>${CI_COMMIT_TAG#v}</code></dt><dd>v1.0.0 → 1.0.0</dd>
+      <dt><code>0.0.0-$CI_COMMIT_SHORT_SHA</code></dt><dd>main uchun</dd></dl></div>
+    <div class="cs"><h5>Prod VM</h5><dl>
+      <dt><code>useradd</code> · <code>deploy</code> + <code>hello</code></dt><dd>ikki foydalanuvchi</dd>
+      <dt><code>/opt/hello/releases/&lt;v&gt;</code> + <code>current</code></dt><dd><code>ln -sfn</code></dd>
+      <dt><code>hello.service</code> · <code>systemctl daemon-reload</code></dt><dd>xizmat</dd>
+      <dt><code>deploy ALL=(root) NOPASSWD: …</code> · <code>visudo -c</code></dt><dd>bitta ruxsat</dd></dl></div>
+    <div class="cs"><h5>CI dan SSH va deploy</h5><dl>
+      <dt><code>SSH_PRIVATE_KEY</code> (File) · <code>SSH_KNOWN_HOSTS</code></dt><dd>variable lar</dd>
+      <dt><code>ssh-keyscan &lt;IP&gt;</code></dt><dd>host kaliti</dd>
+      <dt><code>environment: {name: production, url: …}</code></dt><dd>muhit</dd>
+      <dt><code>rules: [{if: …, when: manual}]</code> · <code>needs: [package]</code></dt><dd>qoʻlda ▶</dd></dl></div>
+    <div class="cs"><h5>Jadval va diagnostika</h5><dl>
+      <dt>Build → Pipeline schedules</dt><dd><code>0 2 * * *</code> · Asia/Tashkent</dd>
+      <dt><code>if: $CI_PIPELINE_SOURCE == "schedule"</code></dt><dd>faqat jadvalda</dd>
+      <dt><code>journalctl -u gitlab-runner</code> · <code>-u hello</code></dt><dd>runner · ilova logi</dd>
+      <dt>Operate → Environments → Re-deploy</dt><dd>rollback</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 6 · Xulosa</div>
+  <h2>Kod hodisadan production gacha — bitta pipeline da</h2>
+  <p class="lead">Paket bir marta yigʻiladi, <code>sha</code> yoki semver versiya bilan Package Registry ga tushadi va aynan oʻsha fayl SSH orqali prod serverga qoʻyiladi: yangi reliz papkasi, <code>current</code> symlink, <code>systemd</code> qayta ishga tushiradi. Production — qoʻlda tasdiq bilan, rollback — eski relizga qaytish; jadval kechasi tekshiradi. GitLab moduli shu bilan yakunlanadi: oʻz serverlaringizda toʻliq CI/CD zanjiri.</p>
+  <div class="points"><div>bir paket — hamma joyga</div><div>prod — odam qarori</div><div>CI — eng kam huquq</div></div>
+</section>
+
+</body>
+</html>

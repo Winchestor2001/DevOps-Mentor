@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 1 — GitLab ni Docker orqali koʻtarish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): gitlab/gitlab-ce image, 19.5.3-ce.0, GITLAB_OMNIBUS_CONFIG, external_url, shm_size, hostname, initial_root_password, gitlab-ctl status/tail,
+     birinchi kirish, Admin Area; Omnibus ichidagi servislar (nginx, workhorse, puma, sidekiq, gitaly, postgresql, redis)
+     Kerak boʻladi: Docker · Dars 2 (run, exec, logs, ps, healthy), Dars 5 (volume, port); Linux · Dars 10 (ssh, scp); amaliyot — akademiya Proxmox VM ida (Docker Engine oʻrnatilgan, VM-A), Dars 7 (compose.yaml, up/down/ps/logs, healthcheck);
+     Linux (RAM va diskni koʻrish: free, df) -->
+<body data-modul="GitLab" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 1 · 2 soat</div>
+  <h1>GitLab ni Docker orqali koʻtarish</h1>
+  <div class="sub" style="max-width:620px">Oʻz serveringizda kod, merge request va CI/CD uchun yagona platforma — bitta compose faylda</div>
+  <div class="goal"><b>Bob maqsadi:</b> GitLab nimalardan iboratligini bilish, uni <code>compose.yaml</code> bilan koʻtarish, birinchi marta root bilan kirish va ichkarida servislar holatini koʻra olish. Bu stend butun GitLab modulining poydevori.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>GitLab CE</span><span>Omnibus</span><span><code>compose.yaml</code></span><span><code>external_url</code></span><span><code>shm_size</code></span><span><code>GITLAB_OMNIBUS_CONFIG</code></span><span>root paroli</span><span><code>gitlab-ctl status</code></span><span>Admin Area</span><span>lab</span></div>
+  <div class="date">GitLab · Dars 1 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · GitLab nima</div>
+  <h2>Bitta ilova — kod, review va CI/CD</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Imkoniyat</th><th>Nima beradi</th></tr>
+        <tr><td>Git repozitoriy</td><td>kod, branch, teg; HTTP va SSH orqali <code>clone</code> / <code>push</code></td></tr>
+        <tr><td>Merge request</td><td>kod review, muhokama, birlashtirish qoidalari</td></tr>
+        <tr><td>CI/CD</td><td>har oʻzgarishni avtomatik yigʻish, tekshirish, chiqarish (Dars 4 dan)</td></tr>
+        <tr><td>Registry va paketlar</td><td>image va paketlarni saqlash (Dars 6)</td></tr>
+        <tr><td>Issue, board</td><td>vazifalar va ularning kod bilan bogʻlanishi</td></tr>
+        <tr><td>Foydalanuvchi va huquq</td><td>guruh, loyiha, rollar (Dars 3)</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Taqqoslash</span>Git — kod saqlash <i>vositasi</i> (Git moduli). GitLab — uning ustidagi <i>server</i>: odamlar, huquqlar, review va avtomatlashtirish shu yerda.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>GitLab.com va self-managed</h4><p>Bir xil mahsulot ikki koʻrinishda: tayyor bulut xizmati yoki oʻz serveringizda oʻrnatilgan nusxa. Biz ikkinchisini oʻrganamiz.</p></div>
+      <div class="card" data-n="2"><h4>Nega oʻz serverimizda</h4><p>Kod kompaniya ichida qoladi, tarmoq va saqlash sizning nazoratingizda, runner larni istalgan joyga qoʻyish mumkin. Evaziga — yangilash, zaxira va resurs sizning zimmangizda.</p></div>
+      <div class="card" data-n="3"><h4>CE nashri</h4><p><code>gitlab-ce</code> — ochiq kodli, bepul nashr. Kursda kerak boʻladigan hamma narsa (MR, CI/CD, registry, environments) shunda bor.</p></div>
+      <div class="alert"><b>Esda tuting:</b> self-managed GitLab — bu real servis. Uni oʻrnatgan odam uning ishlashiga ham javobgar.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Ichki tuzilma</div>
+  <h2>Omnibus: GitLab bitta paketda yigʻilgan</h2>
+  <div class="row w64">
+    <div class="col">
+      <div class="diagram">
+        <h5>Brauzer yoki git → GitLab konteyneri</h5>
+        <div class="flow">
+          <div class="nd"><b>mijoz</b><i style="white-space:nowrap">brauzer · git</i></div><div class="ar w" data-l="8929 · 22"></div>
+          <div class="nd on"><b>nginx</b><i>kirish nuqtasi</i></div><div class="ar"></div>
+          <div class="nd on"><b>workhorse</b><i>tez yoʻnaltirish</i></div><div class="ar"></div>
+          <div class="nd or"><b>puma</b><i>Rails ilova</i></div>
+        </div>
+        <div class="flow-sub" style="justify-content:center;margin:8px 0 4px">puma va sidekiq quyidagilarga murojaat qiladi</div>
+        <div class="flow" style="gap:6px">
+          <div class="nd or"><b>sidekiq</b><i>fon ishchisi</i></div>
+          <div class="nd"><b>redis</b><i>navbat, kesh</i></div>
+          <div class="nd"><b>postgresql</b><i>maʼlumotlar bazasi</i></div>
+          <div class="nd"><b>gitaly</b><i>git repozitoriy</i></div>
+        </div>
+      </div>
+      <div class="box"><span class="lbl">Omnibus</span>Hamma servislar, ularning kutubxonalari va boshqaruv skriptlari bitta paketda keladi. Siz PostgreSQL yoki Redis ni alohida oʻrnatmaysiz.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Servis</th><th>Vazifasi</th></tr>
+        <tr><td><code>nginx</code></td><td>veb-server, tashqi soʻrovlarni qabul qiladi</td></tr>
+        <tr><td><code>gitlab-workhorse</code></td><td>katta soʻrovlar (yuklash, <code>git push</code>) ni tez oʻtkazadi</td></tr>
+        <tr><td><code>puma</code></td><td>Rails ilovasi: sahifalar, API</td></tr>
+        <tr><td><code>sidekiq</code></td><td>fon ishlari: pochta, pipeline yaratish</td></tr>
+        <tr><td><code>gitaly</code></td><td>diskdagi git repozitoriylar bilan ishlaydi</td></tr>
+        <tr><td><code>postgresql</code></td><td>foydalanuvchi, loyiha, MR, pipeline yozuvlari</td></tr>
+        <tr><td><code>redis</code></td><td>sessiya, kesh, sidekiq navbati</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Nega bu muhim</h4><p>Xotira yetishmasa yoki sekin ishlasa, «qaysi servis?» deb aniq soʻray olasiz. Tashxis — shu xaritadan boshlanadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Stend arxitekturasi</div>
+  <h2>Bizning stend: bitta konteyner, uch volume</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Docker host (sizning Proxmox VM ingiz)</h5>
+        <div class="flow">
+          <div class="nd"><b>brauzer</b><i>&lt;VM IP&gt;:8929</i></div><div class="ar w"></div>
+          <div class="nd on"><b>gitlab</b><i>gitlab-ce:19.5.3-ce.0</i></div><div class="ar w" data-l="volume"></div>
+          <div class="nd or"><b>3 volume</b><i>config · logs · data</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd"><b>git</b><i>ssh -p 2222</i></div><div class="ar w"></div>
+          <div class="nd on"><b>gitlab</b><i>konteyner :22</i></div>
+        </div>
+      </div>
+      <table class="tbl">
+        <tr><th>Volume</th><th>Ichida</th></tr>
+        <tr><td><code>/etc/gitlab</code></td><td>sozlamalar, sirlar fayli</td></tr>
+        <tr><td><code>/var/log/gitlab</code></td><td>barcha servislarning loglari</td></tr>
+        <tr><td><code>/var/opt/gitlab</code></td><td>repo lar, baza, yuklangan fayllar</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Maʼlumot konteynerdan tashqarida</h4><p>Docker · Dars 5 dagi qoida: konteyner oʻchsa ham volume qoladi. GitLab da uchala yoʻl volume da boʻlishi shart — aks holda image yangilanganda hamma narsa yoʻqoladi.</p></div>
+      <div class="card" data-n="2"><h4>Portlar — VM ning IP sida</h4><p>Brauzeringiz boshqa kompyuterda, shuning uchun Docker · Dars 5 dagi <code>127.0.0.1:</code> ni yozmaymiz: VM yopiq akademiya tarmogʻida. Veb — <code>8929</code>, SSH orqali git — <code>2222</code> (konteyner ichida 22). Real serverda portni bunday ochmaysiz.</p></div>
+      <div class="card" data-n="3"><h4>Versiya — aniq</h4><p><code>19.5.3-ce.0</code> teg bilan. <code>latest</code> yozsangiz, keyingi <code>pull</code> da GitLab oʻzi katta versiyaga sakrab, baza migratsiyasi buzilishi mumkin.</p></div>
+      <div class="box"><span class="lbl">Keyingi darslar</span>Bu stend — faqat Docker orqali koʻtarishni oʻrganish uchun. Dars 2 dan GitLab Dockersiz, oddiy Linux serverda ishlaydi: sozlash (Dars 2), loyiha va zaxira (Dars 3), pipeline (Dars 4–6) — oʻsha serverda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Resurslar</div>
+  <h2>GitLab «yengil» emas: avval resursni tekshiring</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# Linux modulidan: xotira va disk
+$ free -h
+               total        used        free      available
+Mem:           7.7Gi       1.2Gi       4.9Gi        6.1Gi
+$ df -h /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        80G   21G   55G  28% /
+# VM resursi — Proxmox da beriladi: 4 vCPU, 8 GB RAM
+$ docker info --format '{{.MemTotal}}'
+8203649024
+$ docker system df
+TYPE            TOTAL   ACTIVE   SIZE
+Images          6       0        1.9GB</pre>
+      <table class="tbl">
+        <tr><th></th><th>Stend (bu kurs)</th><th>Production</th></tr>
+        <tr><td>RAM</td><td>kamida 6 GB, tavsiya 8 GB</td><td>foydalanuvchilar soniga qarab</td></tr>
+        <tr><td>Disk</td><td>≈ 10 GB boʻsh joy</td><td>repo lar hajmiga qarab</td></tr>
+        <tr><td>Birinchi start</td><td>3–5 daqiqa</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image — taxminan 2,5 GB</h4><p>Darsdan oldin <code>docker pull gitlab/gitlab-ce:19.5.3-ce.0</code> qilib qoʻying — dars vaqtida internet sekin boʻlishi mumkin.</p></div>
+      <div class="card" data-n="2"><h4>VM da — chegara VM ning oʻzi</h4><p>Konteyner VM ga Proxmox da berilgan xotirani koʻradi (8 GB). <code>docker info</code> dagi <code>MemTotal</code> ni qarang.</p></div>
+      <div class="card" data-n="3"><h4>Yetishmasa nima boʻladi</h4><p>Servislar tasodifiy oʻchadi (<code>OOM</code>), sahifalar <code>502</code> beradi. Yoqimsiz tashxis — shuning uchun avval tekshiramiz.</p></div>
+      <div class="alert"><b>Diqqat:</b> VM da faqat stend ishlasin: ortiqcha konteynerlarni oʻchiring. Dars 2 uchun alohida VM beriladi — bu VM ga Omnibus oʻrnatmaysiz.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · compose.yaml</div>
+  <h2>Butun stend — bitta fayl</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="~/gitlab-lab/stand/compose.yaml" style="font-size:9.5px">
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:19.5.3-ce.0
+    container_name: gitlab
+    hostname: localhost
+    restart: unless-stopped
+    shm_size: 256m
+    ports:
+      - "8929:8929"
+      - "2222:22"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://&lt;VM IP&gt;:8929'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+volumes:
+  gitlab-config: {}
+  gitlab-logs: {}
+  gitlab-data: {}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Docker · Dars 7 bilan bir xil shakl</h4><p>Yangi narsa faqat <code>image</code> nomi, <code>shm_size</code> va <code>GITLAB_OMNIBUS_CONFIG</code>. Qolgani — <code>ports</code>, <code>volumes</code>, <code>restart</code> — tanish.</p></div>
+      <div class="card" data-n="2"><h4><code>GITLAB_OMNIBUS_CONFIG</code></h4><p>GitLab ning sozlamalari bitta koʻp qatorli matn (<code>|</code>). Konteyner birinchi ishga tushganda GitLab uni oʻqib, oʻzini shunga moslaydi.</p></div>
+      <div class="card" data-n="3"><h4>Nega 3 ta alohida named volume</h4><p>Sozlama, log va maʼlumot turli xil «yashaydi»: logni tozalash mumkin, <code>data</code> — eng qimmat narsa.</p></div>
+      <div class="box"><span class="lbl">Tekshirish</span><code>docker compose config -q</code> — fayl xatosiz oʻqiladimi. Yoʻq boʻlsa — Docker · Dars 7 dagi odat: qator va probellarga qarang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Asosiy sozlamalar</div>
+  <h2>Har bir qator nima uchun kerak</h2>
+  <table class="tbl">
+    <tr><th>Qator</th><th>Nima qiladi</th><th>Xato qilinsa</th></tr>
+    <tr><td><code>image: …:19.5.3-ce.0</code></td><td>aniq versiya — takrorlanadigan stend</td><td><code>latest</code> — kutilmagan yangilanish</td></tr>
+    <tr><td><code>hostname: localhost</code></td><td>konteynerning ichki nomi</td><td>asosiy sozlamaga taʼsir qilmaydi, lekin loglarda koʻrinadi</td></tr>
+    <tr><td><code>external_url 'http://&lt;VM IP&gt;:8929'</code></td><td>GitLab oʻzini <i>shu manzil</i> deb biladi: havolalar, <code>clone</code> URL lari, nginx porti</td><td>URL va port nomuvofiq — havolalar notoʻgʻri, sahifa ochilmaydi</td></tr>
+    <tr><td><code>ports: 8929:8929</code></td><td>host porti = konteyner porti</td><td><code>8080:8929</code> boʻlsa — <code>external_url</code> bilan mos kelmaydi</td></tr>
+    <tr><td><code>gitlab_shell_ssh_port = 2222</code></td><td><code>git clone</code> URL idagi SSH port</td><td>UI da <code>22</code> yoziladi, ammo u ishlamaydi</td></tr>
+    <tr><td><code>shm_size: 256m</code></td><td><code>/dev/shm</code> hajmi (Docker da standart — 64 MB)</td><td>Puma / metrikalar xotirasi yetmaydi</td></tr>
+    <tr><td><code>restart: unless-stopped</code></td><td>host qayta yoqilganda GitLab ham koʻtariladi</td><td>qoʻlda <code>up -d</code> qilish kerak</td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Eng koʻp xato:</b> <code>external_url</code> portini bir joyda, <code>ports:</code> ni boshqa joyda yozish. GitLab ichida nginx aynan <code>external_url</code> dagi portni tinglaydi — shuning uchun konteyner porti ham <code>8929</code>.</div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">07 · Xotirani tejash</div>
+  <h2>Stend uchun uch sozlama — va nega prod uchun emas</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Sozlama</th><th>Taʼsiri</th></tr>
+        <tr><td><code>puma['worker_processes'] = 0</code></td><td>Rails alohida worker lar oʻrniga bitta jarayonda ishlaydi — RAM tejaladi</td></tr>
+        <tr><td><code>sidekiq['concurrency'] = 10</code></td><td>fon vazifalari parallel soni kamayadi (standart — koʻproq)</td></tr>
+        <tr><td><code>prometheus_monitoring['enable'] = false</code></td><td>ichki monitoring servislari oʻchadi</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Narx</span>Bu sozlamalar bilan GitLab bir nechta foydalanuvchiga yetadi, lekin sekinroq. Oʻqish stendi uchun yaxshi, ish serveri uchun — yoʻq.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Stend ≠ production</h4><p>Production da bu uch qator olib tashlanadi, resurs esa foydalanuvchilar soniga qarab oshiriladi. Bu haqda — Dars 2 da.</p></div>
+      <div class="card" data-n="2"><h4>Qayerda yashaydi</h4><p>Hozir sozlamalar <code>compose.yaml</code> da yashaydi. GitLab ichida esa uning asosiy sozlama fayli ham bor — u qayerda va <code>compose.yaml</code> dagi matn bilan qanday bogʻlangani — Dars 2 da.</p></div>
+      <div class="alert"><b>Esda tuting:</b> «xotira kam — hamma narsa sekin» — tipik oʻqish stendi alomati. Muammo emas, kelishuv.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Ishga tushirish</div>
+  <h2><code>up -d</code> va «healthy» ni kutish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/stand
+$ docker compose up -d
+ Container gitlab  Started
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 20 seconds (health: starting)
+# 3–5 daqiqadan keyin
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 4 minutes (healthy)
+$ docker compose logs -f --tail 20 gitlab
+gitlab  | Running handlers:
+gitlab  | Running handlers complete
+gitlab  | Infra Phase complete, 438/1202 resources updated in 01 minutes 50 seconds
+$ curl -sI http://127.0.0.1:8929/users/sign_in | head -1
+HTTP/1.1 200 OK</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Birinchi start — uzoq</h4><p>GitLab konteyner ichida oʻzini birinchi marta sozlaydi (uning ishi — Dars 2 da), bazani yaratadi, servislarni yoqadi. Bu 3–5 daqiqa; <code>health: starting</code> normal.</p></div>
+      <div class="card" data-n="2"><h4>Image da healthcheck bor</h4><p>Docker · Dars 7 dan: <code>healthy</code> — ilova haqiqatan javob beryapti. Biz uni <code>compose.yaml</code> da yozmadik: GitLab image ida tayyor.</p></div>
+      <div class="card" data-n="3"><h4>Logni kuzating</h4><p><code>logs -f</code> — jarayonni koʻrasiz va xatoni birinchi boʻlib topasiz. Chiqish — <code>Ctrl+C</code> (konteyner ishlayveradi).</p></div>
+      <div class="alert"><b>Sabr:</b> <code>502</code> yoki «GitLab is not responding» birinchi 2–3 daqiqada normal. <code>healthy</code> boʻlmaguncha brauzerni yangilayverish foyda bermaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Birinchi kirish</div>
+  <h2><code>root</code> paroli va Admin Area</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ docker exec gitlab cat /etc/gitlab/initial_root_password
+# WARNING: This password is only valid if ALL of the following are true:
+#          • You set it manually via the GITLAB_ROOT_PASSWORD environment variable
+#          • You set it BEFORE the initial database setup
+#          • You have NOT changed the password since then
+Password: Zq3...kP9=
+# → brauzer: http://&lt;VM IP&gt;:8929  ·  login: root</pre>
+      <table class="tbl">
+        <tr><th>Qayerdan</th><th>Qachon</th></tr>
+        <tr><td><code>initial_root_password</code> fayli</td><td>parol berilmasa — GitLab oʻzi yaratadi</td></tr>
+        <tr><td><code>GITLAB_ROOT_PASSWORD</code> (muhit)</td><td>oʻzingiz bergan parol bilan boshlash</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Fayl 24 soatdan keyin oʻchadi</h4><p>GitLab xavfsizlik uchun uni oʻzi oʻchiradi. Birinchi kirishdayoq parolni oʻzgartiring: <b>Profil → Password</b>.</p></div>
+      <div class="card" data-n="2"><h4>Admin Area</h4><p>Chap panel pastida <b>Admin</b>. U yerda: <b>Overview</b> (foydalanuvchi, guruh, loyiha soni), <b>Monitoring</b> (servislar holati), <b>Settings</b> (butun server sozlamalari).</p></div>
+      <div class="card" data-n="3"><h4>Birinchi gigiyena</h4><p><b>Settings → General → Sign-up restrictions</b>: ochiq roʻyxatdan oʻtishni oʻchiring — aks holda <i>istalgan kishi</i> serveringizda akkaunt ochadi.</p></div>
+      <div class="alert"><b>Xavfsizlik:</b> parolni git ga, chatga, skrinshotga tushirmang. <code>root</code> — butun serverning egasi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Ichkaridan koʻrish</div>
+  <h2><code>gitlab-ctl status</code> va loglar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ docker exec gitlab gitlab-ctl status
+run: gitaly: (pid 502) 412s; run: log: (pid 501) 412s
+run: gitlab-kas: (pid 530) 410s; run: log: (pid 529) 410s
+run: gitlab-workhorse: (pid 540) 408s; run: log: (pid 539) 408s
+run: logrotate: (pid 321) 3401s; run: log: (pid 320) 3401s
+run: nginx: (pid 560) 405s; run: log: (pid 559) 405s
+run: postgresql: (pid 445) 417s; run: log: (pid 444) 417s
+run: puma: (pid 612) 400s; run: log: (pid 611) 400s
+run: redis: (pid 420) 420s; run: log: (pid 419) 420s
+run: sidekiq: (pid 628) 398s; run: log: (pid 627) 398s
+run: sshd: (pid 301) 3405s; run: log: (pid 300) 3405s
+$ docker exec gitlab gitlab-ctl tail puma
+==> /var/log/gitlab/puma/puma_stdout.log <==
+=== puma startup: 2026-11-30 09:27:49 +0000 ===
+$ docker exec gitlab ls /var/log/gitlab | grep -E "nginx|postgres|puma|redis|sidekiq"
+nginx
+postgresql
+puma
+redis
+sidekiq</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>run:</code> yoki <code>down:</code></h4><p>Har qatorda servis holati va qancha soniya ishlayotgani. <code>down:</code> — servis yiqilgan: aynan shundan tashxis boshlanadi. Jadval — 02-slaydagi xarita bilan bir xil.</p></div>
+      <div class="card" data-n="2"><h4><code>gitlab-ctl tail [servis]</code></h4><p>Servis loglarini jonli koʻrsatadi: <code>nginx</code> (kirish), <code>puma</code> (ilova xatolari), <code>gitaly</code> (git). Servis nomi yozilmasa — hammasi.</p></div>
+      <div class="card" data-n="3"><h4>Loglar volume da</h4><p>Konteyner oʻchsa ham <code>/var/log/gitlab</code> qoladi — oʻlimdan keyingi tahlil uchun.</p></div>
+      <div class="box"><span class="lbl">Tashxis tartibi</span><code>docker ps</code> (healthy?) → <code>gitlab-ctl status</code> (qaysi servis down?) → <code>gitlab-ctl tail</code> (nega?).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>GitLab ni koʻtarishdagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4><code>external_url</code> va port mos emas</h4><div class="bad">external_url '…:8929'
+ports: ["8080:8929"]</div><div class="good">external_url '…:8929'
+ports: ["8929:8929"]</div><p>Havolalar va <code>clone</code> URL lari notoʻgʻri chiqadi; kirish buziladi.</p></div>
+    <div class="err"><h4><code>latest</code> image</h4><div class="bad">image: gitlab/gitlab-ce:latest</div><div class="good">image: gitlab/gitlab-ce:19.5.3-ce.0</div><p>Keyingi <code>pull</code> da katta versiyaga sakrash — baza buzilishi xavfi.</p></div>
+    <div class="err"><h4>Volume siz</h4><div class="bad">volumes: yoʻq</div><div class="good">3 ta named volume</div><p><code>down</code> + <code>up</code> da hamma loyiha va foydalanuvchi yoʻqoladi.</p></div>
+    <div class="err"><h4>Xotira yetmaydi</h4><div class="bad">VM: 2 GB RAM</div><div class="good">kamida 6 GB, tavsiya 8 GB</div><p>Servislar <code>OOM</code> dan oʻchadi, sahifa — <code>502</code>.</p></div>
+    <div class="err"><h4>Tez kirmoqchi boʻlish</h4><div class="bad">2 daqiqada: 502 → <code>down</code></div><div class="good"><code>healthy</code> ni kuting</div><p>Birinchi start 3–5 daqiqa. Shoshib qayta yaratish — yana noldan.</p></div>
+    <div class="err"><h4>Parol fayli oʻchgan</h4><div class="bad"><span class="uz">ertasiga: fayl yoʻq</span></div><div class="good"><span class="uz">birinchi kirishdayoq parolni almashtiring</span></div><p><code>initial_root_password</code> 24 soatdan keyin oʻchadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# oʻz kompyuteringizdan: skriptni VM ga yuboring
+$ scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:
+# VM ga kiring va shu yerda ishlang
+$ ssh &lt;login&gt;@&lt;VM IP&gt;
+$ ./gitlab-part1-lab.sh --setup
+GitLab 1-qism · stend
+  ✓ ~/gitlab-lab/stand — compose.yaml ni siz yozasiz (A1)
+  ✓ ~/gitlab-lab/hello — tayyor git repo (Dars 3 uchun)
+  ✓ ~/gitlab-lab/javoblar1.txt
+Keyingi qadam: ./gitlab-part1-lab.sh --task A1
+# ~/gitlab-lab tuzilmasi
+gitlab-lab/
+├── stand/
+│   └── README.md      # bu yerga compose.yaml yoziladi
+├── hello/             # tayyor git repo (Dars 3 da push)
+└── javoblar1.txt
+$ ./gitlab-part1-lab.sh --task A1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>compose.yaml</code> — sizdan</h4><p>Skript uni yaratmaydi. Dars 1 dagi 05-slayddan oʻzingiz yozing, <code>docker compose up -d</code> qiling va <code>healthy</code> ni kuting.</p></div>
+      <div class="card" data-n="2"><h4>Tekshiruv</h4><p>Skript fayl matniga emas, natijaga qaraydi: <code>docker compose config</code>, konteyner holati va <code>sign_in</code> sahifasi.</p></div>
+      <div class="card" data-n="3"><h4>Uch dars — bitta lab</h4><p>1-qism lab skripti Dars 1–3 ni qamraydi. Bugun faqat <span class="lat">A1</span>; qolganlari keyingi darslarda.</p></div>
+      <div class="box"><span class="lbl">Tartib</span><code>--task A1</code> — matn, <code>--hint A1</code> — maslahat, <code>--check A1</code> — tekshirish.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">A1</span></div>
+  <h2>GitLab · Dars 1 — bazaviy topshiriq (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><code>~/gitlab-lab/stand/compose.yaml</code> yozing va ishga tushiring. Bitta servis <code>gitlab</code>: <code>gitlab/gitlab-ce:19.5.3-ce.0</code> (aniq versiya), <code>external_url 'http://&lt;VM IP&gt;:8929'</code> (VM manzilingiz), SSH porti <code>2222</code>, portlar <code>8929→8929</code>, <code>2222→22</code>, uchta volume (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>), <code>shm_size: 256m</code>, xotirani tejash sozlamalari. GitLab <code>healthy</code> boʻlsin.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A1</code></div><div class="hint"><code>GITLAB_OMNIBUS_CONFIG: |</code> ichida <code>external_url</code>, <code>gitlab_shell_ssh_port</code>, <code>puma</code>, <code>sidekiq</code>, <code>prometheus_monitoring</code> ; <code>docker compose up -d</code> ; parol — <code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Brauzerda <code>http://&lt;VM IP&gt;:8929</code> ga <code>root</code> bilan kiring, parolni almashtiring, <b>Admin</b> ni oching va ochiq roʻyxatdan oʻtishni oʻchiring. Oxirida <code>docker exec gitlab gitlab-ctl status</code> — hamma servis <code>run:</code> mi?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 1 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Stend ishlayotganini isbotlang</h4><p><code>./gitlab-part1-lab.sh --check A1</code> — natijani guruhga yuboring. <code>docker ps</code> da <code>(healthy)</code> koʻrinsin.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Resursni oʻlchang</h4><p><code>docker stats --no-stream</code> da <code>gitlab</code> konteyneri qancha xotira ishlatayotganini yozing va 3 jumlada: nega stend uchun 6 GB ni tavsiya qilamiz?</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Ichkarini oʻrganing</h4><ul class="dots">
+      <li><code>docker exec gitlab gitlab-ctl status</code> chiqishini daftarga koʻchiring; har bir servis nima qilishini 02-slayd bilan solishtirib yozing.</li>
+      <li><code>docker exec gitlab gitlab-ctl tail nginx</code> ni oching, brauzerda sahifani yangilang — logda qanday qator paydo boʻldi?</li>
+      <li><code>docker compose down</code> va <code>up -d</code> qiling: volume lar tufayli <code>root</code> paroli va sozlamalar joyidami? Nega?</li>
+      <li><code>external_url</code> dagi portni <code>8929</code> dan <code>8080</code> ga oʻzgartirib, <code>ports:</code> ni oʻzgartirmay qarang: nima ishlamay qoladi? Soʻng qaytaring.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: GitLab ni Dockersiz oʻrnatish va uning sozlama faylini oʻzgartirish — stend ustida.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 1</div>
+  <h2>GitLab ni Docker orqali koʻtarish — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Servislar</h5><dl>
+      <dt><code>nginx</code></dt><dd>kirish nuqtasi</dd>
+      <dt><code>puma</code> · <code>workhorse</code></dt><dd>ilova · tez yoʻnaltirish</dd>
+      <dt><code>sidekiq</code></dt><dd>fon vazifalari</dd>
+      <dt><code>gitaly</code></dt><dd>git repo lar</dd>
+      <dt><code>postgresql</code> · <code>redis</code></dt><dd>baza · navbat</dd></dl></div>
+    <div class="cs"><h5>Compose</h5><dl>
+      <dt><code>image: gitlab/gitlab-ce:19.5.3-ce.0</code></dt><dd>aniq versiya</dd>
+      <dt><code>shm_size: 256m</code></dt><dd><code>/dev/shm</code> hajmi</dd>
+      <dt><code>GITLAB_OMNIBUS_CONFIG: |</code></dt><dd>sozlamalar matni</dd>
+      <dt><code>external_url 'http://&lt;VM IP&gt;:8929'</code></dt><dd>manzil = port</dd>
+      <dt><code>volumes: /etc/gitlab · /var/log/gitlab · /var/opt/gitlab</code></dt><dd>uch volume</dd></dl></div>
+    <div class="cs"><h5>Ishga tushirish</h5><dl>
+      <dt><code>docker compose up -d</code></dt><dd>koʻtarish</dd>
+      <dt><code>docker ps</code> → <code>(healthy)</code></dt><dd>3–5 daqiqa</dd>
+      <dt><code>docker compose logs -f gitlab</code></dt><dd>jarayon</dd>
+      <dt><code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></dt><dd>root paroli</dd>
+      <dt><code>http://&lt;VM IP&gt;:8929</code></dt><dd>brauzer</dd></dl></div>
+    <div class="cs"><h5>Tashxis</h5><dl>
+      <dt><code>docker exec gitlab gitlab-ctl status</code></dt><dd><code>run:</code> / <code>down:</code></dd>
+      <dt><code>docker exec gitlab gitlab-ctl tail puma</code></dt><dd>servis logi</dd>
+      <dt><code>docker stats --no-stream</code></dt><dd>xotira</dd>
+      <dt><code>docker info --format '{{.MemTotal}}'</code></dt><dd>Docker RAM</dd>
+      <dt>Admin → Settings → Sign-up</dt><dd>ochiq roʻyxatni yopish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 1 · Xulosa</div>
+  <h2>GitLab — real servis, stend — uning kichik nusxasi</h2>
+  <p class="lead">GitLab bitta paketda yetti servis: kirish nginx dan, ish puma va sidekiq da, repo lar gitaly da, maʼlumot postgresql va redis da. Biz uni aniq versiya, uch volume va mos <code>external_url</code> bilan koʻtardik — keyingi darslarda esa shu GitLab ni oddiy Linux serverga Dockersiz oʻrnatamiz.</p>
+  <div class="points"><div><code>external_url</code> = <code>ports</code></div><div>aniq versiya, <code>latest</code> emas</div><div>avval <code>healthy</code>, keyin kirish</div></div>
+</section>
+
+</body>
+</html>

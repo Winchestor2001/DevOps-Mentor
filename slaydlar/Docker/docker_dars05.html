@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 5 — Konteynerlar va volume · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  .lay{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:9px}
+  .lay .l{border:1px solid #c9d8ec;background:var(--chip);color:var(--navy);border-radius:5px;padding:5px 9px;display:flex;justify-content:space-between;gap:10px}
+  .lay .l i{font-style:normal;color:var(--muted);font-size:8px}
+  .lay .l.rw{background:#fff3ec;border:1.5px dashed var(--orange);color:var(--orange)}
+  .lay .l.rw i{color:var(--orange)}
+  .vol{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;align-items:center}
+  .vol .v{border:1.5px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:10px;text-align:center;font-family:var(--mono);font-size:9.5px}
+  .vol .v i{display:block;font-style:normal;font-size:7.5px;opacity:.8;margin-top:3px}
+  .mt{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center}
+  .mt .c{font-family:var(--mono);font-size:9px;color:var(--orange);font-weight:600;margin-bottom:5px}
+  .mt .k{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px;font-size:9px;color:var(--navy);font-weight:600}
+  .mt .dn{color:var(--orange);font-weight:700;margin:2px 0}
+  .mt .h{border-radius:7px;padding:7px 6px;font-size:8.5px;color:#fff;background:var(--navy)}
+  .mt .h i{display:block;font-style:normal;font-family:var(--mono);font-size:7.5px;opacity:.85;margin-top:2px}
+  .mt .h.b{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+  .mt .h.t{background:#fff3ec;color:var(--orange);border:1.5px dashed var(--orange)}
+  .prec{display:flex;align-items:center;gap:8px;font-size:9px;justify-content:center}
+  .prec div{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-align:center;background:#fff;color:var(--navy)}
+  .prec div i{display:block;font-style:normal;font-size:7.5px;color:var(--muted)}
+  .prec div.top{border:1.5px solid var(--orange);color:var(--orange)}
+  .prec span{color:var(--orange);font-weight:700}
+</style>
+</head>
+<!-- Yangi (shu darsda): -p chuqur (127.0.0.1:, -p KONT, /udp), docker port, --env-file, -e KEY (host dan), env ustunligi, docker rename,
+     restart: on-failure:N, backoff, RestartCount; --memory, --memory-swap, --cpus, --pids-limit, OOMKilled, docker update --memory,
+     RW qatlam vs volume, named volume (docker volume create/ls/inspect/rm/prune), copy-up, anonim volume, rm -v, bind mount (:ro, --mount),
+     --tmpfs, --read-only, backup/restore (alpine + tar), --user, UID/GID muammosi
+     Kerak boʻladi: Docker · Dars 1 (cgroups, memory.max), Dars 2 (run -d --name, -p/-e oddiy, --restart jadvali, update, stats, logs, exec, inspect -f, rm -f, 137, B8),
+     Dars 3 (qatlamlar), Dars 4 (ENV, EXPOSE, -P, USER app); Linux · Dars 5 (UID/GID, chmod, chown), Dars 9 (cron), Dars 10 (tar), Dars 11 (systemctl enable) -->
+<body data-modul="Docker" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 5 · 2 soat</div>
+  <h1>Konteynerlar va volume</h1>
+  <div class="sub">Konteynerni sozlash, cheklash va maʼlumotni konteynerdan tashqarida saqlash</div>
+  <div class="goal"><b>Bob maqsadi:</b> konteynerni prod dagidek ishga tushirish — toʻgʻri port, sozlamalar muhitdan, resurs chegarasi, restart policy — va maʼlumotni <code>docker rm</code> dan omon olib qolish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>-p</code></span><span><code>--env-file</code></span><span><code>on-failure:N</code></span><span><code>--memory</code> / <code>--cpus</code></span><span>named volume</span><span>bind mount</span><span>tmpfs</span><span>backup</span><span>UID/GID</span><span>lab</span></div>
+  <div class="date">Docker · Dars 5 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · docker run anatomiyasi</div>
+  <h2>Bitta buyruq — konteynerning butun konfiguratsiyasi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name notes \
+    -p 127.0.0.1:8084:8080 \               # 02 · port
+    --env-file app.env -e APP_ENV=prod \   # 03 · sozlama
+    --restart unless-stopped \             # 04 · restart
+    --memory 256m --cpus 0.5 \             # 05 · resurs
+    -v notes-data:/data \                  # 06–11 · maʼlumot
+    lab3/notes:1</pre>
+      <table class="tbl">
+        <tr><th>Bayroq</th><th>Nima qiladi</th><th>Keyin oʻzgartirish</th></tr>
+        <tr><td><code>-d</code> · <code>--name</code></td><td>fonda, oʻz nomi bilan</td><td><code>docker rename</code></td></tr>
+        <tr><td><code>-p</code> · <code>-e</code> · <code>-v</code></td><td>port, sozlama, maʼlumot</td><td>faqat qayta yaratish</td></tr>
+        <tr><td><code>--restart</code></td><td>yiqilsa kim koʻtaradi</td><td><code>docker update</code></td></tr>
+        <tr><td><code>--memory</code> · <code>--cpus</code></td><td>resurs chegarasi</td><td><code>docker update</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image bitta — konteyner har xil</h4><p>Bitta <code>lab3/notes:1</code> dan dev, staging va prod: farq faqat <code>docker run</code> bayroqlarida. Sozlama image ga yozilmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Nom — manzil</h4><p>Nom boʻlmasa Docker tasodifiy nom beradi ( <code>quirky_turing</code> ). Band nom: <code>Conflict. The container name "/web3" is already in use</code> → avval <code>docker rm -f web3</code>.</p></div>
+      <div class="card" data-n="3"><h4>Konteyner — bir martalik</h4><p>Port, env va volume yaratilganda qotadi. Oʻzgartirish = <code>docker rm -f</code> + yangi <code>docker run</code>. Shuning uchun maʼlumot konteyner ichida yashamasligi kerak.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Portlar</div>
+  <h2>-p HOST:KONTEYNER — chuqurroq</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>klient</b><i>curl localhost:8084</i></div><div class="ar w" data-l="NAT · docker-proxy"></div>
+          <div class="nd on"><b>host</b><i>0.0.0.0:8084</i></div><div class="ar w" data-l="→ 8080"></div>
+          <div class="nd or"><b>konteyner</b><i>ilova 0.0.0.0:8080</i></div>
+        </div>
+      </div>
+      <table class="tbl">
+        <tr><th>Yozuv</th><th>Natija</th></tr>
+        <tr><td><code>-p 8084:8080</code></td><td>barcha interfeyslar ( <code>0.0.0.0</code> va <code>[::]</code> ) → 8080 <span class="muted">(Dars 2)</span></td></tr>
+        <tr><td><code>-p 127.0.0.1:8084:8080</code></td><td>faqat shu mashinaning oʻzidan</td></tr>
+        <tr><td><code>-p 8080</code></td><td>host da tasodifiy port — <code>docker port</code> bilan koʻring</td></tr>
+        <tr><td><code>-P</code></td><td>image dagi barcha <code>EXPOSE</code> portlar → tasodifiy <span class="muted">(Dars 4)</span></td></tr>
+        <tr><td><code>-p 5353:53/udp</code></td><td>UDP port (sukut boʻyicha — TCP)</td></tr>
+      </table>
+      <pre class="term">
+$ docker port web3
+80/tcp -> 127.0.0.1:8083</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Docker · Dars 2 dan eslatma</h4><p>Chapda — host, oʻngda — konteyner. <code>-p 8084:8080</code> : 8084 — tashqi port, 8080 — ilova ichkarida tinglaydigan port.</p></div>
+      <div class="card" data-n="2"><h4>0.0.0.0 — butun tarmoq</h4><p>Docker paketni NAT da yoʻnaltiradi, shuning uchun <code>ufw</code> / <code>firewalld</code> dagi INPUT qoidalari published portni toʻsmaydi. DB, Redis, admin panel — faqat <code>127.0.0.1:…</code>.</p></div>
+      <div class="card" data-n="3"><h4>Ilova 0.0.0.0 da tinglasin</h4><p>Konteyner ichidagi <code>127.0.0.1</code> — konteynerning oʻz loopback i. Ilova unga bogʻlansa, port ochiq koʻrinadi, lekin javob yoʻq.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Muhit oʻzgaruvchilari</div>
+  <h2>Sozlama — image da emas, muhitda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="~/docker-lab/vol/app.env">
+# KEY=qiymat, har qatorda bittasi, qoʻshtirnoqsiz
+NOTES_TITLE=FBA notes
+APP_ENV=dev
+TZ=Asia/Tashkent</pre>
+      <pre class="term">
+$ docker run -d --name cfg --env-file app.env \
+    -e APP_ENV=lab lab3/notes:1
+$ docker exec cfg env | grep -E 'TITLE|APP_ENV'
+NOTES_TITLE=FBA notes
+APP_ENV=lab                     # -e fayldan ustun
+$ export DB_HOST=db.lan
+$ docker run --rm -e DB_HOST alpine:3.20 env | grep DB_
+DB_HOST=db.lan                  # qiymatsiz -e — host dan</pre>
+      <div class="diagram prec">
+        <div>Dockerfile <code>ENV</code><i>sukut qiymat</i></div><span>&lt;</span>
+        <div><code>--env-file</code><i>muhit fayli</i></div><span>&lt;</span>
+        <div class="top"><code>-e KEY=val</code><i>eng ustun</i></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bitta image — har muhitga oʻz fayli</h4><p><code>dev.env</code>, <code>prod.env</code> — image qayta build qilinmaydi. Bir nechta <code>--env-file</code> boʻlsa, keyingisi ustun.</p></div>
+      <div class="card" data-n="2"><h4>Qoʻshtirnoq — qiymatning bir qismi</h4><p><code>GREETING="salom"</code> → konteynerda <code>"salom"</code>, qoʻshtirnoqlari bilan: <code>--env-file</code> shell emas. Compose dagi <code>.env</code> boshqacha oʻqiladi — Docker · Dars 7.</p></div>
+      <div class="card" data-n="3"><h4>Oʻzgartirish = qayta yaratish</h4><p>Ishlab turgan konteynerning env ini oʻzgartirib boʻlmaydi: <code>docker rm -f cfg</code> → yangi <code>docker run</code>.</p></div>
+      <div class="alert">Sir ochiq turadi: <code>docker inspect cfg</code> → <code>Config.Env</code> — <code>docker</code> guruhidagi hamma parolni koʻradi. Env-faylga <code>chmod 600</code>, Git ga emas; jiddiy sirlar — Docker · Dars 7.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Restart policy</div>
+  <h2>Docker · Dars 2 dan eslatma + yangi: urinishlar va kutish</h2>
+  <div class="row">
+    <div class="col">
+      <div class="box"><span class="lbl">Dars 2 dan eslatma</span><code>no</code> — sukut · <code>on-failure</code> — exit ≠ 0 boʻlsa · <code>unless-stopped</code> — prod uchun · <code>always</code> — hatto qoʻlda stop qilingan boʻlsa ham; <code>docker update --restart</code> — qayta yaratmasdan.</div>
+      <pre class="term">
+$ docker run -d --name flaky --restart on-failure:3 lab3/flaky:1
+$ docker ps -a --filter name=flaky --format '{{.Names}}  {{.Status}}'
+flaky   Restarting (1) 2 seconds ago
+$ docker logs flaky
+08:01:10 DB ga ulanib boʻlmadi
+08:01:11 DB ga ulanib boʻlmadi
+08:01:12 DB ga ulanib boʻlmadi
+08:01:14 DB ga ulanib boʻlmadi       # 1 + 3 restart
+$ docker inspect -f '{{.RestartCount}} {{.State.ExitCode}}' flaky
+3 1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>on-failure:N — yangi</h4><p>Koʻpi bilan N marta qayta ishga tushiradi, keyin <code>Exited</code> da qoladi. Crash-loop server ni cheksiz band qilmaydi, xato esa koʻrinadi.</p></div>
+      <div class="card" data-n="2"><h4>Backoff</h4><p>Har restart oldidan kutish ikki baravar oshadi (100 ms, 200 ms, 400 ms …) — yiqilayotgan konteyner CPU ni yemaydi. Loglardagi vaqtga qarang.</p></div>
+      <div class="card" data-n="3"><h4>RestartCount</h4><p>Necha marta <b>qayta</b> ishga tushgan. Jami ishga tushish = birinchi start + <code>RestartCount</code>.</p></div>
+      <div class="card" data-n="4"><h4>Restart sababni tuzatmaydi</h4><p>DB yoʻq boʻlsa — 100 marta restart ham yordam bermaydi. Avval <code>docker logs</code>, keyin restart policy.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Resurs cheklovlari</div>
+  <h2>Bitta konteyner butun serverni yemasin</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Bayroq</th><th>cgroup v2 fayli</th><th>Limitdan oshsa</th></tr>
+        <tr><td><code>--memory 256m</code></td><td><code>memory.max</code></td><td>OOM killer → exit 137, <code>OOMKilled=true</code></td></tr>
+        <tr><td><code>--memory-swap 256m</code></td><td><code>memory.swap.max</code></td><td><code>= --memory</code> boʻlsa swap yoʻq</td></tr>
+        <tr><td><code>--cpus 0.5</code></td><td><code>cpu.max</code> = <code>50000 100000</code></td><td>sekinlashadi (throttling), oʻlmaydi</td></tr>
+        <tr><td><code>--pids-limit 100</code></td><td><code>pids.max</code></td><td>yangi jarayon ochilmaydi (fork bomb dan himoya)</td></tr>
+      </table>
+      <pre class="term">
+$ docker run --name hog --memory 64m --memory-swap 64m lab3/hog:1
+16 MB
+32 MB                         # 48 MB da — OOM killer
+$ docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' hog
+137 true
+$ docker stats --no-stream limited
+NAME      CPU %   MEM USAGE / LIMIT    MEM %    PIDS
+limited   0.00%   24.41MiB / 128MiB    19.07%   1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bu — Docker · Dars 1 dagi cgroups</h4><p>Bayroqlar <code>/sys/fs/cgroup</code> fayllariga yoziladi: <code>docker run --rm --memory 64m alpine cat /sys/fs/cgroup/memory.max</code> → <code>67108864</code>.</p></div>
+      <div class="card" data-n="2"><h4>137 — OOM mi, SIGKILL mi?</h4><p>Ikkalasida ham 137 (128 + 9). Farqni <code>OOMKilled</code> aytadi: <code>true</code> — xotira, <code>false</code> — <code>docker kill</code> yoki <code>stop</code> dagi 10 s (Docker · Dars 2, <span class="lat">B8</span>).</p></div>
+      <div class="card" data-n="3"><h4>Sukut boʻyicha — cheksiz</h4><p>Dars 2 da <code>stats</code> dagi <code>LIMIT</code> = butun xotira edi. Xotirasi oqayotgan bitta konteyner host ni OOM ga olib keladi — <code>sshd</code> ham oʻladi. Limitni yuk ostida <code>docker stats</code> bilan tanlang; oʻzgartirish: <code>docker update --memory 512m --memory-swap 512m limited</code>.</p></div>
+      <div class="box"><span class="lbl">Birlik yozing</span><code>--memory 4m</code> → <code>Minimum memory limit allowed is 6MB</code>. <code>64</code> — bu 64 bayt, <code>64m</code> — megabayt.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Maʼlumot qayerda yashaydi</div>
+  <h2>Konteyner oʻchsa — maʼlumot ham oʻchadi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram vol">
+        <div class="lay">
+          <div class="l rw">/data/notes.txt<i>RW · rm bilan yoʻqoladi</i></div>
+          <div class="l">COPY notes.py<i>read-only</i></div>
+          <div class="l">pip install aiohttp<i>read-only</i></div>
+          <div class="l">python:3.12-slim<i>read-only</i></div>
+        </div>
+        <div class="v">volume · /data<i>konteynerdan tashqarida<br>konteyner almashadi, volume qoladi</i></div>
+      </div>
+      <pre class="term">
+$ curl -s localhost:8084/
+{"status": "ok", "title": "notes", "env": "dev", "notes": 2, "uid": 10001}
+$ docker rm -f notes
+$ docker run -d --name notes -p 8084:8080 lab3/notes:1   # yangi versiya
+$ curl -s localhost:8084/
+{"status": "ok", "title": "notes", "env": "dev", "notes": 0, "uid": 10001}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>RW qatlam — konteyner bilan birga</h4><p>Konteyner ichiga yozilgan hamma narsa uning yuqori qatlamida (Docker · Dars 3). Yangi versiyaga oʻtish = <code>rm</code> + <code>run</code> → maʼlumot yoʻq.</p></div>
+      <div class="card" data-n="2"><h4>Sekin ham</h4><p>RW qatlam copy-on-write (overlay): katta fayllarni tez-tez yozish — masalan, DB — sekin ishlaydi. Volume host fayl tizimiga toʻgʻridan-toʻgʻri yozadi.</p></div>
+      <div class="card" data-n="3"><h4>Nima tashqarida turadi</h4><p>DB fayllari, foydalanuvchi yuklagan fayllar, sertifikatlar. Kod va bogʻliqliklar — image da (Docker · Dars 4). Loglar — stdout da ( <code>docker logs</code> ).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Uch xil mount</div>
+  <h2>named volume, bind mount, tmpfs</h2>
+  <div class="diagram mt">
+    <div><div class="c">-v notes-data:/data</div><div class="k">konteyner</div><div class="dn">↓</div><div class="h">Docker hududi<i>/var/lib/docker/volumes/notes-data/_data</i></div></div>
+    <div><div class="c">-v ~/site:/usr/share/nginx/html</div><div class="k">konteyner</div><div class="dn">↓</div><div class="h b">host dagi istalgan papka<i>/home/student/site</i></div></div>
+    <div><div class="c">--tmpfs /tmp</div><div class="k">konteyner</div><div class="dn">↓</div><div class="h t">RAM<i>diskka tushmaydi</i></div></div>
+  </div>
+  <table class="tbl">
+    <tr><th></th><th>named volume</th><th>bind mount</th><th>tmpfs</th></tr>
+    <tr><td>Kim boshqaradi</td><td>Docker: <code>docker volume …</code></td><td>siz — host dagi yoʻl</td><td>kernel</td></tr>
+    <tr><td><code>docker rm</code> dan keyin</td><td>qoladi</td><td>qoladi (host papka)</td><td>yoʻqoladi (stop da ham)</td></tr>
+    <tr><td>Image dagi fayllar</td><td>boʻsh volume ga koʻchiriladi (egasi bilan)</td><td>yopiladi — host papka koʻrinadi</td><td>yopiladi</td></tr>
+    <tr><td>Egasi / huquqlar</td><td>image dagi papkadan</td><td>host dagi kabi (UID raqami)</td><td><code>1777</code>, hajmi — RAM ning yarmigacha</td></tr>
+    <tr><td>Qachon</td><td>DB, prod maʼlumot</td><td>dev da kod, config fayl, sertifikat</td><td>vaqtinchalik fayl, kesh, sir</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Qoida</span>Prod maʼlumot → named volume. Host dan fayl berish kerak → bind mount ( <code>:ro</code> bilan). Diskda qolmasligi kerak → tmpfs.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Named volume</div>
+  <h2>Docker saqlaydi, konteyner almashadi</h2>
+  <div class="row">
+    <pre class="term">
+$ docker volume create notes-data
+$ docker run -d --name notes -p 8084:8080 \
+    -v notes-data:/data lab3/notes:1
+$ curl -X POST --data salom localhost:8084/notes
+{"saved": "salom"}
+$ docker rm -f notes                  # konteyner yoʻq
+$ docker run -d --name notes -p 8084:8080 \
+    -v notes-data:/data lab3/notes:1
+$ curl -s localhost:8084/notes
+[{"ts": 1792915479, "text": "salom"}]  # maʼlumot joyida
+$ docker volume ls
+DRIVER    VOLUME NAME
+local     notes-data
+$ docker volume inspect -f '{{.Mountpoint}}' notes-data
+/var/lib/docker/volumes/notes-data/_data
+$ docker volume rm notes-data        # konteyner ishlatsa — xato
+$ docker volume prune                # faqat anonim; -a — hamma ishlatilmagan</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Copy-up</h4><p>Boʻsh volume birinchi marta ulanganda image dagi <code>/data</code> mazmuni va egasi ( <code>app:app</code>, uid 10001) unga koʻchiriladi — shuning uchun ilova darhol yoza oladi.</p></div>
+      <div class="card" data-n="2"><h4>Volume ≠ konteyner</h4><p><code>docker rm -f notes</code> volume ga tegmaydi. <code>-v /cache</code> (nomsiz) — anonim volume (nomi hesh): <code>docker rm -v</code> va <code>--rm</code> uni oʻchiradi, named ni — yoʻq.</p></div>
+      <div class="card" data-n="3"><h4>Mountpoint ga qoʻl tekkizmang</h4><p><code>/var/lib/docker</code> — root niki, Docker Desktop da esa VM ichida. Volume ga kirish — konteyner orqali (10-qism, backup).</p></div>
+      <div class="alert"><code>docker volume prune -a</code> ishlamay turgan konteynerlarning ham volume larini oʻchiradi. Prod da — faqat nomini koʻrib, <code>docker volume rm</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Bind mount</div>
+  <h2>Host dagi papka — konteyner ichida</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name site -p 8085:80 \
+    -v ~/docker-lab/vol/site:/usr/share/nginx/html:ro \
+    nginx:1.27-alpine
+$ sed -i 's/____/Aziz/' ~/docker-lab/vol/site/index.html
+$ curl -s localhost:8085 | grep Ism
+&lt;p&gt;Ism: Aziz&lt;/p&gt;                     # restart siz
+$ docker exec site sh -c 'echo x &gt; /usr/share/nginx/html/a'
+sh: can't create /usr/share/nginx/html/a: Read-only file system</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>-v SRC:DST[:ro]</code></th><th><code>--mount type=bind,src=…,dst=…</code></th></tr>
+        <tr><td>Host papka yoʻq</td><td>jimgina yaratadi — boʻsh, egasi root</td><td>xato: <code>bind source path does not exist</code></td></tr>
+        <tr><td>Faqat oʻqish</td><td><code>:ro</code></td><td><code>readonly</code></td></tr>
+        <tr><td>Oʻqilishi</td><td>qisqa, tez yozish uchun</td><td>aniq, skript va hujjat uchun</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qachon</h4><p>Dev da kodni image ni qayta build qilmasdan tahrirlash, config fayl ( <code>nginx.conf</code> ), TLS sertifikat. Prod maʼlumoti uchun — named volume.</p></div>
+      <div class="card" data-n="2"><h4>Yopadi, koʻchirmaydi</h4><p>Bind mount image dagi papkani butunlay yopadi. Boʻsh papka ulansa nginx <code>index.html</code> ni koʻrmaydi → <code>403 Forbidden</code>.</p></div>
+      <div class="card" data-n="3"><h4>Yoʻl — absolyut yoki ./</h4><p><code>-v ./site:/x</code> va <code>-v "$PWD/site":/x</code> — host papka. <code>-v site:/x</code> esa <code>site</code> nomli named volume yaratadi — fayllaringiz koʻrinmaydi.</p></div>
+      <div class="box"><span class="lbl">:ro</span>Konteynerga faqat oʻqish kerak boʻlsa — doim <code>:ro</code>. Buzilgan konteyner host dagi fayllarni oʻzgartira olmaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · tmpfs va read-only</div>
+  <h2>Yozib boʻlmaydigan konteyner</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name ro --read-only --tmpfs /tmp \
+    -v ro-data:/data lab3/notes:1
+$ docker exec ro touch /app/x
+touch: cannot touch '/app/x': Read-only file system
+$ docker exec ro sh -c 'echo ok &gt; /tmp/t &amp;&amp; cat /tmp/t'
+ok                                  # /tmp — RAM
+$ docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' ro
+true
+$ docker run --rm --tmpfs /tmp alpine:3.20 ls -ld /tmp
+drwxrwxrwt  2 root  root  40 Oct 25 08:04 /tmp</pre>
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>/ (root fs)</b><i>--read-only · faqat oʻqish</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd or"><b>/data</b><i>volume · yoziladi</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd dash"><b>/tmp</b><i>tmpfs · RAM</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>tmpfs — RAM da</h4><p>Konteyner toʻxtasa yoʻqoladi, diskka hech qachon tushmaydi: vaqtinchalik fayllar, sessiyalar, sirlar. Hajmini cheklang: <code>--tmpfs /tmp:size=64m</code> — u <code>--memory</code> limitiga ham hisoblanadi.</p></div>
+      <div class="card" data-n="2"><h4>--read-only — hujum yuzasi kichik</h4><p>Ilovaga kirgan hujumchi konteyner ichiga skript yoki backdoor yozolmaydi; konteyner har doim image bilan bir xil.</p></div>
+      <div class="card" data-n="3"><h4>Yozish joylari — aniq roʻyxat</h4><p><code>/data</code> — volume, <code>/tmp</code> — tmpfs, qolgan hammasi — faqat oʻqish.</p></div>
+      <div class="box"><span class="lbl">Docker · Dars 4 bilan birga</span><code>USER app</code> + <code>--read-only</code> + <code>--memory</code> + <code>--pids-limit</code> — prod konteynerning minimal «xavfsizlik toʻplami».</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Backup va restore</div>
+  <h2>Volume ni arxivlash va tiklash</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b><span class="lat">notes-data</span></b><i>volume</i></div><div class="ar w" data-l="tar czf"></div>
+      <div class="nd"><b>alpine</b><i>vaqtinchalik, --rm</i></div><div class="ar w"></div>
+      <div class="nd or"><b>notes.tar.gz</b><i>host · ~/backup</i></div><div class="ar w" data-l="tar xzf"></div>
+      <div class="nd"><b>alpine</b><i>vaqtinchalik, --rm</i></div><div class="ar w"></div>
+      <div class="nd on"><b><span class="lat">notes-restore</span></b><i>yangi volume</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <pre class="term">
+# backup: volume → host dagi arxiv
+$ docker run --rm -v notes-data:/data:ro -v ~/backup:/backup \
+    alpine:3.20 tar czf /backup/notes-$(date +%F).tar.gz -C /data .
+# restore: arxiv → yangi volume
+$ docker volume create notes-restore
+$ docker run --rm -v notes-restore:/data -v ~/backup:/backup:ro \
+    alpine:3.20 tar xzf /backup/notes-2026-10-25.tar.gz -C /data
+$ docker run --rm -v notes-restore:/data alpine:3.20 ls -ln /data
+-rw-r--r--  1 10001  999  17 Oct 25 08:04 notes.txt</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega konteyner orqali</h4><p>Mountpoint root niki va Docker Desktop da VM ichida. Vaqtinchalik <code>alpine</code> — hamma joyda ishlaydigan yoʻl; <code>tar</code> (Linux · Dars 10) egalik (10001) va huquqlarni saqlaydi.</p></div>
+      <div class="card" data-n="2"><h4><code>-C /data .</code></h4><p>Arxivda nisbiy yoʻllar — istalgan volume ga tiklanadi. <code>tar czf … /data</code> desangiz, arxivda <code>data/notes.txt</code> → restore da <code>/data/data/</code>.</p></div>
+      <div class="card" data-n="3"><h4>Ishlab turgan DB — boshqacha</h4><p>Yozish paytida <code>tar</code> — buzilgan backup: <code>pg_dump</code> yoki avval toʻxtating. Har kuni — cron (Linux · Dars 9). Tiklab koʻrilmagan backup — backup emas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · UID va GID</div>
+  <h2>Permission denied: kernel ismni emas, raqamni koʻradi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>~/docker-lab/vol/uploads</b><i>drwxr-xr-x 1000:1000 (student)</i></div><div class="ar w" data-l="✗ yozolmaydi"></div>
+          <div class="nd or"><b>python · uid 10001</b><i>app → /data ga yozadi</i></div>
+        </div>
+      </div>
+      <pre class="term">
+$ docker run -d --name notes-bind -p 8086:8080 \
+    -v ~/docker-lab/vol/uploads:/data lab3/notes:1
+$ docker logs notes-bind
+notes: uid=10001 DATA_DIR=/data yozish mumkin: YOʻQ
+$ curl -X POST --data test localhost:8086/notes
+{"error": "PermissionError: Permission denied", "uid": 10001}
+# yechim: konteyner jarayoni — sizning UID/GID ingiz bilan
+$ docker rm -f notes-bind
+$ docker run -d --name notes-bind -p 8086:8080 \
+    --user "$(id -u):$(id -g)" \
+    -v ~/docker-lab/vol/uploads:/data lab3/notes:1
+$ ls -ln ~/docker-lab/vol/uploads
+-rw-r--r-- 1 1000 1000 23 Oct 25 07:59 notes.txt</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yechim</th><th>Qachon</th></tr>
+        <tr><td><code>--user "$(id -u):$(id -g)"</code></td><td>dev, bind mount — fayllar sizniki</td></tr>
+        <tr><td><code>sudo chown 10001: /srv/app</code></td><td>prod, servisning oʻz papkasi</td></tr>
+        <tr><td>named volume</td><td>prod maʼlumot — copy-up egalikni image dan oladi</td></tr>
+        <tr><td><code>chmod 777</code></td><td>hech qachon — hamma yozadi, muammo yashirinadi</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Ism — har joyda boshqa</h4><p>Host da 10001 — hech kim, konteynerda — <code>app</code>. <code>/etc/passwd</code> lar har xil, kernel faqat raqamni solishtiradi (Linux · Dars 5).</p></div>
+      <div class="card" data-n="2"><h4>Teskari muammo</h4><p>Root bilan ishlagan konteyner bind mount ga yozsa, fayllar host da root niki — <code>rm</code> uchun <code>sudo</code> kerak. Yana bir sabab image da <code>USER</code> ishlatishga (Docker · Dars 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Konteyner va volume da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>-p tartibi teskari</h4><div class="bad">docker run -p 8080:8084 lab3/notes:1</div><div class="good">docker run -p 8084:8080 lab3/notes:1</div><p>HOST:KONTEYNER. Ilova 8080 da → <code>curl: (56) Recv failure: Connection reset by peer</code>.</p></div>
+    <div class="err"><h4>Ilova 127.0.0.1 da tinglaydi</h4><div class="bad">web.run_app(app, host="127.0.0.1")</div><div class="good">web.run_app(app, host="0.0.0.0")</div><p>Konteyner loopback i — uning oʻziniki. Natija xuddi chapdagidek: <code>Connection reset</code>.</p></div>
+    <div class="err"><h4>Maʼlumot RW qatlamda</h4><div class="bad">docker run -d --name notes lab3/notes:1</div><div class="good">… -v notes-data:/data lab3/notes:1</div><p>Birinchi yangilashda ( <code>rm</code> + <code>run</code> ) hamma yozuv yoʻqoladi.</p></div>
+    <div class="err"><h4>Nisbiy yoʻl ./ siz</h4><div class="bad">-v site:/usr/share/nginx/html</div><div class="good">-v ./site:/usr/share/nginx/html</div><p><code>site</code> — named volume nomi: nginx standart sahifasini koʻrsatadi, sizning fayllaringizni — yoʻq.</p></div>
+    <div class="err"><h4>Mavjud boʻlmagan host papka</h4><div class="bad">-v /srv/cofnig:/etc/app</div><div class="good">--mount type=bind,src=/srv/config,dst=/etc/app</div><p>Yoʻlda xato harf: <code>-v</code> root egasi boʻlgan boʻsh papka yaratib, jim ishlaydi; <code>--mount</code> — darhol xato.</p></div>
+    <div class="err"><h4>chmod 777 bilan «tuzatish»</h4><div class="bad">chmod -R 777 ~/docker-lab/vol/uploads</div><div class="good">--user "$(id -u):$(id -g)"</div><p>Muammo — huquqlarda emas, UID mos kelmasligida. 777 — host dagi har bir foydalanuvchiga yozish.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+$ ./docker-part3-lab.sh --setup V
+V — Docker, 5-dars: konteynerlar va volume
+  docker pull alpine:3.20 …
+  docker pull nginx:1.27-alpine …
+  docker pull python:3.12-slim …
+  docker build -t lab3/notes:1 …
+  docker build -t lab3/hog:1 …
+  docker build -t lab3/flaky:1 …
+  ✓ lab3/notes:1  lab3/hog:1  lab3/flaky:1
+  ✓ notes konteyneri (volume siz, 2 ta yozuv) → localhost:8084
+  ✓ ~/docker-lab/vol: app.env  site/  uploads/  backup/
+  ✓ ~/docker-lab/javoblar3.txt
+$ curl -s localhost:8084/
+{"status": "ok", "title": "notes", "env": "dev", "notes": 2, "uid": 10001}
+$ ./docker-part3-lab.sh --task V1</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ilova</h4><p><code>lab3/notes:1</code> — aiohttp (async): <code>GET /</code>, <code>GET /notes</code>, <code>POST /notes</code>, <code>GET /health</code>. Yozuvlar — <code>/data/notes.txt</code>, ilova uid 10001 ( <code>app</code> ) bilan ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4>Yordamchi image lar</h4><p><code>lab3/hog:1</code> — xotirani 16 MB dan egallaydi (<span class="lat">V6</span>). <code>lab3/flaky:1</code> — 1 soniyadan keyin exit 1 (<span class="lat">V7</span>).</p></div>
+      <div class="card" data-n="3"><h4>Javoblar</h4><p><code>javoblar3.txt</code> da faqat <span class="lat">V6</span> va <span class="lat">V7</span>. Qolganini skript konteyner, volume va fayllardan oʻzi tekshiradi. Host da 8083–8086 portlar boʻsh boʻlsin.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">V1–V5</span></div>
+  <h2>Docker · Dars 5 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p><code>web3</code> : <code>nginx:1.27-alpine</code>, fonda, 80-port faqat <code>127.0.0.1:8083</code> ga.</p><div class="chk"><code>./docker-part3-lab.sh --check V1</code></div><div class="hint"><code>-p 127.0.0.1:8083:80</code> ; <code>docker port web3</code></div></div>
+    <div class="task" data-id="V2"><p><code>cfg</code> : <code>lab3/notes:1</code>, <code>~/docker-lab/vol/app.env</code> dagi hamma oʻzgaruvchilar + <code>APP_ENV=lab</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V2</code></div><div class="hint"><code>--env-file … -e APP_ENV=lab</code> ; <code>docker exec cfg env</code></div></div>
+    <div class="task" data-id="V3"><p><code>limited</code> : <code>lab3/notes:1</code>, 128 MB, 0.5 CPU, 100 ta jarayon, <code>unless-stopped</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V3</code></div><div class="hint"><code>--memory --cpus --pids-limit --restart</code> ; <code>docker stats --no-stream limited</code></div></div>
+    <div class="task" data-id="V4"><p><code>notes</code> ni <code>notes-data</code> volume bilan qayta yarating ( <code>-p 8084:8080</code> ), <code>salom</code> yozuvini qoʻshing, konteynerni yana qayta yarating — yozuv joyida.</p><div class="chk"><code>./docker-part3-lab.sh --check V4</code></div><div class="hint"><code>curl -X POST --data salom localhost:8084/notes</code></div></div>
+    <div class="task" data-id="V5"><p><code>site</code> : <code>nginx:1.27-alpine</code>, <code>-p 8085:80</code>, <code>~/docker-lab/vol/site</code> → <code>/usr/share/nginx/html</code> faqat oʻqish uchun; <code>index.html</code> ga ismingiz.</p><div class="chk"><code>./docker-part3-lab.sh --check V5</code></div><div class="hint"><code>-v …/site:/usr/share/nginx/html:ro</code> — sahifa restart siz yangilanadi</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">V6–V10</span> ★</div>
+  <h2>Docker · Dars 5 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V6 ★"><p><code>hog</code> : <code>lab3/hog:1</code>, xotira limiti 64 MB. Exit code → <code>javoblar3.txt</code> dagi <code>V6:</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V6</code></div><div class="hint"><code>docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' hog</code></div></div>
+    <div class="task" data-id="V7 ★"><p><code>flaky</code> : <code>lab3/flaky:1</code>, xato boʻlsa koʻpi bilan 3 marta qayta. Jami necha marta ishga tushdi? → <code>V7:</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V7</code></div><div class="hint"><code>--restart on-failure:3</code> ; <code>{{.RestartCount}}</code> + birinchi ishga tushish</div></div>
+    <div class="task" data-id="V8 ★"><p><code>notes-data</code> → <code>~/docker-lab/vol/backup/notes.tar.gz</code> → yangi <code>notes-restore</code> volume.</p><div class="chk"><code>./docker-part3-lab.sh --check V8</code></div><div class="hint"><code>alpine:3.20 tar czf /backup/notes.tar.gz -C /data .</code></div></div>
+    <div class="task" data-id="V9 ★"><p><code>notes-bind</code> : <code>~/docker-lab/vol/uploads</code> → <code>/data</code>, <code>-p 8086:8080</code> ; yozuvlar ishlasin, fayllar sizniki; <code>chmod 777</code> va <code>sudo chown</code> siz.</p><div class="chk"><code>./docker-part3-lab.sh --check V9</code></div><div class="hint"><code>--user "$(id -u):$(id -g)"</code></div></div>
+    <div class="task" data-id="V10 ★"><p><code>ro</code> : <code>lab3/notes:1</code>, root fayl tizimi faqat oʻqish uchun, <code>/tmp</code> — tmpfs, <code>/data</code> — <code>ro-data</code> volume.</p><div class="chk"><code>./docker-part3-lab.sh --check V10</code></div><div class="hint"><code>--read-only --tmpfs /tmp</code> ; <code>docker exec ro touch /app/x</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 5 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">V6–V10</span>: <code>./docker-part3-lab.sh --check V</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Restart tajribasi</h4><p><code>always</code> va <code>unless-stopped</code> bilan ikkita nginx konteyneri. Ikkalasini <code>docker stop</code>, keyin <code>sudo systemctl restart docker</code>. Qaysi biri qaytdi va nega? <code>docker inspect</code> natijasi bilan 3 jumlada tushuntiring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: Postgres + backup</h4><ul class="dots">
+      <li><code>postgres:17-alpine</code> : <code>pgdata</code> named volume, parol — <code>--env-file</code> dan ( <code>chmod 600</code> ), <code>--memory 512m</code>, <code>--restart unless-stopped</code>, faqat <code>127.0.0.1:5432</code>.</li>
+      <li>Jadval yarating, bir nechta qator qoʻshing.</li>
+      <li><code>pg_dump</code> → <code>~/backup/db-$(date +%F).sql.gz</code> ( <code>docker exec</code> orqali).</li>
+      <li>Konteyner va volume ni oʻchiring, yangisiga tiklang — qatorlar joyida.</li>
+      <li><code>backup.sh</code> + cron (Linux · Dars 9): har kuni 02:00, 7 kundan eskilari oʻchsin.</li>
+      <li><code>README.md</code> : buyruqlar va tiklash tekshiruvi.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Docker networking — bridge tarmoqlar, konteynerlar bir-birini nomi bilan qanday topadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 5</div>
+  <h2>Konteynerlar va volume — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>docker run bayroqlari</h5><dl>
+      <dt><code>-p 127.0.0.1:8080:80</code></dt><dd>port, faqat lokal</dd>
+      <dt><code>--env-file app.env -e K=v</code></dt><dd>sozlama ( <code>-e</code> ustun)</dd>
+      <dt><code>--restart on-failure:3</code></dt><dd>koʻpi bilan 3 marta</dd>
+      <dt><code>--memory 256m --cpus 0.5</code></dt><dd>resurs chegarasi</dd>
+      <dt><code>--pids-limit 100</code></dt><dd>jarayonlar soni</dd></dl></div>
+    <div class="cs"><h5>Holat va oʻzgartirish</h5><dl>
+      <dt><code>docker port web</code></dt><dd>port xaritasi</dd>
+      <dt><code>docker update --memory 512m web</code></dt><dd>qayta yaratmasdan</dd>
+      <dt><code>{{.State.OOMKilled}}</code></dt><dd>137 sababi</dd>
+      <dt><code>{{.RestartCount}}</code></dt><dd>necha marta qayta</dd>
+      <dt><code>docker stats --no-stream</code></dt><dd>CPU / RAM / PIDS</dd></dl></div>
+    <div class="cs"><h5>Volume</h5><dl>
+      <dt><code>-v data:/data</code></dt><dd>named volume</dd>
+      <dt><code>docker volume ls · inspect</code></dt><dd>roʻyxat · Mountpoint</dd>
+      <dt><code>docker volume rm data</code></dt><dd>aniq nom bilan</dd>
+      <dt><code>--tmpfs /tmp:size=64m</code></dt><dd>RAM, diskka tushmaydi</dd>
+      <dt><code>--read-only</code></dt><dd>root fs — faqat oʻqish</dd></dl></div>
+    <div class="cs"><h5>Bind mount va backup</h5><dl>
+      <dt><code>-v ./site:/html:ro</code></dt><dd>host papka, faqat oʻqish</dd>
+      <dt><code>--mount type=bind,src=…,dst=…</code></dt><dd>papka yoʻq — xato</dd>
+      <dt><code>--user "$(id -u):$(id -g)"</code></dt><dd>host UID bilan yozish</dd>
+      <dt><code>tar czf /b/x.tar.gz -C /data .</code></dt><dd>backup (alpine ichida)</dd>
+      <dt><code>tar xzf /b/x.tar.gz -C /data</code></dt><dd>restore</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 5 · Xulosa</div>
+  <h2>Konteyner — vaqtinchalik, maʼlumot — doimiy</h2>
+  <p class="lead">Yaxshi konteynerni istalgan payt <code>docker rm</code> qilib qayta yaratish mumkin: sozlama — muhitda, chegaralar — bayroqlarda, maʼlumot — volume da, backup esa tiklab koʻrilgan.</p>
+  <div class="points"><div>port = 127.0.0.1 dan boshlang</div><div>volume = maʼlumot konteynerdan uzoq yashaydi</div><div>UID = raqam, ism emas</div></div>
+</section>
+
+</body>
+</html>

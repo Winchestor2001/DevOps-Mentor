@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 5 — ConfigMap, Secret, Namespace · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod manifest, metadata, label; Dars 3 — Deployment template; Dars 4 — Service; Git/IaC — sir (gitga tushmasin) tushunchasi
+     Yangi (shu darsda): Namespace (ajratish), ConfigMap (konfiguratsiya), Secret (maxfiy qiymat, base64 va stringData), envFrom / env orqali pod ga berish
+     Eslatma: Secret shifrlanmagan (base64) — haqiqiy himoya 7-darsda (volume) va DevSecOps modulida. -->
+<body data-modul="Kubernetes" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 5 · 2 soat</div>
+  <h1>Konfiguratsiya, sirlar va namespace</h1>
+  <div class="sub">ConfigMap, Secret, Namespace</div>
+  <div class="goal"><b>Bob maqsadi:</b> konfiguratsiyani image dan ajratish; sirlarni manifest va image ichida saqlamaslik; resurslarni namespace bo'yicha ajratish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Namespace</span><span>ConfigMap</span><span>Secret</span><span>envFrom</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Namespace</div>
+  <h2>Klaster ichida bo'limlar</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ajratish</h4><p>Jamoa, muhit yoki ilova bo'yicha resurslar bir joyda.</p></div>
+    <div class="card" data-n="2"><h4>Nom</h4><p>Bir xil nomli resurs turli namespace larda bo'lishi mumkin.</p></div>
+  </div>
+  <pre class="term">apiVersion: v1
+kind: Namespace
+metadata:
+  name: fido-lab</pre>
+  <div class="box">Namespace — xavfsizlik chegarasi emas, faqat tartib. Haqiqiy ajratish uchun RBAC (9-dars) kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ConfigMap</div>
+  <h2>Konfiguratsiya — image dan tashqarida</h2>
+  <pre class="term">apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: fido-lab
+data:
+  APP_MODE: prod</pre>
+  <div class="box">Muhit o'zgarsa (dev → prod) — image o'zgarmaydi, faqat ConfigMap.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Secret</div>
+  <h2>Maxfiy qiymat — manifest da emas</h2>
+  <pre class="term">apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: fido-lab
+type: Opaque
+stringData:
+  DB_PASS: lab-secret-123</pre>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Eslatma</h4><p>Secret base64 da saqlanadi — bu shifrlash emas! Git ga tushsa, hamma ko'radi.</p></div>
+    <div class="card" data-n="2"><h4>Qoida</h4><p>Secret manifest ni gitga emas, sirlar boshqaruvi (Vault, CI variables) orqali yuboring.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Pod ga berish</div>
+  <h2>envFrom — hamma kalitlar env ga</h2>
+  <pre class="term">spec:
+  containers:
+  - name: app
+    image: busybox:1.36
+    envFrom:
+    - configMapRef:
+        name: app-config
+    - secretRef:
+        name: app-secret</pre>
+  <div class="box">Bitta kalitni olish uchun <code>env:</code> ichida <code>valueFrom.configMapKeyRef</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Tekshirish</div>
+  <h2>Pod ichida qiymatlar</h2>
+  <pre class="term">$ kubectl exec -n fido-lab cfg-demo -- sh -c 'echo $APP_MODE $DB_PASS'
+prod lab-secret-123
+$ kubectl get secret app-secret -n fido-lab -o jsonpath='{.data.DB_PASS}' | base64 -d</pre>
+  <div class="box bad"><b>Ehtiyot:</b> <code>kubectl get secret -o yaml</code> — qiymatlar ochiq ko'rinadi. Terminal tarixi va ekran ulashishda ehtiyot bo'ling.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Namespace bilan ishlash</div>
+  <h2>-n bayrog'i</h2>
+  <pre class="term">$ kubectl create namespace fido-lab
+$ kubectl get pods -n fido-lab
+$ kubectl get pods -A          # hamma namespace lar
+$ kubectl config set-context --current --namespace=fido-lab</pre>
+  <div class="box">Standart namespace — <code>default</code>. <code>-n</code> bo'lmasa, buyruq shu yerda ishlaydi — adashmaslik uchun context da namespace belgilang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>Namespace, ConfigMap va Secret mavjudligi, pod da qiymat, namespace ajratilishi.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Real sirlarni shifrlash (KMS, Vault) — DevSecOps modulida.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K19–K21</span></div>
+  <h2>Kubernetes · Dars 5 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K19"><p>Namespace <code>fido-lab</code> yarating.</p><div class="chk"><code>./k8s-part5-lab.sh --check K19</code></div><div class="hint"><code>kubectl create namespace fido-lab</code></div></div>
+    <div class="task" data-id="K20"><p>ConfigMap <code>app-config</code> (fido-lab): <code>APP_MODE=prod</code>.</p><div class="chk"><code>./k8s-part5-lab.sh --check K20</code></div><div class="hint"><code>kubectl create configmap app-config -n fido-lab --from-literal=APP_MODE=prod</code></div></div>
+    <div class="task" data-id="K21"><p>Secret <code>app-secret</code> (fido-lab): kalit <code>DB_PASS</code> bor. Qiymat ~/k8s-lab/secret.txt faylidan olinsin (faylni gitga qo'shmang).</p><div class="chk"><code>./k8s-part5-lab.sh --check K21</code></div><div class="hint"><code>kubectl create secret generic app-secret -n fido-lab --from-file=DB_PASS=...</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K22–K23</span></div>
+  <h2>Kubernetes · Dars 5 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K22"><p>Pod <code>cfg-demo</code> (fido-lab, busybox:1.36): ConfigMap va Secret envFrom orqali. Ichida <code>APP_MODE</code> va <code>DB_PASS</code> bor.</p><div class="chk"><code>./k8s-part5-lab.sh --check K22</code></div><div class="hint"><code>envFrom: configMapRef, secretRef</code></div></div>
+    <div class="task" data-id="K23"><p><code>cfg-demo</code> <code>default</code> namespace da yo'q — faqat fido-lab da.</p><div class="chk"><code>./k8s-part5-lab.sh --check K23</code></div><div class="hint"><code>kubectl get pods -n fido-lab</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>kubectl delete namespace fido-lab</code> — hamma resurs bilan birga o'chadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — ConfigMap ni fayl sifatida pod ga mount qiling (<code>volumeMounts</code>, <code>configMap</code> volume).</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Secret base64 bo'lsa, nega uni «maxfiy» deb hisoblaymiz? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Volumes, PersistentVolume, PVC, StorageClass va StatefulSet.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 5 · Xulosa</div>
+  <h2>Namespace — joy, ConfigMap — sozlama, Secret — sir</h2>
+  <div class="box">Namespace — resurslarni ajratadi. ConfigMap — image dan tashqari sozlamalar. Secret — maxfiy qiymatlar (base64, shifrlash emas). envFrom — pod ga berish.</div>
+</section>
+
+</body>
+</html>

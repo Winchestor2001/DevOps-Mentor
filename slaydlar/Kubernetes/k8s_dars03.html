@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 3 — Deployment, ReplicaSet, rolling update, rollback · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, manifest (apiVersion, kind, metadata, spec), apply, label, get/describe
+     Yangi (shu darsda): Deployment (replicas, selector, template), ReplicaSet (pod sonini ushlab turadi), rolling update, rollout status / history / undo, kubectl scale, o'z-o'zini tiklash
+     Eslatma: Service (4-dars) — pod larga qanday yetishish. -->
+<body data-modul="Kubernetes" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 3 · 2 soat</div>
+  <h1>Deployment — ko'p pod, yangilash, qaytarish</h1>
+  <div class="sub">Deployment, ReplicaSet, rolling update, rollback</div>
+  <div class="goal"><b>Bob maqsadi:</b> pod ni bevosita emas, Deployment orqali boshqarish; ilovani uzilishsiz yangilash va xato bo'lsa qaytarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Deployment</span><span>ReplicaSet</span><span>rolling update</span><span>rollout undo</span><span>scale</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega Deployment</div>
+  <h2>Pod o'chsa — kim uni tiklaydi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Yalang'och pod</h4><p>O'chsa — qayta yaratilmaydi. 2-darsdagi pod shunday.</p></div>
+    <div class="card" data-n="2"><h4>Deployment</h4><p>Pod lar sonini va holatini ushlab turadi. O'chgan pod o'rniga yangisi keladi.</p></div>
+  </div>
+  <div class="box">Amalda har doim Deployment yoziladi, pod ni qo'lda yaratilmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Manifest</div>
+  <h2>Deployment manifest</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:            # pod shabloni
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.27-alpine</pre>
+  <div class="box"><span class="lbl">Qoida</span><code>selector</code> va <code>template.labels</code> bir xil bo'lishi shart — aks holda Deployment o'z podlarini topa olmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · ReplicaSet</div>
+  <h2>Deployment ichidagi ReplicaSet</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ReplicaSet</h4><p>Berilgan sondagi pod ni ushlab turadi. Deployment uni o'zi yaratadi.</p></div>
+    <div class="card" data-n="2"><h4>Har bir versiya</h4><p>Yangi image — yangi ReplicaSet. Eskisi nol pod bilan saqlanib qoladi (qaytarish uchun).</p></div>
+  </div>
+  <pre class="term">$ kubectl get deploy,rs,pods -l app=web</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Rolling update</div>
+  <h2>Yangilash — uzilishsiz</h2>
+  <pre class="term">$ kubectl set image deployment/web web=nginx:1.26-alpine
+$ kubectl rollout status deployment/web
+deployment "web" successfully rolled out</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Jarayon</h4><p>Yangi pod lar bittadan tayyor bo'ladi, eski lar shunga qarab o'chadi.</p></div>
+    <div class="card" data-n="2"><h4>Nazorat</h4><p><code>maxSurge</code> va <code>maxUnavailable</code> — qancha pod ortiqcha yoki kam bo'lishi mumkin.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Rollback</div>
+  <h2>Xato bo'lsa — orqaga</h2>
+  <pre class="term">$ kubectl rollout history deployment/web
+$ kubectl rollout undo deployment/web
+$ kubectl rollout undo deployment/web --to-revision=1</pre>
+  <div class="box bad"><b>Ehtiyot:</b> <code>rollout undo</code> dan keyin manifest faylni qayta <code>apply</code> qilmang — eski image qaytib kelishi mumkin. Manifest ni ham yangilang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Scale</div>
+  <h2>Pod sonini o'zgartirish</h2>
+  <pre class="term">$ kubectl scale deployment/web --replicas=5
+$ kubectl get deploy web</pre>
+  <div class="box">Doimiy o'zgarish — manifest dagi <code>replicas</code> ni o'zgartirib <code>apply</code> qiling (kod holatda bo'lsin, IaC dagi kabi).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · O'z-o'zini tiklash</div>
+  <h2>Pod o'chsa — ReplicaSet yangisini yaratadi</h2>
+  <pre class="term">$ kubectl delete pod web-7d9f...-abcde
+pod "web-7d9f...-abcde" deleted
+$ kubectl get pods -l app=web   # yangi pod keladi</pre>
+  <div class="box">Bu Kubernetes ning asosiy g'oyasi: holat desired, sizning vazifangiz — uni yozish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lokal chegara</div>
+  <h2>Lab qanday ishlaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>kind-fido</h4><p>Deployment, rolling update, rollback, scale — hammasi lokal sinaladi.</p></div>
+    <div class="card bad" data-n="2"><h4>Chegara</h4><p>Real yuklama va haqiqiy uzilishsiz yangilash akademiya serverida (keyingi darslarda) to'liq ko'rinadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K9–K10</span></div>
+  <h2>Kubernetes · Dars 3 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K9"><p><code>~/k8s-lab/deploy.yaml</code>: Deployment <code>web</code>, replicas 3, image <code>nginx:1.27-alpine</code>, label <code>app=web</code>. Apply qiling va 3 ta pod Ready bo'lsin.</p><div class="chk"><code>./k8s-part3-lab.sh --check K9</code></div><div class="hint"><code>apiVersion: apps/v1, kind: Deployment, replicas: 3, selector.matchLabels</code></div></div>
+    <div class="task" data-id="K10"><p>Rolling update: <code>web</code> image <code>nginx:1.26-alpine</code> ga yangilansin (ReplicaSet tarixida shu image bo'lsin).</p><div class="chk"><code>./k8s-part3-lab.sh --check K10</code></div><div class="hint"><code>kubectl set image deployment/web web=nginx:1.26-alpine</code>; <code>rollout status</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K11–K13</span></div>
+  <h2>Kubernetes · Dars 3 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K11"><p>Rollback: <code>web</code> ni oldingi versiyaga qaytaring — image <code>nginx:1.27-alpine</code> bo'lsin.</p><div class="chk"><code>./k8s-part3-lab.sh --check K11</code></div><div class="hint"><code>kubectl rollout undo deployment/web</code></div></div>
+    <div class="task" data-id="K12"><p>O'z-o'zini tiklash: bitta <code>web</code> podini o'chiring — 3 ta pod qayta to'lsin.</p><div class="chk"><code>./k8s-part3-lab.sh --check K12</code></div><div class="hint"><code>kubectl delete pod &lt;nom&gt;</code>, keyin <code>get pods -l app=web</code></div></div>
+    <div class="task" data-id="K13"><p>Rollout tarixida revision raqami 3 ga yetsin (yangilash, keyin rollback).</p><div class="chk"><code>./k8s-part3-lab.sh --check K13</code></div><div class="hint"><code>kubectl rollout history deployment/web</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>kubectl delete deployment web</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>maxUnavailable: 0</code> va <code>maxSurge: 1</code> qo'shing; yangilashda pod lar sonini kuzatib yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega rollback uchun eski ReplicaSet saqlab qolinadi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Services (ClusterIP, NodePort, LoadBalancer) va klaster DNS.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 3 · Xulosa</div>
+  <h2>Deployment — desired pod soni va versiya tarixi</h2>
+  <div class="box">Deployment → ReplicaSet → pod. Rolling update — uzilishsiz. rollout undo — qaytarish. scale — son. Manifest — haqiqat manbai.</div>
+</section>
+
+</body>
+</html>

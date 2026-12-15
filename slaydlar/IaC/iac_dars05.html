@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 5 — Ansible asoslari: inventory, ad-hoc, playbook · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Linux · Dars 10 (ssh, kalit bilan kirish) va sudo (root huquqi); IaC · Dars 1 — Terraform (provisioning) farqi; IaC · Dars 2 — web VM va terraform output web_ip (lab hosti — Terraform yaratgan VM)
+     Yangi (shu darsda): Ansible — konfiguratsiya boshqaruvi, inventory (host, group), ad-hoc buyruqlar, playbook (task, module), idempotency
+     Eslatma: Ansible roles, templates, handlers, Vault — 6-darsda. Lab hosti — Dars 2 da Terraform yaratgan Proxmox VM (web). -->
+<body data-modul="IaC" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 5 · 2 soat</div>
+  <h1><span class="lat">Ansible</span> asoslari</h1>
+  <div class="sub"><span class="lat">inventory</span>, <span class="lat">ad-hoc</span> buyruqlar, playbook, <span class="lat">idempotency</span></div>
+  <div class="goal"><b>Bob maqsadi:</b> serverlarni SSH orqali boshqarish; bir nechta serverga bir xil sozlamani qo'llash; playbook yozib, uni qayta-qayta xavfsiz ishga tushirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><span class="lat">Ansible</span></span><span><span class="lat">inventory</span></span><span><span class="lat">ad-hoc</span></span><span>playbook</span><span><span class="lat">idempotency</span></span><span>lab</span></div>
+  <div class="date">IaC · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · <span class="lat">Ansible</span> va <span class="lat">inventory</span></div>
+  <h2>Serverni tashqaridan sozlash — kimga: <span class="lat">inventory</span></h2>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>Agentsiz</h4><p>Serverga hech narsa oʻrnatilmaydi — faqat SSH va Python.</p></div>
+    <div class="card" data-n="2"><h4>Konfiguratsiya</h4><p>Paket, fayl, foydalanuvchi, servis — serverning ichki holati.</p></div>
+    <div class="card" data-n="3"><h4>Terraform bilan</h4><p>Terraform — resurs yaratadi (VM). <span class="lat">Ansible</span> — ichini sozlaydi. Odatda birga (6-dars).</p></div>
+  </div>
+  <div class="row">
+    <pre class="term">[web]
+academy1 ansible_host=203.0.113.10 ansible_user=ubuntu
+
+[db]
+academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
+
+[all:vars]
+ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
+    <div class="box"><span class="lbl">Qoida</span>Buyruq guruh (<code>[web]</code>, <code>[db]</code>) boʻyicha yuboriladi. Parol <span class="lat">inventory</span> ga emas — kalit bilan. Manzil — Terraform bergan: <code>terraform output web_ip</code> (Dars 2); foydalanuvchi — cloud-init dagi <code>ubuntu</code>.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Ad-hoc</span> va playbook</div>
+  <h2>Bitta buyruq — va vazifalar roʻyxati (YAML)</h2>
+  <div class="row">
+    <pre class="term">$ ansible -i inventory.ini web -m ping
+$ ansible -i inventory.ini web -m command -a "uptime"
+$ ansible -i inventory.ini web -b -m copy \
+    -a "content=salom dest=/tmp/x.txt"
+
+# site.yml
+- hosts: web
+  become: true
+  tasks:
+    - name: Katalog bor boʻlsin
+      ansible.builtin.file:
+        path: /tmp/fido-app
+        state: directory
+        mode: "0755"</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>-m, -b</h4><p><code>-m</code> — module (<code>ping</code>, <code>command</code>, <code>copy</code>); <code>-b</code> — become, root huquqi (<code>sudo</code>). <span class="lat">Ad-hoc</span> — tezkor tekshiruv; takrorlanadigan ish — playbook ga.</p></div>
+      <div class="card" data-n="2"><h4>hosts, task</h4><p><code>hosts</code> — qaysi guruhga; <code>task</code> — bitta ish, bitta module.</p></div>
+      <table class="tbl">
+        <tr><th>Module</th><th>Nima qiladi</th></tr>
+        <tr><td><code>ansible.builtin.file</code></td><td>fayl/katalog, ruxsat</td></tr>
+        <tr><td><code>ansible.builtin.copy</code></td><td>nusxalash yoki matn yozish</td></tr>
+        <tr><td><code>ansible.builtin.apt</code></td><td>Debian/Ubuntu paketlari</td></tr>
+        <tr><td><code>ansible.builtin.command</code></td><td>oxirgi chora — holatni bilmaydi</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · <span class="lat">Idempotency</span></div>
+  <h2>Ikkinchi marta ishga tushirsangiz — oʻzgarish yoʻq</h2>
+  <pre class="term">$ ansible-playbook -i inventory.ini site.yml
+... changed=1 ...
+$ ansible-playbook -i inventory.ini site.yml
+... changed=0 ...</pre>
+  <div class="box"><span class="lbl">Qoida</span>Playbook holatga keltiradi, buyruq bajarmaydi. Ikkinchi ishga tushirish <code>changed=0</code> boʻlishi kerak.</div>
+  <div class="box bad"><b>Xato:</b> <code>command</code> / <code>shell</code> ni hamma joyda ishlatish — <span class="lat">idempotency</span> buziladi. Mos module bor boʻlsa — uni tanlang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A1–A3</span></div>
+  <h2>IaC · Dars 5 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Lab hosti</span>Dars 2 da yaratilgan <code>web</code> VM; IP — <code>~/iac-lab/t2</code> da <code>terraform output web_ip</code>, uni <code>~/ansible-lab/inventory.ini</code> ga yozasiz. VM yoʻq boʻlsa — Dars 2 ga qaytib <code>apply</code>: lab VM ni yaratmaydi, faqat ulanishni tekshiradi. Ssh kalit — Dars 2 dagi public kalit jufti (<code>~/.ssh/id_ed25519</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><code>~/ansible-lab/inventory.ini</code> da <code>[web]</code> guruhi bor (host — Terraform VM ning IP si), VM ulanadi: <code>ansible web -m ping</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A1</code></div><div class="hint">IP: <code>terraform output web_ip</code> (~/iac-lab/t2); <code>academy1 ansible_host=… ansible_user=ubuntu</code></div></div>
+    <div class="task" data-id="A2"><p><span class="lat">Ad-hoc</span> bilan VM da <code>/tmp/fido-a2.txt</code> fayli <code>salom</code> matni bilan yaratilsin.</p><div class="chk"><code>./ansible-part1-lab.sh --check A2</code></div><div class="hint"><code>ansible web -m copy -a "content=salom dest=/tmp/fido-a2.txt"</code></div></div>
+    <div class="task" data-id="A3"><p><code>site.yml</code> playbook: <code>/tmp/fido-a3</code> katalogi <code>file</code> module bilan yaratilsin.</p><div class="chk"><code>./ansible-part1-lab.sh --check A3</code></div><div class="hint"><code>ansible.builtin.file</code>, <code>state: directory</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A4–A5</span></div>
+  <h2>IaC · Dars 5 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p><code>site.yml</code> ni ikki marta ishga tushiring: ikkinchisida <code>changed=0</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A4</code></div><div class="hint"><code>ansible-playbook -i inventory.ini site.yml</code> (ikki marta)</div></div>
+    <div class="task" data-id="A5"><p>Playbook ga <code>ansible.builtin.copy</code> bilan <code>/tmp/fido-a5.txt</code> qo'shing: matn <code>hello-ansible</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A5</code></div><div class="hint">copy module, <code>content:</code> maydoni</div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>/tmp/fido-*</code> fayllarni VM dan oʻchiring (<code>ansible web -b -m file -a "path=… state=absent"</code>).</div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> <code>apt</code> module bilan <code>curl</code> ni oʻrnating; ikkinchi marta <code>changed=0</code> boʻlsin. <b>2.</b> <code>command</code> module nega idempotent emas? Bir gapda.</div>
+  <div class="box">Keyingi dars: <span class="lat">roles</span>, templates (Jinja2), <span class="lat">handlers</span>, <span class="lat">Ansible</span> Vault, Terraform + <span class="lat">Ansible</span> birga.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 5 · Xulosa</div>
+  <h2><span class="lat">Inventory</span> → <span class="lat">ad-hoc</span> → playbook → <span class="lat">idempotency</span></h2>
+  <div class="box"><span class="lat">Inventory</span> — kimga. <span class="lat">Ad-hoc</span> — tezkor buyruq. Playbook — takrorlanadigan holat. Modul — mos ish. <span class="lat">Idempotency</span> — ikkinchi ishga tushirish o'zgarishsiz.</div>
+</section>
+
+
+</body>
+</html>

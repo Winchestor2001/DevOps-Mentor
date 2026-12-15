@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 6 — Image yigʻish, registry, deploy va oraliq loyiha · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): CI ichida image yigʻish (docker.sock, dind, Kaniko), sha va semver teglar ($CI_COMMIT_TAG dan "v" ni olib tashlash), GitLab registry ($CI_REGISTRY*, CI_JOB_TOKEN),
+     environment: name/url, Deployments, rollback, qoʻlda production deploy, Pipeline schedules (cron, vaqt zonasi), pipeline diagnostikasi; oraliq loyiha (100 ball)
+     Kerak boʻladi: GitLab · Dars 5 (rules, workflow, needs, variables masked/protected, $CI_COMMIT_TAG/SHORT_SHA, extends); Dars 4 (runner, config.toml, artifacts);
+     Dars 2 (gitlab.rb, reconfigure); Docker · Dars 3 (image, tag, push), Dars 9 (semver, sha teglar, registry), Dars 7 (compose), Dars 8 (docker stats, logs) -->
+<body data-modul="GitLab" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 6 · 2 soat</div>
+  <h1>Image yigʻish, registry va deploy</h1>
+  <div class="sub" style="max-width:620px">Kod — image — registry — production: pipeline endi mahsulotni yetkazib beradi. Modulning oraliq loyihasi bilan yakun</div>
+  <div class="goal"><b>Bob maqsadi:</b> CI ichida image yigʻish usullarini tanlash, <code>sha</code> va semver teglar bilan registry ga push qilish, <code>environment</code> va qoʻlda production deploy yozish, jadval pipeline yaratish va butun zanjirni oraliq loyihada birlashtirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>docker.sock</code></span><span><code>dind</code></span><span><code>Kaniko</code></span><span><code>sha</code> · semver</span><span>registry</span><span><code>CI_REGISTRY</code></span><span>environments</span><span>rollback</span><span>schedule</span><span>oraliq loyiha</span></div>
+  <div class="date">GitLab · Dars 6 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Maqsad</div>
+  <h2>Kod → image → registry → deploy</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>push / teg</b><i>hodisa</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>Dars 5</i></div><div class="ar w"></div>
+      <div class="nd on"><b>build-image</b><i>docker build</i></div><div class="ar w" data-l="push"></div>
+      <div class="nd or"><b>registry</b><i class="lat">hello:4f2a9c1e</i></div><div class="ar w" data-l="pull"></div>
+      <div class="nd"><b>deploy</b><i>staging · production</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Bir marta yigʻing</h4><p>Image bitta quriladi va <i>aynan oʻsha</i> staging, keyin prod ga chiqadi. Har muhit uchun alohida build — «testda ishlagan, prod da yoʻq» ning manbai.</p></div>
+    <div class="card" data-n="2"><h4>Teg — izlanadigan</h4><p>Docker · Dars 9 dan: <code>sha</code> teg — har commit uchun; semver (<code>1.0.0</code>) — reliz uchun; <code>latest</code> ga deploy qilinmaydi.</p></div>
+    <div class="card" data-n="3"><h4>Prod — odam qarori</h4><p>Staging — avtomatik, production — qoʻlda tasdiqlanadi (Continuous Delivery, Dars 4).</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Image qanday yigʻiladi</div>
+  <h2>CI ichida <code>docker build</code>: uch yoʻl</h2>
+  <table class="tbl">
+    <tr><th></th><th><code>docker.sock</code></th><th><code>dind</code> (Docker-in-Docker)</th><th><code>Kaniko</code></th></tr>
+    <tr><td>Qanday</td><td>job host ning Docker iga ulanadi</td><td>job ichida alohida Docker servisi</td><td>Docker siz, daemon siz — image ni oʻzi yigʻadi</td></tr>
+    <tr><td>Runner sozlamasi</td><td><code>volumes</code> da socket</td><td><code>privileged = true</code></td><td>maxsus sozlama shart emas</td></tr>
+    <tr><td>Tezlik, kesh</td><td>tez, host keshi umumiy</td><td>sekinroq, har job — yangi daemon</td><td>kesh — alohida sozlanadi</td></tr>
+    <tr><td>Xavfsizlik</td><td>job host Docker ini boshqaradi — xavfli</td><td><code>privileged</code> — xavfli</td><td>root siz, eng xavfsiz</td></tr>
+    <tr><td>Qachon</td><td>oʻz stendi, ishonchli kod</td><td>izolyatsiya kerak, umumiy runner</td><td>umumiy / cheklangan muhit</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Biz — <code>docker.sock</code></h4><p>Stend bir foydalanuvchining oʻz mashinasi: eng sodda va tez. Dars 4 da runner ga shu socket ni berganmiz.</p></div>
+    <div class="card" data-n="2"><h4>Eslatma — Kaniko</h4><p>Asl <code>Kaniko</code> loyihasi Google tomonidan arxivga olingan (hozirgi holatini hujjatdan tekshiring); fork lar va <code>Buildah</code> / <code>BuildKit</code> rootless variantlari bor.</p></div>
+    <div class="box"><span class="lbl">Qoida</span>Qulaylik va xavfsizlik oʻrtasida tanlov — muhitingizga qarab. Umumiy runner da <code>docker.sock</code> bermang.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · docker.sock usuli</div>
+  <h2>Runner ga socket, job ga <code>docker:27-cli</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# runner ning config.toml i: [runners.docker] ichida
+volumes = ["/cache", "/var/run/docker.sock:/var/run/docker.sock"]
+$ docker compose exec gitlab-runner vi /etc/gitlab-runner/config.toml
+$ docker compose restart gitlab-runner
+ Container stand-gitlab-runner-1  Started</pre>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+build-image:
+  stage: build
+  image: docker:27-cli
+  script:
+    - docker version --format '{{.Server.Version}}'
+    - docker build -t hello:test .</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>docker:27-cli</code> — faqat mijoz</h4><p>Image da Docker CLI bor, daemon yoʻq. U mount qilingan socket orqali <i>host</i> daemon iga gaplashadi.</p></div>
+      <div class="card" data-n="2"><h4>Natija — host da</h4><p>Yigʻilgan image host ning image roʻyxatida paydo boʻladi (<code>docker images</code>). Job tugasa ham qoladi: ularni vaqti-vaqti bilan tozalab turing.</p></div>
+      <div class="card" data-n="3"><h4>Nega <code>restart</code></h4><p><code>config.toml</code> ni runner qayta oʻqiydi; bu Dars 4 dagi oʻzgarish bilan bir xil sxema.</p></div>
+      <div class="alert"><b>Xavf:</b> socket bor job — host da deyarli root. Faqat oʻz kodingiz va oʻz stendingizda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · dind va Kaniko</div>
+  <h2>Boshqa ikki yoʻl: qisqa koʻrinish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="dind" style="font-size:9.5px">
+build-image:
+  image: docker:27
+  services: ["docker:27-dind"]
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker build -t hello:test .
+# runner da: privileged = true</pre>
+      <pre class="term yml" data-title="Kaniko" style="font-size:9.5px">
+build-image:
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - /kaniko/executor --context "$CI_PROJECT_DIR"
+        --dockerfile Dockerfile --no-push</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>dind</code>: servis</h4><p><code>services</code> — job yonida koʻtariladigan yordamchi konteyner. Bu yerda u alohida Docker daemon. Job unga <code>docker</code> nomi bilan ulanadi.</p></div>
+      <div class="card" data-n="2"><h4>Kaniko: <code>entrypoint: [""]</code></h4><p>CI job ga qobiq kerak: image ning oʻz <code>entrypoint</code> i bekor qilinadi. <code>--no-push</code> — faqat sinash uchun, push qilish uchun registry sozlamasi kerak.</p></div>
+      <div class="alert"><b>Eslatma:</b> bu ikkisini lab da ishlatmaymiz: asosiy usul — <code>docker.sock</code>. Kerak boʻlsa, GitLab hujjatidagi namunadan boshlang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Teglar</div>
+  <h2>Qaysi teg qaysi hodisada</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Hodisa</th><th>Image</th></tr>
+        <tr><td>push <code>main</code></td><td><code>hello:4f2a9c1e</code> — <code>$CI_COMMIT_SHORT_SHA</code></td></tr>
+        <tr><td>teg <code>v1.0.0</code></td><td><code>hello:1.0.0</code> — <code>v</code> siz</td></tr>
+        <tr><td>MR, branch</td><td>yigʻilmaydi (yoki faqat <code>--no-push</code>)</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ git tag v1.0.0
+$ git push origin v1.0.0
+# job ichida
+$ TAG="${CI_COMMIT_TAG#v}"
+$ [ -n "$TAG" ] || TAG="$CI_COMMIT_SHORT_SHA"
+$ echo "$TAG"
+1.0.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>sha</code> — har commit</h4><p>Qaysi kod qaysi image da ekanini aniq koʻrsatadi. <code>main</code> ning har bir pipeline i yangi, takrorlanmas teg yaratadi.</p></div>
+      <div class="card" data-n="2"><h4>Semver — reliz uchun</h4><p>Teg <code>v1.0.0</code> → image <code>1.0.0</code>. <code>${CI_COMMIT_TAG#v}</code> — qobiqning «boshidan <code>v</code> ni kes» operatsiyasi.</p></div>
+      <div class="card" data-n="3"><h4>Teg — oʻzgarmas</h4><p>Bir marta chiqqan <code>1.0.0</code> ni qayta yozmang. Xato topilsa — yangi teg: <code>v1.0.1</code>.</p></div>
+      <div class="alert"><b>Esda tuting:</b> teg pipeline ida <code>$CI_COMMIT_BRANCH</code> boʻsh, <code>$CI_COMMIT_TAG</code> toʻliq — Dars 5 dagi qoida.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Registry</div>
+  <h2>Image qayerga push qilinadi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Registry</th><th>Eslatma</th></tr>
+        <tr><td>GitLab Container Registry</td><td>loyiha ichida: huquq va tarix GitLab bilan umumiy</td></tr>
+        <tr><td>Docker Hub · GHCR</td><td>tashqi, ommabop</td></tr>
+        <tr><td>Harbor · Nexus</td><td>oʻz serveringizda, qoʻshimcha xususiyatlar</td></tr>
+        <tr><td>ECR · ACR · GAR</td><td>bulut provayderlarniki</td></tr>
+        <tr><td><code>registry:3</code></td><td>oddiy lokal registry — lab dagi <code>127.0.0.1:5056</code></td></tr>
+      </table>
+      <pre class="term yml" data-title="GitLab registry" style="font-size:9.5px">
+build-image:
+  image: docker:27-cli
+  script:
+    - echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tayyor oʻzgaruvchilar</h4><p><code>$CI_REGISTRY</code> — registry manzili, <code>$CI_REGISTRY_IMAGE</code> — loyiha uchun image nomi, <code>$CI_REGISTRY_USER</code> va <code>$CI_JOB_TOKEN</code> — joriy job uchun vaqtinchalik kirish.</p></div>
+      <div class="card" data-n="2"><h4><code>--password-stdin</code></h4><p>Docker · Dars 9 dan: parol buyruq qatoriga emas, oqimga — tarixga tushmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Bizning stendda</h4><p>GitLab ning ichki registry si yoqilmagan (u <code>gitlab.rb</code> da <code>registry_external_url</code> bilan yoqiladi — Dars 2 sxemasi). Lab da tayyor lokal registry ishlatamiz: login shart emas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Image ni push qilish</div>
+  <h2>Lab pipeline: <code>main</code> va teg uchun</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+build-image:
+  stage: build
+  image: docker:27-cli
+  script:
+    - TAG="${CI_COMMIT_TAG#v}"
+    - '[ -n "$TAG" ] || TAG="$CI_COMMIT_SHORT_SHA"'
+    - docker build -t 127.0.0.1:5056/hello:$TAG .
+    - docker push 127.0.0.1:5056/hello:$TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</pre>
+      <pre class="term" style="font-size:9.5px">
+$ curl -s http://127.0.0.1:5056/v2/hello/tags/list
+{"name":"hello","tags":["1.0.0","4f2a9c1e"]}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega <code>127.0.0.1</code> ishlaydi</h4><p><code>docker push</code> ni host ning daemon i bajaradi (socket orqali), shuning uchun <code>127.0.0.1</code> — host ning oʻzi. Daemon <code>localhost</code> dagi registry ga HTTPS siz ruxsat beradi.</p></div>
+      <div class="card" data-n="2"><h4>YAML tuzogʻi</h4><p>Ikki nuqtali qator — tirnoq ichida: <code>'[ -n … ] || …'</code>. Aks holda YAML uni xarita deb oʻqiydi.</p></div>
+      <div class="card" data-n="3"><h4>Natija — ikki teg</h4><p><code>main</code> dan <code>sha</code>, <code>v1.0.0</code> tegdan <code>1.0.0</code>. Registry API (<code>/v2/…/tags/list</code>) bilan tekshirasiz.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Environments</div>
+  <h2><code>environment</code>: deploy manzili va uning tarixi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-staging:
+  stage: deploy
+  script: ["./deploy.sh staging"]
+  environment:
+    name: staging
+    url: http://&lt;VM IP&gt;:8931
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy-prod:
+  stage: deploy
+  script: ["./deploy.sh production"]
+  environment:
+    name: production
+    url: http://&lt;VM IP&gt;:8930
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Environment — nom + manzil</h4><p>Job <code>environment: name:</code> bilan ishlasa, GitLab shu muhitga yangi <b>Deployment</b> yozadi: qaysi commit, kim, qachon.</p></div>
+      <div class="card" data-n="2"><h4>Qayerda koʻrinadi</h4><p>Loyiha → <b>Operate → Environments</b>: har muhit, uning joriy versiyasi va <b>Deployments</b> tarixi. «Hozir prod da nima?» savoliga bir qarashda javob.</p></div>
+      <div class="card" data-n="3"><h4>Daraja</h4><p><code>deployment_tier</code> — muhit turi (<code>production</code>, <code>staging</code>). Nom <code>production</code> boʻlsa, GitLab uni oʻzi taniydi.</p></div>
+      <div class="alert"><b>Nomlar — barqaror:</b> <code>production</code> ni keyin <code>prod</code> ga oʻzgartirsangiz, ikki alohida muhit paydo boʻladi va tarix ajraladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Qoʻlda production</div>
+  <h2>Teg → image → qoʻlda tasdiq → deploy</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-prod:
+  stage: deploy
+  image: docker:27-cli
+  needs: [build-image]
+  script:
+    - docker rm -f hello-prod || true
+    - docker run -d --name hello-prod
+        -p 8930:8000
+        127.0.0.1:5056/hello:${CI_COMMIT_TAG#v}
+  environment:
+    name: production
+    url: http://&lt;VM IP&gt;:8930
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tugma — ▶</h4><p>Teg pipeline ida <code>deploy-prod</code> «manual» holatida turadi. Uni odam bosadi — shu orqali prod ga chiqish <i>qaror</i> boʻladi.</p></div>
+      <div class="card" data-n="2"><h4>Pipeline bosilgunga qadar «yashil» emas</h4><p><code>rules</code> ichidagi <code>when: manual</code> (Dars 5) pipeline ni tugatmaydi — prod hali chiqmaganini darrov koʻrasiz.</p></div>
+      <div class="card" data-n="3"><h4><code>needs: [build-image]</code></h4><p>Deploy faqat tegdan yigʻilgan image ga tayanadi. <code>docker rm -f … || true</code> — eski konteyner boʻlmasa ham xato bermasin.</p></div>
+      <div class="box"><span class="lbl">Tekshirish</span><code>curl -s http://127.0.0.1:8930</code> (VM da) — yangi versiya javob beryaptimi; brauzerda — <code>http://&lt;VM IP&gt;:8930</code>; <b>Operate → Environments</b> da yangi Deployment bormi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">10 · Rollback</div>
+  <h2>Orqaga qaytish: eski versiyani qayta chiqarish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ curl -s 127.0.0.1:8930
+hello v1.1.0         # xato topildi
+# 1-yoʻl: eski deployment ni qayta ishga tushirish
+Operate → Environments → production → Deployments
+   #12 v1.1.0 (hozir)   #11 v1.0.0 → ↻ Re-deploy
+$ curl -s 127.0.0.1:8930
+hello v1.0.0
+# 2-yoʻl: oldinga tuzatish
+$ git tag v1.1.1 &amp;&amp; git push origin v1.1.1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Rollback — oldingi image</h4><p>Eski <code>1.0.0</code> image registry da turibdi — shuning uchun qayta yigʻish shart emas. Eski deployment ning job ini qayta ishga tushirish yetadi.</p></div>
+      <div class="card" data-n="2"><h4>Yoki — oldinga tuzatish</h4><p>Tezkor tuzatish bor boʻlsa — yangi teg <code>v1.1.1</code>. Ikkala yoʻl uchun ham eski va yangi image lar registry da saqlanishi shart.</p></div>
+      <div class="alert"><b>Bogʻliqlik:</b> kod rollback qilinadi, lekin maʼlumot bazasi migratsiyasi — alohida muammo. Orqaga qaytariladigan oʻzgarishlar yozing.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Jadval (schedule)</div>
+  <h2>Pipeline schedules: har kuni 02:00</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Qiymat</th></tr>
+        <tr><td>Qayerda</td><td>Build → <b>Pipeline schedules</b> → New schedule</td></tr>
+        <tr><td>Interval</td><td><code>0 2 * * *</code> — har kuni 02:00</td></tr>
+        <tr><td>Cron timezone</td><td><code>Asia/Tashkent</code></td></tr>
+        <tr><td>Target branch</td><td><code>main</code></td></tr>
+        <tr><td>▶ Play</td><td>darhol bir marta ishga tushirish</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+nightly:
+  script: ["pip list --outdated"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+build-image:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Cron maydoni</th><th>Maʼnosi</th></tr>
+        <tr><td><code>0 2 * * *</code></td><td>daqiqa soat kun oy hafta kuni</td></tr>
+        <tr><td><code>*/15 * * * *</code></td><td>har 15 daqiqada</td></tr>
+        <tr><td><code>0 9 * * 1</code></td><td>dushanba 09:00</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Linux dagi bilan bir xil</h4><p>Cron yozuvi — Linux modulidagi <code>crontab</code> dagi shakl. Farqi — GitLab uni vaqt zonasi bilan hisoblaydi.</p></div>
+      <div class="card" data-n="2"><h4>Jadvalda — kam ish</h4><p>Tungi pipeline da deploy va image push ishlamasin: <code>when: never</code> (Dars 5). Faqat tekshiruv: testlar, eskirgan paketlar, xavfsizlik.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">12 · Diagnostika</div>
+  <h2>Pipeline yiqildi: tekshiruv tartibi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Alomat</th><th>Qayerga qarash</th></tr>
+        <tr><td>job <code>pending</code></td><td>runner <b>online</b> mi; tag lar mosmi (Dars 4)</td></tr>
+        <tr><td><code>Getting source</code> da qotadi</td><td><code>clone_url</code>, <code>network_mode</code> (Dars 4)</td></tr>
+        <tr><td><code>Cannot connect to the Docker daemon</code></td><td>runner da <code>docker.sock</code> volume; <code>restart</code> qilinganmi</td></tr>
+        <tr><td><code>push</code>: connection refused</td><td>registry ishlayaptimi: <code>curl 127.0.0.1:5056/v2/</code></td></tr>
+        <tr><td>job oʻzgaruvchisi boʻsh</td><td>protected? branch himoyalanganmi (Dars 5)</td></tr>
+        <tr><td>pipeline umuman yaratilmadi</td><td><code>workflow:rules</code>; Pipeline editor → <b>Validate</b></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ docker compose logs --tail 20 gitlab-runner
+$ docker compose exec gitlab gitlab-ctl tail puma
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+$ docker images 127.0.0.1:5056/hello
+$ docker stats --no-stream</pre>
+      <div class="card" data-n="1"><h4>Yuqoridan pastga</h4><p>Pipeline → job logi → runner logi → GitLab logi → host. Har qadamda «aynan nima koʻrsatadi?» ni yozib boring.</p></div>
+      <div class="box"><span class="lbl">Odat</span>Xato matnini <i>nusxalang</i>, taxmin qilmang. Birinchi qizil qator — odatda haqiqiy sabab.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Deploy zanjiridagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Har muhitga alohida build</h4><div class="bad">staging va prod — har biri <code>docker build</code></div><div class="good">bitta image, har muhitga — oʻsha</div><p>Test qilingan va chiqqan image bir xil boʻlishi shart.</p></div>
+    <div class="err"><h4><code>latest</code> ga deploy</h4><div class="bad">image: hello:latest</div><div class="good">image: hello:1.0.0</div><p>Qaysi kod ishlayotganini bilib boʻlmaydi; rollback — imkonsiz.</p></div>
+    <div class="err"><h4>Teg qayta yoziladi</h4><div class="bad">v1.0.0 ni force bilan almashtirish</div><div class="good">yangi teg v1.0.1</div><p>Bir xil teg — ikki xil image: izlanuvchanlik yoʻqoladi.</p></div>
+    <div class="err"><h4>Prod avtomatik</h4><div class="bad">tasdiqsiz — teg bilan darrov prod</div><div class="good">when: manual</div><p>Bir xato teg — darrov ishlab turgan xizmat buziladi.</p></div>
+    <div class="err"><h4>Socket — hamma uchun</h4><div class="bad">umumiy runner da <code>docker.sock</code></div><div class="good">oʻz stendi yoki <code>dind</code> / Kaniko</div><p>Ishonchsiz kod host ni boshqaradi.</p></div>
+    <div class="err"><h4>Jadvalda deploy</h4><div class="bad">tungi pipeline da image push</div><div class="good">schedule da — <code>when: never</code></div><p>Har tun keraksiz yangi versiya chiqadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: runner, registry va <code>hello</code></h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+$ ./gitlab-part3-lab.sh --check G      # G1–G5 oʻtganmi?
+$ docker ps --format '{{.Names}}'
+gitlab
+stand-gitlab-runner-1
+gl-reg
+$ curl -s http://127.0.0.1:5056/v2/
+{}
+$ ./gitlab-part3-lab.sh --task G6
+# tozalash — modul oxirida
+$ ./gitlab-part3-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Registry — tayyor</h4><p><code>--setup G</code> (Dars 4) uni <code>127.0.0.1:5056</code> da ishga tushirgan. Javob <code>{}</code> — registry tirik.</p></div>
+      <div class="card" data-n="2"><h4>Zanjir: <span class="lat">G6</span> → <span class="lat">G7</span></h4><p>Avval image push, keyin undan deploy. <span class="lat">G8</span> — alohida.</p></div>
+      <div class="card" data-n="3"><h4>Hammasi ★</h4><p>Bu darsda topshiriqlar murakkab: darsda birgalikda <span class="lat">G6</span> ni yozamiz, <span class="lat">G7–G8</span> va oraliq loyiha — uyda.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G6–G7</span> ★</div>
+  <h2>GitLab · Dars 6 — murakkab topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G6 ★"><p><code>--setup G</code> registry ni <code>127.0.0.1:5056</code> da ishga tushirgan. Pipeline <code>hello</code> image ini yigʻib push qilsin: <code>main</code> da — <code>127.0.0.1:5056/hello:$CI_COMMIT_SHORT_SHA</code>, <code>vX.Y.Z</code> teg da — <code>127.0.0.1:5056/hello:X.Y.Z</code> («v» siz). <code>v1.0.0</code> tegini yarating va push qiling.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G6</code></div><div class="hint">runner ning <code>config.toml</code> ida <code>volumes = ["/cache", "/var/run/docker.sock:/var/run/docker.sock"]</code>, soʻng restart ; job: <code>image: docker:27-cli</code> ; <code>TAG=${CI_COMMIT_TAG#v}</code> ; <code>git tag v1.0.0 &amp;&amp; git push origin v1.0.0</code></div></div>
+    <div class="task" data-id="G7 ★"><p><code>deploy-prod</code> job: faqat <code>vX.Y.Z</code> teg pipeline ida, faqat qoʻlda (tugma bosilmaguncha pipeline tugallanmasin), <code>environment: production</code>. U <code>hello-prod</code> konteynerini <code>127.0.0.1:5056/hello:X.Y.Z</code> dan <code>8930→8000</code> port bilan ishga tushiradi. <code>v1.0.0</code> uchun deploy qiling.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G7</code></div><div class="hint"><code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> ; <code>environment: {name: production, url: http://&lt;VM IP&gt;:8930}</code> ; <code>needs: [build-image]</code> ; tegni qayta yaratish: <code>git tag -d v1.0.0; git push origin :v1.0.0</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G8</span> ★</div>
+  <h2>GitLab · Dars 6 — murakkab topshiriq (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G8 ★"><p><code>main</code> uchun pipeline schedule yarating: har kuni 02:00, vaqt zonasi <code>Asia/Tashkent</code>. Schedule pipeline ida faqat <code>nightly</code> job (masalan, <code>pip list --outdated</code>) va testlar ishlasin — deploy va image push emas. Schedule ni «Play» bilan bir marta ishga tushiring, pipeline «passed» boʻlsin.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G8</code></div><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly</code>: <code>rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code> ; <code>deploy</code> va <code>build-image</code> ga birinchi qoida — <code>schedule</code> + <code>when: never</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Tayyor pipeline da barcha hodisani ketma-ket sinab koʻring: MR, <code>main</code>, teg, jadval. Har birida qaysi job lar ishlaganini jadvalga yozing — bu oraliq loyihaning asosi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Oraliq loyiha</div>
+  <h2>Oraliq loyiha: Docker loyihangiz — oʻz CI/CD da</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Vazifa</h4><p>Docker modulining yakuniy loyihasini (Docker · Dars 10) oʻz GitLab stendingizga koʻchiring va butun yoʻlni pipeline ga yozing. Muddat — 1 hafta, 100 ball.</p></div>
+      <table class="tbl">
+        <tr><th>Hodisa</th><th>Pipeline da nima</th></tr>
+        <tr><td>Merge request</td><td><code>lint</code> + <code>test</code> (dublikatsiz)</td></tr>
+        <tr><td><code>main</code> ga push</td><td>image (<code>sha</code> teg) + staging ga deploy</td></tr>
+        <tr><td>Teg <code>vX.Y.Z</code></td><td>image (<code>X.Y.Z</code>) + <b>qoʻlda</b> production</td></tr>
+        <tr><td>Jadval</td><td>tungi tekshiruv (deploy siz)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Mezon</th><th>Ball</th></tr>
+        <tr><td>MR pipeline (lint + test, <code>workflow</code>)</td><td>20</td></tr>
+        <tr><td><code>main</code>: image <code>sha</code> + staging</td><td>20</td></tr>
+        <tr><td>Teg: semver image + qoʻlda production + <code>environment</code></td><td>20</td></tr>
+        <tr><td>Jadval pipeline i</td><td>10</td></tr>
+        <tr><td>Sirlar: <b>masked</b> + <b>protected</b>; repo da sir yoʻq</td><td>10</td></tr>
+        <tr><td><code>README</code>: pipeline sxemasi, ishga tushirish</td><td>10</td></tr>
+        <tr><td>★ Rollback mashqi (hujjatlangan, sinalgan)</td><td>10</td></tr>
+        <tr><td><b>Jami</b></td><td><b>100</b></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Oraliq loyiha · Topshirish</div>
+  <h2>Nima topshiriladi va qanday tekshiriladi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Topshirish</h4><p>Loyiha havolasi (<code>fba/…</code>), <code>.gitlab-ci.yml</code>, <code>README.md</code>, pipeline skrinshotlari: MR, <code>main</code>, teg, jadval. Registry dagi teglar roʻyxati.</p></div>
+      <div class="card" data-n="2"><h4>Himoya</h4><p>3–5 daqiqa: teg yarating, pipeline ni koʻrsating, qoʻlda deploy bosing va <code>curl</code> bilan natijani isbotlang.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="3"><h4>Yoʻl xaritasi</h4><p>1) pipeline ning bitta job i; 2) MR; 3) <code>main</code> + image; 4) teg + prod; 5) jadval; 6) sirlar; 7) <code>README</code>. Har bosqichdan keyin — commit.</p></div>
+      <div class="alert"><b>Esda tuting:</b> pipeline <code>main</code> da qizil boʻlsa — bu birinchi tuzatiladigan narsa. Sirlar repo da boʻlsa, ball yarmi kamayadi: ularni almashtiring.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 6 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">G6–G8</span>: <code>./gitlab-part3-lab.sh --check G</code>, keyin <code>--check all</code> (uchala lab skripti). Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Rollback sinovi</h4><p><code>v1.0.1</code> ni ataylab buzuq qilib chiqaring, keyin <b>Re-deploy</b> orqali <code>1.0.0</code> ga qayting. Har qadamda <code>curl</code> natijasini yozib boring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Oraliq loyiha (100 ball)</h4><ul class="dots">
+      <li>Docker loyihangizni GitLab ga koʻchiring: <code>.gitlab-ci.yml</code> ni bosqichma-bosqich yozing (oʻtgan slayddagi yoʻl xaritasi).</li>
+      <li>Sirlarni <b>masked</b> + <b>protected</b> oʻzgaruvchilarga chiqaring; repo da hech qanday sir qolmasin.</li>
+      <li><code>README.md</code> ga pipeline sxemasini va rollback tartibini yozing.</li>
+      <li>MR, <code>main</code>, teg va jadval pipeline larining skrinshotlarini toʻplang va guruhga topshiring.</li></ul></div>
+  </div>
+  <div class="next">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 6</div>
+  <h2>Image, registry, deploy — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Image yigʻish</h5><dl>
+      <dt><code>volumes = ["/var/run/docker.sock:/var/run/docker.sock"]</code></dt><dd>runner sozlamasi</dd>
+      <dt><code>image: docker:27-cli</code></dt><dd>socket usuli</dd>
+      <dt><code>services: ["docker:27-dind"]</code></dt><dd>dind (privileged)</dd>
+      <dt><code>Kaniko</code></dt><dd>daemon siz</dd></dl></div>
+    <div class="cs"><h5>Teglar va registry</h5><dl>
+      <dt><code>$CI_COMMIT_SHORT_SHA</code></dt><dd>main uchun teg</dd>
+      <dt><code>${CI_COMMIT_TAG#v}</code></dt><dd>v1.0.0 → 1.0.0</dd>
+      <dt><code>$CI_REGISTRY · $CI_REGISTRY_IMAGE</code></dt><dd>GitLab registry</dd>
+      <dt><code>--password-stdin</code></dt><dd>login xavfsiz</dd></dl></div>
+    <div class="cs"><h5>Deploy</h5><dl>
+      <dt><code>environment: {name: production, url: …}</code></dt><dd>muhit</dd>
+      <dt><code>rules: [{if: …, when: manual}]</code></dt><dd>qoʻlda ▶</dd>
+      <dt><code>needs: [build-image]</code></dt><dd>image ga tayanish</dd>
+      <dt>Operate → Environments</dt><dd>tarix, re-deploy</dd></dl></div>
+    <div class="cs"><h5>Jadval va diagnostika</h5><dl>
+      <dt>Build → Pipeline schedules</dt><dd><code>0 2 * * *</code> · Asia/Tashkent</dd>
+      <dt><code>if: $CI_PIPELINE_SOURCE == "schedule"</code></dt><dd>faqat jadvalda</dd>
+      <dt><code>docker compose logs gitlab-runner</code></dt><dd>runner logi</dd>
+      <dt><code>curl 127.0.0.1:5056/v2/hello/tags/list</code></dt><dd>registry teglari</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 6 · Xulosa</div>
+  <h2>Kod hodisadan production gacha — bitta pipeline da</h2>
+  <p class="lead">Image bir marta yigʻiladi, <code>sha</code> yoki semver teg bilan registry ga tushadi va aynan oʻsha image ga deploy qilinadi. Staging — avtomatik, production — qoʻlda tasdiq bilan; jadval esa kechasi tekshiradi. GitLab moduli shu bilan yakunlanadi: oʻz stendingizda toʻliq CI/CD zanjiri.</p>
+  <div class="points"><div>bir image — hamma muhitga</div><div>prod — odam qarori</div><div>teg — oʻzgarmas</div></div>
+</section>
+
+</body>
+</html>

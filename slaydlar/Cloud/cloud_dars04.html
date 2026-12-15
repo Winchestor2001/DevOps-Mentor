@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 4 — S3, versioning, lifecycle va zaxira · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — IAM, policy JSON (Effect/Action/Resource), ARN; Cloud · Dars 2 — EBS volume (lab-data), teglar
+     Yangi (shu darsda): S3 bucket, obyekt (aws s3 / s3api), versioning, lifecycle, bucket policy (aws:SecureTransport), EBS snapshot, AWS Backup (nazariy)
+     Eslatma: AWS Backup LocalStack bepulida yo'q — labga kiritilmagan, faqat tushuncha. -->
+<body data-modul="Cloud" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 4 · 2 soat</div>
+  <h1>S3 va zaxira nusxalar</h1>
+  <div class="sub">Bucket, obyekt, versioning, lifecycle, policy, EBS snapshot</div>
+  <div class="goal"><b>Bob maqsadi:</b> S3 bucket ni xavfsiz sozlash, ma'lumotni versiyalash va eskirgan obyektlarni avtomatik oʻchirish; diskning snapshot zaxirasini olish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>S3</span><span>bucket</span><span>versioning</span><span>lifecycle</span><span>bucket policy</span><span>snapshot</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · S3 nima</div>
+  <h2>Obyekt saqlash — fayl, papka emas</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Bucket</h4><p>Obyektlar konteyneri. Nomi butun AWS dunyosida yagona boʻlishi kerak.</p></div>
+    <div class="card" data-n="2"><h4>Obyekt</h4><p>Fayl va uning metamaʼlumoti. «Papka» — faqat nom ichidagi belgi (<code>tmp/a.txt</code>).</p></div>
+    <div class="card" data-n="3"><h4>Mustahkamlik</h4><p>Ma'lumot bir necha AZ ga nusxalanadi. Diskdek bitta joyda emas.</p></div>
+  </div>
+  <div class="box">S3 ga ulanish — Dars 1 dagi IAM orqali. Policy da <code>arn:aws:s3:::bucket</code> qatori bor — bu bucket ARN.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Asosiy buyruqlar</div>
+  <h2>Bucket yaratish va fayl yuklash</h2>
+  <pre class="term">$ aws s3 mb s3://lab-reports-123456789012
+$ aws s3 cp report.txt s3://lab-reports-123456789012/report.txt
+$ aws s3 ls s3://lab-reports-123456789012/
+$ aws s3api head-bucket --bucket lab-reports-123456789012</pre>
+  <div class="box"><span class="lbl">Qoida</span>Bucket nomiga hisob ID sini qoʻshing — boshqa hisoblar bilan nom toʻqnashmasin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Versioning</div>
+  <h2>Har bir oʻzgarish — yangi versiya</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yoqish</h4><p>Bir marta yoqiladi. Keyin oʻchirish ham eski versiyani yoʻq qilmaydi — «delete marker» qoʻyiladi.</p></div>
+    <div class="card bad" data-n="2"><h4>Xarajat</h4><p>Har versiya joy egallaydi. Versioning yoqilgan bucket da lifecycle bilan birga ishlating.</p></div>
+  </div>
+  <pre class="term">$ aws s3api put-bucket-versioning --bucket lab-reports-123456789012 \
+    --versioning-configuration Status=Enabled</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Lifecycle</div>
+  <h2>Eskirgan obyektlarni avtomatik oʻchirish</h2>
+  <table class="tbl">
+    <tr><th>Qoida elementi</th><th>Maʼnosi</th></tr>
+    <tr><td><code>Filter.Prefix</code></td><td>qaysi obyektlarga — masalan <code>tmp/</code></td></tr>
+    <tr><td><code>Expiration.Days</code></td><td>necha kundan keyin oʻchadi</td></tr>
+    <tr><td><code>Status</code></td><td><code>Enabled</code> boʻlsa ishlaydi</td></tr>
+  </table>
+  <pre class="term">$ aws s3api put-bucket-lifecycle-configuration --bucket lab-reports-123456789012 \
+    --lifecycle-configuration '{"Rules":[{"ID":"tmp-expire","Status":"Enabled",
+      "Filter":{"Prefix":"tmp/"},"Expiration":{"Days":7}}]}'</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Bucket policy</div>
+  <h2>Bucket ga kim kira oladi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Ochiq bucket</h4><p>Policy da <code>Principal: *</code> + <code>Allow</code> — hamma oʻqiy oladi. Ko'p sizib chiqishlar shu xatodan.</p></div>
+    <div class="card" data-n="2"><h4>Himoya</h4><p><code>aws:SecureTransport: false</code> boʻlsa — <code>Deny</code>. Faqat HTTPS ga ruxsat.</p></div>
+  </div>
+  <pre class="term">{ "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+  "Resource": ["arn:aws:s3:::lab-reports-123456789012",
+               "arn:aws:s3:::lab-reports-123456789012/*"],
+  "Condition": {"Bool": {"aws:SecureTransport": "false"}} }</pre>
+  <div class="box">Deny har doim Allow dan ustun (Dars 1). Shuning uchun bu qoida boshqa ruxsatlarni ham bekor qila oladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Public access</div>
+  <h2>Ochiq bucket — eng keng tarqalgan xato</h2>
+  <div class="box bad"><b>Xato:</b> «test uchun» ochilgan bucket da mijoz ma'lumoti. Himoya: <b>Block Public Access</b> ni hamma bucket da yoqing.</div>
+  <div class="box"><span class="lbl">Qoida</span>Ochiq kerak bo'lsa — faqat aniq obyektlar, CloudFront orqali (5-dars).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Snapshot</div>
+  <h2>EBS diskning nusxasi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Snapshot</h4><p>Disk holatining nusxasi. Oʻsha volume dan yangi volume yoki AMI yaratish mumkin.</p></div>
+    <div class="card" data-n="2"><h4>Inkremental</h4><p>Birinchi snapshot — toʻliq; keyingilari faqat oʻzgargan blok lar.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 create-snapshot --volume-id vol-XXXX \
+    --tag-specifications 'ResourceType=snapshot,Tags=[{Key=Name,Value=lab-snap}]'</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · AWS Backup</div>
+  <h2>Markazlashgan zaxira (tushuncha)</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Backup plan</td><td>qachon va qancha saqlash jadvali</td></tr>
+    <tr><td>Backup vault</td><td>zaxiralar saqlanadigan joy (shifrlangan)</td></tr>
+    <tr><td>Resource assignment</td><td>qaysi resurs (EBS, RDS, S3…) zaxiralanadi</td></tr>
+  </table>
+  <div class="box">AWS Backup ni LocalStack da sinab boʻlmaydi — shu sababli labda yoʻq. Haqiqiy AWS konsolida sinab ko'ring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal chegara</div>
+  <h2>LocalStack nimani sinamaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>Bucket, versioning, lifecycle, bucket policy, snapshot yaratish.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>AWS Backup, S3 ning haqiqiy chidamliligi va narxi, Block Public Access ning haqiqiy ta'siri.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">B1–B5</span></div>
+  <h2>Cloud · Dars 4 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B1"><p>Bucket <code>lab-reports-&lt;HISOB_ID&gt;</code> yarating (nomi yagona boʻlsin).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B1</code></div><div class="hint"><code>aws s3 mb s3://lab-reports-…</code></div></div>
+    <div class="task" data-id="B2"><p>Shu bucket da versioning yoqilgan (<code>Enabled</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B2</code></div><div class="hint"><code>put-bucket-versioning</code></div></div>
+    <div class="task" data-id="B3"><p><code>tmp/</code> prefiksli obyektlar 7 kundan keyin oʻchsin (lifecycle, <code>Enabled</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B3</code></div><div class="hint"><code>put-bucket-lifecycle-configuration</code></div></div>
+    <div class="task" data-id="B4"><p>Bucket policy: HTTPS boʻlmagan so'rovlarni <code>Deny</code> qiling (<code>aws:SecureTransport</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B4</code></div><div class="hint"><code>put-bucket-policy --policy file://…</code></div></div>
+    <div class="task" data-id="B5"><p><code>lab-data</code> (2-dars E5) volume ning snapshot i <code>lab-snap</code> nomi bilan.</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B5</code></div><div class="hint"><code>create-snapshot --volume-id …</code>, teg Name=lab-snap</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 4 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>report.txt</code> ni ikki marta yuklang, keyin eski versiyani tiklang (delete marker ni oʻchirib).</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — snapshot va AWS Backup nimasi bilan farq qiladi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: ELB va Auto Scaling, Route 53, CloudFront.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Dars 4 · Xulosa</div>
+  <h2>Ma'lumot — versiya, qoida, nusxa</h2>
+  <div class="box">Bucket — nomi yagona. Versioning — oʻzgarishlar tarixi. Lifecycle — eskirganini oʻchirish. Policy — Deny bilan HTTPS. Snapshot — disk nusxasi. AWS Backup — markazlashgan jadval.</div>
+</section>
+
+</body>
+</html>

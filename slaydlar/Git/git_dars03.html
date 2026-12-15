@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 3 — Tarixni oʻqish · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): HEAD~N / HEAD^ / main~N, git log (flaglar, filtrlar, -S, -G, --format), git diff (v1.0 main, --stat, --name-only, --word-diff), git show, git blame, git tag (-a, -l), git describe, git shortlog, git format-patch / apply / am, Conventional Commits
+     Kerak boʻladi: Git · Dars 1 (log --oneline, diff, add, commit), Git · Dars 2 (SHA, obyektlar, branch, cat-file) -->
+<body data-modul="Git" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 3 · 2 soat</div>
+  <h1>Tarixni oʻqish</h1>
+  <div class="sub"><code>log</code>, <code>diff</code>, <code>show</code>, <code>blame</code>, teglar va Conventional Commits</div>
+  <div class="goal"><b>Bob maqsadi:</b> Git tarixidan kerakli maʼlumotni tez topish: kim, qachon, nimani va nega oʻzgartirgan. Relizlarni teglash va taqqoslash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>git log</code></span><span><code>git diff</code></span><span><code>git show</code></span><span><code>git blame</code></span><span>pickaxe <code>-S</code></span><span>teglar</span><span>Conventional Commits</span><span>patch</span><span>lab</span></div>
+  <div class="date">Git · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Revision</div>
+  <h2>Commitga qanday murojaat qilinadi</h2>
+  <table class="tbl">
+    <tr><th>Yozuv</th><th>Maʼnosi</th></tr>
+    <tr><td><code>HEAD</code></td><td>hozirgi commit (<code>@</code> — qisqasi)</td></tr>
+    <tr><td><code>HEAD~3</code> / <code>HEAD^</code></td><td>3 avlod orqaga / ota (= <code>HEAD~1</code>)</td></tr>
+    <tr><td><code>main</code>, <code>v1.0</code></td><td>branch / teg — commitga nom</td></tr>
+    <tr><td><code>3f2a1c9</code></td><td>qisqa SHA (kamida 4, odatda 7 belgi)</td></tr>
+  </table>
+  <pre class="term">
+$ git show HEAD~2 --stat
+$ git diff v1.0 main
+$ git log --oneline main~5..main
+$ git rev-parse HEAD~1
+9b7e2d1c0a…</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Git log — koʻrinish</div>
+  <h2>Tarixni qulay koʻrish</h2>
+  <pre class="term">
+$ git log --oneline --graph --decorate --all
+* 9c2e94e (HEAD -&gt; main) fix(basket): negative qty
+* 9e20c4c feat(basket): save for later
+* 3075f74 (tag: v1.1) docs: changelog
+| * 41ab0c2 (feature/search) feat: search
+|/
+* 1ac6ec5 (tag: v1.0) chore: add Makefile
+$ git log -3 --stat</pre>
+  <table class="tbl">
+    <tr><th>Flag</th><th>Nima qiladi</th></tr>
+    <tr><td><code>--oneline</code></td><td>bitta qatorda: qisqa SHA + xabar</td></tr>
+    <tr><td><code>--graph</code></td><td>branchlar daraxti (ASCII)</td></tr>
+    <tr><td><code>--decorate</code></td><td>branch / teg nomlari</td></tr>
+    <tr><td><code>--all</code></td><td>barcha branchlar</td></tr>
+    <tr><td><code>--stat</code></td><td>qaysi fayllar, nechta qator</td></tr>
+    <tr><td><code>-p</code></td><td>toʻliq patch (diff)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Git log — filtrlar</div>
+  <h2>Kerakli commitlarni ajratib olish</h2>
+  <pre class="term">
+$ git log --author="Dilnoza" --oneline
+$ git log --since="2 weeks ago" --until=yesterday
+$ git log --grep="^fix" -E --oneline
+$ git log --oneline -- config.env
+$ git log --follow --oneline -- basket.py
+$ git log --oneline v1.0..v1.1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--author, --since</h4><p>Kim va qachon. Sana: <code>2026-09-01</code>, <code>"3 days ago"</code>, <code>yesterday</code>.</p></div>
+    <div class="card" data-n="2"><h4>-- yoʻl</h4><p>Faqat shu fayl / papkaga tegan commitlar. Qayta nomlangan boʻlsa — <code>--follow</code>.</p></div>
+    <div class="card" data-n="3"><h4>--grep</h4><p>Commit xabari boʻyicha qidiruv; <code>-E</code> — kengaytirilgan regex, <code>-i</code> — registrsiz.</p></div>
+    <div class="card" data-n="4"><h4>A..B</h4><p>B da bor, A da yoʻq commitlar: «v1.0 dan keyin nima qoʻshildi».</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Pickaxe</div>
+  <h2>Bu qator qachon paydo boʻldi?</h2>
+  <pre class="term">
+$ git log -S 'DEBUG=true' --oneline
+7d1e0a4 chore: enable debug on staging
+$ git log -S 'DB_PASSWORD' --all --oneline
+$ git log -G 'timeout\s*=' --oneline</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>-S matn</h4><p>Shu matn soni oʻzgargan commitlar — qoʻshilgan yoki oʻchirilgan joy.</p></div>
+    <div class="card" data-n="2"><h4>-G regex</h4><p>Diff da regex ga mos qator bor commitlar (oʻzgartirilgan qatorlar ham).</p></div>
+    <div class="card big" data-n="3"><h4>DevOps holati</h4><p>«Prod port 8081 ga qachon oʻtdi va kim?» — 2 soniyada, Slack tarixisiz.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Format va alias</div>
+  <h2>Oʻz formatingiz — hisobot va release notes uchun</h2>
+  <pre class="term">
+$ git log --pretty=format:'%h|%an|%ad|%s' --date=short -3
+9c2e94e|Sardor Tursunov|2026-09-17|fix(basket): negative qty
+9e20c4c|Ali Valiyev|2026-09-16|feat(basket): save for later
+$ git config --global alias.lg "log --oneline --graph --decorate --all"
+$ git lg
+$ git shortlog -sn      # kim nechta commit
+7 Ali Valiyev
+5 Dilnoza Karimova</pre>
+  <table class="tbl">
+    <tr><th>Belgi</th><th>Maʼnosi</th></tr>
+    <tr><td><code>%h</code> / <code>%H</code></td><td>qisqa / toʻliq SHA</td></tr>
+    <tr><td><code>%an</code> / <code>%ae</code></td><td>muallif ismi / email</td></tr>
+    <tr><td><code>%ad</code>, <code>%ar</code></td><td>sana / «2 days ago»</td></tr>
+    <tr><td><code>%s</code> / <code>%d</code></td><td>xabarning birinchi qatori / branch, teglar</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Git diff</div>
+  <h2>Toʻrtta asosiy taqqoslash</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Working tree</h4><p><code>git diff</code> — WD ↔ index</p></div>
+    <div class="card" data-n="2"><h4>Index</h4><p><code>git diff --staged</code> — index ↔ HEAD</p></div>
+    <div class="card" data-n="3"><h4>HEAD</h4><p><code>git diff HEAD</code> — WD ↔ oxirgi commit</p></div>
+  </div>
+  <pre class="term">
+$ git diff v1.0 v1.1 --stat     # ikki commit
+$ git diff main -- config.env</pre>
+  <table class="tbl">
+    <tr><th>Flag</th><th>Nima</th></tr>
+    <tr><td><code>--stat</code></td><td>fayllar va qatorlar soni</td></tr>
+    <tr><td><code>--name-only</code></td><td>faqat fayl nomlari (skriptlar uchun)</td></tr>
+    <tr><td><code>--word-diff</code></td><td>qator ichidagi soʻz farqi (konfiglar)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Git show</div>
+  <h2>Bitta obyektni koʻrish</h2>
+  <pre class="term">
+$ git show --stat HEAD
+commit 9c2e94e…
+Author: Sardor Tursunov &lt;sardor@shop.uz&gt;
+    fix(basket): negative qty
+ basket.py | 2 +-
+$ git show v1.0:config.env      # checkout siz
+PORT=8080
+DB_HOST=localhost
+$ git show v1.0                 # teg + commit</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>show COMMIT</h4><p>Xabar, muallif va patch — code review uchun.</p></div>
+    <div class="card" data-n="2"><h4>show REV:yoʻl</h4><p>Faylning eski versiyasi. Saqlash: <code>git show v1.0:nginx.conf &gt; /tmp/old.conf</code>.</p></div>
+    <div class="card" data-n="3"><h4>DevOps holati</h4><p>Incident: «oxirgi ishlagan relizdagi konfig qanday edi?» — <code>git show v1.4.2:deploy/values.yaml</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Git blame</div>
+  <h2>Har qator — qaysi commitdan</h2>
+  <pre class="term">
+$ git blame -L 1,4 nginx.conf
+a41c9e02 (Ali      2026-08-01 1) worker_processes auto;
+a41c9e02 (Ali      2026-08-01 2) events {
+5be7f310 (Sardor   2026-08-20 3)   worker_connections 4096;
+a41c9e02 (Ali      2026-08-01 4) }
+$ git show 5be7f310            # nega?</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Maqsad — «nega»</h4><p>Blame — aybdorni qidirish emas: commit xabari va MR dan qarorning sababini topish.</p></div>
+    <div class="card" data-n="2"><h4>-L</h4><p>Faqat kerakli qatorlar: <code>-L 13,13</code> yoki <code>-L '/def health/,+3'</code>.</p></div>
+    <div class="card" data-n="3"><h4>Formatlash commiti</h4><p>Butun faylni formatlash blame ni «buzadi»; <code>--ignore-rev SHA</code> yordam beradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Conventional Commits</div>
+  <h2>Mashina oʻqiy oladigan commit xabari</h2>
+  <pre class="term">
+&lt;type&gt;(&lt;scope&gt;)!: &lt;qisqa tavsif&gt;
+[tana — nima va nega]
+[footer: BREAKING CHANGE: …, Refs: #42]
+
+docs: add install guide
+fix(cart): round total to 2 decimals
+feat(api)!: drop v1 endpoints
+BREAKING CHANGE: /v1/* removed, use /v2</pre>
+  <table class="tbl">
+    <tr><th>Type</th><th>SemVer</th><th>Qachon</th></tr>
+    <tr><td><code>feat</code></td><td>MINOR</td><td>yangi imkoniyat</td></tr>
+    <tr><td><code>fix</code></td><td>PATCH</td><td>xato tuzatildi</td></tr>
+    <tr><td><code>!</code>, <code>BREAKING CHANGE</code></td><td>MAJOR</td><td>orqaga mos emas</td></tr>
+    <tr><td><code>docs</code>, <code>chore</code>, <code>test</code>, <code>ci</code></td><td>—</td><td>relizga taʼsir qilmaydi</td></tr>
+  </table>
+  <div class="box">Foyda: CHANGELOG va keyingi versiya avtomatik (<code>semantic-release</code>, <code>release-please</code>); CI da <code>commitlint</code> tekshiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Teglar</div>
+  <h2>Relizga doimiy nom</h2>
+  <pre class="term">
+$ git tag v1.2.0                       # lightweight
+$ git tag -a v1.2.0 -m "release 1.2.0" # annotated
+$ git tag -a v1.1.1 3075f74 -m "hotfix"
+$ git tag -l 'v1.*'
+$ git describe --tags
+v1.1-7-g9c2e94e
+$ git diff --stat v1.0 v1.1
+# teg yuborish — Keyingi dars: git push, Git · Dars 6</pre>
+  <table class="tbl">
+    <tr><th></th><th>lightweight</th><th>annotated (<code>-a</code>)</th></tr>
+    <tr><td>Nima</td><td>faqat ref (fayl)</td><td>alohida tag obyekt</td></tr>
+    <tr><td>Muallif, sana, xabar</td><td>yoʻq</td><td>bor</td></tr>
+    <tr><td>Imzo (GPG)</td><td>yoʻq</td><td>mumkin (<code>-s</code>)</td></tr>
+    <tr><td>Qachon</td><td>shaxsiy belgi</td><td>relizlar — doim shu</td></tr>
+  </table>
+  <div class="box">SemVer: <code>vMAJOR.MINOR.PATCH</code>. <code>git describe</code> → «v1.1 dan 7 commit keyin» — build versiyasi uchun qulay.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Patch</div>
+  <h2>Oʻzgarishni fayl sifatida uzatish</h2>
+  <pre class="term">
+$ git format-patch -1 HEAD
+0001-fix-basket-negative-qty.patch
+$ git diff &gt; hotfix.diff              # commitsiz
+$ git apply --check hotfix.diff     # sinov
+$ git apply hotfix.diff
+$ git am 0001-fix-basket-negative-qty.patch</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Qachon kerak</h4><p>Yopiq tarmoqdagi server, remote yoʻq; vendor ga tuzatish yuborish; tez «vaqtinchalik» fix.</p></div>
+    <div class="card" data-n="2"><h4>apply vs am</h4><p><code>apply</code> — faqat fayllar; <code>am</code> — format-patch dan commit (muallif, xabar bilan).</p></div>
+  </div>
+  <div class="box">Kundalik ishda odatda patch emas, branch + MR. Bu — umumiy tasavvur uchun.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Tarix bilan ishlashda 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>git log -- basket.py</code></td><td>Qayta nomlashdan oldingi commitlar koʻrinmaydi.</td><td><code>git log --follow -- basket.py</code></td></tr>
+    <tr><td><code>git log v1.1..v1.0</code></td><td>A..B — B da bor, A da yoʻq. Teskari — boʻsh.</td><td><code>git log v1.0..v1.1</code></td></tr>
+    <tr><td><code>git add .; git diff</code></td><td>Staged oʻzgarishlar koʻrinmaydi.</td><td><code>git diff --staged</code></td></tr>
+    <tr><td><code>git tag v2.0</code></td><td>Relizga lightweight teg; kim va qachon saqlanmaydi.</td><td><code>git tag -a v2.0 -m …</code></td></tr>
+    <tr><td><code>git log --grep 'feat|fix'</code></td><td>-E siz | oddiy belgi; tarixdan hech narsa topib boʻlmaydi.</td><td><code>git log -E --grep 'feat|fix'</code></td></tr>
+    <tr><td><code>git commit -m update</code></td><td>«update» xabarlari — tarix oʻqilmaydi.</td><td><code>git commit -m 'fix(api): …'</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ ./git-part2-lab.sh --setup H
+✓ ~/git-lab/shop
+  (17 commit, 3 muallif, v1.0, v1.1)
+✓ ~/git-lab/javoblar2.txt
+$ cd ~/git-lab/shop
+$ git log --oneline --graph --decorate --all
+$ ./git-part2-lab.sh --task H1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/git-lab/javoblar2.txt</code>: H1–H5, H9, H10. SHA — kamida 7 belgi.</p></div>
+    <div class="card" data-n="2"><h4>Tarix hamma uchun bir xil</h4><p>Muallif va sanalar qatʼiy — SHA lar ham bir xil. Javobni qoʻshningiznikiga solishtirsangiz boʻladi.</p></div>
+    <div class="card" data-n="3"><h4>Qayta boshlash</h4><p><code>--setup H</code> — shop ni noldan yaratadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">H1–H5</span></div>
+  <h2>Git · Dars 3 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="H1"><p>Dilnoza Karimova nechta commit qilgan? → <code>H1:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H1</code></div><div class="hint"><code>git log --author=… --oneline | wc -l</code></div></div>
+    <div class="task" data-id="H2"><p><code>PORT=8081</code> qaysi commitda qoʻshilgan? SHA → <code>H2:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H2</code></div><div class="hint"><code>git log -S '…' --oneline</code></div></div>
+    <div class="task" data-id="H3"><p><code>v1.0</code> va <code>v1.1</code> orasida nechta commit? → <code>H3:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H3</code></div><div class="hint"><code>git log --oneline v1.0..v1.1</code></div></div>
+    <div class="task" data-id="H4"><p><code>v1.0</code> da <code>config.env</code> dagi <code>PORT</code> ? → <code>H4:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H4</code></div><div class="hint"><code>git show v1.0:config.env</code></div></div>
+    <div class="task" data-id="H5"><p><code>app.py</code> 13-qatorini oxirgi oʻzgartirgan commit → <code>H5:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H5</code></div><div class="hint"><code>git blame -L 13,13 app.py</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">H6–H10</span> ★</div>
+  <h2>Git · Dars 3 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="H6 ★"><p>Global alias <code>lg</code> = <code>log --oneline --graph --decorate --all</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H6</code></div><div class="hint"><code>git config --global alias.lg "…"</code></div></div>
+    <div class="task" data-id="H7 ★"><p><code>feat(api)!: drop v1 endpoints</code> ga annotated teg <code>v1.2.0</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H7</code></div><div class="hint"><code>git tag -a v1.2.0 SHA -m …</code>; <code>git cat-file -t v1.2.0</code></div></div>
+    <div class="task" data-id="H8 ★"><p><code>v1.1</code> dan keyingi commitlar → <code>~/git-lab/report.txt</code>: <code>%h|%an|%s</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H8</code></div><div class="hint"><code>git log --pretty=format:'…' v1.1..main</code></div></div>
+    <div class="task" data-id="H9 ★"><p><code>v1.1</code> dan keyin nechta <code>feat</code> (scope, <code>!</code> bilan) → <code>H9:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H9</code></div><div class="hint"><code>--format=%s</code> + <code>grep -cE</code></div></div>
+    <div class="task" data-id="H10 ★"><p><code>basket.py</code> yaratilgan (eski nom bilan) commit → <code>H10:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H10</code></div><div class="hint"><code>git log --follow -- basket.py</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — H6–H10: <code>./git-part2-lab.sh --check H</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Oʻz repongiz</b> — dotfiles dagi barcha commit xabarlarini Conventional Commits ga moslab, keyingi commitlardan boshlab shu formatda yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: CHANGELOG generatori</b> — <code>changelog.sh TEG1 TEG2</code> ikki teg orasidagi commitlardan Markdown yaratadi. Boʻlimlar: <code>### Features</code> (feat), <code>### Fixes</code> (fix), <code>### Breaking</code> (!). Har qator: <code>- tavsif (qisqa_SHA, muallif)</code>; docs / chore / test — chiqarilmaydi. <code>shop</code> da sinang: <code>./changelog.sh v1.1 main &gt; CHANGELOGnext.md</code>. Bonus: teglar berilmasa — oxirgi teg dan HEAD gacha (<code>git describe --tags --abbrev=0</code>).</p></div>
+  </div>
+  <div class="box">Keyingi dars: xatoni bekor qilish — reset, revert, reflog; branchlar bilan ishlash.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 3</div>
+  <h2>Tarix — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Murojaat</h5><dl>
+      <dt><code>HEAD~3</code></dt><dd>3 ta orqaga</dd>
+      <dt><code>HEAD^</code></dt><dd>ota</dd>
+      <dt><code>v1.0..main</code></dt><dd>v1.0 dan keyin</dd>
+      <dt><code>git rev-parse REV</code></dt><dd>toʻliq SHA</dd>
+      <dt><code>git describe --tags</code></dt><dd>eng yaqin teg</dd></dl></div>
+    <div class="cs"><h5>Git log</h5><dl>
+      <dt><code>--oneline --graph --all</code></dt><dd>daraxt</dd>
+      <dt><code>--author= --since=</code></dt><dd>kim, qachon</dd>
+      <dt><code>--grep -E</code></dt><dd>xabar boʻyicha</dd>
+      <dt><code>-S 'matn'</code></dt><dd>pickaxe</dd></dl></div>
+    <div class="cs"><h5>Diff / show / blame</h5><dl>
+      <dt><code>git diff</code></dt><dd>WD ↔ index</dd>
+      <dt><code>git diff --staged</code></dt><dd>index ↔ HEAD</dd>
+      <dt><code>git show REV:fayl</code></dt><dd>eski versiya</dd>
+      <dt><code>git blame -L 5,9 f</code></dt><dd>qator muallifi</dd>
+      <dt><code>--follow -- f</code></dt><dd>fayl tarixi</dd></dl></div>
+    <div class="cs"><h5>Teglar va patch</h5><dl>
+      <dt><code>git tag -a v1.2.0 -m</code></dt><dd>annotated</dd>
+      <dt><code>git tag -l 'v1.*'</code></dt><dd>roʻyxat</dd>
+      <dt><code>git shortlog -sn</code></dt><dd>mualliflar</dd>
+      <dt><code>git format-patch -1</code></dt><dd>patch fayl</dd>
+      <dt><code>git apply --check</code></dt><dd>sinov</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Dars 3 · Xulosa</div>
+  <h2>Yaxshi tarix — tayyor hujjat</h2>
+  <div class="box">Log filtrlari, pickaxe va blame bilan har qanday oʻzgarishning muallifi va sababi topiladi. Conventional Commits va annotated teglar tarixni CHANGELOG va relizlarga aylantiradi.</div>
+  <div class="box"><code>git log -S</code> — qachon paydo boʻldi · <code>git show REV:fayl</code> — eski versiya · feat / fix / <code>!</code> → SemVer</div>
+</section>
+
+</body>
+</html>

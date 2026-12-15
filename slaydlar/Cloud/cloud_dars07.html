@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 7 — Serverless, xabarlar, konteynerlar, Well-Architected · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — IAM role, policy, budjet; Cloud · Dars 2 — EC2, teglar; Cloud · Dars 3 — VPC, subnet; Cloud · Dars 5 — ALB, Auto Scaling; Cloud · Dars 6 — DynamoDB, CloudWatch logs
+     Yangi (shu darsda): Lambda (function, trigger, runtime, role), SQS (queue, visibility timeout), SNS (topic, subscription, fan-out), ECS va EKS (faqat tanishtirish), Well-Architected (6 ustun), xarajat boshqaruvi (Cost Explorer, tag)
+     Eslatma: ECS va EKS LocalStack da yo'q — labga kiritilmagan, faqat tanishtirish. Lambda LocalStack da ishga tushmaydi — faqat --target aws. -->
+<body data-modul="Cloud" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 7 · 2 soat</div>
+  <h1>Serverless, xabarlar va xarajat</h1>
+  <div class="sub">Lambda, SQS/SNS, ECS/EKS (tanishtirish), Well-Architected, xarajat</div>
+  <div class="goal"><b>Bob maqsadi:</b> serverlarsiz kod ishga tushirish, servislarni xabarlar orqali bogʻlash; arxitekturani Well-Architected ustunlari bo'yicha baholash va xarajatni nazorat qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Lambda</span><span>SQS</span><span>SNS</span><span>ECS/EKS</span><span>Well-Architected</span><span>xarajat</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Lambda</div>
+  <h2>Server yoʻq — faqat funksiya</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Function</h4><p>Bitta vazifa uchun kod (Python, Node…). Har chaqiruvda ishga tushadi.</p></div>
+    <div class="card" data-n="2"><h4>Trigger</h4><p>Nima chaqiradi: API Gateway, S3 yuklash, SQS xabari, cron jadval.</p></div>
+    <div class="card" data-n="3"><h4>Narx</h4><p>Chaqiruv soni va ishlagan vaqt (ms) uchun. Kod ishlamasa — pul yoʻq.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Cheklov</span>Timeout (15 daqiqagacha) va xotira (MB) sozlanadi. Uzoq jarayon uchun Lambda emas, EC2 yoki ECS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Lambda role</div>
+  <h2>Funksiya qanday ruxsat oladi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Execution role</h4><p>Funksiya nomidan ishlovchi IAM role (Dars 1 dagi kabi). Logga yozish uchun minimal ruxsat.</p></div>
+    <div class="card bad" data-n="2"><h4>Xato</h4><p>Role ga <code>*</code> ruxsat berish — funksiya buzilsa, hisobni butunlay ochadi.</p></div>
+  </div>
+  <pre class="term">$ aws lambda create-function --function-name lab-fn --runtime python3.12 \
+    --role arn:aws:iam::123456789012:role/lab-lambda-role \
+    --handler h.handler --zip-file fileb://h.zip</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SQS</div>
+  <h2>Navbat — xabarlar sekin qayta ishlanadi</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima</th></tr>
+    <tr><td>Queue</td><td>xabarlar navbati. Yuboruvchi va qabul qiluvchi bir-birini bilmaydi</td></tr>
+    <tr><td>Visibility timeout</td><td>xabar qayta ishlanayotganda boshqalarga koʻrinmaydi</td></tr>
+    <tr><td>Dead-letter queue</td><td>necha marta xato bersa — shu yerga</td></tr>
+  </table>
+  <pre class="term">$ aws sqs create-queue --queue-name lab-jobs
+$ aws sqs send-message --queue-url https://…/lab-jobs --message-body "hello"</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · SNS</div>
+  <h2>Bitta xabar — koʻp obunachi (fan-out)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Topic</h4><p>Xabar nashr qilinadigan kanal. Obunachilar — SQS, Lambda, email, HTTP.</p></div>
+    <div class="card" data-n="2"><h4>Fan-out</h4><p>Bitta topic → bir nechta SQS navbat. Har biri oʻz tezligida ishlaydi.</p></div>
+  </div>
+  <pre class="term">$ aws sns create-topic --name lab-alerts
+$ aws sns subscribe --topic-arn arn:aws:sns:…:lab-alerts --protocol sqs \
+    --notification-endpoint arn:aws:sqs:…:lab-jobs</pre>
+  <div class="box">SNS xabarni saqlamaydi — obunachi yo'q bo'lsa, u yo'qoladi. Muhim xabar uchun SNS → SQS ulanishini ishlating.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · ECS va EKS</div>
+  <h2>Konteynerlarni AWS da yuritish (tanishtirish)</h2>
+  <table class="tbl">
+    <tr><th>Servis</th><th>Nima</th><th>Qachon</th></tr>
+    <tr><td>ECS</td><td>AWS ning oʻz konteyner orkestratori</td><td>oddiyroq, AWS ichida</td></tr>
+    <tr><td>EKS</td><td>boshqariladigan Kubernetes</td><td>K8s bilan ishlash kerak bo'lsa</td></tr>
+  </table>
+  <div class="box">Bu darsda faqat tanishtirish. Konteynerlar — Docker modulida, Kubernetes — keyingi modullarda chuqur oʻrganiladi. ECS/EKS ni labda sinab bo'lmaydi (LocalStack bepulida yo'q).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Well-Architected</div>
+  <h2>Arxitekturani baholash — 6 ustun</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Operational excellence</h4><p>Kod bilan boshqarish, log va monitoring.</p></div>
+    <div class="card" data-n="2"><h4>Security</h4><p>IAM, shifrlash, eng kam imtiyoz (Dars 1, 4).</p></div>
+    <div class="card" data-n="3"><h4>Reliability</h4><p>Multi-AZ, backup, health check (Dars 3, 5, 6).</p></div>
+    <div class="card" data-n="4"><h4>Performance</h4><p>Toʻgʻri turdagi resurs, CDN, kesh (Dars 5).</p></div>
+    <div class="card" data-n="5"><h4>Cost optimization</h4><p>Ishlatilmayotgan resursni oʻchirish, toʻgʻri tur.</p></div>
+    <div class="card" data-n="6"><h4>Sustainability</h4><p>Resursni kamroq ishlatish — energiya va xarajat.</p></div>
+  </div>
+  <div class="box">AWS Well-Architected Tool — konsolda bepul. Har bir ustun bo'yicha 2–3 savolga javob bering.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Xarajat</div>
+  <h2>Pulni qayerdan koʻrish va kamaytirish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Cost Explorer</h4><p>Xarajat servis va teg boʻyicha. Oylik tendensiya.</p></div>
+    <div class="card" data-n="2"><h4>Tag</h4><p><code>Name</code>, <code>Env</code>, <code>Owner</code> — xarajatni kimga yozishni bilish.</p></div>
+    <div class="card" data-n="3"><h4>Budjet</h4><p>1-dars va C4: ogohlantirish — birinchi himoya.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Qoida</span>Lab tugagach: EC2, EBS, NAT, RDS, snapshot — hammasini oʻchiring. Hisob tozaligi — xarajat nazorati.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lokal chegara</div>
+  <h2>LocalStack nimani sinamaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>SQS navbat, SNS topic va SQS ga obuna, topic dan navbatga xabar yetishi.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Lambda (funksiya ishga tushmaydi), ECS va EKS (umuman yo'q), Well-Architected va Cost Explorer.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F1–F4</span></div>
+  <h2>Cloud · Dars 7 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>SQS queue <code>lab-jobs</code> yarating.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F1</code></div><div class="hint"><code>aws sqs create-queue --queue-name lab-jobs</code></div></div>
+    <div class="task" data-id="F2"><p>SNS topic <code>lab-alerts</code> yarating va uni <code>lab-jobs</code> navbatiga obuna qiling.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F2</code></div><div class="hint"><code>aws sns create-topic</code>, keyin <code>subscribe --protocol sqs</code></div></div>
+    <div class="task" data-id="F3"><p>SNS ga xabar yuboring — <code>lab-jobs</code> da kamida 1 ta xabar paydo bo'lsin.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F3</code></div><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></div>
+    <div class="task" data-id="F4"><p>Lambda <code>lab-fn</code> (python3.12) yarating (AWS da).</p><div class="chk"><code>./cloud-part7-lab.sh --target aws --check F4</code></div><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 7 uy vazifasi va modul yakuni</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Well-Architected</b> — 1–6 darsdagi lab-web / lab-db / lab-vpc arxitekturasini 6 ustun boʻyicha baholang: har birida bitta kuchli va bitta zaif tomon.</p></div>
+    <div class="task"><p><b>2. Yakuniy</b> — hisobingizdagi barcha <code>lab-*</code> resursni ro'yxatlang va har birini oʻchirish buyrug'ini yozing.</p></div>
+  </div>
+  <div class="box">Keyingi modul: IaC — Infrastructure as Code. Bu darsdagi hamma resursni kod bilan yaratish.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Modul yakuni</div>
+  <h2>IAM → EC2 → VPC → S3 → Yuklama → Ma'lumot → Xabar</h2>
+  <div class="box">Cloud 1–7: hisob va ruxsat, server, tarmoq, saqlash, yuklama va DNS, boshqariladigan baza, serverless va xabarlar. Har bir resursni oʻchirishni unutmang.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Kubernetes moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Manba: KURS-REJASI.md, "9 · Kubernetes — 11 dars". Qoida: har tushuncha/buyruq bitta "uy" darsda; keyingi darsda "Keyingi dars: ..." havolasi.
+# Dars 1: K8s arxitekturasi, klaster (kind), kubectl asoslari
+kind create cluster|kind create	1	(lokal klaster)
+kubectl (version|cluster-info|get nodes|config)	1	(kubectl asoslari)
+kubeconfig	1	(kubeconfig fayl)
+# Dars 2: Pods, YAML manifest, kubectl apply/get/describe/logs/exec
+kind: Pod|kubectl (apply|describe|logs|exec)	2	(pod, manifest)
+apiVersion: v1	2	(manifest)
+# Dars 3: Deployments, ReplicaSets, rolling update, rollback
+kind: Deployment|ReplicaSet|rollout (status|undo|history)|kubectl scale	3	(Deployment)
+# Dars 4: Services, ClusterIP/NodePort/LoadBalancer, DNS
+kind: Service|type: (ClusterIP|NodePort|LoadBalancer)|nodePort	4	(Service)
+# Dars 5: ConfigMaps, Secrets, Namespaces
+kind: ConfigMap|kind: Secret|kind: Namespace|kubectl create (namespace|configmap|secret)	5	(konfiguratsiya va namespace)
+# Dars 6: Gateway API (GatewayClass, Gateway, HTTPRoute), TLS (cert-manager)
+kind: (Gateway|HTTPRoute|GatewayClass)|gatewayClassName|parentRefs|cert-manager|kind: Certificate	6	(Gateway API va TLS)
+# Dars 7: Volumes, PV/PVC, StorageClass, StatefulSets
+PersistentVolume|PersistentVolumeClaim|storageClassName|kind: StatefulSet	7	(saqlash)
+# Dars 8: Probes, requests/limits, HPA
+livenessProbe|readinessProbe|startupProbe|HorizontalPodAutoscaler|kind: HorizontalPodAutoscaler	8	(probe va HPA)
+# Dars 9: DaemonSet, Job, CronJob, RBAC
+kind: DaemonSet|kind: Job|kind: CronJob|kind: (Role|RoleBinding|ClusterRole)	9	(ish turlari va RBAC)
+# Dars 10: Helm
+helm (install|upgrade|rollback|template|list)|Chart\.yaml|values\.yaml	10	(Helm)
+# Dars 11: GitOps (ArgoCD), troubleshooting
+argocd|kind: Application|CrashLoopBackOff|ImagePullBackOff	11	(ArgoCD va xatoliklar)

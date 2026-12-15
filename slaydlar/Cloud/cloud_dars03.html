@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Dars 3 — VPC: subnet, route table, Internet va NAT · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — region va AZ, aws configure; Cloud · Dars 2 — EC2 instance, Security Group, teglar (--tag-specifications)
+     Yangi (shu darsda): VPC, CIDR va IP manzil (qisqa blok), subnet (public/private), route table, Internet Gateway, NAT gateway
+     Eslatma: CIDR tushunchasi shu darsda qisqa blok sifatida beriladi; chuqur tarmoq — Networking modulida. -->
+<body data-modul="Cloud" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Dars 3 · 2 soat</div>
+  <h1>VPC — xususiy tarmoq</h1>
+  <div class="sub">Subnet, route table, Internet Gateway, NAT gateway</div>
+  <div class="goal"><b>Bob maqsadi:</b> AWS da izolyatsiyalangan tarmoq (VPC) qurish; ochiq (public) va yopiq (private) subnetlarni ajratish; trafikni route table orqali boshqarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>VPC</span><span>CIDR</span><span>subnet</span><span>route table</span><span>Internet GW</span><span>NAT GW</span><span>lab</span></div>
+  <div class="date">Cloud · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · VPC</div>
+  <h2>Sizning izolyatsiyalangan tarmogʻingiz</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>VPC</h4><p>Hisob ichidagi virtual tarmoq. Mintaqa darajasida — bitta VPC bir necha AZ ni qamraydi.</p></div>
+    <div class="card" data-n="2"><h4>Default VPC</h4><p>AWS har bir mintaqada oldindan yaratadi. Ishlab chiqarishda oʻz VPC ingizni yarating.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Dars 2 dagi <code>lab-sg</code> default VPC da edi. Endi o'z tarmog'ingizni quramiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · CIDR</div>
+  <h2>IP diapazoni — qisqa</h2>
+  <table class="tbl">
+    <tr><th>Yozuv</th><th>Maʼnosi</th><th>IP soni</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td>VPC uchun butun diapazon</td><td>65 536</td></tr>
+    <tr><td><code>10.0.1.0/24</code></td><td>subnet uchun qism</td><td>256 (AWS 5 tasini band qiladi)</td></tr>
+    <tr><td><code>203.0.113.10/32</code></td><td>bitta aniq IP</td><td>1</td></tr>
+  </table>
+  <div class="box">Qoida: <code>/16</code> — katta, <code>/24</code> — kichik. Raqam qancha katta bo'lsa, diapazon shuncha kichik.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Subnet</div>
+  <h2>Subnet — VPC ning bir qismi, bitta AZ da</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Public subnet</h4><p>Route table da Internet Gateway ga yoʻl bor. Web serverlar shu yerda.</p></div>
+    <div class="card bad" data-n="2"><h4>Private subnet</h4><p>Internetga toʻgʻridan-toʻgʻri yoʻl yoʻq. Ma'lumotlar bazasi shu yerda.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Subnet ni bitta AZ ga bogʻlaysiz. Ishonchlilik uchun har xil AZ larda kamida ikkitasini yarating.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Route table</div>
+  <h2>Trafik qayerga ketadi</h2>
+  <table class="tbl">
+    <tr><th>Destination</th><th>Target</th><th>Maʼnosi</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td><code>local</code></td><td>VPC ichida — doim bor</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>igw-…</code></td><td>Internetga — public subnet</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>nat-…</code></td><td>Internetga, faqat chiqish — private subnet</td></tr>
+  </table>
+  <div class="box">Route table — subnet ga bogʻlanadi. Bitta subnet — bitta route table.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Internet Gateway</div>
+  <h2>VPC ni Internetga ulash</h2>
+  <pre class="term">$ aws ec2 create-internet-gateway --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=lab-igw}]'
+$ aws ec2 attach-internet-gateway --internet-gateway-id igw-XXXX --vpc-id vpc-XXXX
+$ aws ec2 create-route --route-table-id rtb-XXXX --destination-cidr-block 0.0.0.0/0 --gateway-id igw-XXXX</pre>
+  <div class="box"><span class="lbl">Eslatma</span>IGW o'zi yetarli emas: subnet ichidagi resursga ham public IP kerak, aks holda Internet yo'q.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · NAT gateway</div>
+  <h2>Private subnet dan chiqish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima qiladi</h4><p>Private subnet dagi resurslar Internetga chiqadi (yangilash, paket), lekin Internetdan ularga kirib boʻlmaydi.</p></div>
+    <div class="card bad" data-n="2"><h4>Narxi</h4><p>Haqiqiy AWS da NAT soatlik narxda turadi. Lab tugagach — <code>delete-nat-gateway</code> qiling.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 allocate-address --domain vpc
+$ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-XXXX</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Tarmoq tartibi</div>
+  <h2>Qanday yigʻiladi</h2>
+  <table class="tbl">
+    <tr><th>Qadam</th><th>Buyruq</th></tr>
+    <tr><td>1. VPC</td><td><code>create-vpc</code> (10.0.0.0/16)</td></tr>
+    <tr><td>2. Subnetlar</td><td><code>create-subnet</code> (public va private)</td></tr>
+    <tr><td>3. IGW</td><td><code>create-internet-gateway</code>, <code>attach-internet-gateway</code></td></tr>
+    <tr><td>4. Route table</td><td><code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></td></tr>
+    <tr><td>5. NAT</td><td><code>allocate-address</code>, <code>create-nat-gateway</code></td></tr>
+  </table>
+  <div class="box">Tartib muhim: IGW VPC ga ulanmasdan route ishlamaydi; NAT public subnetda bo'lishi kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lokal chegara</div>
+  <h2>LocalStack nimani sinamaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>VPC, subnetlar, IGW, route table qoidalari, NAT gateway yaratilishi va holati.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Haqiqiy trafik: NAT orqali Internetga chiqish va NAT ning haqiqiy narxi.</p></div>
+  </div>
+  <div class="box">Lab API holatini tekshiradi. NAT narxini va trafikni haqiqiy AWS da (<code>--target aws</code>) qoʻlda sinang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">V1–V5</span></div>
+  <h2>Cloud · Dars 3 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p>VPC <code>lab-vpc</code> — CIDR <code>10.0.0.0/16</code>.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V1</code></div><div class="hint"><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code> + teg Name=lab-vpc</div></div>
+    <div class="task" data-id="V2"><p>Subnetlar: <code>lab-public</code> (<code>10.0.1.0/24</code>) va <code>lab-private</code> (<code>10.0.2.0/24</code>) — turli AZ larda.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V2</code></div><div class="hint"><code>create-subnet --vpc-id … --availability-zone …</code></div></div>
+    <div class="task" data-id="V3"><p>IGW <code>lab-igw</code> VPC ga ulansin; <code>lab-public-rt</code> da <code>0.0.0.0/0 → igw</code>, subnet <code>lab-public</code> ga bogʻlansin.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V3</code></div><div class="hint"><code>create-internet-gateway</code>, <code>attach-internet-gateway</code>, <code>create-route</code>, <code>associate-route-table</code></div></div>
+    <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> <code>lab-public</code> subnetda (EIP bilan).</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V4</code></div><div class="hint"><code>allocate-address --domain vpc</code>, keyin <code>create-nat-gateway</code></div></div>
+    <div class="task" data-id="V5"><p><code>lab-private-rt</code> da <code>0.0.0.0/0 → nat</code>, subnet <code>lab-private</code> ga bogʻlansin.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V5</code></div><div class="hint">route target: <code>--nat-gateway-id</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Cloud · Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>lab-web</code> instance ni <code>lab-public</code> subnetga koʻchiring (yangi instance yarating), SG ni <code>lab-vpc</code> ga moslang.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — private subnet da veb server nega public IP olmasligi kerak? Bir gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: S3 — bucket, obyekt, versioning, lifecycle, policy.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Dars 3 · Xulosa</div>
+  <h2>Tarmoq — VPC, subnet, route, gateway</h2>
+  <div class="box">VPC — izolyatsiya. Subnet — bitta AZ. Route table — trafik yoʻli. IGW — ikki tomonlama Internet. NAT — faqat chiqish. Lab tugagach NAT ni oʻchiring.</div>
+</section>
+
+</body>
+</html>

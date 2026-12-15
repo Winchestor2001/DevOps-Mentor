@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>IaC · Dars 7 — Shablon VM, statik IP, OpenTofu, yakuniy lab · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1–4 — provider (bpg/proxmox), resource (VM clone), variable, output, for_each, initialization, backend "http" (GitLab state), module; IaC · Dars 5–6 — inventory, role, template, handler, templatefile (Terraform → inventory)
+     Yangi (shu darsda): shablon VM yaratish (proxmox_download_file, template = true), statik IP (gateway), OpenTofu (tofu), Packer (faqat matn), yakuniy lab (Terraform + GitLab state + Ansible)
+     Eslatma: Dars 1–6 mavzulari qayta oʻqitilmaydi — yakuniy labda ishlatiladi. -->
+<body data-modul="IaC" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Dars 7 · 2 soat</div>
+  <h1>Shablon, statik IP va yakuniy lab</h1>
+  <div class="sub">shablon VM, gateway, OpenTofu, Terraform + GitLab state + <span class="lat">Ansible</span></div>
+  <div class="goal"><b>Bob maqsadi:</b> shablon VM qayerdan kelishini bilish; VM ga statik IP berish; Terraform oʻrniga OpenTofu ni ishlata olish; butun zanjirni — yaratish, sozlash, tozalash — birga bajarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>shablon</span><span>statik IP</span><span>OpenTofu</span><span>yakuniy lab</span></div>
+  <div class="date">IaC · Dars 7 · 2026</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Shablon VM va statik IP</div>
+  <h2>Shablon qayerdan keladi, DHCP oʻrniga aniq manzil</h2>
+  <div class="row">
+    <pre class="term">resource "proxmox_download_file" "ubuntu" {
+  content_type = "import"
+  datastore_id = "local"
+  node_name    = "pve1"
+  url          = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+  file_name    = "noble-server-cloudimg-amd64.qcow2"
+}
+
+resource "proxmox_virtual_environment_vm" "template" {
+  name      = "ubuntu-template"
+  node_name = "pve1"
+  vm_id     = 9000
+  template  = true
+  started   = false
+
+  disk {
+    datastore_id = "local-lvm"
+    import_from  = proxmox_download_file.ubuntu.id
+    interface    = "scsi0"
+  }
+}</pre>
+    <div class="col">
+      <pre class="term">  initialization {
+    ip_config {
+      ipv4 {
+        address = "192.168.10.51/24"
+        gateway = "192.168.10.1"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+      <div class="card bad" data-n="1"><h4>address / gateway</h4><p>IP/maska va chiqish eshigi. <code>for_each</code> da har VM ga oʻz manzili (<code>.51</code>, <code>.52</code>).</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>shablonni mentor bergan; kod — qanday yaratilishini koʻrsatish uchun (<span class="lat">datastore</span>/huquqlar stendga bogʻliq). <span class="lat">Packer</span> bilan ham yigʻiladi — kursda oʻtilmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Tanlov va OpenTofu</div>
+  <h2>DHCP yoki statik; Terraform ning ochiq muqobili</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th></th><th>DHCP</th><th>Statik</th></tr>
+      <tr><td>Qulaylik</td><td>manzil boshqarish kerak emas</td><td><span class="lat">inventory</span> va DNS oldindan tayyor</td></tr>
+      <tr><td>IP</td><td>VM yoqilgach; agent orqali bilinadi</td><td>kodda yozilgan</td></tr>
+      <tr><td>Xavf</td><td>VM qayta yaratilsa IP oʻzgaradi</td><td>manzillar urilishi, qoʻlda hisob</td></tr>
+    </table>
+    <table class="tbl">
+      <tr><th></th><th>Terraform</th><th>OpenTofu</th></tr>
+      <tr><td>Buyruq</td><td><code>terraform</code></td><td><code>tofu</code></td></tr>
+      <tr><td>Kod</td><td><code>.tf</code> (<span class="lat">HCL</span>)</td><td>xuddi shu <code>.tf</code></td></tr>
+      <tr><td><span class="lat">Provider</span></td><td><code>bpg/proxmox</code></td><td>shu <span class="lat">provider</span></td></tr>
+      <tr><td>Litsenziya</td><td><span class="lat">BSL</span> (<span class="lat">HashiCorp</span>)</td><td><span class="lat">MPL</span>, Linux <span class="lat">Foundation</span></td></tr>
+    </table>
+  </div>
+  <div class="box">Labda DHCP: IP ni <code>output</code> dan olamiz, <code>inventory.ini</code> ni Terraform yozadi. Statik IP — prod uchun. OpenTofu ga oʻtish: <code>tofu init</code> → <code>tofu plan</code> → <code>tofu apply</code>, kod oʻzgarmaydi; state ni bitta vosita boshqarsin — aralashtirmang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F1–F2</span></div>
+  <h2>IaC · Dars 7 — topshiriqlar (1/2)</h2>
+  <div class="box"><span class="lbl">Yakuniy lab</span>F1 Terraform: 2 VM, state — GitLab · F2 <code>inventory.ini</code> · F3 <span class="lat">Ansible</span> <code>nginx</code> · F4 <code>destroy</code>. <code>./iac-part5-lab.sh --setup F</code> — <code>~/iac-lab/final</code> (<code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>, <code>ansible.cfg</code>), <span class="lat">VMID</span> va backend manzilini chop etadi. Env: <code>~/.fba-iac.env</code> (<span class="lat">Proxmox</span>, <code>GITLAB_URL</code>, <code>TF_HTTP_*</code>); state nomi — <code>final</code>. Dars 2 dagi VM larni <code>destroy</code> qilish shart emas (<span class="lat">VMID</span> lar boshqa) — pool da joy yetarli boʻlsin.</div>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Terraform: ikki VM (<code>web1</code>, <code>web2</code>), state — GitLab (<code>backend "http"</code>, nomi <code>final</code>), <code>output</code> <code>web1_ip</code> va <code>web2_ip</code>. <code>apply</code>.</p><div class="chk"><code>./iac-part5-lab.sh --check F1</code></div><div class="hint"><code>for_each</code>, <code>vm_id = var.vmid_base + each.value</code> (20 va 21); agent + <code>initialization</code></div></div>
+    <div class="task" data-id="F2"><p>Terraform <code>inventory.ini</code> ni yozsin (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>): <code>[web]</code> da ikkala VM; <code>ansible web -m ping</code> ikkalasiga oʻtsin.</p><div class="chk"><code>./iac-part5-lab.sh --check F2</code></div><div class="hint">Dars 6 dagi <code>templatefile</code> slaydiga oʻxshash</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F3–F4</span></div>
+  <h2>IaC · Dars 7 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F3"><p><span class="lat">Ansible</span>: <code>nginx</code> roli (<code>apt</code>, <code>template</code> <code>index.html.j2</code> da <code>{{ inventory_hostname }}</code>, <span class="lat">handler</span>) va <code>site.yml</code>. Ikkala VM da sahifa ochiladi; qayta ishga tushirishda <code>changed=0</code>.</p><div class="chk"><code>./iac-part5-lab.sh --check F3</code></div><div class="hint">avval playbook ni bir marta ishga tushiring (<code>become: true</code>); <code>curl http://&lt;IP&gt;/</code> bilan ham tekshiring</div></div>
+    <div class="task" data-id="F4"><p>Tozalash: <code>terraform destroy</code> — ikkala VM oʻchirilgan, GitLab dagi state da VM qolmagan.</p><div class="chk"><code>./iac-part5-lab.sh --check F4</code></div><div class="hint"><code>terraform destroy</code> (faqat F1–F3 dan keyin)</div></div>
+  </div>
+  <div class="box"><span class="lbl">Uy vazifasi</span><b>1. ★</b> F1 kodida <code>tofu init</code> va <code>tofu plan</code> ni ishga tushiring (Terraform bilan <code>apply</code> qilingan boʻlsa — «No <span class="lat">changes</span>»); farq boʻlsa, yozing. <b>2.</b> Nega <code>inventory.ini</code> ni qoʻlda emas, Terraform dan hosil qilish yaxshi? Ikki gapda.</div>
+  <div class="box">Keyingi modul: Kubernetes.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Dars 7 · Xulosa</div>
+  <h2>Modul xulosasi: kod → VM → sozlash → tozalash</h2>
+  <div class="box">Terraform (<span class="lat">provider</span>, resource, variable, output, for_each, module) VM yaratadi; state — GitLab da, lock bilan; <span class="lat">Ansible</span> (<span class="lat">inventory</span>, <span class="lat">role</span>, template, <span class="lat">handler</span>, Vault) ichini sozlaydi; Terraform <span class="lat">inventory</span> ni oʻzi yozadi. Shablon — mentor yoki kod bilan; OpenTofu — shu kodning muqobil vositasi. Hammasi — git da, takrorlanadi.</div>
+</section>
+
+
+</body>
+</html>

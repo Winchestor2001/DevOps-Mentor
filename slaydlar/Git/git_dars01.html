@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Git · Dars 1 — Versiya nazorati va Git · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): VCS, git --version/config/init/status/add/commit/restore/log --oneline/diff, uch zona, status -s holat kodlari, commit --amend
+     Kerak boʻladi: Linux · Dars 1–6 (shell, fayllar, huquqlar) -->
+<body data-modul="Git" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Dars 1 · 2 soat</div>
+  <h1>Versiya nazorati va Git</h1>
+  <div class="sub">«final_v2_USE_THIS.zip» dan birinchi commit gacha</div>
+  <div class="goal"><b>Bob maqsadi:</b> VCS nima uchun kerakligini tushunish, Git ni sozlash va birinchi repozitoriyda toʻliq siklni bajarish: init → add → commit.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>add</span><span>commit</span></div>
+  <div class="date">Git · Dars 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>VCS siz hayot</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls ~/project
+project.zip
+project_final.zip
+project_final_v2.zip
+project_final_v2_USE_THIS.zip
+project_final_v2_USE_THIS_fixed (1).zip
+$ diff -r project_final_v2 project_final_v2_USE_THIS | wc -l
+1843</pre>
+    </div>
+    <div class="card big" data-n="★"><h4>VCS (Version Control System)</h4><p>Fayllardagi har bir oʻzgarishni yozib boradigan va istalgan versiyaga qaytarish imkonini beradigan tizim.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Kim, qachon, nega?</h4><p>Qaysi qator kim tomonidan va nima uchun oʻzgarganini hech kim bilmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Oʻzgartirishdan qoʻrquv</h4><p>«Buzilsa qaytara olmayman» — shuning uchun refaktoring qilinmaydi.</p></div>
+    <div class="card" data-n="3"><h4>Jamoa</h4><p>Ikki kishi bitta faylni tahrirlasa — biri ikkinchisining ishini ustidan yozadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · VCS nima beradi</div>
+  <h2>Tarix, parallel ish va avtomatika uchun asos</h2>
+  <div class="row">
+    <div class="card" data-n="4"><h4>Tarix</h4><p>Har bir oʻzgarish — muallif, sana va izoh bilan. Istalgan holatga qaytish mumkin.</p></div>
+    <div class="card" data-n="5"><h4>Code review</h4><p>Oʻzgarish asosiy kodga tushishidan oldin hamkasb koʻrib chiqadi (Merge Request).</p></div>
+    <div class="card" data-n="6"><h4>Parallel ish</h4><p>Har kim oʻz nusxasida ishlaydi, keyin birlashtiriladi.</p></div>
+  </div>
+  <div class="box">Keyingi dars: parallel ish — branch, Git · Dars 2</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · VCS nima beradi (davomi)</div>
+  <h2>Avtomatika va konfiguratsiya</h2>
+  <div class="row">
+    <div class="card" data-n="7"><h4>CI/CD asosi</h4><p>Har bir commit — testlar, build va deploy ni avtomatik ishga tushiradi (GitLab CI blokida).</p></div>
+    <div class="card" data-n="8"><h4>Kim yozgan</h4><p>Har bir qatorni kim, qaysi commit da yozgani. <span class="note">Keyingi dars: git blame — Git · Dars 3</span></p></div>
+    <div class="card" data-n="9"><h4>IaC va GitOps</h4><p>Server konfiglari, Terraform, Kubernetes manifestlari ham Git da saqlanadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Xulosa</span>DevOps da Git — nafaqat dasturchilar uchun: skriptlar, Dockerfile, pipeline va konfiglar ham Git da yashaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Evolyutsiya</div>
+  <h2>Lokaldan taqsimlangangacha</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1. Lokal</h4><p>RCS — bitta kompyuter, tarix fayllarda: v1..v9.</p></div>
+    <div class="card" data-n="2"><h4>2. Markazlashgan</h4><p>CVS, SVN — bitta server; server oʻchsa, ish toʻxtaydi.</p></div>
+    <div class="card big" data-n="3"><h4>3. Taqsimlangan</h4><p>Git, Mercurial — har kimda toʻliq tarix (<code>.git</code>); server — faqat almashish uchun.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Markazlashgan (SVN)</span>Server — yagona nusxa. Server ishlamasa yoki tarmoq boʻlmasa — commit ham, tarix ham yoʻq.</div>
+  <div class="box good"><span class="lbl">✓ Taqsimlangan (Git)</span>Har kim tarixning toʻliq nusxasiga ega. Har bir noutbuk — zaxira. <span class="note">Keyingi dars: git clone — Git · Dars 6</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Nega Git</div>
+  <h2>Bugungi standart</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Tez</h4><p><code>log</code>, <code>diff</code>, <code>commit</code> — hammasi lokal, tarmoqsiz, bir zumda.</p></div>
+    <div class="card" data-n="2"><h4>Yaxlitlik</h4><p>Har bir obyekt SHA-1 xesh bilan nomlanadi: tarixni sezdirmasdan oʻzgartirib boʻlmaydi.</p></div>
+    <div class="card" data-n="3"><h4>Arzon tarmoqlar</h4><p>Har bir vazifa uchun alohida chiziq — odatiy holat. <span class="note">Keyingi dars: branch — Git · Dars 2</span></p></div>
+    <div class="card" data-n="4"><h4>Ekotizim</h4><p>GitHub, GitLab, Bitbucket; har bir IDE va CI tizimi Git bilan ishlaydi.</p></div>
+  </div>
+  <pre class="term">
+$ git --version
+git version 2.43.0
+$ sudo apt install -y git
+$ sudo dnf install -y git</pre>
+  <div class="box"><span class="lbl">Tarix</span>2005-yil, Linus Torvalds — Linux yadrosi uchun yozgan. Git — dastur; GitHub va GitLab — Git repozitoriylarini saqlaydigan servislar.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Git config</div>
+  <h2>Oʻzingizni tanishtiring</h2>
+  <pre class="term">
+$ git config --global user.name "Ali Valiyev"
+$ git config --global user.email ali@example.com
+$ git config --global init.defaultBranch main
+$ git config --global core.editor nano
+$ git config --list --show-origin
+file:/home/dev/.gitconfig   user.name=Ali Valiyev
+file:/home/dev/.gitconfig   user.email=ali@example.com
+file:.git/config            core.bare=false</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--system</h4><p><code>/etc/gitconfig</code> — serverdagi hamma foydalanuvchi.</p></div>
+    <div class="card" data-n="2"><h4>--global</h4><p><code>~/.gitconfig</code> — siz (OS foydalanuvchisi).</p></div>
+    <div class="card" data-n="3"><h4>--local</h4><p><code>.git/config</code> — faqat shu repozitoriy. <b>ustunlik</b></p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Ism va email har bir commit ichiga yoziladi — bu imzo emas, lekin «kim» savolining javobi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Uch zona</div>
+  <h2>Fayl qaysi holatda ekanini tushuning</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Working tree</h4><p>Ishchi papka — siz tahrirlaydigan fayllar.</p></div>
+    <div class="card" data-n="2"><h4>Index (staging)</h4><p><code>git add</code> — keyingi commit ga nima kiradi.</p></div>
+    <div class="card" data-n="3"><h4>Repository (.git)</h4><p>Saqlangan suratlar (commitlar).</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Holat</th><th>Maʼnosi</th></tr>
+    <tr><td><code>untracked</code></td><td>Git bu faylni hali kuzatmaydi</td></tr>
+    <tr><td><code>modified</code></td><td>kuzatiladi va oʻzgargan, lekin staged emas</td></tr>
+    <tr><td><code>staged</code></td><td>keyingi commit ga kiradi</td></tr>
+    <tr><td><code>committed</code></td><td>repozitoriyda saqlangan</td></tr>
+  </table>
+  <div class="box"><span class="lbl">?</span>Nega oraliq zona? Bir nechta oʻzgarishdan faqat keraklisini commit qilish uchun: «bitta commit — bitta mantiqiy oʻzgarish».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Birinchi repozitoriy</div>
+  <h2>init, status, add, commit</h2>
+  <pre class="term">
+$ mkdir hello && cd hello
+$ git init
+Initialized empty Git repository in /home/dev/hello/.git/
+$ echo "# Hello" > README.md
+$ git status -s
+?? README.md
+$ git add README.md
+$ git status -s
+A README.md
+$ git commit -m "docs: add README"
+[main (root-commit) 3f2a1c9] docs: add README
+1 file changed, 1 insertion(+)</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Buyruqlar</div>
+  <h2>init, status, add, commit — nima qiladi</h2>
+  <table class="tbl">
+    <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+    <tr><td><code>git init</code></td><td>joriy papkada <code>.git/</code> yaratadi</td></tr>
+    <tr><td><code>git status / -s</code></td><td>uch zona holati (qisqa koʻrinish)</td></tr>
+    <tr><td><code>git add fayl</code></td><td>faylni staging ga</td></tr>
+    <tr><td><code>git add -A</code></td><td>barcha oʻzgarishlar (yangi va oʻchirilganlar ham)</td></tr>
+    <tr><td><code>git add -p</code></td><td>boʻlakma-boʻlak tanlab qoʻshish</td></tr>
+    <tr><td><code>git commit -m "…"</code></td><td>staged ni saqlash</td></tr>
+    <tr><td><code>git log --oneline</code></td><td>tarix, qisqa</td></tr>
+  </table>
+
+  
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Status -s</div>
+  <h2>Ikki harfli holat kodlari</h2>
+  <pre class="term">
+$ git status -s
+ M app.py
+ M config.yml
+MM README.md
+A  new.py
+ D old.sh
+?? notes.txt</pre>
+  <div class="box"><span class="lbl">Tuzilishi</span>1-ustun — index (staged), 2-ustun — working tree; boʻshliq — oʻzgarish yoʻq. <b>MM</b> — staged qilingandan keyin yana oʻzgargan.</div>
+  <table class="tbl">
+    <tr><th>Kod</th><th>Maʼnosi</th></tr>
+    <tr><td><code>␣M</code></td><td>oʻzgargan, staged emas</td></tr>
+    <tr><td><code>M␣</code></td><td>oʻzgargan va staged</td></tr>
+    <tr><td><code>A␣</code></td><td>yangi, staged</td></tr>
+    <tr><td><code>␣D</code></td><td>oʻchirilgan, staged emas</td></tr>
+    <tr><td><code>??</code></td><td>untracked</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Bekor qilish</div>
+  <h2>Xatoni commit dan oldin tuzatish</h2>
+  <table class="tbl">
+    <tr><th>Vaziyat</th><th>Buyruq</th></tr>
+    <tr><td>Faylni staging dan chiqarish (fayl qoladi)</td><td><code>git restore --staged fayl</code></td></tr>
+    <tr><td>Oʻzgarishni tashlab, oxirgi commit holatiga qaytarish</td><td><code>git restore fayl</code> ⚠</td></tr>
+    <tr><td>Oxirgi commit xabarini tuzatish</td><td><code>git commit --amend -m "…"</code></td></tr>
+    <tr><td>Oxirgi commit ga unutilgan faylni qoʻshish</td><td><code>git add f &amp;&amp; git commit --amend --no-edit</code></td></tr>
+  </table>
+  <pre class="term">
+$ git add .
+$ git status -s
+A  app.py
+A  secret.env
+$ git restore --staged secret.env
+$ git status -s
+A  app.py
+?? secret.env</pre>
+  <div class="box bad"><span class="lbl">Ogohlantirish</span><code>--amend</code> — faqat hali push qilinmagan commit uchun: u commit ni yangisiga almashtiradi (SHA oʻzgaradi).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Yaxshi commit</div>
+  <h2>Bitta commit — bitta mantiqiy oʻzgarish</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Kichik va yaxlit</h4><p>«Login formasi + CSS rangi + README dagi xato» — 3 ta alohida commit.</p></div>
+    <div class="card" data-n="2"><h4>Xabar — nima va nega</h4><p><code>fix: handle empty email in login</code> — «update», «asd», «final» emas.</p></div>
+    <div class="card" data-n="3"><h4>Sirlar</h4><p><code>.env</code>, parollar, kalitlar commit ga tushmasin. Tushsa — tarixdan oʻchirish qiyin. <span class="note">Keyingi dars: .gitignore — Git · Dars 2</span></p></div>
+  </div>
+  <div class="row">
+    <pre class="term good">
+$ git log --oneline
+3f2a1c9 docs: add README
+9b7e2d1 feat(auth): add login form
+c41a0f3 fix(auth): handle empty email</pre>
+    <pre class="term bad">
+$ git log --oneline
+a1 update
+b2 asd
+c3 final fix 2</pre>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Yuqorida — tushunarli tarix, pastda — yoʻq. Formati (Conventional Commits) — keyingi darslarda batafsil.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>Birinchi qadamlarda 6 ta tipik xato</h2>
+  <table class="tbl">
+    <tr><th>Xato</th><th>Natija</th><th>Toʻgʻri</th></tr>
+    <tr><td><code>cd ~ &amp;&amp; git init</code></td><td>Butun uy papka (<code>.ssh</code> ham!) repozitoriyga aylanadi.</td><td><code>mkdir proj &amp;&amp; cd proj &amp;&amp; git init</code></td></tr>
+    <tr><td>Ism-email yoʻq</td><td><code>Author identity unknown</code> — Git commit qilishdan bosh tortadi.</td><td><code>git config --global user.email …</code></td></tr>
+    <tr><td><code>git add . &amp;&amp; git commit -m wip</code></td><td><code>.env</code>, loglar, <code>node_modules</code> commit ga tushadi.</td><td><code>git status -s</code>; <code>git add fayl</code></td></tr>
+    <tr><td><code>git commit</code> (xabarsiz)</td><td>Muharrir ochiladi — <code>vim</code> dan chiqa olmaslik: <code>Esc</code>, <code>:wq</code>.</td><td><code>git commit -m "feat: …"</code></td></tr>
+    <tr><td><code>git commit --amend</code> (push qilingan)</td><td>Tarix oʻzgaradi — hamkasblarda ziddiyat.</td><td>yangi commit</td></tr>
+    <tr><td><code>git restore app.py</code></td><td>Commit qilinmagan oʻzgarish butunlay yoʻqoladi.</td><td><code>git diff app.py</code> (avval)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <pre class="term">
+$ chmod +x git-part1-lab.sh
+$ ./git-part1-lab.sh --setup G
+✓ ~/git-lab/javoblar.txt
+✓ ~/git-lab/zones      (G7)
+✓ ~/git-lab/oops       (G8: secret.env tasodifan staged)
+✓ ~/git-lab/typo       (G9)
+✓ ~/git-lab/history    (G10)
+$ ./git-part1-lab.sh --task G1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>G1–G4</h4><p>Global sozlamalar — butun kurs davomida kerak boʻladi.</p></div>
+    <div class="card" data-n="2"><h4>G5–G10</h4><p><code>~/git-lab</code> dagi tayyor repozitoriylar. <code>--setup G</code> ularni qaytadan yaratadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Javob</span>G10: — <code>~/git-lab/javoblar.txt</code> da.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">G1–G5</span></div>
+  <h2>Git · Dars 1 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Git oʻrnatilgan, versiya ≥ 2.28.</p><div class="chk"><code>./git-part1-lab.sh --check G1</code></div><div class="hint"><code>git --version</code>; yoʻq boʻlsa <code>apt</code> / <code>dnf</code>.</div></div>
+    <div class="task" data-id="G2"><p>Global <code>user.name</code> va <code>user.email</code>.</p><div class="chk"><code>./git-part1-lab.sh --check G2</code></div><div class="hint"><code>git config --global user.name "…"</code></div></div>
+    <div class="task" data-id="G3"><p>Yangi repolar <code>main</code> bilan yaratilsin.</p><div class="chk"><code>./git-part1-lab.sh --check G3</code></div><div class="hint"><code>git config --global init.defaultBranch main</code></div></div>
+    <div class="task" data-id="G4"><p>Global muharrir (<code>nano</code> yoki <code>vim</code>).</p><div class="chk"><code>./git-part1-lab.sh --check G4</code></div><div class="hint"><code>git config --global core.editor nano</code></div></div>
+    <div class="task" data-id="G5"><p><code>~/git-lab/hello</code>: init, <code>README.md</code>, birinchi commit; status toza.</p><div class="chk"><code>./git-part1-lab.sh --check G5</code></div><div class="hint"><code>git init</code>, <code>git add README.md</code>, <code>git commit -m "docs: add README"</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">G6–G10</span> ★</div>
+  <h2>Git · Dars 1 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G6 ★"><p>Faqat <code>hello</code> repoda boshqa (ish) email — global oʻzgarmasin.</p><div class="chk"><code>./git-part1-lab.sh --check G6</code></div><div class="hint"><code>git config --local user.email …</code>; <code>--show-origin</code>.</div></div>
+    <div class="task" data-id="G7 ★"><p><code>zones</code> da bir vaqtda: <code>a.txt</code> modified, <code>b.txt</code> staged, <code>c.txt</code> untracked.</p><div class="chk"><code>./git-part1-lab.sh --check G7</code></div><div class="hint"><code>git status -s</code> → <code>M</code>, <code>A</code>, <code>??</code>.</div></div>
+    <div class="task" data-id="G8 ★"><p><code>oops</code> da <code>secret.env</code> ni indeksdan chiqaring — fayl qolsin, <code>app.py</code> staged qolsin.</p><div class="chk"><code>./git-part1-lab.sh --check G8</code></div><div class="hint"><code>git restore --staged secret.env</code></div></div>
+    <div class="task" data-id="G9 ★"><p><code>typo</code> da oxirgi commit xabarini <code>fix: typo in README</code> ga tuzating — yangi commit siz.</p><div class="chk"><code>./git-part1-lab.sh --check G9</code></div><div class="hint"><code>git commit --amend -m …</code></div></div>
+    <div class="task" data-id="G10 ★"><p><code>history</code> da nechta commit? → <code>G10:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check G10</code></div><div class="hint"><code>git log --oneline | wc -l</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Git · Dars 1 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — G6–G10: <code>./git-part1-lab.sh --check G</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Tarix bilan tanishuv</b> — <code>hello</code> repoda <code>git log --oneline | wc -l</code>; keyin oʻz uy papkangizdagi istalgan repoda ham shu buyruqni bajaring.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: dotfiles repozitoriy</b> — <code>~/dotfiles</code>: <code>.bashrc</code> dagi aliaslaringiz, <code>.vimrc</code> yoki <code>.nanorc</code>, Linux blokidagi foydali skriptlaringiz. Har bir fayl — alohida commit, tushunarli xabar bilan (<code>feat: add bash aliases</code>). Kamida 5 ta commit; hech qanday parol, kalit yoki <code>.env</code> yoʻq — <code>git status -s</code> bilan tekshiring. <code>README.md</code>: nima bor va qanday oʻrnatiladi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Isbot</span><code>git log --oneline</code> va <code>git status -s</code> skrinshoti (keyingi darslarda GitLab ga push qilamiz).</div>
+  <div class="box">Keyingi dars: .gitignore, HEAD — Git · Dars 2</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Shpargalka · Git 1</div>
+  <h2>Git birinchi qadamlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Sozlash</h5><dl>
+      <dt><code>git config --global user.name</code></dt><dd>ism</dd>
+      <dt><code>git config --global user.email</code></dt><dd>email</dd>
+      <dt><code>git config --global init.defaultBranch main</code></dt><dd>asosiy nom (main)</dd>
+      <dt><code>git config --list --show-origin</code></dt><dd>qayerdan</dd>
+      <dt><code>git config --local …</code></dt><dd>faqat shu repo</dd></dl></div>
+    <div class="cs"><h5>Boshlash</h5><dl>
+      <dt><code>git init</code></dt><dd>yangi repo</dd>
+      <dt><code>git status -s</code></dt><dd>holat</dd>
+      <dt><code>git log --oneline</code></dt><dd>tarix</dd>
+      <dt><code>git diff</code></dt><dd>farq</dd></dl></div>
+    <div class="cs"><h5>Saqlash</h5><dl>
+      <dt><code>git add fayl</code></dt><dd>staging ga</dd>
+      <dt><code>git add -A</code></dt><dd>hammasi</dd>
+      <dt><code>git add -p</code></dt><dd>boʻlakma-boʻlak</dd>
+      <dt><code>git commit -m "…"</code></dt><dd>saqlash</dd>
+      <dt><code>git restore --staged f</code></dt><dd>staging dan chiqarish</dd>
+      <dt><code>git commit --amend</code></dt><dd>oxirgi commit ni tuzatish</dd></dl></div>
+  </div>
+</section>
+
+</body>
+</html>

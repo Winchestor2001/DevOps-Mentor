@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 11 — GitOps (ArgoCD) va troubleshooting · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — kubectl describe/logs/exec; Dars 3 — Deployment; Dars 8 — probes; Dars 9 — RBAC; Dars 10 — Helm (manifest manbai sifatida)
+     Yangi (shu darsda): GitOps gʻoyasi, ArgoCD (argocd-server, repo-server, application-controller, redis), Application (source, destination, syncPolicy), Synced/OutOfSync, Healthy/Progressing/Degraded, automated (selfHeal, prune); troubleshooting metodikasi, ImagePullBackOff/ErrImagePull, CrashLoopBackOff, logs --previous
+     Eslatma: ArgoCD v3.6.1 (manifest bilan). Lab ommaviy GitHub repo (argoproj/argocd-example-apps) ga bogʻliq. Yakuniy lab alohida: k8s-final-lab.sh (F1–F4). -->
+<body data-modul="Kubernetes" data-dars="11">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 11 · 2 soat</div>
+  <h1>GitOps (ArgoCD) va muammolarni tuzatish</h1>
+  <div class="sub">Git — haqiqat manbai; xato bo'lsa — metodik tekshiruv</div>
+  <div class="goal"><b>Bob maqsadi:</b> klaster holatini Git ga bog'lash (ArgoCD Application); sync holatlarini o'qish; asosiy xatolarni (ImagePullBackOff, CrashLoopBackOff) tez tashxislash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>GitOps</span><span>ArgoCD</span><span>Application</span><span>Sync</span><span>troubleshooting</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 11 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · GitOps</div>
+  <h2>Klaster holati — Git da</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Qo'lda kubectl apply</h4><p>Kim, qachon o'zgartirgani noma'lum. Tarix yo'q, qaytarish qiyin.</p></div>
+    <div class="card" data-n="2"><h4>GitOps</h4><p>Git — yagona haqiqat manbai. Controller klasterni Git bilan solishtiradi va moslaydi.</p></div>
+  </div>
+  <div class="box">Git ga commit = deploy. Git dan revert = orqaga qaytish. Kim nima o'zgartirgani — Git tarixida.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ArgoCD</div>
+  <h2>Komponentlar</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>argocd-server</h4><p>UI va API. Foydalanuvchi shu yerdan Application larni ko'radi.</p></div>
+    <div class="card" data-n="2"><h4>repo-server</h4><p>Git dan kodni olib, manifest ga aylantiradi (Helm, Kustomize, oddiy YAML).</p></div>
+    <div class="card" data-n="3"><h4>application-controller</h4><p>Git dagi holat bilan klasterni solishtiradi va sync qiladi.</p></div>
+  </div>
+  <div class="box">Ikki yo'nalish: Git → klaster (sync). Klasterda qo'lda o'zgarish bo'lsa — drift, ArgoCD uni OutOfSync deb ko'rsatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Application</div>
+  <h2>Nimani, qayerdan, qayerga</h2>
+  <pre class="term">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook
+  namespace: argocd
+spec:
+  project: default
+  source:                          # MANBA: Git
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    path: guestbook
+    targetRevision: HEAD
+  destination:                     # MANZIL: klaster va namespace
+    server: https://kubernetes.default.svc
+    namespace: guestbook
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Holatlar</div>
+  <h2>Ikki o'lchov: Sync va Health</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sync</h4><p><code>Synced</code> — Git va klaster bir xil. <code>OutOfSync</code> — farq bor.</p></div>
+    <div class="card" data-n="2"><h4>Health</h4><p><code>Healthy</code> — resurslar ishlayapti. <code>Progressing</code> — hali tayyor emas. <code>Degraded</code> — xato.</p></div>
+  </div>
+  <pre class="term">$ kubectl get application guestbook -n argocd
+NAME        SYNC STATUS   HEALTH STATUS
+guestbook   Synced        Healthy</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Automated sync</div>
+  <h2>Avtomatik sinxronlash</h2>
+  <pre class="term">spec:
+  syncPolicy:
+    automated:
+      prune: true        # Gitdan o'chirilgan resurs klasterdan ham o'chadi
+      selfHeal: true     # klasterda qo'lda o'zgarish — qaytariladi</pre>
+  <div class="box bad"><b>Ehtiyot:</b> <code>prune: true</code> — Git da fayl adashib o'chirilsa, klasterdagi resurs ham o'chadi. Ishlab chiqarishda sync oynasini va review ni ko'zda tuting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>ArgoCD o'rnatilishi, Application ning Synced/Healthy holati, automated sync, ImagePullBackOff va CrashLoopBackOff ni tashxislash.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Shaxsiy Git repo ga ulanish (SSH/token), ko'p klaster, ArgoCD SSO va RBAC, ApplicationSet.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Troubleshooting</div>
+  <h2>Metodika: get → describe → logs → events</h2>
+  <pre class="term">$ kubectl get pods -n ns            # holat: STATUS, RESTARTS
+$ kubectl describe pod X -n ns    # Events: nima xato, qaysi bosqichda
+$ kubectl logs X -n ns            # ilova nima dedi
+$ kubectl logs X -n ns --previous # ✱ oldingi (yiqilgan) konteyner logi
+$ kubectl get events -n ns --sort-by=.lastTimestamp</pre>
+  <div class="box">Tartib muhim: avval holat, keyin sabab (describe), keyin ilovaning o'zi (logs). Taxmin qilmang — Events va logs da yozilgan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Xatolar</div>
+  <h2>Asosiy holatlar va ma'nosi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>ImagePullBackOff / ErrImagePull</h4><p>Image topilmadi: tag xato, registry ga kirish yo'q, yoki private image uchun Secret yo'q.</p></div>
+    <div class="card bad" data-n="2"><h4>CrashLoopBackOff</h4><p>Konteyner chiqib ketyapti va kutish vaqti oshyapti. Sabab: ilova xatosi, noto'g'ri command, yo'q konfiguratsiya.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="3"><h4>Pending</h4><p>Pod hali node ga tushmagan: resurs yetmaydi, taint, yoki PVC Bound emas (7-dars).</p></div>
+    <div class="card" data-n="4"><h4>OOMKilled</h4><p>Xotira limit dan oshdi (8-dars). <code>limits.memory</code> ni tekshiring.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · CrashLoopBackOff</div>
+  <h2>Yiqilgan konteyner logi — <code>--previous</code></h2>
+  <pre class="term">$ kubectl get pod crash-demo -n ts-lab
+NAME         READY   STATUS             RESTARTS
+crash-demo   0/1     CrashLoopBackOff   4
+
+$ kubectl logs crash-demo -n ts-lab --previous
+...xato matni...</pre>
+  <div class="box">Joriy konteyner hali ishga tushmagan bo'lishi mumkin — shuning uchun oldingi konteyner logi (<code>--previous</code>) eng muhim manba.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K54–K56</span></div>
+  <h2>Kubernetes · Dars 11 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K54"><p>ArgoCD <code>argocd</code> namespace da o'rnatilgan; <code>argocd-server</code> tayyor (v3.6.1 manifest).</p><div class="chk"><code>./k8s-part11-lab.sh --check K54</code></div><div class="hint"><code>kubectl apply -n argocd --server-side -f …/argo-cd/v3.6.1/manifests/install.yaml</code></div></div>
+    <div class="task" data-id="K55"><p>Application <code>guestbook</code> (argocd): repo <code>argocd-example-apps</code>, path <code>guestbook</code>, destination ns <code>guestbook</code>. Synced va Healthy bo'lsin.</p><div class="chk"><code>./k8s-part11-lab.sh --check K55</code></div><div class="hint"><code>syncOptions: CreateNamespace=true</code></div></div>
+    <div class="task" data-id="K56"><p><code>guestbook</code> da <code>syncPolicy.automated</code> yoqilgan bo'lsin.</p><div class="chk"><code>./k8s-part11-lab.sh --check K56</code></div><div class="hint"><code>automated: {}</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K57–K60</span></div>
+  <h2>Kubernetes · Dars 11 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K57"><p>ts-lab namespace: pod <code>img-demo</code> (busybox:nosuchtag) — holatini toping: ImagePullBackOff yoki ErrImagePull.</p><div class="chk"><code>./k8s-part11-lab.sh --check K57</code></div><div class="hint"><code>kubectl describe pod img-demo -n ts-lab</code></div></div>
+    <div class="task" data-id="K58"><p>Pod <code>crash-demo</code> (busybox, <code>sh -c 'exit 1'</code>): restartCount ≥ 2.</p><div class="chk"><code>./k8s-part11-lab.sh --check K58</code></div><div class="hint"><code>restartPolicy: Always (standart)</code></div></div>
+    <div class="task" data-id="K59"><p><code>~/k8s-lab/diagnosis.txt</code>: ikkala holat nomi (ImagePullBackOff, CrashLoopBackOff) va tashxis buyrug'i (<code>kubectl describe</code> yoki <code>kubectl logs</code>).</p><div class="chk"><code>./k8s-part11-lab.sh --check K59</code></div><div class="hint"><code>kubectl logs --previous crash-demo -n ts-lab</code></div></div>
+    <div class="task" data-id="K60"><p>To'g'ri image bilan <code>img-fixed</code> (busybox:1.36, <code>sleep 3600</code>) Running bo'lsin. Pod image o'zgarmaydi — yangi pod yarating.</p><div class="chk"><code>./k8s-part11-lab.sh --check K60</code></div><div class="hint"><code>kubectl run img-fixed --image=busybox:1.36 …</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>kubectl delete namespace ts-lab</code>; <code>kubectl delete application guestbook -n argocd</code>; <code>kubectl delete namespace guestbook argocd</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Modul yakuni · Yakuniy lab</div>
+  <h2>Kubernetes — yakuniy lab (F1–F4)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Deployment <code>final-app</code> (final-lab): 2 replica, readiness probe (<code>/tmp/ready</code>), requests memory 32Mi.</p><div class="chk"><code>./k8s-final-lab.sh --check F1</code></div><div class="hint"><code>readinessProbe.exec, resources.requests</code></div></div>
+    <div class="task" data-id="F2"><p>ConfigMap <code>final-cfg</code> (MSG=salom-final); pod ichida <code>echo $MSG</code> → salom-final.</p><div class="chk"><code>./k8s-final-lab.sh --check F2</code></div><div class="hint"><code>envFrom: configMapRef</code></div></div>
+    <div class="task" data-id="F3"><p>Service <code>final-svc</code>: ClusterIP, selector <code>app=final-app</code>, port 80 → targetPort 8080.</p><div class="chk"><code>./k8s-final-lab.sh --check F3</code></div><div class="hint"><code>ports: port, targetPort</code></div></div>
+    <div class="task" data-id="F4"><p>HPA <code>final-hpa</code>: <code>final-app</code>, minReplicas 2, maxReplicas 4.</p><div class="chk"><code>./k8s-final-lab.sh --check F4</code></div><div class="hint"><code>autoscaling/v2</code></div></div>
+  </div>
+  <div class="box">Yakuniy lab: <code>kubectl delete namespace final-lab</code>. Barcha tekshiruvlar <code>--check all</code> bilan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes moduli — uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>guestbook</code> Application ga <code>selfHeal: true</code> qo'shing. Klasterda <code>kubectl scale</code> bilan replica o'zgartirilsa, nima bo'ladi? Bir gapda yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Nega GitOps da sirlarni (Secret) to'g'ridan-to'g'ri Git ga yozmaslik kerak? Ikki gapda yozing (5-dars va 9-dars ga tayaning).</p></div>
+  </div>
+  <div class="box">Kubernetes moduli tugadi. Keyingi modul — roadmap bo'yicha (KURS-REJASI.md).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Modul xulosasi</div>
+  <h2>Git — haqiqat, ArgoCD — sinxronlash, metodika — tashxis</h2>
+  <div class="box">Application klaster holatini Git ga bog'laydi; Sync va Health ikki savolga javob beradi. Muammo bo'lsa: get → describe → logs (--previous) → events. Modul davomida: Pod, Deployment, Service, Ingress/Gateway, saqlash, probe, ish turlari, RBAC, Helm va GitOps.</div>
+</section>
+
+</body>
+</html>

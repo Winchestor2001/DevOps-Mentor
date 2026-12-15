@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 7 — Saqlash: PV, PVC, StatefulSet · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, manifest, kubectl exec/delete; Dars 3 — Deployment, replicas; Dars 4 — Service (ClusterIP), DNS; Dars 5 — Namespace
+     Yangi (shu darsda): Volume (volumes/volumeMounts, emptyDir), PersistentVolume, PersistentVolumeClaim, StorageClass (default, WaitForFirstConsumer), StatefulSet, headless Service (clusterIP: None), volumeClaimTemplates
+     Eslatma: Pod oʻchsa emptyDir ma'lumoti ham yoʻqoladi; PVC pod oʻchgandan keyin qoladi. Lab: default StorageClass standard (kind, local-path). -->
+<body data-modul="Kubernetes" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 7 · 2 soat</div>
+  <h1>Saqlash: PV, PVC va StatefulSet</h1>
+  <div class="sub">Pod oʻchsa ham ma'lumot qolsin</div>
+  <div class="goal"><b>Bob maqsadi:</b> pod ning hayot siklidan tashqarida saqlashni tushunish; PVC ni pod ga ulash; ma'lumotli ilovalar (masalan, ma'lumotlar bazasi) uchun StatefulSet ishlatish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Volume</span><span>PV</span><span>PVC</span><span>StorageClass</span><span>StatefulSet</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>Pod oʻchsa — ichidagi fayllar ham yoʻq</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Pod ichidagi fayl</h4><p>Konteyner qayta ishga tushsa, yozilgan fayllar yangidan boshlanadi. Pod oʻchsa — hammasi yoʻqoladi.</p></div>
+    <div class="card" data-n="2"><h4>Volume</h4><p>Ma'lumot pod hayotidan tashqarida saqlanadi. Pod ga <code>volumes</code> va <code>volumeMounts</code> bilan ulanadi.</p></div>
+  </div>
+  <div class="box">Pod — vaqtinchalik. Ma'lumot esa uzoqroq yashashi kerak. Shu farq bu darsning asosi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Tushunchalar</div>
+  <h2>PV, PVC, StorageClass — uch qatlam</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>PersistentVolume (PV)</h4><p>Klasterdagi haqiqiy saqlash joyi (disk). Odatda administrator yoki provisioner yaratadi.</p></div>
+    <div class="card" data-n="2"><h4>PersistentVolumeClaim (PVC)</h4><p>Ilovaning so'rovi: «menga 100Mi, bir node da yozish kerak». Pod faqat PVC ni biladi.</p></div>
+    <div class="card" data-n="3"><h4>StorageClass</h4><p>PV ni avtomatik yaratish qoidasi (provisioner, reclaim policy). Bizda default: <code>standard</code>.</p></div>
+  </div>
+  <div class="box">Ilova PV ni bilmaydi, faqat PVC ni so'raydi. Saqlash turi o'zgarsa — ilova manifestini emas, StorageClass ni o'zgartirasiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · PVC</div>
+  <h2>PersistentVolumeClaim — so'rov</h2>
+  <pre class="term">apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: st-lab
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ReadWriteOnce</h4><p>Bir vaqtda bitta node dan o'qish-yozish. Ko'p node dan yozish (RWX) — boshqa saqlash turi kerak.</p></div>
+    <div class="card bad" data-n="2"><h4>Pending</h4><p>Default StorageClass <code>WaitForFirstConsumer</code>: PVC pod uni ishlatmaguncha <code>Pending</code> turadi. Bu xato emas.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Pod ga ulash</div>
+  <h2>volumes va volumeMounts</h2>
+  <pre class="term">spec:
+  containers:
+  - name: app
+    image: busybox:1.36
+    volumeMounts:
+    - name: data          # konteyner ichida yo'l
+      mountPath: /data
+  volumes:
+  - name: data            # pod darajasida
+    persistentVolumeClaim:
+      claimName: data-pvc</pre>
+  <div class="box"><code>volumes</code> — pod ga nima ulanishi. <code>volumeMounts</code> — konteyner ichida qayerda ko'rinishi. Ikki nom bir xil bo'lishi kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · StorageClass</div>
+  <h2>Default class — PVC da nom yozmasak ham ishlaydi</h2>
+  <pre class="term">$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Reclaim: Delete</h4><p>PVC o'chirilsa, PV va undagi ma'lumot ham o'chadi. Muhim ma'lumot uchun <code>Retain</code> afzal.</p></div>
+    <div class="card" data-n="2"><h4>Provisioner</h4><p>Lab da local-path: ma'lumot node diskida. Bulutda — EBS, Persistent Disk kabi provisioner.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · StatefulSet</div>
+  <h2>Deployment va StatefulSet — farq</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Deployment</h4><p>Podlar bir-biriga o'xshash va almashinadi: nomi tasodifiy (web-7f9c…). Bitta PVC ni ulashish qiyin.</p></div>
+    <div class="card" data-n="2"><h4>StatefulSet</h4><p>Podlar aniq nomga ega: <code>db-0</code>, <code>db-1</code>. Har biri o'z PVC sini oladi. Pod qayta yaratilsa — nomi va PVC si o'sha-o'sha.</p></div>
+  </div>
+  <div class="box">Ma'lumotli ilovalar (DB, Kafka, Redis-cluster) uchun: barqaror nom + har pod uchun o'z disk. Stateless ilovalar uchun Deployment yetarli.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Headless Service</div>
+  <h2>Har pod ning o'z DNS nomi</h2>
+  <pre class="term">apiVersion: v1
+kind: Service
+metadata:
+  name: db-hl
+spec:
+  clusterIP: None          # headless: IP yo'q
+  selector:
+    app: db
+  ports:
+  - port: 80</pre>
+  <div class="box"><code>clusterIP: None</code> — Service o'zi yuklamani taqsimlamaydi; har pod <code>db-0.db-hl</code>, <code>db-1.db-hl</code> kabi o'z nomi bilan topiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · StatefulSet</div>
+  <h2>StatefulSet manifest</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db-hl       # yuqoridagi Service nomi
+  replicas: 2
+  selector:
+    matchLabels:
+      app: db
+  template: ...            # Deployment dagidek; volumeMounts bilan
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources:
+        requests:
+          storage: 50Mi</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · volumeClaimTemplates</div>
+  <h2>Har pod uchun o'z PVC si</h2>
+  <pre class="term">$ kubectl get pods,pvc -n st-lab
+pod/db-0   Running
+pod/db-1   Running
+persistentvolumeclaim/data-db-0   Bound
+persistentvolumeclaim/data-db-1   Bound</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nomlash</h4><p>PVC nomi: <code>&lt;template&gt;-&lt;statefulset&gt;-&lt;ordinal&gt;</code>, masalan <code>data-db-0</code>.</p></div>
+    <div class="card bad" data-n="2"><h4>Ehtiyot</h4><p>StatefulSet o'chirilganda PVC lar avtomatik o'chmaydi. Ma'lumotni qasddan tozalash kerak.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Qayta yaratish</div>
+  <h2>Pod o'chdi — ma'lumot qoldi</h2>
+  <pre class="term">$ kubectl delete pod db-1 -n st-lab
+pod "db-1" deleted
+$ kubectl get pods -n st-lab      # db-1 qayta paydo bo'ladi
+db-1   Running
+$ kubectl get pvc data-db-1 -n st-lab
+data-db-1   Bound                  # PVC o'sha-o'sha</pre>
+  <div class="box">StatefulSet podni o'sha nom bilan qayta yaratadi va unga o'sha PVC ni ulaydi. Pod UID o'zgaradi, ma'lumot esa saqlanadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>PVC parametrlari, pod ga mount va ma'lumot saqlanishi, StatefulSet podlari va ularning PVC lari.</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Ko'p node dan RWX, zaxira (backup) va disk hajmini kengaytirish, bulutdagi haqiqiy diskli provisioner.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K32–K34</span></div>
+  <h2>Kubernetes · Dars 7 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K32"><p>PVC <code>data-pvc</code> (st-lab): <code>ReadWriteOnce</code>, 100Mi. Pod ishlatmaguncha Pending bo'lishi normal.</p><div class="chk"><code>./k8s-part7-lab.sh --check K32</code></div><div class="hint"><code>kind: PersistentVolumeClaim</code>, <code>accessModes</code>, <code>requests.storage</code></div></div>
+    <div class="task" data-id="K33"><p>Pod <code>vol-demo</code> (st-lab, busybox:1.36): <code>data-pvc</code> ni <code>/data</code> ga mount qiling; <code>/data/hello.txt</code> ga <code>saqlandi</code> yozing. Pod UID sini <code>~/k8s-lab/vol-uid.txt</code> ga yozing.</p><div class="chk"><code>./k8s-part7-lab.sh --check K33</code></div><div class="hint"><code>kubectl get pod vol-demo -n st-lab -o jsonpath='{.metadata.uid}' &gt; ~/k8s-lab/vol-uid.txt</code></div></div>
+    <div class="task" data-id="K34"><p><code>vol-demo</code> ni o'chirib, qayta yarating (yangi UID). <code>/data/hello.txt</code> da <code>saqlandi</code> hali bo'lsin.</p><div class="chk"><code>./k8s-part7-lab.sh --check K34</code></div><div class="hint"><code>kubectl delete pod vol-demo -n st-lab</code>, so'ng manifestni qayta apply qiling</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K35–K36</span></div>
+  <h2>Kubernetes · Dars 7 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K35"><p>StatefulSet <code>db</code> (st-lab): replicas 2, <code>serviceName: db-hl</code>; headless Service <code>db-hl</code> (<code>clusterIP: None</code>); <code>volumeClaimTemplates</code> — <code>data</code>, 50Mi. <code>db-0</code> va <code>db-1</code> Running bo'lsin.</p><div class="chk"><code>./k8s-part7-lab.sh --check K35</code></div><div class="hint"><code>clusterIP: None</code>; <code>volumeClaimTemplates</code> ichida <code>metadata.name: data</code></div></div>
+    <div class="task" data-id="K36"><p><code>data-db-0</code> va <code>data-db-1</code> PVC lari Bound holatda bo'lsin.</p><div class="chk"><code>./k8s-part7-lab.sh --check K36</code></div><div class="hint"><code>kubectl get pvc -n st-lab</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>kubectl delete namespace st-lab</code> — pod, PVC va PV lar bilan birga o'chadi (reclaim: Delete).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 7 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — StatefulSet ni <code>replicas: 3</code> ga kengaytiring. <code>db-2</code> uchun qanday PVC paydo bo'ldi? Natijani yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Nega ma'lumotli ilova uchun Deployment emas, StatefulSet tanlanadi? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Probes (liveness, readiness, startup), requests/limits va HorizontalPodAutoscaler.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 7 · Xulosa</div>
+  <h2>PVC — so'rov, PV — joy, StatefulSet — barqaror pod va disk</h2>
+  <div class="box">Ma'lumot podning hayot siklidan tashqarida saqlanadi. Pod PVC ni <code>volumes</code> orqali oladi. StorageClass PV ni avtomatik yaratadi. StatefulSet har pod ga barqaror nom va o'z PVC sini beradi.</div>
+</section>
+
+</body>
+</html>

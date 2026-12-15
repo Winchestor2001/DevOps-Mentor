@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Docker · Dars 3 — Image lar va registry · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  .anat{display:flex;align-items:flex-start;gap:8px;justify-content:center}
+  .anat .p{text-align:center}
+  .anat .p b{display:block;font-family:var(--mono);font-size:11px;padding:10px 16px;border-radius:7px;background:var(--chip);color:var(--navy);border:1px solid #c9d8ec}
+  .anat .p.on b{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .anat .p.or b{background:#fff3ec;color:var(--orange);border:1.5px solid var(--orange)}
+  .anat .p h6{font-size:10px;color:var(--navy);margin-top:14px;position:relative}
+  .anat .p h6::before{content:"";position:absolute;left:50%;top:-12px;height:9px;border-left:1px solid #9aa7b8}
+  .anat .p span{font-size:8.5px;color:var(--muted)}
+  .anat .s{font-family:var(--mono);font-size:12px;color:var(--muted);padding-top:9px}
+  .tagd{display:grid;grid-template-columns:1fr 70px 1fr;row-gap:16px;align-items:center;font-family:var(--mono);font-size:9.5px;text-align:center}
+  .tagd .t{background:var(--chip);border:1px solid #c9d8ec;border-radius:6px;padding:7px;color:var(--navy);font-weight:600}
+  .tagd .d{background:#fff;border:1px solid var(--line);border-radius:6px;padding:7px;color:var(--navy);font-weight:600}
+  .tagd .d.n{background:#fff3ec;border-color:var(--orange);color:var(--orange)}
+  .tagd .a{color:var(--orange);font-size:8px}
+  .reg .nd{padding:8px 4px}.reg .nd b{font-size:9px}.reg .ar.w{flex-basis:46px}
+</style>
+</head>
+<!-- Yangi (shu darsda): image nomi (registry/namespace/repo:tag@digest), pull (--platform), image ls (--digests, --filter), tag/digest, index/manifest,
+     buildx imagetools inspect, qatlamlar (content-addressable), history, image inspect, tag, rmi, save/load, registry turlari, login/logout, --password-stdin,
+     credential helper, registry:3, push, /v2/ API, insecure-registries
+     Kerak boʻladi: Docker · Dars 1–2 (run, ps, rm, images, inspect -f, -p, --restart, image prune), Linux (scp, systemctl, base64, curl), Git (.gitignore) -->
+<body data-modul="Docker" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Dars 3 · 2 soat</div>
+  <h1>Image lar va registry</h1>
+  <div class="sub">Image qayerdan keladi, nimadan iborat, qanday nomlanadi va serverlarga qanday yetib boradi</div>
+  <div class="goal"><b>Bob maqsadi:</b> image nomini oʻqish, uni pull qilish, tag va digest farqini bilish, qatlamlarni tahlil qilish, image ni internetsiz koʻchirish va oʻz registry ingizga push qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>nom anatomiyasi</span><span><code>pull</code></span><span>tag / digest</span><span>qatlamlar</span><span><code>history</code></span><span><code>save</code> / <code>load</code></span><span>Docker Hub</span><span><code>login</code></span><span><code>registry:3</code></span><span><code>push</code></span><span>lab</span></div>
+  <div class="date">Docker · Dars 3 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Image nomi</div>
+  <h2>Image nomi nimadan iborat</h2>
+  <div class="diagram" style="padding:16px 14px 12px">
+    <div class="anat">
+      <div class="p on"><b>registry.gitlab.com</b><h6>registry</h6><span>host[:port]</span></div><div class="s">/</div>
+      <div class="p"><b>grp/proj</b><h6>namespace</h6><span>egasi / guruh</span></div><div class="s">/</div>
+      <div class="p"><b>api</b><h6 class="lat">repo</h6><span>image nomi</span></div><div class="s">:</div>
+      <div class="p"><b>1.4.2</b><h6>tag</h6><span>versiya (oʻzgaradi)</span></div><div class="s">@</div>
+      <div class="p or"><b>sha256:9f2c…e41a</b><h6>digest</h6><span>kontent heshi (oʻzgarmaydi)</span></div>
+    </div>
+  </div>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Siz yozasiz</th><th>Docker tushunadi</th></tr>
+      <tr><td><code>nginx</code></td><td><code>docker.io/library/nginx:latest</code></td></tr>
+      <tr><td><code>bitnami/redis:7.4</code></td><td><code>docker.io/bitnami/redis:7.4</code></td></tr>
+      <tr><td><code>ghcr.io/org/app:1.4.2</code></td><td>GitHub Container Registry</td></tr>
+      <tr><td><code>registry.gitlab.com/grp/proj/api:main</code></td><td>GitLab Container Registry</td></tr>
+      <tr><td><code>localhost:5000/shop:1.0</code></td><td>lokal registry, port 5000</td></tr>
+    </table>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Registry yozilmasa</h4><p>Docker <code>docker.io</code> (Docker Hub) ni qoʻyadi; rasmiy image lar — <code>library/</code> ichida.</p></div>
+      <div class="card" data-n="2"><h4>Tag yozilmasa</h4><p><code>latest</code> qoʻyiladi. Bu shunchaki nom — «eng yangi versiya» degani <b>emas</b>.</p></div>
+      <div class="card" data-n="3"><h4>Birinchi qism registry mi?</h4><p>Unda <code>.</code> yoki <code>:</code> boʻlsa yoki u <code>localhost</code> boʻlsa — bu registry manzili.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · docker pull</div>
+  <h2>pull ichida nima boʻladi</h2>
+  <div class="row" style="grid-template-columns:1.25fr 1fr">
+    <pre class="term">
+$ docker pull nginx:1.27-alpine
+1.27-alpine: Pulling from library/nginx
+9994ea1088e3: Download complete
+6e771e15690e: Pull complete
+…
+Digest: sha256:65645c7bb6a0661892a8b03b89d07…2a10
+Status: Downloaded newer image for nginx:1.27-alpine
+$ docker pull --platform linux/arm64 alpine:3.20
+$ docker image ls
+IMAGE              ID            DISK USAGE  CONTENT SIZE
+alpine:3.20        d9e853e87e55  13.7MB      4.17MB
+nginx:1.27-alpine  65645c7bb6a0  76.8MB      22.7MB
+$ docker image ls --digests         # + DIGEST ustuni
+$ docker image ls --filter reference='nginx:*'</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>tag → manifest</h4><p>Registry dan <code>1.27-alpine</code> qaysi manifest ga qarashi soʻraladi.</p></div>
+      <div class="card" data-n="2"><h4>Platforma tanlanadi</h4><p>Index ichidan host ga mos <code>linux/amd64</code> yoki <code>linux/arm64</code> olinadi.</p></div>
+      <div class="card" data-n="3"><h4>Qatlamlar parallel</h4><p>Faqat diskda yoʻq qatlamlar yuklanadi; borlari — <code>Already exists</code>.</p></div>
+      <div class="card" data-n="4"><h4>Ochish</h4><p>Siqilgan qatlamlar ochiladi. CONTENT SIZE — siqilgan kontent, DISK USAGE — diskdagi jami joy.</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">DevOps holati</span>CI runner har pipeline da pull qiladi. Base image katta boʻlsa — har yigʻish daqiqalab kutadi. Shu sababli kichik base image va registry mirror muhim.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Tag va digest</div>
+  <h2>Tag — koʻrsatkich, digest — kafolat</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="tagd">
+          <div class="muted" style="font-family:var(--sans)">tag — koʻrsatkich (koʻchadi)</div><div></div><div class="muted" style="font-family:var(--sans)">digest — kontent (oʻzgarmaydi)</div>
+          <div class="t">nginx:1.27-alpine</div><div class="a">──────▶</div><div class="d">sha256:6564…2a10</div>
+          <div class="t">nginx:latest</div><div class="a">kecha ↗<br>bugun ──▶</div><div class="d n">sha256:b1e2…07c9</div>
+        </div>
+        <p class="note" style="text-align:right;margin-top:8px">yangi reliz chiqdi → <code>latest</code> koʻchdi</p>
+      </div>
+      <pre class="term">
+$ docker image inspect -f '{{json .RepoDigests}}' nginx:1.27-alpine
+["nginx@sha256:65645c7bb6a0…2a10"]
+$ docker pull nginx@sha256:65645c7bb6a0…2a10       # aniq shu image
+$ docker pull nginx:1.27-alpine@sha256:6564…2a10  # oʻqishga qulay</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tag</h4><p>Registry dagi <b>oʻzgaruvchan</b> nom. Muallif uni istalgan payt boshqa image ga koʻchira oladi.</p></div>
+      <div class="card" data-n="2"><h4>Digest</h4><p>Manifest ning <code>sha256</code> heshi. Bitta bayt oʻzgarsa — digest boshqa. Bir digest = doim bitta image.</p></div>
+      <div class="card" data-n="3"><h4>Prod qoidasi</h4><p>Aniq tag ( <code>1.27.5-alpine</code> ), kritik joyda — tag + digest. <code>latest</code> — faqat lokal tajriba uchun.</p></div>
+      <div class="box"><span class="lbl">Kecha va bugun</span><code>docker pull nginx:latest</code> kecha va bugun har xil image beradi. Serverlarning yarmi eski, yarmi yangi — xato faqat «baʼzida» chiqadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Multi-arch</div>
+  <h2>Bitta tag — bir nechta arxitektura</h2>
+  <div class="row">
+    <pre class="term">
+$ docker buildx imagetools inspect nginx:1.27-alpine
+Name:      docker.io/library/nginx:1.27-alpine
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:65645c7bb6a0…2a10
+Manifests:
+  Platform:  linux/amd64
+  Platform:  unknown/unknown  # attestation: SBOM, provenance
+  Platform:  linux/arm/v6
+  Platform:  linux/arm64/v8
+  …
+$ docker image inspect -f '{{.Os}}/{{.Architecture}}' nginx:1.27-alpine
+linux/arm64</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Index (manifest list)</h4><p>Tag aslida index ga qaraydi: unda har platforma uchun alohida manifest.</p></div>
+      <div class="card" data-n="2"><h4>Manifest</h4><p>Bitta platforma: config (buyruq, muhit…) + qatlamlar roʻyxati. <code>pull</code> host ga mosini oladi.</p></div>
+      <div class="card" data-n="3"><h4>Attestation</h4><p><code>unknown/unknown</code> — platforma emas: SBOM va provenance maʼlumotlari.</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Mac M-series → amd64 server</span>Noutbukda yigʻilgan image arm64 boʻladi. Serverda: <code>exec /usr/local/bin/python: exec format error</code>. Yechim — image ni server platformasi uchun yigʻish (Docker · Dars 4) yoki multi-platform image (Docker · Dars 9).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Qatlamlar</div>
+  <h2>Image — qatlamlar toʻplami</h2>
+  <div class="row">
+    <div class="diagram" style="display:flex;flex-direction:column;gap:6px;justify-content:center">
+      <div class="blk o" style="border-style:dashed;width:48%;font-weight:400;color:var(--muted)">RW qatlam — konteyner (vaqtinchalik)</div>
+      <div class="hrow"><div class="blk o" style="padding:7px">ilova fayllari · 2 MB</div><div class="blk o" style="padding:7px">boshqa ilova fayllari · 3 MB</div></div>
+      <div class="blk" style="padding:7px">Python kutubxonasi aiohttp · 9 MB</div>
+      <div class="blk" style="padding:7px">python:3.12-slim qatlamlari · 120 MB</div>
+      <div class="hrow" style="font-weight:700;color:var(--navy);text-align:center;font-size:9px"><div>shop:1.0</div><div>api:2.3</div></div>
+      <div style="border-top:1px solid var(--orange);text-align:center;color:var(--orange);font-weight:600;font-size:9px;padding-top:4px">pastki qatlamlar diskda va tarmoqda bir marta</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qatlam = bitta yigʻish qadami</h4><p>Fayl tizimini oʻzgartiradigan qadam (paket oʻrnatish, fayl nusxalash) — yangi qatlam. Ishga tushirish buyrugʻi, muhit, port — faqat metadata (0 B). Qadamlarni yozish — Docker · Dars 4.</p></div>
+      <div class="card" data-n="2"><h4>Content-addressable</h4><p>Qatlam nomi — uning <code>sha256</code> heshi. Bir xil qatlam 10 ta image da boʻlsa ham bir marta saqlanadi va bir marta yuklanadi.</p></div>
+      <div class="card" data-n="3"><h4>Qayerda yotadi</h4><p>Docker 29 (containerd store): <code>/var/lib/docker/containerd/</code> + snapshotter. Eski oʻrnatishlar: <code>/var/lib/docker/overlay2</code>.</p></div>
+    </div>
+  </div>
+  <pre class="term">
+$ docker info -f '{{json .DriverStatus}}'
+[["driver-type","io.containerd.snapshotter.v1"]]      # containerd image store</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · docker history</div>
+  <h2>Qaysi qatlam ogʻir</h2>
+  <pre class="term" style="font-size:9px">
+$ docker history lab2/fat:1
+IMAGE         CREATED         CREATED BY                                      SIZE     COMMENT
+96d2a23351a1  1 minute ago    CMD ["cat" "/opt/hello.txt"]                    0B       buildkit.dockerfile.v0
+&lt;missing&gt;     1 minute ago    RUN /bin/sh -c mkdir -p /app &amp;&amp; echo "v1" > …   12.3kB   buildkit.dockerfile.v0
+&lt;missing&gt;     1 minute ago    RUN /bin/sh -c echo "fba" > /opt/hello.txt #…   8.19kB   buildkit.dockerfile.v0
+&lt;missing&gt;     1 minute ago    RUN /bin/sh -c dd if=/dev/urandom of=/opt/bl…   41.9MB   buildkit.dockerfile.v0
+&lt;missing&gt;     6 months ago    ADD alpine-minirootfs-3.20.10-aarch64.tar.gz…   9.49MB   buildkit.dockerfile.v0
+$ docker history --no-trunc lab2/fat:1                           # buyruq toʻliq
+$ docker history --format '{{.Size}}\t{{.CreatedBy}}' lab2/fat:1     # kerakli ustunlar</pre>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>&lt;missing&gt; — xato emas</h4><p>Bu qatlamlar boshqa joyda yigʻilgan va registry dan kelgan — ularning lokal ID si yoʻq.</p></div>
+    <div class="card" data-n="2"><h4>Oʻchirish joy boʻshatmaydi</h4><p>Keyingi qadamda oʻchirilgan fayl oldingi qatlamda qoladi. Yaratish va oʻchirish — bitta qadamda boʻlsin (Docker · Dars 4).</p></div>
+    <div class="box"><span class="lbl">«Image 1.2 GB — nega?»</span><code>history</code>: paket oʻrnatish — 600 MB, loyiha fayllari — 400 MB ( <code>.git</code> va <code>node_modules</code> kirib ketgan). Yechim — Docker · Dars 4.</div>
+  </div>
+  <p class="note">CREATED BY ustuni — image qanday yigʻilganini <b>oʻqish</b> uchun. Bu qadamlarni oʻzimiz yozish — keyingi darsda.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · docker image inspect</div>
+  <h2>Image metadata si: u qanday ishga tushadi</h2>
+  <div class="row">
+    <pre class="term">
+$ docker image inspect -f '{{json .Config.Cmd}}' nginx:1.27-alpine
+["nginx","-g","daemon off;"]
+$ docker image inspect -f '{{json .Config.Entrypoint}}' nginx:1.27-alpine
+["/docker-entrypoint.sh"]
+$ docker image inspect -f '{{json .Config.ExposedPorts}}' nginx:1.27-alpine
+{"80/tcp":{}}
+$ docker image inspect -f '{{len .RootFS.Layers}}' nginx:1.27-alpine
+8
+$ docker image inspect -f '{{json .Config.Env}}' nginx:1.27-alpine
+["PATH=/usr/local/sbin:…","NGINX_VERSION=1.27.5",…]</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Nima</th></tr>
+        <tr><td><code>Config.Cmd</code></td><td>sukut boʻyicha buyruq</td></tr>
+        <tr><td><code>Config.Entrypoint</code></td><td>doim ishlaydigan dastur</td></tr>
+        <tr><td><code>Config.ExposedPorts</code></td><td>hujjatlangan port</td></tr>
+        <tr><td><code>Config.Env</code></td><td>muhit oʻzgaruvchilari</td></tr>
+        <tr><td><code>Config.User</code>, <code>WorkingDir</code></td><td>kim nomidan, qaysi papkada</td></tr>
+        <tr><td><code>RootFS.Layers</code></td><td>qatlamlar heshlari</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Koʻprik → Docker · Dars 4</span>Bu maydonlarning barchasini Dockerfile yozadi. Dockerfile qoʻlda boʻlmasa ham, <code>inspect</code> image qanday ishga tushishini aytib beradi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · tag, rmi</div>
+  <h2>Nom berish va oʻchirish</h2>
+  <div class="row">
+    <pre class="term">
+$ docker tag nginx:1.27-alpine web:stable
+$ docker images --format '{{.Repository}}:{{.Tag}}  {{.ID}}'
+web:stable          65645c7bb6a0
+nginx:1.27-alpine   65645c7bb6a0   # bitta image — ikki nom
+$ docker rmi web:stable
+Untagged: web:stable               # faqat nom oʻchdi
+$ docker run -d --name web nginx:1.27-alpine
+$ docker rmi nginx:1.27-alpine
+Error response from daemon: conflict: unable to delete
+nginx:1.27-alpine (must be forced) - container b084bd862d2d
+is using its referenced image 65645c7bb6a0</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>docker tag — nusxa emas</h4><p>Oʻsha image ga yangi nom. ID bir xil, diskda +0 bayt.</p></div>
+      <div class="card" data-n="2"><h4>Untagged va Deleted</h4><p><code>rmi</code> avval nomni oladi ( <code>Untagged</code> ). Oxirgi nom ketgandagina image oʻchadi ( <code>Deleted: sha256:…</code> ). <code>docker rmi</code> = <code>docker image rm</code>.</p></div>
+      <div class="card" data-n="3"><h4>rmi -f oqibati</h4><p>Ishlayotgan konteyner qoladi, lekin image nomsiz: <code>docker ps</code> da IMAGE ustunida faqat ID. Avval konteynerni oʻchiring.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · save / load</div>
+  <h2>Internetsiz koʻchirish</h2>
+  <div class="row">
+    <pre class="term">
+$ docker save -o shop-1.0.tar shop:1.0
+$ docker save shop:1.0 | gzip > shop-1.0.tar.gz
+$ ls -lh shop-1.0.tar.gz
+-rw-r--r-- 1 ali ali 46M … shop-1.0.tar.gz
+$ scp shop-1.0.tar.gz admin@srv01:/tmp/
+# srv01 — internet yoʻq
+$ docker load -i /tmp/shop-1.0.tar.gz     # gzip ni oʻzi ochadi
+Loaded image: shop:1.0</pre>
+    <table class="tbl">
+      <tr><th></th><th>save / load</th><th>export / import</th></tr>
+      <tr><td>Nimani</td><td>image (bir nechta tag ham)</td><td>konteyner fayl tizimini</td></tr>
+      <tr><td>Qatlamlar, tarix</td><td>saqlanadi</td><td>bitta tekis qatlam, tarix yoʻq</td></tr>
+      <tr><td>Buyruq, muhit, port</td><td>saqlanadi</td><td>yoʻqoladi ( <code>--change</code> bilan qayta)</td></tr>
+      <tr><td>Qachon</td><td>offline koʻchirish, zaxira</td><td>kamdan-kam: tahlil, «snapshot»</td></tr>
+    </table>
+  </div>
+  <div class="box"><span class="lbl">Yopiq kontur</span>Bank yoki davlat tashkiloti: serverlarda internet yoʻq. <code>save</code> → USB / <code>scp</code> → <code>load</code>. Image koʻp boʻlsa — ichki registry (keyingi slaydlar).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Registry turlari</div>
+  <h2>Image lar qayerda yashaydi</h2>
+  <div class="row" style="grid-template-columns:1fr 1.15fr">
+    <div class="col">
+      <div class="diagram reg">
+        <div class="flow">
+          <div class="nd"><b>Dasturchi / CI</b><i>image yigʻadi</i></div><div class="ar w" data-l="push"></div>
+          <div class="nd on"><b>Registry</b><i class="lat">repo:tag@digest</i></div><div class="ar w" data-l="pull"></div>
+          <div style="flex:.9;display:flex;flex-direction:column;gap:6px"><div class="nd"><b>Server 1</b></div><div class="nd"><b>Server 2</b></div><div class="nd"><b>CI runner</b></div></div>
+        </div>
+      </div>
+      <p class="note">Registry — image lar ombori: bir marta <code>push</code>, istalgan joyda <code>pull</code>. Git uchun GitLab qanday boʻlsa, image uchun registry shunday.</p>
+    </div>
+    <table class="tbl">
+      <tr><th>Registry</th><th>Qayerda</th><th>Qachon</th></tr>
+      <tr><td>Docker Hub</td><td><code>docker.io</code>, bulut</td><td>rasmiy base image lar. Anonim <code>pull</code> ga limit bor — <code>docker login</code></td></tr>
+      <tr><td>GHCR</td><td><code>ghcr.io</code>, GitHub</td><td>kod GitHub da</td></tr>
+      <tr><td>GitLab Container Registry</td><td><code>registry.gitlab.com</code> yoki oʻz GitLab ingiz</td><td>CI/CD bilan bir joyda (GitLab moduli)</td></tr>
+      <tr><td>Harbor, Nexus</td><td>oʻz serveringiz (on-prem)</td><td>yopiq kontur, rollar, skanerlash</td></tr>
+      <tr><td>ECR, Artifact Registry, ACR</td><td>AWS, Google, Azure</td><td>infratuzilma bulutda</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · docker login</div>
+  <h2>Registry ga kirish va token qayerda saqlanadi</h2>
+  <div class="row" style="grid-template-columns:1.3fr 1fr">
+    <pre class="term">
+$ docker login                                # Docker Hub
+$ docker login registry.gitlab.com -u ali
+Password:                                     # parol emas — access token
+WARNING! Your credentials are stored unencrypted in
+'/home/ali/.docker/config.json'.
+Login Succeeded
+$ cat ~/.docker/config.json
+{ "auths": { "registry.gitlab.com": { "auth": "YWxpOmdscGF0LXh4eHg=" } } }
+$ echo YWxpOmdscGF0LXh4eHg= | base64 -d
+ali:glpat-xxxx                                # base64 — shifrlash emas!
+$ echo "$TOKEN" | docker login registry.gitlab.com -u ali --password-stdin
+$ docker logout registry.gitlab.com</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Token, parol emas</h4><p>GitLab: deploy yoki personal token ( <code>read_registry</code>, <code>write_registry</code> ). Docker Hub: personal access token. Token ni bekor qilish oson.</p></div>
+      <div class="card" data-n="2"><h4>--password-stdin</h4><p>Token <code>history</code> ga va <code>ps</code> chiqishiga tushmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Credential helper</h4><p><code>credsStore</code>: <code>pass</code>, <code>secretservice</code>, <code>osxkeychain</code> — token tizim omborida saqlanadi.</p></div>
+    </div>
+  </div>
+  <div class="alert"><code>config.json</code> ni hech qachon Git ga qoʻshmang. CI da login — GitLab moduli (GitLab · Dars 4).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Lokal registry</div>
+  <h2>Oʻz registry ingiz: registry:3</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d -p 5000:5000 --name reg \
+    --restart unless-stopped registry:3
+$ docker tag alpine:3.20 localhost:5000/lab/alpine:3.20
+$ docker push localhost:5000/lab/alpine:3.20
+3.20: digest: sha256:45e09956dc66… size: 1026
+  Info -> Not all multiplatform-content is present and
+  only the available single-platform image was pushed
+$ curl -s localhost:5000/v2/_catalog
+{"repositories":["lab/alpine"]}
+$ curl -s localhost:5000/v2/lab/alpine/tags/list
+{"name":"lab/alpine","tags":["3.20"]}</pre>
+      <pre class="term raw" data-title="/etc/docker/daemon.json">{
+  "insecure-registries": ["10.0.0.5:5000"]
+}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>registry:3</h4><p>CNCF Distribution v3 — Docker Hub dagi joriy versiya. Eski qoʻllanmalarda — <code>registry:2</code>.</p></div>
+      <div class="card" data-n="2"><h4>Digest nega boshqacha?</h4><p>Lokalda multi-arch image ning faqat bitta platformasi bor — <code>push</code> yangi manifest yaratadi. Keyin shu yangi digest bilan ishlang.</p></div>
+      <div class="card" data-n="3"><h4>Boshqa host dan</h4><p><code>http: server gave HTTP response to HTTPS client</code> — Docker HTTPS kutadi ( <code>localhost</code> — istisno). Lab da: <code>insecure-registries</code> + <code>sudo systemctl restart docker</code>.</p></div>
+      <div class="alert"><code>insecure-registries</code> — faqat lab uchun. Prod da: TLS sertifikat + login (Harbor, GitLab).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Image va registry da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>latest prod da</h4><div class="bad">image: shop:latest</div><div class="good">image: shop:1.4.2</div><p><code>latest</code> koʻchib yuradi: rollback qayerga qilinadi — nomaʼlum.</p></div>
+    <div class="err"><h4>Registry manzilisiz push</h4><div class="bad">docker push shop:1.0</div><div class="good">docker tag shop:1.0 localhost:5000/shop:1.0</div><p>Manzilsiz nom → <code>docker.io/library/shop</code>: <code>push access denied</code>.</p></div>
+    <div class="err"><h4>HTTP registry</h4><div class="bad">server gave HTTP response to HTTPS client</div><div class="good"><span class="uz">TLS yoki (lab)</span> insecure-registries</div><p>Docker sukut boʻyicha HTTPS kutadi; <code>localhost</code> — istisno.</p></div>
+    <div class="err"><h4>Arxitektura</h4><div class="bad">exec /usr/local/bin/python: exec format error</div><div class="good">docker image inspect -f '{{.Architecture}}' …</div><p>Mac M-series da yigʻilgan → arm64, server esa amd64. Toʻgʻri yigʻish — Docker · Dars 4.</p></div>
+    <div class="err"><h4>Ishlayotgan image ni rmi</h4><div class="bad">docker rmi -f nginx:1.27-alpine</div><div class="good">docker rm -f web &amp;&amp; docker rmi nginx:1.27-alpine</div><p><code>-f</code> faqat nomni oʻchiradi — konteyner nomsiz image da qoladi.</p></div>
+    <div class="err"><h4>Token Git da</h4><div class="bad">git add .docker/config.json</div><div class="good"><span class="uz">token ni bekor qilish +</span> .gitignore</div><p>base64 — shifr emas. Tarixni tozalash yetmaydi: token ni darhol bekor qiling.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <pre class="term">
+$ chmod +x docker-part2-lab.sh
+$ ./docker-part2-lab.sh --setup I
+I — Docker, 3-dars: image lar va registry
+  docker pull alpine:3.20 …
+  docker pull nginx:1.27-alpine …
+  docker pull registry:3 …
+  ✓ alpine:3.20, nginx:1.27-alpine, registry:3
+  ✓ lab2/fat:1 (3 ta yangi qatlam)
+  ✓ ~/docker-lab/javoblar2.txt  ·  ~/docker-lab/img
+$ ./docker-part2-lab.sh --list
+$ ./docker-part2-lab.sh --task I1
+$ ./docker-part2-lab.sh --kirill --task I1   # kirill yozuvida</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/docker-lab/javoblar2.txt</code> : <code>I1:</code>, <code>I3:</code>, <code>I4:</code>, <code>I9:</code>. Qolganlarini skript oʻzi tekshiradi.</p></div>
+      <div class="card" data-n="2"><h4>Registry</h4><p><span class="lat">I5</span> da siz koʻtaradigan <code>reg</code> konteyneri ( <code>localhost:5000</code> ). <span class="lat">I6, I7, I10</span> — shu registry bilan.</p></div>
+      <div class="card" data-n="3"><h4>Internet</h4><p>Docker Hub dan ~50 MB. Limitga tushsangiz — <code>docker login</code>. Tozalash: <code>--clean</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">I1–I5</span></div>
+  <h2>Docker · Dars 3 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I1"><p><code>nginx:1.27-alpine</code> ni yuklab oling; digest i ( <code>sha256:…</code> ) → <code>I1:</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I1</code></div><div class="hint"><code>docker image ls --digests</code> yoki <code>docker image inspect -f '{{json .RepoDigests}}' …</code></div></div>
+    <div class="task" data-id="I2"><p>Shu image ga <code>web:stable</code> nomini bering — ikkala nom bitta ID.</p><div class="chk"><code>./docker-part2-lab.sh --check I2</code></div><div class="hint"><code>docker tag</code></div></div>
+    <div class="task" data-id="I3"><p><code>alpine:3.20</code> nechta qatlamdan iborat? → <code>I3:</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I3</code></div><div class="hint"><code>docker image inspect -f '{{len .RootFS.Layers}}' alpine:3.20</code></div></div>
+    <div class="task" data-id="I4"><p><code>lab2/fat:1</code> dagi eng ogʻir qatlam: instruksiyasi va hajmi (MB) → <code>I4:</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I4</code></div><div class="hint"><code>docker history lab2/fat:1</code>, <code>--no-trunc</code></div></div>
+    <div class="task" data-id="I5"><p><code>reg</code> : <code>registry:3</code>, port 5000, <code>--restart unless-stopped</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I5</code></div><div class="hint"><code>curl -i localhost:5000/v2/</code> → <code>200 OK</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">I6–I10</span> ★</div>
+  <h2>Docker · Dars 3 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I6 ★"><p><code>alpine:3.20</code> → <code>localhost:5000/lab/alpine:3.20</code> (push).</p><div class="chk"><code>./docker-part2-lab.sh --check I6</code></div><div class="hint"><code>docker tag</code> → <code>docker push</code>; <code>/v2/lab/alpine/tags/list</code></div></div>
+    <div class="task" data-id="I7 ★"><p>Lokal <code>localhost:5000/lab/alpine:3.20</code> ni oʻchirib, uni registry dan digest boʻyicha torting.</p><div class="chk"><code>./docker-part2-lab.sh --check I7</code></div><div class="hint">digest — push chiqishidan; <code>docker pull localhost:5000/lab/alpine@sha256:…</code></div></div>
+    <div class="task" data-id="I8 ★"><p><code>lab2/fat:1</code> → <code>~/docker-lab/img/fat.tar.gz</code> (siqilgan), <code>rmi</code>, keyin <code>load</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I8</code></div><div class="hint"><code>docker save … | gzip > …</code>; <code>docker load -i …</code></div></div>
+    <div class="task" data-id="I9 ★"><p><code>nginx:1.27-alpine</code> da nechta platforma ( <code>unknown/unknown</code> siz)? → <code>I9:</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I9</code></div><div class="hint"><code>docker buildx imagetools inspect … | grep Platform:</code></div></div>
+    <div class="task" data-id="I10 ★"><p>Registry katalogi → <code>~/docker-lab/img/catalog.json</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check I10</code></div><div class="hint"><code>curl -s localhost:5000/v2/_catalog > …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Docker · Dars 3 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">I6–I10</span>: <code>./docker-part2-lab.sh --check I</code>. Natija va kod — guruhga.</p></div>
+      <div class="card" data-n="🔍"><h4>2. Solishtirish</h4><p><code>python:3.12</code>, <code>python:3.12-slim</code>, <code>python:3.12-alpine</code> : qatlamlar soni, eng ogʻir qatlam va DISK USAGE → kichik jadval. Qaysi birini prod uchun tanlaysiz va nega?</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Real hayot: yopiq kontur</h4><ul class="dots">
+      <li>Ikkinchi VM da Docker Hub ga chiqish yoʻq deb hisoblang (yoki <code>/etc/hosts</code> da <code>registry-1.docker.io</code> ni bloklang).</li>
+      <li>Unga <code>nginx:1.27-alpine</code> ni yetkazing: A — <code>save</code> / <code>load</code>, yoki B — oʻz registry ingiz + <code>insecure-registries</code> ( <code>daemon.json</code> ).</li>
+      <li>nginx ni ishga tushirib, <code>curl</code> bilan isbotlang.</li>
+      <li>Hisobot: buyruqlar, arxiv hajmi, <code>daemon.json</code> dagi oʻzgarish va nega bu prod da xavfli.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Dockerfile — FROM, RUN, COPY, kesh, .dockerignore, multi-stage.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Docker 3</div>
+  <h2>Image va registry — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Pull · ls · inspect</h5><dl>
+      <dt><code>docker pull nginx:1.27-alpine</code></dt><dd>yuklash</dd>
+      <dt><code>docker pull --platform linux/amd64 …</code></dt><dd>boshqa arxitektura</dd>
+      <dt><code>docker image ls --digests</code></dt><dd>digest lar bilan</dd>
+      <dt><code>docker image inspect -f '{{json .Config}}' …</code></dt><dd>metadata</dd>
+      <dt><code>docker buildx imagetools inspect …</code></dt><dd>platformalar</dd></dl></div>
+    <div class="cs"><h5>Tag · rmi · save · load</h5><dl>
+      <dt><code>docker tag src:1 dst:1</code></dt><dd>yangi nom</dd>
+      <dt><code>docker rmi web:stable</code></dt><dd>nom / image</dd>
+      <dt><code>docker save img:1 | gzip > img.tar.gz</code></dt><dd>faylga</dd>
+      <dt><code>docker load -i img.tar.gz</code></dt><dd>fayldan</dd></dl></div>
+    <div class="cs"><h5>History · digest</h5><dl>
+      <dt><code>docker history [--no-trunc] img:1</code></dt><dd>qatlamlar</dd>
+      <dt><code>… -f '{{json .RepoDigests}}' img</code></dt><dd>digest</dd>
+      <dt><code>docker pull repo@sha256:…</code></dt><dd>aniq image</dd>
+      <dt><code>… -f '{{len .RootFS.Layers}}' img</code></dt><dd>qatlamlar soni</dd></dl></div>
+    <div class="cs"><h5>Registry · login · push</h5><dl>
+      <dt><code>docker run -d -p 5000:5000 registry:3</code></dt><dd>lokal registry</dd>
+      <dt><code>docker login registry.gitlab.com</code></dt><dd>kirish (token)</dd>
+      <dt><code>docker push localhost:5000/app:1.0</code></dt><dd>yuborish</dd>
+      <dt><code>curl localhost:5000/v2/_catalog</code></dt><dd>katalog</dd>
+      <dt><code>docker logout …</code></dt><dd>chiqish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Dars 3 · Xulosa</div>
+  <h2>Tag — nom, digest — kafolat</h2>
+  <p class="lead">Image — qatlamlar va metadata. Nomi <code>registry/namespace/repo:tag@digest</code>; qatlamlarni <code>history</code> koʻrsatadi; registry esa image ni serverlar va CI ga yetkazadi. Prod da — aniq tag, kerak boʻlsa digest.</p>
+  <div class="points"><div><code>repo:tag@digest</code></div><div><code>history</code> → qatlamlar</div><div>registry → tarqatish</div></div>
+</section>
+
+</body>
+</html>

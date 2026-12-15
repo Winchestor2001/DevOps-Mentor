@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Dars 9 — DaemonSet, Job, CronJob, RBAC · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod manifest; Dars 3 — Deployment, template, selector; Dars 4 — Service; Dars 5 — Namespace, Secret; Dars 8 — requests/probe
+     Yangi (shu darsda): DaemonSet, tolerations (taint/toleration tushunchasi), Job (completions, restartPolicy: Never), CronJob (schedule), ServiceAccount, Role/RoleBinding, ClusterRole/ClusterRoleBinding, kubectl auth can-i
+     Eslatma: kind control-plane node tainted — DaemonSet da toleration kerak. -->
+<body data-modul="Kubernetes" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Dars 9 · 2 soat</div>
+  <h1>DaemonSet, Job, CronJob va RBAC</h1>
+  <div class="sub">Har node da, bir marta, jadval bo'yicha — va kim nima qila olishi</div>
+  <div class="goal"><b>Bob maqsadi:</b> ish turlarini ajratish (doimiy, bir martalik, jadvalli); ServiceAccount uchun Role va RoleBinding yozish; eng kam ruxsat tamoyilini qo'llash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>DaemonSet</span><span>Job</span><span>CronJob</span><span>ServiceAccount</span><span>RBAC</span><span>lab</span></div>
+  <div class="date">Kubernetes · Dars 9 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Ish turlari</div>
+  <h2>Deployment emas, boshqa resurs kerak bo'lganda</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>DaemonSet</h4><p>Har node da bittasi: log yig'uvchi, monitoring agenti, tarmoq plagini.</p></div>
+    <div class="card" data-n="2"><h4>Job</h4><p>Bir marta bajarilib tugaydi: migratsiya, import, hisobot.</p></div>
+    <div class="card" data-n="3"><h4>CronJob</h4><p>Jadval bo'yicha Job yaratadi: har kuni 02:00 da zaxira nusxa.</p></div>
+  </div>
+  <div class="box">Deployment — doimiy ishlaydigan ilova uchun. Podning tugashi kutilmaydi, Kubernetes uni qayta ishga tushiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · DaemonSet</div>
+  <h2>Har node da bitta pod</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+spec:
+  selector:
+    matchLabels:
+      app: node-agent
+  template:
+    metadata:
+      labels:
+        app: node-agent
+    spec:
+      tolerations:                     # taint ni "yengib o'tish"
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      containers:
+      - name: agent
+        image: busybox:1.36
+        command: [sh, -c, "sleep 3600"]</pre>
+  <div class="box">Node ga yangi qo'shilsa — DaemonSet unga pod qo'yadi. replicas yo'q: soni node lar soniga teng.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Taint va toleration</div>
+  <h2>Nega control-plane node da pod yo'q?</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Taint</h4><p>Node ga «bu yerga oddiy pod kelmasin» belgisi. kind da control-plane node shunday belgilangan.</p></div>
+    <div class="card" data-n="2"><h4>Toleration</h4><p>Pod ning «men buni qabul qilaman» ruxsati. DaemonSet da u bo'lmasa — control-plane da pod bo'lmaydi.</p></div>
+  </div>
+  <pre class="term">$ kubectl get ds -n ops-lab
+NAME         DESIRED   CURRENT   READY
+node-agent   1         1         1</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Job</div>
+  <h2>Bir marta ishlaydi va tugaydi</h2>
+  <pre class="term">apiVersion: batch/v1
+kind: Job
+metadata:
+  name: once
+spec:
+  template:
+    spec:
+      restartPolicy: Never       # Job uchun Always mumkin emas
+      containers:
+      - name: once
+        image: busybox:1.36
+        command: [sh, -c, "echo job-done"]</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>restartPolicy: Never</h4><p>Xato bo'lsa — yangi pod. OnFailure — shu pod ichida qayta urinish.</p></div>
+    <div class="card bad" data-n="2"><h4>Tugash</h4><p>Job <code>status.succeeded: 1</code> bo'lganda tugaydi. Pod <code>Completed</code> holatida qoladi — loglar o'qilishi mumkin.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · CronJob</div>
+  <h2>Jadval bo'yicha Job yaratish</h2>
+  <pre class="term">apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tick
+spec:
+  schedule: "*/1 * * * *"     # daqiqa soat kun oy hafta
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: tick
+            image: busybox:1.36
+            command: [sh, -c, "echo tick"]</pre>
+  <div class="box">Cron sintaksisi: <code>0 2 * * *</code> — har kuni 02:00. Birinchi Job jadval vaqti kelganda yaratiladi: <code>lastScheduleTime</code> shuni ko'rsatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · RBAC</div>
+  <h2>Kim, nima, qayerda</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Subject</h4><p>Kim: ServiceAccount (pod ning identifikatori), foydalanuvchi yoki guruh.</p></div>
+    <div class="card" data-n="2"><h4>Role</h4><p>Ruxsatlar to'plami — bitta namespace ichida: pods ni get, list.</p></div>
+    <div class="card" data-n="3"><h4>RoleBinding</h4><p>Role ni Subject ga bog'laydi. Shu namespace da amal qiladi.</p></div>
+  </div>
+  <div class="box">Ruxsat qo'shilmagan bo'lsa — hamma narsa taqiqlangan. Kubernetes da default «rad etish».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Role va RoleBinding</div>
+  <h2>Faqat pod larni o'qish</h2>
+  <pre class="term">apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: ops-lab
+rules:
+- apiGroups: [""]              # "" — core guruh (pods, services …)
+  resources: ["pods"]
+  verbs: ["get", "list"]       # o'chirish (delete) yo'q
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: reader-bind
+  namespace: ops-lab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+subjects:
+- kind: ServiceAccount
+  name: reader
+  namespace: ops-lab</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · ClusterRole</div>
+  <h2>Klaster darajasi — nodes va boshqa cluster-resurslar</h2>
+  <pre class="term">apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: node-viewer            # namespace yo'q — klaster darajasi
+rules:
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-viewer-bind
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: node-viewer
+subjects:
+- kind: ServiceAccount
+  name: reader
+  namespace: ops-lab            # SA qaysi namespace da bo'lsa, shu yoziladi</pre>
+  <div class="box bad"><b>Eslatma:</b> ClusterRoleBinding — klaster bo'ylab ruxsat. Ko'p hollarda RoleBinding yetarli; ClusterRole ni faqat cluster resurslari uchun ishlating.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tekshirish</div>
+  <h2>kubectl auth can-i — ruxsatni sinash</h2>
+  <pre class="term">$ kubectl auth can-i list pods -n ops-lab --as=system:serviceaccount:ops-lab:reader
+yes
+$ kubectl auth can-i delete pods -n ops-lab --as=system:serviceaccount:ops-lab:reader
+no
+$ kubectl auth can-i create deployments -n ops-lab --as=system:serviceaccount:ops-lab:reader
+no</pre>
+  <div class="box">Eng kam ruxsat: har bir ServiceAccount faqat o'z vazifasi uchun kerak ruxsatlarga ega bo'lsin. Shubha bo'lsa — <code>can-i</code> bilan sinang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lokal chegara</div>
+  <h2>Lab nimani sinaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sinaladi</h4><p>DaemonSet ning har node da pod ishlashi, Job va CronJob natijasi, RBAC ruxsatlari (can-i orqali).</p></div>
+    <div class="card bad" data-n="2"><h4>Sinalmaydi</h4><p>Ko'p node li klaster (kind da bitta node), haqiqiy ish yuklari, Pod Security va audit.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K43–K45</span></div>
+  <h2>Kubernetes · Dars 9 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K43"><p>DaemonSet <code>node-agent</code> (ops-lab, busybox, <code>sleep 3600</code>): kind control-plane uchun toleration bilan. Barcha podlar Ready bo'lsin.</p><div class="chk"><code>./k8s-part9-lab.sh --check K43</code></div><div class="hint"><code>tolerations: key node-role.kubernetes.io/control-plane, effect NoSchedule</code></div></div>
+    <div class="task" data-id="K44"><p>Job <code>once</code> (ops-lab): <code>echo job-done</code>. Job muvaffaqiyatli tugasin.</p><div class="chk"><code>./k8s-part9-lab.sh --check K44</code></div><div class="hint"><code>restartPolicy: Never</code></div></div>
+    <div class="task" data-id="K45"><p>CronJob <code>tick</code> (ops-lab): har daqiqada <code>echo tick</code>. Kamida bitta Job yaratilsin (birinchi daqiqani kuting).</p><div class="chk"><code>./k8s-part9-lab.sh --check K45</code></div><div class="hint"><code>schedule: "*/1 * * * *"</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K46–K48</span></div>
+  <h2>Kubernetes · Dars 9 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K46"><p>ServiceAccount <code>reader</code>, Role <code>pod-reader</code> (pods: get, list), RoleBinding <code>reader-bind</code> (ops-lab). Pod larni ko'ra olsin, o'chira olmasin.</p><div class="chk"><code>./k8s-part9-lab.sh --check K46</code></div><div class="hint"><code>kubectl create role pod-reader --verb=get,list --resource=pods</code></div></div>
+    <div class="task" data-id="K47"><p>ClusterRole <code>node-viewer</code> (nodes: get, list) va ClusterRoleBinding <code>node-viewer-bind</code>: <code>reader</code> nodes ni ko'ra olsin.</p><div class="chk"><code>./k8s-part9-lab.sh --check K47</code></div><div class="hint"><code>kubectl create clusterrolebinding … --serviceaccount=ops-lab:reader</code></div></div>
+    <div class="task" data-id="K48"><p><code>reader</code> deployment yarata olmasin (eng kam ruxsat).</p><div class="chk"><code>./k8s-part9-lab.sh --check K48</code></div><div class="hint"><code>kubectl auth can-i create deployments -n ops-lab --as=system:serviceaccount:ops-lab:reader</code></div></div>
+  </div>
+  <div class="box">Lab tugagach: <code>kubectl delete namespace ops-lab</code>, so'ng <code>kubectl delete clusterrole node-viewer</code> va <code>kubectl delete clusterrolebinding node-viewer-bind</code> — ular cluster darajasida, namespace bilan o'chmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Kubernetes · Dars 9 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — CronJob ga <code>successfulJobsHistoryLimit: 2</code> qo'shing. Nega bu maydon kerak? Bir gapda yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — Nega Role o'rniga ClusterRole + RoleBinding (namespace ichida) ham ishlatish mumkin? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Helm — chart, values.yaml, install, upgrade, rollback.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Dars 9 · Xulosa</div>
+  <h2>DaemonSet — har node, Job — bir marta, CronJob — jadval; RBAC — kim nima qila oladi</h2>
+  <div class="box">Ish turini podlar sonining turi belgilaydi. RBAC da default — rad etish: ServiceAccount ga faqat kerakli verb va resurslar beriladi. Tekshirish: <code>kubectl auth can-i</code>.</div>
+</section>
+
+</body>
+</html>
