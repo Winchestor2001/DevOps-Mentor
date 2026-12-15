@@ -3,15 +3,15 @@
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — in progress
 - Goal: har modul uchun site/<modul>/index.html (bitta to'liq sahifa, dars raqamisiz, lotin) — foydalanuvchi qarori: tartib shu, avtomatik o'tish (modullar orasida to'xtamaydi, oxirida 1 qator hisobot), push faqat origin=Winchestor2001/DevOps-Mentor main
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol
-- Manba: HTML — slaydlar/{Docker,GitLab,Cloud,IaC,Kubernetes}/*.html; faqat PDF — Linux (DevOps-Uzb/Linux/latn, pdftotext), Kirish (DevOps-UZB/devops_intro_latn.pdf); lablar DevOps-UZB/<Modul>/lab/*.sh (OBFUSKATSIYA — decode qilma, ID ni slayddan ol)
+- Manba: HTML — slaydlar/{Docker,GitLab,Cloud,IaC,Kubernetes}/*.html; faqat PDF — Linux (DevOps-UZB/Linux/latn, pdftotext), Kirish (DevOps-UZB/devops_intro_latn.pdf); lablar DevOps-UZB/<Modul>/lab/*.sh (OBFUSKATSIYA — decode qilma, ID ni slayddan ol)
 - Namuna: site/git/index.html (+ scratchpad parts/ cat build.sh), CSS/JS: site/assets/{site.css,site.js,glossary.js}; tooltip atamalar glossary.js da (`from`=bo'lim raqami); typografiya: ‘ ’ ishlat, ʻ ʼ EMAS (Plex glifi keng)
-- Steps: [ ] Kirish / [ ] Linux / [ ] Docker / [ ] GitLab / [ ] Cloud / [ ] IaC / [ ] Kubernetes
-- Next: Kirish — inventar
+- Steps: [x] Kirish / [ ] Linux / [ ] Docker / [ ] GitLab / [ ] Cloud / [ ] IaC / [ ] Kubernetes
+- Next: Linux — pdftotext (12 PDF), inventar
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
-- 2026-12-15 Sayt: termin tooltip — assets/glossary.js (4+49 atama, `from` bo'lim filtri), site.js 2b blok, css; reviewer 6 medium tuzatildi; haqiqiy brauzerda touch/klaviatura sinalmagan (uncommitted)
-- 2026-12-15 Git moduli o'quv sayti namunasi (site/) — 10 bo'lim, lotin; reviewer: 2 medium tuzatildi; UX review: headless Chrome vizual tekshiruv, 2 nuqson tuzatildi (kartochka raqami, ʻ glif) (uncommitted)
+- 2026-12-15 Sayt: termin tooltip — assets/glossary.js (4+49 atama, `from` bo'lim filtri), site.js 2b blok, css; reviewer 6 medium tuzatildi; haqiqiy brauzerda touch/klaviatura sinalmagan (97ecc46)
+- 2026-12-15 Git moduli o'quv sayti namunasi (site/) — 10 bo'lim, lotin; reviewer: 2 medium tuzatildi; UX review: headless Chrome vizual tekshiruv, 2 nuqson tuzatildi (kartochka raqami, ʻ glif) (97ecc46)
 - 2026-12-11 IaC decklari qisqartirildi — 7 deck 11–16 → 9/8/7/7/7/7/6 slayd (latn+cyrl PDF qayta yigʻildi), lab/*.sh va div.task oʻzgarmadi (T20/F2 hint dagi slayd raqamidan tashqari); overflow yoʻq, checker ✓ latn+cyrl, reviewer tuzatildi (uncommitted)
 - 2026-12-10 IaC moduli faqat Proxmox — 7 deck latn+cyrl, iac-part1–5 + ansible-part1/2 (A11) lablari, iac.tsv, KURS-REJASI, .env.example; checker ✓ latn+cyrl, AWS grep 0, reviewer tuzatildi; mock API ga qarshi sinalgan, HAQIQIY Proxmox/GitLab da sinalmagan: ipv4_addresses[1][0], legacy import diff, clone/API huquqlari (uncommitted)
 - 2026-12-02 GitLab Dars 3–6 Dockersiz — GitLab Omnibus VM + runner VM (apt, shell) + prod VM (Package Registry → SSH + systemd); 4 deck latn+cyrl, 3 lab qayta yozildi, ROADMAP/xarita yangilandi; checker ✓, reviewer tuzatildi. Haqiqiy VM da sinalmagan: package versiya formati (0.0.0-<sha>), runner yo'llari (uncommitted)
