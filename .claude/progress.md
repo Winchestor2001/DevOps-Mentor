@@ -5,8 +5,8 @@
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol
 - Manba: HTML — slaydlar/{Docker,GitLab,Cloud,IaC,Kubernetes}/*.html; faqat PDF — Linux (DevOps-UZB/Linux/latn, pdftotext), Kirish (DevOps-UZB/devops_intro_latn.pdf); lablar DevOps-UZB/<Modul>/lab/*.sh (OBFUSKATSIYA — decode qilma, ID ni slayddan ol)
 - Namuna: site/git/index.html (+ scratchpad parts/ cat build.sh), CSS/JS: site/assets/{site.css,site.js,glossary.js}; tooltip atamalar glossary.js da (`from`=bo'lim raqami); typografiya: ‘ ’ ishlat, ʻ ʼ EMAS (Plex glifi keng)
-- Steps: [x] Kirish / [x] Linux / [x] Docker / [x] GitLab / [x] Cloud / [x] IaC / [ ] Kubernetes
-- Next: Kubernetes — inventar (slaydlar/Kubernetes, tools/maps/kubernetes.tsv), so‘ng yozish
+- Steps: [x] Kirish / [x] Linux / [x] Docker / [x] GitLab / [x] Cloud / [x] IaC / [x] Kubernetes
+- Next: modul sayti tayyor (Kirish…Kubernetes). Qoldi: Monitoring/DevSecOps (KURS-REJASI da bor, materiali chiqqach shu sikl), kirill; site/kirish/index.html:96 «Eslatma» shunga mos qoldi
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: TODO oxirida: site/kirish/index.html:96 dagi «Eslatma» (Monitoring/DevSecOps keyin qo‘shiladi) ni olib tashlash/yangilash; Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
