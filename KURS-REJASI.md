@@ -165,7 +165,8 @@ Lab: **akademiya lokal serveri** — har oʻquvchiga alohida namespace yoki VM i
 | 10 | **Helm**: chart, values, release, rollback | A |
 | 11 | **GitOps — ArgoCD**; Pod troubleshooting (CrashLoopBackOff, ImagePullBackOff, Pending) | A |
 
-### 10 · Monitoring — 8 dars 🆕
+### 10 · Monitoring — 8 dars ✅
+Har darsda: deck (latn+cyrl), lab (`--check`) va **loyiha zip** (`DevOps-UZB/Monitoring/projects/<N>-*.zip`); modul oxirida **insident zip** (`projects/incident.zip`, 10 ta buzilgan joy). Dars 7 — Q: boshqa darslar unga tayanmaydi.
 | # | Dars | Belgi |
 |---|---|---|
 | 1 | Observability: metrikalar, loglar, treyslar; **SLI, SLO, SLA, error budget** | A |
@@ -209,7 +210,7 @@ Kod → GitLab CI (test + SAST + image skan) → registry → Terraform (Proxmox
 | Cloud | 7 | 🆕 |
 | IaC | 7 | 🆕 |
 | Kubernetes | 11 | 🆕 |
-| Monitoring | 8 | 🆕 |
+| Monitoring | 8 | ✅ |
 | DevSecOps | 7 | 🆕 |
 | **Jami** | **≈ 89 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 39 tayyor · 50 yangi |
 

@@ -805,7 +805,7 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 
 Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
 
-1. **Monitoring va Observability** — Prometheus, Grafana, Alloy, Loki, alerting, SLI/SLO
+1. ✅ **Monitoring va Observability** — tayyor: 8 dars (SLI/SLO, Prometheus, PromQL, Grafana, Alertmanager, Loki+Alloy, treys va K8s monitoringi (Q), incident/postmortem/chaos), har darsga loyiha zip va modul insidenti (`DevOps-UZB/Monitoring/`)
 2. **Infrastructure as Code** — Terraform (provider, state, module), Ansible (playbook, role, inventory)
 3. **Kubernetes** — arxitektura, Pod/Deployment/Service, ConfigMap/Secret, Gateway API (Ingress kontekstida), PV/PVC/StatefulSet, probes/HPA, DaemonSet/Job/CronJob/RBAC, Helm, ArgoCD (GitOps)
 4. **DevSecOps** — Vault, image scanning (Trivy), SAST/DAST, secret management
