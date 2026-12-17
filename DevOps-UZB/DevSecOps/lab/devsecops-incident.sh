@@ -11,7 +11,7 @@
 # =====================================================================
 set -uo pipefail
 
-LAB_VERSION="1.0 (2026-12-18)"
+LAB_VERSION="1.0 (2026-12-17)"
 LAB_DIR="${LAB_DIR:-$HOME/devsecops-lab/incident}"
 BASE="${BASE:-http://127.0.0.1:8000}"
 LAB_LANG="${LAB_LANG:-latn}"
@@ -102,8 +102,8 @@ task_text() {
              "Kubernetes manifest: k8s/deploy.yaml policy/k8s.rego (conftest) дан ўтмаяпти. Сиёсатни эмас, манифестни тузатинг — ҳамма қоида ўтсин." ;;
     I9) pick "Sarlavhalar: ilovaning har javobiga (/, /health, 404 ham) 6 ta xavfsizlik sarlavhasi qo'shilsin: CSP (default-src, frame-ancestors, form-action, base-uri), nosniff, X-Frame-Options, HSTS (≥ 15552000), Permissions-Policy, Cache-Control: no-store." \
              "Сарлавҳалар: илованинг ҳар жавобига (/, /health, 404 ҳам) 6 та хавфсизлик сарлавҳаси қўшилсин: CSP (default-src, frame-ancestors, form-action, base-uri), nosniff, X-Frame-Options, HSTS (≥ 15552000), Permissions-Policy, Cache-Control: no-store." ;;
-    I10) pick "Audit va sir: ilova loginda parolni logga yozyapti. Buni to'xtating va audit trail qo'shing: stdout ga JSON qatorlar (ts, event, user, ip, outcome) — login_ok, login_fail, order_created, admin_denied. Logda parol yoki token bo'lmasin." \
-              "Аудит ва сир: илова логинда паролни логга ёзяпти. Буни тўхтатинг ва audit trail қўшинг: stdout га JSON қаторлар (ts, event, user, ip, outcome) — login_ok, login_fail, order_created, admin_denied. Логда парол ёки токен бўлмасин." ;;
+    I10) pick "Audit va sir: ilova loginda parolni logga yozyapti. Buni to'xtating va audit trail qo'shing: stdout ga JSON qatorlar (ts, event, user, ip, outcome) — login_ok, login_fail, order_created, admin_denied. Logda parol yoki token bo'lmasin. user — foydalanuvchi nomi (alice). admin_denied hodisasi uchun I2 (403) ham bajarilgan bo'lishi kerak." \
+              "Аудит ва сир: илова логинда паролни логга ёзяпти. Буни тўхтатинг ва audit trail қўшинг: stdout га JSON қаторлар (ts, event, user, ip, outcome) — login_ok, login_fail, order_created, admin_denied. Логда парол ёки токен бўлмасин. user — фойдаланувчи номи (alice). admin_denied ҳодисаси учун I2 (403) ҳам бажарилган бўлиши керак." ;;
     *) return 1 ;;
   esac
 }
@@ -148,7 +148,8 @@ check_one() {
         t2=$(login alice alice-pass-1); [[ -n "$t2" ]] && ok "I3 — tuzli xesh, login ishlaydi" || { bad "I3 — alice (seed) login qila olmayapti"; return 1; } ;;
     I4) dc run --rm -T gitleaks detect --no-git --source /src/app --no-banner >/dev/null 2>&1; v=$?
         (( v == 0 )) || { bad "I4 — gitleaks app/ da hamon sir topyapti (chiqish kodi $v)"; return 1; }
-        grep -qE 'environ|getenv' "$LAB_DIR/app/settings.py" 2>/dev/null || { bad "I4 — app/settings.py kalitni muhit o'zgaruvchisidan o'qimayapti (os.environ / os.getenv)"; return 1; }
+        ls "$LAB_DIR"/app/.gitleaks* >/dev/null 2>&1 && { bad "I4 — app/ da gitleaks sozlama fayli bor: sirni yashirmang, olib tashlang"; return 1; }
+        grep -vE '^[[:space:]]*#' "$LAB_DIR/app/settings.py" 2>/dev/null | grep -qE 'os\.environ|getenv' || { bad "I4 — app/settings.py kalitni muhit o'zgaruvchisidan o'qimayapti (os.environ / os.getenv)"; return 1; }
         app_up && ok "I4 — koddan sir olib tashlandi (gitleaks toza), kalit muhitdan o'qiladi, ilova ishlaydi" || { bad "I4 — ilova ishlamayapti (docker compose up -d --build --wait)"; return 1; } ;;
     I5) for p in fastapi uvicorn requests urllib3 jinja2 python-multipart; do grep -qiE "^$p==" "$LAB_DIR/app/requirements.txt" 2>/dev/null || { bad "I5 — $p == bilan requirements.txt da yo'q (o'chirmang, yangilang)"; return 1; }; done
         dc build -q audit >/dev/null 2>&1
@@ -156,7 +157,8 @@ check_one() {
         (( n >= 0 )) || { bad "I5 — pip-audit ishlamadi (internet bormi? versiyalar == bilan yozilganmi?)"; return 1; }
         if [[ "$n" == "0" ]]; then ok "I5 — zaif paket yo'q"; else bad "I5 — hali $n ta zaif paket bor"; return 1; fi ;;
     I6) [[ -f "$LAB_DIR/docker/Dockerfile" ]] || { bad "I6 — docker/Dockerfile yo'q"; return 1; }
-        dc run --rm -T trivy config --severity MEDIUM,HIGH,CRITICAL --exit-code 1 -q docker >/dev/null 2>&1 || { bad "I6 — trivy config hamon MEDIUM+ topilma beryapti"; return 1; }
+        dc run --rm -T trivy config --severity MEDIUM,HIGH,CRITICAL --exit-code 5 -q docker >/dev/null 2>&1; v=$?
+        (( v == 0 )) || { if (( v == 5 )); then bad "I6 — trivy config hamon MEDIUM+ topilma beryapti"; else bad "I6 — trivy ishlamadi (internet? docker?) — kod $v"; fi; return 1; }
         dc build -q app >/dev/null 2>&1 || { bad "I6 — image yig'ilmayapti (docker compose build app)"; return 1; }
         app_up && ok "I6 — Dockerfile: MEDIUM+ topilma yo'q, image yig'iladi" || { bad "I6 — ilova ishlamayapti (docker compose up -d --build --wait)"; return 1; } ;;
     I7) r=$(ck terraform "$CORE"); read -r p f s <<<"$r"
@@ -165,8 +167,10 @@ check_one() {
     I8) [[ -f "$LAB_DIR/k8s/deploy.yaml" ]] || { bad "I8 — k8s/deploy.yaml yo'q"; return 1; }
         (( $(grep -c '^deny contains' "$LAB_DIR/policy/k8s.rego" 2>/dev/null) >= 5 )) || { bad "I8 — policy/k8s.rego o'zgartirilgan (qoidalar kamaygan): siyosatni emas, manifestni tuzating"; return 1; }
         grep -q 'kind: Deployment' "$LAB_DIR/k8s/deploy.yaml" || { bad "I8 — k8s/deploy.yaml Deployment bo'lib qolishi kerak"; return 1; }
-        f=$(conf k8s/deploy.yaml | grep -c 'FAIL'); n=$(conf k8s/deploy.yaml | grep -c 'passed')
-        if (( f == 0 && n >= 1 )); then ok "I8 — manifest hamma siyosat qoidasidan o'tadi"; else bad "I8 — conftest: $f ta FAIL (docker compose run --rm conftest test --policy policy k8s/deploy.yaml)"; return 1; fi ;;
+        grep -qE 'image: *[^ ]+:[^ ]+' "$LAB_DIR/k8s/deploy.yaml" && grep -q 'limits:' "$LAB_DIR/k8s/deploy.yaml" && grep -q 'runAsNonRoot: true' "$LAB_DIR/k8s/deploy.yaml" && grep -q 'team:' "$LAB_DIR/k8s/deploy.yaml" \
+          || { bad "I8 — manifestda image (tag bilan), resources.limits, labels.team va runAsNonRoot: true bo'lishi kerak (o'chirib tashlamang)"; return 1; }
+        r=$(conf k8s/deploy.yaml); f=$(grep -c 'FAIL' <<<"$r"); n=$(grep -oE '[0-9]+ passed' <<<"$r" | grep -oE '[0-9]+' | head -1)
+        if (( f == 0 && ${n:-0} >= 4 )); then ok "I8 — manifest hamma siyosat qoidasidan o'tadi"; else bad "I8 — conftest: $f ta FAIL (docker compose run --rm conftest test --policy policy k8s/deploy.yaml)"; return 1; fi ;;
     I9) app_up || { bad "I9 — ilova ishlamayapti (docker compose up -d --build --wait)"; return 1; }
         for p in / /health /nope; do msg=$(check_headers_on "$p") || { bad "I9 — $msg"; return 1; }; done
         t1=$(login alice alice-pass-1); http GET "/products?name=Laptop"

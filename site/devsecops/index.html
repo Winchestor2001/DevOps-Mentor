@@ -322,7 +322,7 @@ $ ./setup-leak.sh          # leaky-repo: 3 ta commit, ichida sir</pre>
     <div class="card" data-n="2"><h4>SCA</h4><p><b>Software Composition Analysis.</b> Siz <b>ishlatgan kutubxonalar</b> ni ma’lum zaifliklar bazasi bilan solishtiradi. Kodning ko‘pi — o‘zgalarniki!</p></div>
   </div>
   <div class="box info"><span class="lbl">Qaerda</span>Ikkalasi ham <b>kod yozilganda</b> (IDE, pre-commit) va <b>CI da</b> (har MR da) ishlaydi — shift-left. Ikkalasi ham ilovani ishga tushirmaydi: tez va arzon.</div>
-  <div class="box bad"><b>Chegara:</b> SAST ishlash vaqtidagi muammolarni (konfiguratsiya, haqiqiy so‘rovlar) ko‘rmaydi — buning uchun boshqa usul bor (Dars 7).</div>
+  <div class="box bad"><b>Chegara:</b> SAST ishlash vaqtidagi muammolarni (konfiguratsiya, haqiqiy so‘rovlar) ko‘rmaydi — buning uchun boshqa usul bor (shu modulning oxirgi bo‘limi).</div>
 <h3><small>3.2</small>semgrep — qoidalar bilan kod qidirish</h3>
   <pre class="term" data-title="rules/python-basics.yml">rules:
   - id: py-eval
@@ -866,7 +866,7 @@ $ kubectl apply -f k8s/insecure.yaml</pre>
   <div class="box bad"><b>Diqqat:</b> topshiriqlar ketma-ket: K2 dan keyin <b>K3</b> da zaif podni qotirasiz — aks holda yangi pod yaratilmaydi.</div>
 <div class="lab">
 <h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (1/2)</h3>
-<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). <code>kind</code> va <code>kubectl</code> kerak.</p>
 <div class="tasks">
 <div class="task" data-id="K1"><p>kind klaster <code>sec</code> yarating, <code>k8s/insecure.yaml</code> ni qo‘llang: Deployment <code>shop</code> tayyor.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K1</code></div><details><summary>Maslahat</summary><div class="hint"><code>kind create cluster --name sec</code></div></details></div>
 <div class="task" data-id="K2"><p>Namespace <code>shop</code> ga <code>enforce=restricted</code>. <code>k8s/test-pod.yaml</code> ni <code>--dry-run=server</code> bilan sinang — rad etilsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K2</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></details></div>
@@ -874,7 +874,7 @@ $ kubectl apply -f k8s/insecure.yaml</pre>
 </div></div>
 <div class="lab">
 <h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (2/2)</h3>
-<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). <code>kind</code> va <code>kubectl</code> kerak.</p>
 <div class="tasks">
 <div class="task" data-id="K4"><p><code>k8s/clients.yaml</code> ni qo‘llang. <code>k8s/netpol.yaml</code>: default-deny + faqat <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K4</code></div><details><summary>Maslahat</summary><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></details></div>
 <div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (faqat <code>pods</code>: get, list), RoleBinding. <code>secure.yaml</code> da SA va <code>automountServiceAccountToken: false</code>.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K5</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></details></div>
@@ -1047,7 +1047,7 @@ $ docker compose up -d --build --wait</pre>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>7.16</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>90004</code> (Cross-Origin-Embedder-Policy) uchun <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> sarlavhalarini qo‘shing yoki <code>zap.conf</code> da <code>IGNORE</code> qiling — sabab bilan. Qaysi birini tanladingiz va nega?</li><li><b>2. Tushuncha</b> — nega DAST SAST ni almashtirmaydi? Har biri topadigan ikkita zaiflik misolini keltiring.</li><li><b>3. Tushuncha</b> — audit logiga nima yozilmaydi va nega? Alice hisobiga hujumni logdan qanday tiklaysiz?</li></ul>
-<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: zaif <code>shop-api</code> va uning quvuri, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</div>
+<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: zaif <code>shop-api</code> va uning quvuri, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Boshlash: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (boshida hammasi ✗). Tuzatilgach hammasi ✓ bo‘lishi kerak.</div>
 <div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>DAST (ZAP baseline) ishlayotgan ilovani tashqaridan tekshiradi; sarlavhalar — bepul himoya; <code>zap.conf</code> + gate xavfli o‘zgarishni to‘xtatadi. Audit trail «kim nima qildi» ni saqlaydi, compliance esa nazoratni <b>dalil</b> bilan bog‘laydi. Modul bo‘yicha: kodni (Dars 1–3), image va IaC ni (Dars 4–5), klasterni (Dars 6) va ishlayotgan ilovani (Dars 7) — hammasini MR da, avtomatik tekshiring.</p></div>
 </section>
 

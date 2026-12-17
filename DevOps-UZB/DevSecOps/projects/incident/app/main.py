@@ -1,5 +1,6 @@
 """shop-api — modul insidenti: jamoa chiqargan versiya. Bu yerda nosozliklar bor."""
 import hashlib
+import os
 import secrets
 import sqlite3
 
@@ -10,6 +11,8 @@ from pydantic import BaseModel, Field
 import settings  # noqa: F401  (to'lov kaliti shu yerdan olinadi)
 
 app = FastAPI(title="shop-api")
+if os.path.exists("/tmp/shop.db"):  # konteyner qayta ishga tushsa, baza noldan yaratiladi
+    os.remove("/tmp/shop.db")
 db = sqlite3.connect("/tmp/shop.db", check_same_thread=False)
 db.row_factory = sqlite3.Row
 sessions: dict[str, int] = {}  # token -> user id
