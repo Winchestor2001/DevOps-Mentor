@@ -1,0 +1,24 @@
+local.file_match "shop" {
+  path_targets = [{"__path__" = "/var/log/app.log", "job" = "shop-api"}]
+}
+
+loki.source.file "shop" {
+  targets    = local.file_match.shop.targets
+  forward_to = [loki.process.shop.receiver]
+}
+
+loki.process "shop" {
+  stage.json {
+    expressions = { level = "level", order_id = "order_id" }
+  }
+  stage.labels {
+    values = { level = "", order_id = "" }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
