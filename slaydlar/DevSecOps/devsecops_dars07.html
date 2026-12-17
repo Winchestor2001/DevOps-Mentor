@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 7 — DAST, sarlavhalar, audit va compliance · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 (OWASP, zaiflik turlari), Dars 2 (sirlar), Dars 3 (gate, false positive, asta qat’iylashtirish), Dars 5 (policy as code, istisno sabab bilan), Dars 6 (RBAC, kube-bench tushuncha); Docker · Dars 7 (compose); Monitoring · Dars 6 (Loki — loglarni yigʻish)
+     Yangi (shu darsda): DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; chiqish kodlari 0/1/2), xavfsizlik sarlavhalari (Content-Security-Policy + fallback yoʻq direktivalar, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Permissions-Policy, Cache-Control: no-store), middleware, DAST gate (zap.conf), audit trail (JSON hodisa), compliance (SOC 2, ISO 27001, CIS, nazorat → dalil)
+     Eslatma: modul yakuni — keyingi dars yoʻq; insident labi alohida. -->
+<body data-modul="DevSecOps" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 7 · 2 soat</div>
+  <h1>DAST, sarlavhalar, audit va compliance</h1>
+  <div class="sub">Ishlayotgan ilovani tashqaridan tekshiring va auditorga dalil ko‘rsating</div>
+  <div class="goal"><b>Bob maqsadi:</b> ZAP baseline bilan ishlayotgan ilovani skanerlash, xavfsizlik sarlavhalarini qo‘shish va DAST gate qurish; audit trail yozish; nazoratlarni standartlarga (SOC 2, ISO 27001, CIS) dalil bilan bog‘lash.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>DAST</span><span>ZAP baseline</span><span>CSP va sarlavhalar</span><span>DAST gate</span><span>audit trail</span><span>SOC 2 · ISO 27001 · CIS</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega</div>
+  <h2>Kod toza — ilova esa xavfsizmi?</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vosita</th><th>Nimaga qaraydi</th><th>Qayerda</th></tr>
+    <tr><td>SAST va SCA (Dars 3)</td><td>manba kodi, kutubxonalar</td><td>MR da, ilova ishlamaydi</td></tr>
+    <tr><td>trivy (Dars 4)</td><td>image tarkibi</td><td>build da</td></tr>
+    <tr><td>checkov, conftest (Dars 5)</td><td>IaC va manifest fayllari</td><td>MR da</td></tr>
+    <tr><td><b>DAST</b></td><td><b>ishlayotgan</b> ilova — tashqaridan</td><td>test muhitida (staging)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Nega kerak</span>Ba’zi xatolar <b>faqat ishlayotganda</b> ko‘rinadi: javobdagi sarlavhalar, noto‘g‘ri sozlangan server, ochiq endpoint. Kod ham, image ham toza bo‘lishi mumkin — sozlama esa yo‘q.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · DAST</div>
+  <h2>DAST — hujumchi ko‘zi bilan (black-box)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Kodni ko‘rmaydi</h4><p>Faqat HTTP: so‘rov yuboradi, javobni tahlil qiladi — hujumchi kabi. Til va freymvork farqi yo‘q.</p></div>
+    <div class="card" data-n="2"><h4>Passiv va aktiv</h4><p><b>Passiv</b> — oddiy so‘rovlar javobini o‘qiydi (zararsiz). <b>Aktiv</b> — hujum so‘rovlarini yuboradi (ma’lumotni o‘zgartirishi mumkin).</p></div>
+    <div class="card bad" data-n="3"><h4>Faqat o‘zingizniki</h4><p>Begona saytni skanerlash — huquqbuzarlik. Aktiv skan — faqat <b>test muhitida</b> va ruxsat bilan.</p></div>
+  </div>
+  <div class="box"><span class="lbl">OWASP bilan aloqa</span>DAST ko‘proq «noto‘g‘ri sozlama» (Dars 1 dagi A05) va zaif javob sarlavhalarini topadi; mantiqiy xatolarni (IDOR) topa olmaydi — ular uchun kod review va testlar.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · ZAP baseline</div>
+  <h2>ZAP — baseline skan</h2>
+  <pre class="term">$ docker compose run --rm zap zap-baseline.py -t http://app:8000 -J reports/zap-before.json -m 1
+WARN-NEW: Missing Anti-clickjacking Header [10020] x 1
+WARN-NEW: X-Content-Type-Options Header Missing [10021] x 3
+WARN-NEW: Content Security Policy (CSP) Header Not Set [10038] x 1
+FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 6	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 62</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Baseline = spider + passiv</h4><p>ZAP saytni aylanib chiqadi (spider) va javoblarni <b>passiv</b> qoidalar bilan tekshiradi. Hujum yubormaydi — CI uchun xavfsiz va tez (~1 daqiqa).</p></div>
+    <div class="card" data-n="2"><h4>ZAP — konteynerda</h4><p><code>http://app:8000</code> — compose tarmog‘i ichidagi manzil: ZAP konteyneri ilovaga servis nomi bilan murojaat qiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Flaglar va chiqish kodi</div>
+  <h2>zap-baseline.py: nimani boshqaramiz</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>-t URL</code></td><td>nishon (faqat o‘zingizning ilova)</td></tr>
+    <tr><td><code>-J fayl</code></td><td>JSON hisobot (mashina o‘qiydi)</td></tr>
+    <tr><td><code>-m N</code></td><td>spider uchun maksimal daqiqa</td></tr>
+    <tr><td><code>-c zap.conf</code></td><td>qoidalar sozlamasi: har qoida <code>IGNORE</code> / <code>WARN</code> / <code>FAIL</code></td></tr>
+    <tr><td><code>-I</code></td><td>WARN uchun chiqish kodini buzmaslik (faqat FAIL buzadi)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Chiqish kodi</span><b>0</b> — toza · <b>1</b> — FAIL bor · <b>2</b> — faqat WARN bor (<code>-I</code> bilan 0). CI aynan shu kodni o‘qiydi — Dars 3 dagi gate bilan bir xil g‘oya.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Natijani o‘qish</div>
+  <h2>Hisobotdagi topilma</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon (JSON)</th><th>Ma’nosi</th></tr>
+    <tr><td><code>pluginid</code> (<code>10038</code>)</td><td>qoida raqami — <code>zap.conf</code> va istisnoda shu ishlatiladi (checkov ID kabi, Dars 5)</td></tr>
+    <tr><td><code>riskcode</code> 0–3</td><td>info / low / medium / high</td></tr>
+    <tr><td><code>instances</code></td><td>qaysi URL larda uchradi</td></tr>
+    <tr><td><code>solution</code></td><td>ZAP ning tuzatish tavsiyasi</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">False positive</span>Hamma WARN xato emas (Dars 3). Qaror: tuzatamiz, yoki <code>IGNORE</code> — <b>sabab bilan</b> (Dars 5 dagi istisno qoidasi). Sababsiz o‘chirish — «jim o‘chirish».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Xavfsizlik sarlavhalari</div>
+  <h2>Javob sarlavhalari — bepul himoya</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Sarlavha</th><th>Nimadan himoya qiladi</th></tr>
+    <tr><td><code>Content-Security-Policy</code></td><td>XSS: brauzer qaysi manbadan yuklashga ruxsat berilganini biladi</td></tr>
+    <tr><td><code>X-Content-Type-Options: nosniff</code></td><td>brauzer fayl turini «taxmin qilmaydi»</td></tr>
+    <tr><td><code>X-Frame-Options: DENY</code></td><td>clickjacking: sahifani <code>iframe</code> ichiga solib bo‘lmaydi</td></tr>
+    <tr><td><code>Strict-Transport-Security</code></td><td>brauzer saytga faqat HTTPS orqali kiradi</td></tr>
+    <tr><td><code>Permissions-Policy</code></td><td>kamera, geolokatsiya kabi imkoniyatlarni o‘chiradi</td></tr>
+    <tr><td><code>Cache-Control: no-store</code></td><td>shaxsiy javob proksi va brauzer keshida qolmaydi</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Eslatma</span><code>Strict-Transport-Security</code> faqat <b>HTTPS</b> da ishlaydi: ilova oldida TLS (proksi) bo‘lishi kerak. Lab da HTTP — sarlavhani shunga qaramay qo‘shamiz va tekshiramiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · CSP</div>
+  <h2>CSP: <code>default-src</code> hammasini yopmaydi</h2>
+  <pre class="term">Content-Security-Policy: default-src 'self';
+                         frame-ancestors 'none';
+                         form-action 'self';
+                         base-uri 'self'</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>default-src</h4><p>Skript, rasm, stil kabi yuklashlar uchun «zaxira»: faqat o‘z domeni (<code>'self'</code>).</p></div>
+    <div class="card bad" data-n="2"><h4>Zaxirasi yo‘q direktivalar</h4><p><code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code> — <code>default-src</code> ga tushmaydi. Yozilmasa — «hamma narsaga ruxsat». ZAP shuni <code>10055</code> deb topadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · FastAPI da</div>
+  <h2>Bitta middleware — barcha javoblarga</h2>
+  <pre class="term" data-title="app/main.py">@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Cache-Control"] = "no-store"
+    # ... CSP, Strict-Transport-Security, Permissions-Policy — lab da
+    return resp</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Bir joyda</h4><p>Har endpointga qo‘lda yozilmaydi. Middleware xato javoblariga (404, 500) ham qo‘shadi — ZAP aynan ularni ham tekshiradi.</p></div>
+    <div class="card" data-n="2"><h4>Yoki proksida</h4><p>Ko‘p jamoa sarlavhalarni ilovada emas, ilova oldidagi proksida qo‘shadi — barcha servislar uchun bir joyda.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · DAST gate</div>
+  <h2>zap.conf va gate skripti</h2>
+  <pre class="term" data-title="zap.conf">10038	FAIL	CSP yo'q
+10020	FAIL	clickjacking
+10021	FAIL	nosniff
+90004	IGNORE	COEP: bu servis tashqi resurs ishlatmaydi</pre>
+  <pre class="term" data-title="dast-gate.sh">docker compose run --rm -T zap zap-baseline.py -t "$URL" -c zap.conf -I -m 1
+exit $?</pre>
+  <div class="box"><span class="lbl">Strategiya</span>Dars 3 dagidek: avval <b>yadro</b> qoidalar <code>FAIL</code> (sarlavhalar), qolganlari <code>WARN</code>; keyin bosqichma-bosqich qat’iylashtiring. <code>IGNORE</code> — faqat sabab bilan, <code>zap.conf</code> da, review da ko‘rinadigan qilib.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Pipeline da</div>
+  <h2>DAST qayerda ishga tushiriladi</h2>
+  <pre class="term">MR     → SAST · SCA · IaC · image (Dars 3–5)     ← ilova ishlamaydi
+merge  → build → staging ga deploy
+         └─ ZAP baseline (dast-gate.sh)           ← ilova ishlayapti
+hammasi ✓ → production</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Staging, prod emas</h4><p>DAST uchun ilova ishlab turishi kerak: test muhitida. Aktiv skan — faqat u yerda.</p></div>
+    <div class="card" data-n="2"><h4>Ikki bosqich</h4><p>Har o‘zgarishda — tez <b>baseline</b>. Kechasi yoki reliz oldidan — chuqur (aktiv) skan.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Audit trail</div>
+  <h2>Audit trail — kim, nima, qachon</h2>
+  <pre class="term">{"ts":"2026-12-18T09:41:07Z","event":"login_fail","user":"alice","ip":"172.18.0.1","outcome":"fail"}
+{"ts":"2026-12-18T09:41:09Z","event":"login_ok","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:15Z","event":"order_created","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:20Z","event":"admin_denied","user":"alice","ip":"172.18.0.1","outcome":"fail"}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Beshta savol</h4><p><b>Qachon</b> (<code>ts</code>), <b>nima</b> (<code>event</code>), <b>kim</b> (<code>user</code>), <b>qayerdan</b> (<code>ip</code>), <b>natija</b> (<code>outcome</code>).</p></div>
+    <div class="card" data-n="2"><h4>Ilova logidan farqi</h4><p>Ilova logi — «nima buzildi». Audit — «kim nima qildi» (javobgarlik): login, huquq rad etilishi, buyurtma, admin so‘rovlari.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Audit qoidalari</div>
+  <h2>Nimani yozmaslik, qayerda saqlash</h2>
+  <div class="row">
+    <div class="col bad"><h4>Logga tushmasin</h4><p>Parol, token, karta raqami, shaxsiy ma’lumot. Log ham hujum yuzasi (Dars 2 dagi sirlar qoidasi shu yerda ham).</p></div>
+    <div class="col good"><h4>Ishonchli saqlash</h4><p>Ilova konteyneridan tashqarida, markaziy joyda (Monitoring · Dars 6 dagi Loki kabi), o‘zgartirib bo‘lmaydigan va saqlash muddati bilan.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Foydasi</span>Insidentda: «alice parolni xato kiritdi, keyin kirdi, keyin admin ga urindi» — shu qatorlardan tiklanadi. Auditorga ham aynan shu dalil ko‘rsatiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Compliance</div>
+  <h2>Compliance — standartga mos ekanini isbotlash</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Standart</th><th>Nima bu</th></tr>
+    <tr><td><b>SOC 2</b></td><td>xizmat ko‘rsatuvchi kompaniya nazoratlarini mustaqil auditor baholaydi (mijozlar so‘raydi); kodlari: <code>CC6.1</code>, <code>CC7.2</code> ...</td></tr>
+    <tr><td><b>ISO 27001</b></td><td>axborot xavfsizligini boshqarish tizimi; Annex A nazoratlari: <code>A.8.15</code> (logging) ...</td></tr>
+    <tr><td><b>CIS</b> Controls / Benchmarks</td><td>amaliy ro‘yxat; Benchmark — aniq sozlama (Dars 6 dagi <code>kube-bench</code> klaster uchun shuni tekshiradi)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Auditor nima so‘raydi</span>«Xavfsizmisiz?» emas — «<b>isbotlang</b>». Har nazorat: talab → bizdagi amaliyot → <b>dalil</b> (fayl, hisobot, buyruq natijasi).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Nazorat → dalil</div>
+  <h2>Modulda qurganimiz — dalilga aylanadi</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Nazorat</th><th>Amaliyot (dars)</th><th>Dalil</th></tr>
+    <tr><td>Kirish nazorati</td><td>rollar, RBAC (Dars 1, 6)</td><td>kod, manifest, <code>admin_denied</code> logi</td></tr>
+    <tr><td>Zaifliklarni aniqlash</td><td>SCA, trivy, DAST (Dars 3, 4, 7)</td><td>skaner hisobotlari, <code>zap-after.json</code></td></tr>
+    <tr><td>Sirlar</td><td>Vault, gitleaks (Dars 2)</td><td>gate natijasi, Vault policy</td></tr>
+    <tr><td>Audit logi</td><td>JSON hodisalar (Dars 7)</td><td>log qatorlari</td></tr>
+    <tr><td>O‘zgarishlar nazorati</td><td>MR + gate lar (Dars 3, 5, 7)</td><td>pipeline tarixi</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Compliance as code</span>Dalil <b>avtomatik</b> yig‘iladi: har pipeline hisobot saqlaydi, jadval (<code>compliance.md</code>) git da — o‘zgarishi review qilinadi. Auditdan bir kun oldin emas, har kuni.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Lab muhiti</div>
+  <h2>shop-api, ZAP va compliance jadvali</h2>
+  <pre class="term">$ unzip 7-dast-compliance.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/7-dast-compliance
+$ docker compose up -d --build --wait</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>app</code> — Dars 1 dagi shop-api, zaiflari tuzatilgan, lekin sarlavha va audit yo‘q. <code>zap</code> — asbob konteyneri (image ~2 GB: birinchi yuklash uzoq). <code>app-bad</code> — sarlavhasiz o‘zgarmas nusxa (gate ni sinash uchun). ZAP <b>faqat</b> shu servislarga yo‘naltiriladi.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>D1</b> ni <code>app/main.py</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D1–D3</span></div>
+  <h2>DevSecOps · Dars 7 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p>ZAP baseline bilan <code>http://app:8000</code> ni skanerlang; natija <code>reports/zap-before.json</code> (10038, 10020, 10021 topilmalari bor).</p><div class="chk"><code>./lab.sh --check D1</code></div><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></div>
+    <div class="task" data-id="D2"><p><code>app/main.py</code> ga middleware: <b>har</b> javobga (404 ga ham) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk"><code>./lab.sh --check D2</code></div><div class="hint"><code>@app.middleware("http")</code>, keyin <code>docker compose up -d --build --wait</code></div></div>
+    <div class="task" data-id="D3"><p>Tuzatilgan ilovada ZAP ni qayta ishga tushiring: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 qolmasin.</p><div class="chk"><code>./lab.sh --check D3</code></div><div class="hint"><code>-J reports/zap-after.json</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D4–D6</span></div>
+  <h2>DevSecOps · Dars 7 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D4"><p><b>DAST gate:</b> <code>zap.conf</code> da 10038, 10020, 10021 — <code>FAIL</code>; <code>dast-gate.sh</code> ni to‘ldiring: <code>./dast-gate.sh http://app:8000</code> → 0; sarlavhasiz <code>http://app-bad:8000</code> → 0 emas.</p><div class="chk"><code>./lab.sh --check D4</code></div><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (tekshiruv ~2 daqiqa)</div></div>
+    <div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — JSON qator (<code>ts, event, user, ip, outcome</code>). Hodisalar: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Parol va token yo‘q.</p><div class="chk"><code>./lab.sh --check D5</code></div><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></div>
+    <div class="task" data-id="D6"><p><b>Compliance:</b> <code>compliance.md</code> da 6 nazorat uchun amaliyot (qaysi dars) va dalil; dalillar orasida <code>reports/zap-after.json</code> va audit log.</p><div class="chk"><code>./lab.sh --check D6</code></div><div class="hint">dalil — fayl yoki <code>docker compose logs app | grep …</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 7 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>90004</code> (Cross-Origin-Embedder-Policy) uchun <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> sarlavhalarini qo‘shing yoki <code>zap.conf</code> da <code>IGNORE</code> qiling — sabab bilan. Qaysi birini tanladingiz va nega?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega DAST SAST ni almashtirmaydi? Har biri topadigan ikkita zaiflik misolini keltiring.</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — audit logiga nima yozilmaydi va nega? Alice hisobiga hujumni logdan qanday tiklaysiz?</p></div>
+  </div>
+  <p class="later">Modul tugadi. Keyingi bosqich — insident labi: buzilgan stack, sizning vazifangiz — topib tuzatish.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 7</div>
+  <h2>DAST va compliance — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>ZAP baseline</h5><dl>
+      <dt><code>zap-baseline.py -t URL</code></dt><dd>passiv skan</dd>
+      <dt><code>-J fayl</code></dt><dd>JSON hisobot</dd>
+      <dt><code>-m N</code></dt><dd>spider daqiqasi</dd>
+      <dt><code>-c zap.conf</code></dt><dd>IGNORE / WARN / FAIL</dd>
+      <dt><code>-I</code></dt><dd>faqat FAIL buzsin</dd>
+      <dt>chiqish</dt><dd>0 toza · 1 FAIL · 2 WARN</dd></dl></div>
+    <div class="cs"><h5>Sarlavhalar</h5><dl>
+      <dt>CSP</dt><dd><code>default-src</code> + <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code></dd>
+      <dt><code>X-Content-Type-Options</code></dt><dd><code>nosniff</code></dd>
+      <dt><code>X-Frame-Options</code></dt><dd><code>DENY</code></dd>
+      <dt><code>Strict-Transport-Security</code></dt><dd>HTTPS da</dd>
+      <dt><code>Permissions-Policy</code></dt><dd>imkoniyatlarni o‘chirish</dd>
+      <dt><code>Cache-Control</code></dt><dd><code>no-store</code></dd></dl></div>
+    <div class="cs"><h5>Audit trail</h5><dl>
+      <dt>maydonlar</dt><dd><code>ts, event, user, ip, outcome</code></dd>
+      <dt>yozilmaydi</dt><dd>parol, token, shaxsiy ma’lumot</dd>
+      <dt>saqlash</dt><dd>markaziy, o‘zgarmas, muddat bilan</dd></dl></div>
+    <div class="cs"><h5>Compliance</h5><dl>
+      <dt>SOC 2</dt><dd>mijozlar so‘raydigan hisobot</dd>
+      <dt>ISO 27001</dt><dd>boshqaruv tizimi + Annex A</dd>
+      <dt>CIS</dt><dd>Controls va Benchmark</dd>
+      <dt>formula</dt><dd>nazorat → amaliyot → dalil</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 7 · Xulosa</div>
+  <h2>Ishlayotgan ilovani tekshiring, isbotlang</h2>
+  <div class="box">DAST (ZAP baseline) ishlayotgan ilovani tashqaridan tekshiradi; sarlavhalar — bepul himoya; <code>zap.conf</code> + gate xavfli o‘zgarishni to‘xtatadi. Audit trail «kim nima qildi» ni saqlaydi, compliance esa nazoratni <b>dalil</b> bilan bog‘laydi. Modul bo‘yicha: kodni (Dars 1–3), image va IaC ni (Dars 4–5), klasterni (Dars 6) va ishlayotgan ilovani (Dars 7) — hammasini MR da, avtomatik tekshiring.</div>
+</section>
+
+</body>
+</html>

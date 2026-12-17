@@ -1,0 +1,30 @@
+# Asbob: docker compose run --rm zap zap-baseline.py -t http://app:8000 ...
+# DIQQAT: ZAP faqat O'ZINGIZNING ilovangizga yo'naltiriladi (app, app-bad). Begona saytni skanerlamang.
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      retries: 20
+
+  # o'zgarmas zaif nusxa (sarlavhasiz) — gate ni sinash uchun
+  app-bad:
+    build:
+      context: .
+      dockerfile: Dockerfile.bad
+    profiles: ["bad"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      retries: 20
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.17.1
+    profiles: ["tools"]
+    user: root                 # lab uchun: hisobot papkasiga yozish huquqi
+    working_dir: /zap/wrk
+    volumes:
+      - ./:/zap/wrk
