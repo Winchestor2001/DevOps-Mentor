@@ -31,7 +31,7 @@ try:
     r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "")
 except Exception: print("")'; }
 now_ns() { python3 -I -c 'import time; print(int(time.time()*1e9))'; }
-loki_get() { local n; n=$(now_ns); curl -fsS -m 8 -G "$LOKI$1" --data-urlencode "start=$((n-900000000000))" --data-urlencode "end=$n" 2>/dev/null | python3 -I -c 'import sys,json
+loki_get() { local n w="${2:-900000000000}"; n=$(now_ns); curl -fsS -m 8 -G "$LOKI$1" --data-urlencode "start=$((n-w))" --data-urlencode "end=$n" 2>/dev/null | python3 -I -c 'import sys,json
 try: print(" ".join(json.load(sys.stdin)["data"]))
 except Exception: print("")'; }
 sink_has() { curl -fsS -m 5 "$SINK/received" 2>/dev/null | python3 -I -c 'import sys,json
@@ -133,8 +133,8 @@ except Exception: print("0 1")' "$PROM")
         read -r r v <<<"$v"
         if (( r >= 3 )) && [[ "$v" == "0" ]]; then ok "I8 — dashboard ning hamma ($r) paneli maʼlumot qaytaryapti"; else bad "I8 — bo'sh panel lar: $v / $r (yoki dashboard/Prometheus ishlamayapti)"; return 1; fi ;;
     I9) v=$(loki_get /loki/api/v1/label/job/values); if grep -qw 'shop-api' <<<"$v"; then ok "I9 — Loki da job=shop-api loglari bor"; else bad "I9 — Loki da job=shop-api yo'q"; return 1; fi ;;
-    I10) v=$(loki_get /loki/api/v1/labels)
-        if grep -qw 'level' <<<"$v" && ! grep -qw 'order_id' <<<"$v"; then ok "I10 — label lar toza (level bor, order_id yo'q)"; else bad "I10 — label lar: ${v:-yoq} (level kerak, order_id bo'lmasligi kerak; yangi loglarni kuting)"; return 1; fi ;;
+    I10) v=$(loki_get /loki/api/v1/labels 120000000000)
+        if grep -qw 'level' <<<"$v" && ! grep -qw 'order_id' <<<"$v"; then ok "I10 — label lar toza (level bor, order_id yo'q)"; else bad "I10 — label lar: ${v:-yoq} (level kerak, order_id bo'lmasligi kerak; faqat oxirgi 2 daqiqadagi loglar hisobga olinadi — ~2 daqiqa kuting)"; return 1; fi ;;
     *) echo "noma'lum topshiriq: $id"; return 2 ;;
   esac
 }
@@ -150,9 +150,9 @@ do_check() {
 ACTION=""; ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --lang) LAB_LANG="${2:-latn}"; shift 2 ;;
+    --lang) LAB_LANG="${2:-latn}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     --setup) ACTION=setup; shift ;;
-    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift 2 ;;
+    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     -h|--help) sed -n 2,10p "$0"; exit 0 ;;
     *) echo "noma'lum flag: $1"; exit 2 ;;
   esac

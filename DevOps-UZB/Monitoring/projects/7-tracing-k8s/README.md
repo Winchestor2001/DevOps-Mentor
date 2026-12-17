@@ -54,3 +54,5 @@ Maslahat:
 docker compose down -v
 kind delete cluster --name mon
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.

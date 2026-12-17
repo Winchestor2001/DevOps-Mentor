@@ -60,3 +60,5 @@ Hozirgi choʻqqi yuk **120 req/s**. Keyingi chorakda **+50%** oʻsish kutiladi. 
 ```bash
 docker compose down -v
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.

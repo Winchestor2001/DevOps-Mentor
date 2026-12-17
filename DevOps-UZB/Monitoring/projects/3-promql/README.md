@@ -36,3 +36,5 @@ Soʻrovni UI da sinab koʻring, soʻng faylga yozing. Tekshirish: `./lab.sh --ch
 ```bash
 docker compose down -v
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.

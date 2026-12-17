@@ -27,7 +27,7 @@ now_ns() { python3 -I -c 'import time; print(int(time.time()*1e9))'; }
 # lines FAYL|-q IFODA -> "<qatorlar soni> <hammasi JSON va shart bajarildimi>" (shart: argv[2] = level=<x> yoki order=<n>)
 qlines() { local arg=("--data-urlencode" "query@$1"); [[ "$1" == "-q" ]] && arg=("--data-urlencode" "query=$2")
   local n; n=$(now_ns)
-  curl -fsS -m 10 -G "$LOKI/loki/api/v1/query_range" "${arg[@]}" --data-urlencode "limit=200" --data-urlencode "start=$((n-900000000000))" --data-urlencode "end=$n" 2>/dev/null \
+  curl -fsS -m 10 -G "$LOKI/loki/api/v1/query_range" "${arg[@]}" --data-urlencode "limit=200" --data-urlencode "start=$((n-86400000000000))" --data-urlencode "end=$n" 2>/dev/null \
   | python3 -I -c 'import sys,json
 want=sys.argv[1]
 try:
@@ -43,7 +43,7 @@ try:
 except Exception:
     print(0, 0)' "$3"; }
 label_values() { local n; n=$(now_ns)
-  curl -fsS -m 8 -G "$LOKI/loki/api/v1/label/$1/values" --data-urlencode "start=$((n-900000000000))" --data-urlencode "end=$n" 2>/dev/null | python3 -I -c 'import sys,json
+  curl -fsS -m 8 -G "$LOKI/loki/api/v1/label/$1/values" --data-urlencode "start=$((n-86400000000000))" --data-urlencode "end=$n" 2>/dev/null | python3 -I -c 'import sys,json
 try: print(" ".join(json.load(sys.stdin)["data"]))
 except Exception: print("")'; }
 
@@ -128,9 +128,9 @@ do_check() {
 ACTION=""; ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --lang) LAB_LANG="${2:-latn}"; shift 2 ;;
+    --lang) LAB_LANG="${2:-latn}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     --setup) ACTION=setup; shift ;;
-    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift 2 ;;
+    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     -h|--help) sed -n 2,11p "$0"; exit 0 ;;
     *) echo "noma'lum flag: $1"; exit 2 ;;
   esac

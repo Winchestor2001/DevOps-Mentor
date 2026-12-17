@@ -39,3 +39,5 @@ Fayllarni shu papkaga yozing (`1-shop-logs/`). Tekshirish: `./lab.sh --check all
 ```bash
 docker compose down -v
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.

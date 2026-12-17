@@ -55,3 +55,5 @@ Konfiguratsiya oʻzgargach tegishli servisni qayta ishga tushiring: `docker comp
 ```bash
 docker compose down -v
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.

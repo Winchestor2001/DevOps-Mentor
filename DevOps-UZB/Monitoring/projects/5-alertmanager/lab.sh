@@ -133,9 +133,9 @@ do_check() {
 ACTION=""; ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --lang) LAB_LANG="${2:-latn}"; shift 2 ;;
+    --lang) LAB_LANG="${2:-latn}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     --setup) ACTION=setup; shift ;;
-    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift 2 ;;
+    --task|--hint|--check) ACTION="${1#--}"; ARG="${2:-}"; shift $(( $# >= 2 ? 2 : 1 )) ;;
     -h|--help) sed -n 2,12p "$0"; exit 0 ;;
     *) echo "noma'lum flag: $1"; exit 2 ;;
   esac

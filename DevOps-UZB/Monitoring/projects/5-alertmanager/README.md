@@ -48,3 +48,5 @@ Tekshirish: `./lab.sh --check all` (yoki `--check A3`).
 ```bash
 docker compose down -v
 ```
+
+> Agar konfiguratsiya oʻzgargani konteynerda koʻrinmasa: `docker compose up -d --force-recreate <servis>`.
