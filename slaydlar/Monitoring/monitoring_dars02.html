@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 2 — Prometheus, scrape va exporterlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — metrika, SLI; Docker · Dars 7 (docker compose up/restart/stop); curl (Networking)
+     Yangi (shu darsda): Prometheus (pull-model, scrape), /metrics va exposition format, metrika turlari (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, exporterlar (node, blackbox), promtool check config
+     Eslatma: soʻrov tili (funksiyalar, agregatsiya) — keyingi darsda; bu darsda faqat metrikani nomi va label bilan tanlash. -->
+<body data-modul="Monitoring" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 2 · 2 soat</div>
+  <h1>Prometheus va exporterlar</h1>
+  <div class="sub">Pull-model, /metrics, scrape, up, node va blackbox</div>
+  <div class="goal"><b>Bob maqsadi:</b> Prometheus metrikani qanday yigʻishini tushunish; <code>/metrics</code> ni oʻqish; scrape job yozish; exporter ulash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>pull-model</span><span>/metrics</span><span>counter</span><span>gauge</span><span>histogram</span><span>label</span><span>scrape</span><span>up</span><span>exporter</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Prometheus</div>
+  <h2>Prometheus oʻzi soʻrab oladi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Pull-model</h4><p>Prometheus har bir <b>target</b> ga HTTP soʻrov yuboradi va metrikalarni oladi. Ilova hech kimga yubormaydi.</p></div>
+    <div class="card" data-n="2"><h4>Scrape</h4><p>Shu soʻrov — <b>scrape</b>. Oraliq <code>scrape_interval</code> (odatda 15 s). Natija vaqt qatori sifatida saqlanadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Afzallik</span>Target oʻchsa, Prometheus buni darhol biladi: scrape muvaffaqiyatsiz — <code>up</code> = 0. Ilova oʻzi «oʻchdim» deb yozolmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · /metrics</div>
+  <h2>Ilova metrikani matn sifatida beradi</h2>
+  <pre class="term">$ curl -s http://127.0.0.1:8000/metrics
+# HELP http_requests_total Jami HTTP soʻrovlar
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/products",status="200"} 300.0
+http_requests_total{method="POST",route="/checkout",status="500"} 10.0
+process_resident_memory_bytes 4.12e+07</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Satr</h4><p><code>nom{label="..."} qiymat</code></p></div>
+    <div class="card" data-n="2"><h4># TYPE</h4><p>Metrika turi (keyingi slayd).</p></div>
+    <div class="card" data-n="3"><h4>Label</h4><p>Bir metrikani kesimlarga boʻladi: metod, marshrut, status.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Metrika turlari</div>
+  <h2>Counter, gauge, histogram</h2>
+  <table class="tbl">
+    <tr><th>Tur</th><th>Nima</th><th>Misol</th></tr>
+    <tr><td><b>counter</b></td><td>Faqat oshadi (restartda 0 dan)</td><td><code>http_requests_total</code></td></tr>
+    <tr><td><b>gauge</b></td><td>Oshadi ham, kamayadi ham — joriy qiymat</td><td><code>process_resident_memory_bytes</code></td></tr>
+    <tr><td><b>histogram</b></td><td>Qiymatlarni chelaklarga (bucket) yigʻadi</td><td><code>http_request_duration_seconds</code></td></tr>
+  </table>
+  <pre class="term">http_request_duration_seconds_bucket{route="/products",le="0.1"} 298
+http_request_duration_seconds_bucket{route="/products",le="+Inf"} 300
+http_request_duration_seconds_sum{route="/products"} 4.2
+http_request_duration_seconds_count{route="/products"} 300</pre>
+  <div class="box">Counter nomi odatda <code>_total</code> bilan tugaydi. Histogram uchta qism beradi: <code>_bucket</code>, <code>_sum</code>, <code>_count</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · prometheus.yml</div>
+  <h2>Konfiguratsiya: scrape job</h2>
+  <pre class="term">global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: shop-api
+    static_configs:
+      - targets: ["app:8000"]</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>job_name</h4><p>Target lar guruhi nomi; har metrikaga <code>job</code> label sifatida qoʻshiladi.</p></div>
+    <div class="card" data-n="2"><h4>static_configs</h4><p>Target lar roʻyxati qoʻlda: <code>host:port</code>. Standart yoʻl — <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box">Compose tarmogʻida target nomi — servis nomi (<code>app</code>), <code>localhost</code> emas (Docker · Dars 7 dan eslatma).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Target va up</div>
+  <h2>Target tirikmi? — up</h2>
+  <pre class="term">up{job="shop-api",instance="app:8000"}  1
+up{job="node",instance="node-exporter:9100"}  1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>up = 1</h4><p>Oxirgi scrape muvaffaqiyatli.</p></div>
+    <div class="card bad" data-n="2"><h4>up = 0</h4><p>Scrape xato: target oʻchgan, port/nom notoʻgʻri yoki <code>/metrics</code> yoʻq.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qayerda</span>UI: <b>Status → Targets</b> (holat va xato matni). Graph da <code>up</code> yoki <code>up{job="shop-api"}</code> deb yozing: metrika nomi + label bilan tanlash.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Exporterlar</div>
+  <h2>Oʻzi /metrics bermaydigan narsalar uchun</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>node-exporter</h4><p>Host: CPU, xotira, disk, tarmoq (<code>node_cpu_seconds_total</code> va boshqalar). Port 9100.</p></div>
+    <div class="card" data-n="2"><h4>blackbox-exporter</h4><p>Tashqaridan tekshiradi: HTTP javob beryaptimi? <code>probe_success</code> = 1 yoki 0. Port 9115.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Fikr</span><b>Ichkaridan</b> (ilova metrikasi) va <b>tashqaridan</b> (blackbox) oʻlchash birgalikda ishlaydi: ilova «sogʻman» desa ham, foydalanuvchi uni koʻra olmasligi mumkin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Blackbox job</div>
+  <h2>Blackbox: target — tekshiriladigan URL</h2>
+  <pre class="term">- job_name: blackbox
+  metrics_path: /probe
+  params:
+    module: [http_2xx]
+  static_configs:
+    - targets: ["http://app:8000/health"]
+  relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: blackbox:9115</pre>
+  <div class="box">Bu tayyor shablon: <code>relabel_configs</code> URL ni <code>?target=</code> parametriga oʻtkazadi va soʻrovni blackbox ga yoʻnaltiradi. Lab da u <code>prometheus.yml</code> da tayyor — uni oʻzgartirmaysiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tekshirish</div>
+  <h2>Konfiguratsiyani yuklashdan oldin tekshiring</h2>
+  <pre class="term">$ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+$ docker compose restart prometheus</pre>
+  <div class="box bad"><b>Xato:</b> YAML ichida tab yoki notoʻgʻri chekinish — Prometheus ishga tushmaydi. <code>promtool check config</code> aynan shuni oldindan koʻrsatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lab muhiti</div>
+  <h2>shop-api + Prometheus + exporterlar</h2>
+  <pre class="term">$ unzip 2-prometheus-stack.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/2-prometheus-stack
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8000/metrics | head</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Prometheus: <code>http://127.0.0.1:9090</code>. Konfiguratsiya oʻzgargach — <code>docker compose restart prometheus</code>. Lab da <code>scrape_interval</code> 5 s.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P1–P3</span></div>
+  <h2>Monitoring · Dars 2 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. <code>http://127.0.0.1:9090</code> va <code>http://127.0.0.1:8000/metrics</code> ochilsin.</p><div class="chk"><code>./lab.sh --check P1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="P2"><p><code>/metrics</code> dagi <code># TYPE</code> qatorlariga qarab <code>metrics.txt</code> ni toʻldiring: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk"><code>./lab.sh --check P2</code></div><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></div>
+    <div class="task" data-id="P3"><p><code>prometheus.yml</code> ga job <code>shop-api</code> qoʻshing (target <code>app:8000</code>), Prometheus ni qayta ishga tushiring. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk"><code>./lab.sh --check P3</code></div><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P4–P6</span></div>
+  <h2>Monitoring · Dars 2 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P4"><p><code>prometheus.yml</code> ga job <code>node</code> qoʻshing (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> = 1 boʻlsin.</p><div class="chk"><code>./lab.sh --check P4</code></div><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></div>
+    <div class="task" data-id="P5"><p><code>docker compose stop app</code>, ~15 soniya kuting, Prometheus da <code>up{job="shop-api"}</code> = 0 ni koʻring; <code>up.txt</code> ga <code>0</code> yozing. Soʻng <code>docker compose start app</code>.</p><div class="chk"><code>./lab.sh --check P5</code></div><div class="hint">Status → Targets da <code>shop-api</code> qizil boʻladi</div></div>
+    <div class="task" data-id="P6"><p>Tayyor <code>blackbox</code> job: <code>probe_success{job="blackbox"}</code> qiymatini koʻring va <code>probe.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check P6</code></div><div class="hint">Graph da <code>probe_success{job="blackbox"}</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — blackbox job ga ikkinchi target qoʻshing: <code>http://app:8000/products</code>. Targets sahifasida ikkala instance ni koʻring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega <code>http_requests_total</code> counter, <code>process_resident_memory_bytes</code> esa gauge? Bittadan gap bilan yozing.</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — pull-modelda target oʻchganini Prometheus qanday biladi? Push-model bilan farqini yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: PromQL — metrikalardan soʻrov bilan javob olish va recording rules.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 2 · Xulosa</div>
+  <h2>Prometheus soʻraydi, ilova javob beradi</h2>
+  <div class="box">Prometheus target larni <code>scrape_interval</code> da soʻraydi (pull). Ilova <code>/metrics</code> da matn beradi: nom, label, qiymat. Turlar: counter, gauge, histogram. <code>up</code> — target tirikligi. Exporter: node (host), blackbox (tashqaridan). Konfig: <code>promtool check config</code>, soʻng restart.</div>
+</section>
+
+</body>
+</html>

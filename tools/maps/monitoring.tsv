@@ -4,7 +4,7 @@
 # Dars 1: Observability, SLI/SLO/SLA, error budget, burn rate (sintaksissiz — PromQL/YAML yo'q)
 \bSLI\b|\bSLO\b|\bSLA\b|error budget|burn rate	1	(SLI/SLO/SLA, error budget)
 # Dars 2: Prometheus — scrape, /metrics, metrika turlari, exporterlar, oddiy selektor
-prometheus\.yml|scrape_configs|scrape_interval|job_name|static_configs|evaluation_interval	2	(Prometheus konfiguratsiyasi)
+prometheus\.yml|scrape_configs|scrape_interval|job_name|static_configs|evaluation_interval|relabel_configs|__param_target|__address__|metrics_path	2	(Prometheus konfiguratsiyasi)
 /metrics\b|# TYPE|# HELP	2	(exposition format)
 \bcounter\b|\bgauge\b|\bhistogram\b|_bucket\b|_total\b	2	(metrika turlari)
 node_exporter|node-exporter|blackbox_exporter|blackbox-exporter|probe_success|node_cpu_seconds_total	2	(exporterlar)
