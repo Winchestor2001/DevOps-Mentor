@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Введение в DevOps · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="kirish-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · Введение в DevOps</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../kirish/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>Введение в DevOps · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Введение в DevOps · полный материал</div>
+  <h1>DevOps</h1>
+  <div class="sub">Культура, практики и инструменты быстрой и надёжной поставки программного обеспечения</div>
+  <div class="goal"><b>Цель модуля:</b> понять, какую проблему решает DevOps, увидеть дорожную карту всего курса, познакомиться с профессией и ролями и подготовить собственную рабочую среду (VM + SSH). В этом модуле мало команд: главное — общая картина для следующих модулей и работающий сервер.</div>
+  <div class="chips"><span>Dev vs Ops</span><span>принципы DevOps</span><span>CI/CD</span><span>IaC</span><span>observability · DORA</span><span>профессия и роли</span><span>VM + SSH</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждая команда впервые объясняется в своём разделе и раньше не используется.</p></div>
+  <div class="card" data-n="2"><h4>Закрепляйте лабой</h4><p>В конце — лаба по подготовке среды (E1–E10): вы проверяете себя сами через <code>--check</code>. Скрипт — в репозитории курса: <code>DevOps-UZB/Linux/lab/linux-part1-lab.sh</code>.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Предварительных знаний не нужно. Понадобится: ноутбук (8 ГБ RAM, лучше 16 ГБ), 50 ГБ свободного места, включённая виртуализация.</div>
+
+<!-- ═════════════ 01 · О курсе ═════════════ -->
+<section class="sec first" id="kurs" data-n="01" data-sum="Как устроен курс, карта из 9 блоков, результат и договорённости">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>О курсе: как мы работаем</h2>
+    <p class="lead">Структура курса, формат занятий, проверки лаб и договорённости. Этот раздел — «правила игры»: они относятся ко всем следующим модулям.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>ничего — это введение</span><span class="chip new"><b>Новое</b>формат курса, понятие лаб-скрипта, договорённости</span></div>
+  </div>
+
+  <h3><small>1.0</small>Знакомство</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Преподаватель</h4><p><b>Бехруз Сайфиддинов</b> — Backend- и DevOps-инженер. Примеры из реальных проектов: deploy, backup, monitoring, сбои.</p></div>
+    <div class="card nonum"><h4>О вас (коротко)</h4><p>Имя; чем занимаетесь сейчас; опыт с Linux / программированием; чего хотите достичь к концу курса. Связь — в чате группы.</p></div>
+  </div>
+
+  <h3><small>1.1</small>Формат занятий</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Теория + лаба</h4><p>Короткая теория, затем сразу практика в терминале: <b>30 % теории, 70 % практики</b>. Расписание и длительность — в чате группы.</p></div>
+    <div class="card" data-n="2"><h4>Автоматическая проверка</h4><p>У каждой лабы есть скрипт: <code>--task</code> показывает задание, <code>--hint</code> даёт подсказку, <code>--check</code> сразу проверяет результат.</p></div>
+    <div class="card" data-n="3"><h4>Реальные инструменты</h4><p>Linux, Git, GitLab CI, Docker, Kubernetes — инструменты, которые используют компании. Примеры — из ситуаций, встречающихся в production: deploy, backup, monitoring, сбои.</p></div>
+  </div>
+  <div class="cards">
+    <div class="card nonum"><h4>Заданий: 10</h4><p>В каждом блоке лабы 10 заданий: <b>1–5 базовые</b>, <b>6–10 ★ сложные</b>. Базовые выполняют все, ★ — более глубокая практика.</p></div>
+    <div class="card nonum"><h4>Домашнее задание</h4><p>Не успевшие задания + одна задача «из реальной жизни». Результат подтверждается через <code>--check</code>.</p></div>
+    <div class="card nonum good"><h4>Задавайте вопросы</h4><p>«Глупых вопросов» не бывает. Ошибка — самый быстрый путь к знаниям.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Что такое лаб-скрипт</span>Лаба — один <code>.sh</code>-файл: он готовит среду для упражнения (<code>--setup</code>), показывает задание (<code>--task</code>), даёт подсказку (<code>--hint</code>) и проверяет результат (<code>--check</code>). Под каждым заданием на страницах модулей записана именно эта команда проверки.</div>
+
+  <h3><small>1.2</small>Карта курса: 9 блоков</h3>
+  <p>Курс идёт от Linux до Kubernetes — в два этапа. Каждый следующий блок опирается на предыдущий, поэтому не нарушайте порядок.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>#</th><th>Блок</th><th>Этап</th><th>Чему учит</th></tr>
+    <tr><td>1</td><td><b>Linux</b></td><td rowspan="4">1 · основы</td><td>Работа с сервером: shell, файлы, права, процессы, сеть, bash, cron, systemd</td></tr>
+    <tr><td>2</td><td><b>Git</b></td><td>Контроль версий, командная работа, Merge Request</td></tr>
+    <tr><td>3</td><td><b>Docker</b></td><td>Упаковка приложения в контейнер: image, Dockerfile, Compose</td></tr>
+    <tr><td>4</td><td><b>CI/CD</b></td><td>GitLab, runner, pipeline: при каждом commit — автоматические build, test, deploy</td></tr>
+    <tr><td>5</td><td><b>Monitoring</b></td><td rowspan="4">2 · платформа</td><td>Метрики, логи, алерты (Prometheus, Grafana, Loki)</td></tr>
+    <tr><td>6</td><td><b>IaC</b></td><td>Управление инфраструктурой кодом (Terraform, Ansible)</td></tr>
+    <tr><td>7</td><td><b>Kubernetes</b></td><td>Запуск контейнеров в кластере, Helm</td></tr>
+    <tr><td>8</td><td><b>DevSecOps</b></td><td>Безопасность: секреты, сканирование image, проверки в pipeline</td></tr>
+    <tr><td>9</td><td><b>Проект</b></td><td colspan="2">Итоговый: код → CI → image → Kubernetes → monitoring</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Примечание</span>Модули Monitoring и DevSecOps готовы (есть сайт и zip-архивы проектов).</div>
+
+  <h3><small>1.3</small>Что вы сможете к концу курса</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Управлять Linux-сервером</h4><p>Сервисы, сеть, логи, bash и cron.</p></div>
+    <div class="card" data-n="2"><h4>Git и GitLab в команде</h4><p>Branch, merge request, code review.</p></div>
+    <div class="card" data-n="3"><h4>Упаковывать приложение в контейнер</h4><p>Dockerfile, Docker Compose, image registry.</p></div>
+    <div class="card" data-n="4"><h4>Писать CI/CD pipeline</h4><p>При каждом commit — автоматические build, test и deploy.</p></div>
+    <div class="card" data-n="5"><h4>Kubernetes и monitoring</h4><p>Манифесты, Helm, Prometheus и Grafana.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Итоговый проект ★</span>Ваше приложение: <b>код → CI → Docker image → Kubernetes → monitoring</b>. Инфраструктура — через Terraform / Ansible, секреты — в Vault. Защита: демо перед командой и вопросы-ответы.
+    <br><b>Портфолио:</b> репозиторий GitLab + работающий pipeline; Dockerfile, <code>compose.yaml</code>, манифесты Kubernetes; скриншот дашборда Grafana и README.</div>
+
+  <h3><small>1.4</small>Договорённости — для успеха</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Ноутбук</h4><p>На каждое занятие — со своим ноутбуком: 8 ГБ RAM (лучше 16 ГБ), 50 ГБ свободного места, включённая виртуализация (VT-x / AMD-V в BIOS).</p></div>
+    <div class="card nonum"><h4>Посещаемость</h4><p>Каждая тема опирается на предыдущую. Если пропустили — слайды и лаб-скрипт в группе; догоните к следующему занятию.</p></div>
+    <div class="card nonum"><h4>Домашнее задание</h4><p>Результат <code>--check</code> (например, <code>--check E</code>) и скриншот кода отправляете в группу — это ваш прогресс.</p></div>
+    <div class="card nonum"><h4>Как задавать вопросы</h4><p>Сначала 15 минут сами: <code>man</code>, <code>--help</code>, текст ошибки. Потом в группу: что делали, какая команда, полный текст ошибки. Код и ошибку отправляйте <b>текстом</b>, а не скриншотом.</p></div>
+    <div class="card nonum"><h4>Честность</h4><p>«Нарисовать» результат лабы вручную — обманывать себя. AI пользоваться можно, но каждую команду нужно понимать.</p></div>
+    <div class="card nonum good"><h4>Взаимопомощь</h4><p>Отвечая на чужие вопросы, вы учитесь и сами.</p></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Курс — 9 блоков, каждый опирается на предыдущий; каждая тема — теория + лаба из 10 заданий, результат автоматически проверяется через <code>--check</code>. От вас: свой ноутбук, дисциплина и привычка задавать вопросы.</p></div>
+</section>
+
+<!-- ═════════════ 02 · Что такое DevOps ═════════════ -->
+<section class="sec" id="muammo" data-n="02" data-sum="Стена между Dev и Ops, кейс падения prod, определение DevOps, жизненный цикл">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>Что такое DevOps и какую проблему он решает</h2>
+    <p class="lead">DevOps — не инструмент: это способ работы, который убирает стену между разработчиками и администраторами. Сначала посмотрим на проблему — затем на решение.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: формат курса</span><span class="chip new"><b>Новое</b>Dev vs Ops, определение DevOps, жизненный цикл</span></div>
+  </div>
+
+  <h3><small>2.1</small>Dev и Ops: две команды, две разные цели</h3>
+  <div class="flow">
+    <div class="nd on"><b>Dev</b><i>цель: скорость<br>«давайте выпустим новую функцию сегодня»</i></div>
+    <div class="ar">код «через стену» →</div>
+    <div class="nd or"><b>Ops</b><i>цель: стабильность<br>«ничего не трогайте»</i></div>
+  </div>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Разработчики (Dev)</h4><p>Пишут код и передают его администраторам «через стену». KPI — скорость новых функций (<b>time-to-market</b>).</p></div>
+    <div class="card" data-n="2"><h4>Администраторы (Ops)</h4><p>Выкладывают код вручную и поддерживают стабильность системы. KPI — бесперебойная работа (<b>SLA</b>). Для них любое изменение — риск.</p></div>
+    <div class="card nonum bad"><h4>Результат</h4><p>Ответственность размывается: при проблеме — «это ошибка в коде» и «это ошибка сервера». Обе стороны мотивированы противоположно.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Идея DevOps</span>Общая цель — доставлять ценность <b>быстро И надёжно</b>. Скорость и стабильность не противоречат друг другу: маленькие, частые и автоматические релизы, наоборот, надёжнее.</div>
+
+  <h3><small>2.2</small>Как падает prod — реальная история</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Шаг</th><th>Что произошло</th></tr>
+    <tr><td>1</td><td>Разработчик сложил код в архив и отправил через Telegram</td></tr>
+    <tr><td>2</td><td>Администратор вручную скопировал файлы на сервер (пятница, 18:40)</td></tr>
+    <tr><td>3</td><td>Сайт перестал работать: на сервере другая версия библиотеки</td></tr>
+    <tr><td>4</td><td>Где предыдущая версия? Резервной копии нет, кнопки «откатить» нет</td></tr>
+    <tr><td>5</td><td>2 часа поисков, 3 человека, спор «кто виноват?»</td></tr>
+  </table></div>
+  <div class="cards">
+    <div class="card nonum bad"><h4>«У меня работает!»</h4><p>Компьютер разработчика, тест и prod — три разных среды: библиотеки и настройки различаются.</p></div>
+    <div class="card nonum bad"><h4>Ручной труд</h4><p>Каждый deploy — вручную по инструкции. Человек ошибается, особенно в пятницу вечером.</p></div>
+    <div class="card nonum bad"><h4>Долгие релизы</h4><p>Изменения выходят раз в месяц одним большим и рискованным куском: найти, что сломалось, трудно.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">С DevOps</span>Код в Git, build и test автоматические, deploy каждый раз одним и тем же скриптом, возврат к предыдущей версии — <b>1 минута</b>.</div>
+
+  <h3><small>2.3</small>DevOps — культура + практики + инструменты</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Collaboration</h4><p>Dev, Ops, QA и Sec работают на одну цель: <b>«you build it, you run it»</b> — команда, написавшая код, отвечает и за его работу.</p></div>
+    <div class="card" data-n="2"><h4>Automation</h4><p>Всё повторяющееся — скрипт и pipeline: build, test, deploy, настройка серверов.</p></div>
+    <div class="card" data-n="3"><h4>Continuous Delivery</h4><p>Маленькие изменения, частые и безопасные релизы — несколько раз в день.</p></div>
+    <div class="card" data-n="4"><h4>Observability</h4><p>Видеть, что происходит внутри системы: метрики, логи, алерты.</p></div>
+  </div>
+  <div class="alert">DevOps — это <b>не должность и не программа</b>. Это способ работы команды; DevOps-инженер реализует его с помощью инструментов.</div>
+
+  <h3><small>2.4</small>Жизненный цикл DevOps — бесконечный круг</h3>
+  <p>Работа не заканчивается: каждый релиз даёт информацию для следующего плана. Каждый круг — небольшое изменение и быстрая обратная связь.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Этап</th><th>Что делается</th><th>Инструменты курса</th></tr>
+    <tr><td><b>Plan · Code</b></td><td>Планируется задача, пишется код</td><td>Git, GitLab (issue, merge request)</td></tr>
+    <tr><td><b>Build · Test</b></td><td>Код собирается, автоматически проверяется</td><td>GitLab CI, linter, SAST</td></tr>
+    <tr><td><b>Release · Deploy</b></td><td>Выпускается артефакт и выкладывается на сервер</td><td>Docker, Kubernetes, Ansible</td></tr>
+    <tr><td><b>Operate · Monitor</b></td><td>Наблюдение за работающей системой</td><td>Linux, systemd, Prometheus, Grafana, Loki</td></tr>
+  </table></div>
+
+  <h3><small>2.5</small>6 заблуждений о DevOps</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Миф</th><th>Реальность</th></tr>
+    <tr><td>«DevOps — это один человек или отдел»</td><td>DevOps — способ работы команды; инженер его автоматизирует.</td></tr>
+    <tr><td>«Поставили Jenkins — значит, DevOps»</td><td>Инструмент без процесса не работает: сначала процесс, потом инструмент.</td></tr>
+    <tr><td>«DevOps = новое название сисадмина»</td><td>Главное отличие — превращение ручного труда в код и pipeline.</td></tr>
+    <tr><td>«Автоматизируем всё сразу»</td><td>Начинайте с повторяющейся работы, которая отнимает больше всего времени.</td></tr>
+    <tr><td>«Безопасность — в самом конце»</td><td>Проверки на каждом этапе pipeline (DevSecOps).</td></tr>
+    <tr><td>«Linux не нужен, всё в облаке»</td><td>И облако, и контейнер — внутри Linux.</td></tr>
+  </table></div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Проблема не в нехватке инструментов — а в стене между командами и в ручном труде. DevOps решает её через общую ответственность, автоматизацию и наблюдаемость.</p>
+    <p><b>маленькие изменения · частые релизы · автоматическая проверка · общая ответственность</b></p></div>
+</section>
+
+<!-- ═════════════ 03 · Практики ═════════════ -->
+<section class="sec" id="amaliyot" data-n="03" data-sum="CI/CD pipeline, инфраструктура как код, наблюдаемость и метрики DORA">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>Основные практики: CI/CD, IaC, наблюдаемость</h2>
+    <p class="lead">Три опоры DevOps: автоматическая доставка кода (CI/CD), инфраструктура как код (IaC) и видимость работающей системы (observability). Здесь — идея; инструменты — в следующих блоках.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: определение и цикл DevOps</span><span class="chip new"><b>Новое</b>pipeline, CI vs CD, IaC, метрика/лог/алерт, DORA</span></div>
+  </div>
+
+  <h3><small>3.1</small>Pipeline: от commit до prod — автоматически</h3>
+  <div class="flow">
+    <span class="nd">Commit <small>Git</small></span><span class="ar">→</span>
+    <span class="nd">Build <small>GitLab CI</small></span><span class="ar">→</span>
+    <span class="nd">Test <small>unit · lint · SAST</small></span><span class="ar">→</span>
+    <span class="nd on">Package <small>Docker image</small></span><span class="ar">→</span>
+    <span class="nd or">Deploy <small>staging → prod</small></span>
+  </div>
+  <p>Если найдена ошибка, pipeline останавливается, и разработчик узнаёт об этом через несколько минут — а не «в пятницу в 18:40», как в истории выше. <b>Pipeline</b> — автоматизированная, каждый раз одинаковая последовательность этапов доставки кода.</p>
+  <div class="cards">
+    <div class="card nonum"><h4>CI — Continuous Integration</h4><p>Каждый commit автоматически собирается и проверяется. Проблема интеграции проявляется сразу, а не в конце месяца.</p></div>
+    <div class="card nonum"><h4>CD — Continuous Delivery</h4><p>Готовый артефакт можно задеплоить в любой момент; выпуск в prod — кнопка, которую нажимает человек.</p></div>
+    <div class="card nonum"><h4>CD — Continuous Deployment</h4><p>Изменение, прошедшее тесты, выходит в prod автоматически, без участия человека.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Два разных «CD»</span>Аббревиатура одна, смысл разный: <b>Delivery</b> — «готово, нажмите», <b>Deployment</b> — «выйдет само». Команды обычно начинают с Delivery.</div>
+
+  <h3><small>3.2</small>Инфраструктура как код (IaC)</h3>
+  <p>Инфраструктура как код (IaC): вместо ручной настройки сервера вы описываете его нужное состояние <b>файлом</b>; инструмент приводит сервер к этому состоянию. Ниже — пример на Ansible: вы напишете его сами в конце курса, сейчас достаточно понять идею:</p>
+  <pre class="term raw" data-title="playbook.yml"># Ansible: 3 ta serverga nginx o'rnatish
+- hosts: web
+  become: true
+  tasks:
+    - name: nginx o'rnatilgan
+      ansible.builtin.apt:
+        name: nginx
+        state: present</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Воспроизводимость</h4><p>1 сервер или 100 — одинаковый результат. «Уникальных» серверов, настроенных вручную, не остаётся.</p></div>
+    <div class="card" data-n="2"><h4>Версии и ревью</h4><p>Изменения инфраструктуры тоже в Git: кто, когда и зачем изменил; проверяется через merge request.</p></div>
+    <div class="card" data-n="3"><h4>Инструменты</h4><p><b>Terraform</b> — создание ресурсов (VM, сеть). <b>Ansible</b> — настройка ОС. <b>Helm</b> — пакеты для Kubernetes.</p></div>
+  </div>
+
+  <h3><small>3.3</small>Не видя — не починишь</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Метрики</h4><p>Числа во времени: CPU, RAM, количество запросов, время ответа. → Prometheus + Grafana.</p></div>
+    <div class="card nonum"><h4>Логи</h4><p>Текст событий: ошибка, предупреждение, кто что сделал. → Loki, <code>journalctl</code>.</p></div>
+    <div class="card nonum"><h4>Алерты</h4><p>При проблеме вы узнаёте раньше пользователя. → Telegram, email.</p></div>
+  </div>
+  <p><b>Observability</b> (наблюдаемость) — способность понимать, что происходит внутри системы, по внешним сигналам (метрика, лог, алерт).</p>
+
+  <h3><small>3.4</small>DORA: хорошо ли работает команда?</h3>
+  <p><b>Метрики DORA</b> — четыре классических показателя, измеряющих эффективность поставки ПО (в новых редакциях к ним добавлена ещё одна метрика; названия немного изменились). Они отвечают на вопрос «работает ли DevOps?» цифрами.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Метрика</th><th>Что измеряет</th><th>В хорошей команде</th></tr>
+    <tr><td>Deployment frequency</td><td>как часто выходят релизы</td><td>несколько раз в день</td></tr>
+    <tr><td>Lead time for changes</td><td>время от commit до prod</td><td>менее суток</td></tr>
+    <tr><td>Change failure rate</td><td>какой процент релизов приводит к проблемам</td><td>менее 15 %</td></tr>
+    <tr><td>Time to restore</td><td>время восстановления после сбоя</td><td>менее часа</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Примечание</span>Метрики DORA подробно разбираются в блоке CI/CD; здесь — чтобы показать, почему скорость и стабильность измеряют вместе.</div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>CI/CD автоматически доставляет код, IaC делает инфраструктуру воспроизводимой, а observability показывает результат. Вместе они дают скорость и надёжность, измеряемые метриками DORA.</p></div>
+</section>
+
+<!-- ═════════════ 04 · Профессия и инструменты ═════════════ -->
+<section class="sec" id="kasb" data-n="04" data-sum="DevOps-инженер, его день, семейство ролей и карта инструментов курса">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>Профессия: DevOps-инженер, роли и инструменты</h2>
+    <p class="lead">Чем на самом деле занимается DevOps-инженер, чем он отличается от сисадмина и разработчика, какие бывают роли и какие инструменты вы изучите за курс.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 2–3: идея DevOps, CI/CD, IaC</span><span class="chip new"><b>Новое</b>описание профессии, роли, карта инструментов</span></div>
+  </div>
+
+  <h3><small>4.1</small>Что делает DevOps-инженер</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Пишет CI/CD pipeline</h4><p>Каждый commit автоматически тестируется и деплоится.</p></div>
+    <div class="card" data-n="2"><h4>Управляет инфраструктурой</h4><p>Серверы, сеть, контейнеры — через код.</p></div>
+    <div class="card" data-n="3"><h4>Monitoring и алерты</h4><p>Следит за состоянием системы, первым реагирует на сбои.</p></div>
+    <div class="card" data-n="4"><h4>Безопасность</h4><p>Секреты (пароли, токены) — в Vault, image просканированы.</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Сисадмин</th><th>Разработчик</th><th>DevOps</th></tr>
+    <tr><td><b>Основная работа</b></td><td>серверы</td><td>код приложения</td><td>процесс поставки</td></tr>
+    <tr><td><b>Метод</b></td><td>чаще вручную</td><td>код</td><td>код + автоматизация</td></tr>
+    <tr><td><b>Linux</b></td><td>глубоко</td><td>базово</td><td>глубоко</td></tr>
+    <tr><td><b>Пишет код</b></td><td>мало</td><td>много</td><td>скрипты, YAML, IaC</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Почему начинаем с Linux</span>Главный ежедневный инструмент — терминал Linux. И облако, и контейнер — внутри Linux; поэтому курс начинается с Linux.</div>
+
+  <h3><small>4.2</small>Один день DevOps-инженера</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Время</th><th>Что происходит</th><th>Какой навык</th></tr>
+    <tr><td>09:30</td><td>Стендап: что вышло вчера, что в планах на сегодня</td><td>работа в команде</td></tr>
+    <tr><td>10:00</td><td>Ревью merge request: изменение Dockerfile и pipeline</td><td>Git, Docker, CI/CD</td></tr>
+    <tr><td>11:30</td><td>Pipeline и манифест Kubernetes для нового микросервиса</td><td>GitLab CI, Kubernetes</td></tr>
+    <tr><td>14:00</td><td>Алерт: диск заполнен на 90 % — найти причину, очистить, добавить в cron</td><td>Linux, bash, monitoring</td></tr>
+    <tr><td>15:30</td><td>Новая VM для тестовой среды через Terraform</td><td>IaC</td></tr>
+    <tr><td>17:00</td><td>Выпуск релиза в prod, наблюдение в Grafana</td><td>deploy, observability</td></tr>
+  </table></div>
+  <p>Каждый день разный — но <b>терминал, Git и автоматизация</b> есть всегда.</p>
+
+  <h3><small>4.3</small>Роли в семействе DevOps</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>DevOps Engineer</h4><p>CI/CD, контейнеры, инфраструктура, автоматизация. Главная цель курса.</p></div>
+    <div class="card nonum"><h4>SRE</h4><p>Site Reliability Engineer — надёжность, SLO, monitoring, реагирование на сбои.</p></div>
+    <div class="card nonum"><h4>Platform Engineer</h4><p>Внутренняя платформа для разработчиков: шаблоны, Kubernetes, self-service.</p></div>
+    <div class="card nonum"><h4>Cloud Engineer</h4><p>Инфраструктура в AWS / GCP / Azure или локальных облаках.</p></div>
+    <div class="card nonum"><h4>DevSecOps Engineer</h4><p>Проверки безопасности в pipeline, управление секретами.</p></div>
+    <div class="card nonum good"><h4>Путь входа</h4><p>Чаще всего: Junior DevOps / сисадмин / backend → DevOps. <b>Linux + Git + Docker</b> — минимальное требование.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Задание</span>Посмотрите вакансии сами: hh.uz, LinkedIn — найдите «DevOps» и сравните список требований с картой курса.</div>
+
+  <h3><small>4.4</small>Карта инструментов курса</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Направление</th><th>Инструменты</th></tr>
+    <tr><td><b>ОС и скрипты</b></td><td>Linux (Ubuntu, Rocky), bash, cron, systemd</td></tr>
+    <tr><td><b>Контроль версий</b></td><td>Git, GitLab</td></tr>
+    <tr><td><b>Контейнеры</b></td><td>Docker, Docker Compose</td></tr>
+    <tr><td><b>CI/CD</b></td><td>GitLab CI, GitLab Runner</td></tr>
+    <tr><td><b>IaC</b></td><td>Terraform / OpenTofu, Ansible</td></tr>
+    <tr><td><b>Оркестрация</b></td><td>Kubernetes, Helm</td></tr>
+    <tr><td><b>Наблюдаемость</b></td><td>Prometheus, Grafana, Loki, Alloy</td></tr>
+    <tr><td><b>Безопасность</b></td><td>Vault, Trivy, Gitleaks</td></tr>
+  </table></div>
+  <div class="box good"><span class="lbl">Стоимость</span>Почти всё — open source и работает на вашем сервере: платная подписка для курса не нужна.</div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>DevOps-инженер — специалист, который объединяет навыки сисадмина и разработчика и автоматизирует процесс поставки кодом. Путь входа: Linux, Git, Docker.</p></div>
+</section>
+
+<!-- ═════════════ 05 · Лаб-среда ═════════════ -->
+<section class="sec" id="muhit" data-n="05" data-sum="VM + Ubuntu + SSH: подготовка своего сервера, лаба E1–E10, шпаргалка">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Лаб-среда: ваш сервер (VM + Ubuntu + SSH)</h2>
+    <p class="lead">Все упражнения курса выполняются на вашем личном Linux-сервере. В этом разделе вы его настроите: виртуальная машина, вход без пароля по SSH-ключу и первая проверка лабы.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: требования к ноутбуку и понятие лаб-скрипта</span><span class="chip new"><b>Новое</b>VM, Ubuntu Server, <code>ssh</code>, <code>ssh-keygen</code>, <code>scp</code>, <code>apt</code>, <code>hostnamectl</code></span></div>
+  </div>
+
+  <h3><small>5.1</small>Система: как она устроена</h3>
+  <p>Упражнения выполняются внутри <b>виртуальной машины</b> (VM); её создаёт программа-<b>hypervisor</b>.</p>
+  <div class="flow">
+    <div class="nd"><b>Ваш ноутбук</b><i>Windows / macOS / Linux<br>~/.ssh/id_ed25519</i></div>
+    <div class="ar">SSH<br>по ключу, без пароля →</div>
+    <div class="nd on"><b>VM: devops-&lt;имя&gt;</b><i>Ubuntu 24.04<br>sshd :22 · ~/.ssh/authorized_keys</i></div>
+  </div>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Минимальные ресурсы</h4><p>VM: <b>2 vCPU · 2–4 ГБ RAM · 25 ГБ диска</b>.</p></div>
+    <div class="card" data-n="2"><h4>ОС</h4><p>Ubuntu Server 24.04 LTS. При установке отметьте «Install OpenSSH server». (Rocky 9 тоже подходит: вместо <code>apt</code> — <code>dnf</code>, вместо группы <code>sudo</code> — <code>wheel</code>.)</p></div>
+    <div class="card" data-n="3"><h4>Сеть (VirtualBox)</h4><p>NAT + port forwarding: хост <code>2222</code> → VM <code>22</code>. Подключение: <code>ssh -p 2222 user@127.0.0.1</code>.</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ваш компьютер</th><th>Рекомендация</th></tr>
+    <tr><td>Windows 10/11</td><td>VirtualBox 7 (или WSL2 — быстро, но есть ограничения)</td></tr>
+    <tr><td>macOS (Apple M)</td><td>UTM или Multipass</td></tr>
+    <tr><td>macOS (Intel)</td><td>VirtualBox 7 или Multipass</td></tr>
+    <tr><td>Linux</td><td>virt-manager (KVM) или Multipass</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">WSL2</span>Установка: <code>wsl --install -d Ubuntu-24.04</code>. SSH и некоторые сервисы в WSL2 работают иначе — лаб-скрипт это учитывает.</div>
+
+  <h3><small>5.2</small>Когда VM готова — 4 шага</h3>
+  <p><b>1 · VM (на ноутбуке):</b> Multipass или VirtualBox.</p>
+  <pre class="term" data-title="На ноутбуке">
+$ multipass launch 24.04 -n devops -c 2 -m 4G -d 25G
+$ multipass info devops
+$ VBoxManage modifyvm devops --natpf1 "ssh,tcp,,2222,,22"      # VirtualBox: 2222 → 22</pre>
+  <p><b>2 · SSH-ключ (на ноутбуке).</b> Пара ключей: <b>закрытый ключ</b> остаётся на ноутбуке, <b>открытый ключ</b> кладётся на сервер — пароль не передаётся.</p>
+  <pre class="term" data-title="На ноутбуке">
+$ ssh-keygen -t ed25519 -C "ism@fido"
+$ ssh-copy-id -p 2222 user@127.0.0.1
+$ ssh -p 2222 user@127.0.0.1</pre>
+  <div class="box info"><span class="lbl">Windows PowerShell</span><code>ssh-copy-id</code> нет. Добавьте открытый ключ так:
+  <pre class="term" style="margin-top:8px">
+$ type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh -p 2222 user@127.0.0.1 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"</pre></div>
+  <p><b>3 · Внутри VM:</b> обновление, нужные инструменты, имя хоста и часовой пояс.</p>
+  <pre class="term" data-title="Внутри VM">
+$ sudo apt update &amp;&amp; sudo apt -y upgrade
+$ sudo apt install -y git curl wget vim nano tree htop
+$ sudo hostnamectl set-hostname devops-ali
+$ sudo timedatectl set-timezone Asia/Tashkent</pre>
+  <p><b>4 · Лаб-скрипт:</b> <code>scp</code> — только на ноутбуке; остальное выполняете в VM.</p>
+  <pre class="term" data-title="На ноутбуке → в VM">
+$ scp -P 2222 linux-part1-lab.sh user@127.0.0.1:~
+$ chmod +x linux-part1-lab.sh
+$ ./linux-part1-lab.sh --setup
+$ ./linux-part1-lab.sh --check E</pre>
+  <div class="alert"><b>Закрытый ключ</b> (<code>id_ed25519</code>, без <code>.pub</code>) никому не передавайте и не отправляйте в группу. Делятся только <code>.pub</code> — открытым — ключом.</div>
+
+  <div class="lab">
+    <h3><small>LAB</small>Среда готова? (E1–E10)</h3>
+    <p>Скрипт <code>linux-part1-lab.sh</code> — в репозитории курса, <code>DevOps-UZB/Linux/lab/</code>. <code>--check E</code> проверяет все задания, <code>--check E3</code> — одно.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="E1"><p>Установлена Ubuntu 24.04 LTS (или Rocky 9).</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E1</code></div><details><summary>Подсказка</summary><div class="hint"><code>cat /etc/os-release</code></div></details></div>
+      <div class="task" data-id="E2"><p>Вы — не root, а обычный пользователь с правами <code>sudo</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E2</code></div><details><summary>Подсказка</summary><div class="hint"><code>id</code> — должна быть группа <code>sudo</code> (Rocky: <code>wheel</code>).</div></details></div>
+      <div class="task" data-id="E3"><p>Список пакетов обновлён (<code>apt update</code>).</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E3</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo apt update &amp;&amp; sudo apt -y upgrade</code></div></details></div>
+      <div class="task" data-id="E4"><p>Установлены <code>git curl wget vim nano tree htop</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E4</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo apt install -y …</code></div></details></div>
+      <div class="task" data-id="E5"><p>SSH-сервер слушает порт 22.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E5</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo apt install -y openssh-server</code>, проверка: <code>ss -tln | grep :22</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="E6"><p>Имя хоста — <code>devops-&lt;ваше имя&gt;</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E6</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo hostnamectl set-hostname devops-ali</code></div></details></div>
+      <div class="task" data-id="E7"><p>Открытый ключ с ноутбука лежит в <code>~/.ssh/authorized_keys</code> на VM.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E7</code></div><details><summary>Подсказка</summary><div class="hint"><code>ssh-copy-id</code> (или команда PowerShell — выше).</div></details></div>
+      <div class="task" data-id="E8"><p>Запустите проверку через SSH (а не из окна VirtualBox).</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E8</code></div><details><summary>Подсказка</summary><div class="hint">На ноутбуке: <code>ssh -p 2222 user@127.0.0.1</code>, затем скрипт.</div></details></div>
+      <div class="task" data-id="E9"><p>Часовой пояс — <code>Asia/Tashkent</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E9</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo timedatectl set-timezone Asia/Tashkent</code></div></details></div>
+      <div class="task" data-id="E10"><p>Ресурсов достаточно: ≥ 2 CPU, ≥ 2 ГБ RAM, ≥ 10 ГБ свободного диска.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check E10</code></div><details><summary>Подсказка</summary><div class="hint"><code>nproc</code>, <code>free -h</code>, <code>df -h /</code> — увеличьте параметры VM.</div></details></div>
+    </div>
+
+  </div>
+
+  <h3><small>5.3</small>Шпаргалка: среда и SSH</h3>
+  <div class="cheat">
+    <div class="cs"><h5>SSH</h5><dl><dt><code>ssh-keygen -t ed25519</code></dt><dd>пара ключей</dd><dt><code>ssh-copy-id user@host</code></dt><dd>ключ на сервер</dd><dt><code>ssh -p 2222 user@host</code></dt><dd>подключение</dd><dt><code>scp -P 2222 f user@host:~</code></dt><dd>отправка файла</dd><dt><code>exit</code> | <code>Ctrl+D</code></dt><dd>выход из сессии</dd></dl></div>
+    <div class="cs"><h5>Пакеты</h5><dl><dt><code>sudo apt update</code></dt><dd>обновить список</dd><dt><code>sudo apt -y upgrade</code></dt><dd>обновление</dd><dt><code>sudo apt install -y X</code></dt><dd>установка</dd><dt><code>sudo dnf install -y X</code></dt><dd>Rocky</dd><dt><code>apt list --installed</code></dt><dd>установленные</dd></dl></div>
+    <div class="cs"><h5>Система</h5><dl><dt><code>cat /etc/os-release</code></dt><dd>версия ОС</dd><dt><code>hostnamectl</code></dt><dd>имя хоста</dd><dt><code>timedatectl</code></dt><dd>время и пояс</dd><dt><code>nproc</code> | <code>free -h</code></dt><dd>CPU / RAM</dd><dt><code>df -h /</code></dt><dd>диск</dd></dl></div>
+  </div>
+
+  <h3><small>5.4</small>Домашнее задание</h3>
+  <ul class="dots">
+    <li>Сделайте <b>E1–E10</b> полностью зелёными (<code>--check E</code>).</li>
+    <li>На ноутбуке добавьте в <code>~/.ssh/config</code> запись <code>Host devops</code> — тогда подключаться можно будет через <code>ssh devops</code>.</li>
+    <li>Выключите и включите VM и подключитесь заново: всё ли сохранилось?</li>
+  </ul>
+
+  <div class="sum"><div class="kicker">Итог модуля</div>
+    <p>DevOps — это <b>быстро И надёжно</b>. Проблема не в нехватке инструментов — а в стене между командами и в ручном труде; DevOps решает её автоматизацией, общей ответственностью и наблюдаемостью. Всё начинается с терминала Linux.</p>
+    <p><b>повторяющаяся работа — автоматизируется · маленькие изменения — выходят часто</b></p>
+    <p>Следующий модуль: <b>Linux</b> — shell, файлы и первые шаги на сервере.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Введение в DevOps</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
