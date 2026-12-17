@@ -1,0 +1,19 @@
+groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m])) / sum(rate(http_requests_total[1m])) > 0.05
+        for: 20s
+        labels:
+          severity: critical
+          service: shop
+        annotations:
+          summary: "5xx ulushi 5% dan yuqori"
+      - alert: LatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[1m]))) > 0.5
+        for: 20s
+        labels:
+          severity: warning
+          service: shop
+        annotations:
+          summary: "p95 kechikish 500 ms dan yuqori"

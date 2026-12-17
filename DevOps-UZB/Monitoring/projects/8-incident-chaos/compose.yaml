@@ -1,0 +1,64 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      LATENCY_MS: "0"
+      # shop-api toʻlovni toxiproxy orqali chaqiradi (chaos tajribasi uchun)
+      PAYMENTS_URL: "http://toxiproxy:8002"
+      OTEL_SDK_DISABLED: "true"
+    depends_on:
+      - toxiproxy
+
+  payments:
+    build: ./payments
+    environment:
+      FAIL_EVERY: "0"
+      PAY_LATENCY_MS: "100"
+      OTEL_SDK_DISABLED: "true"
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    ports:
+      - "8474:8474"
+    volumes:
+      - ./toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    depends_on:
+      - payments
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  sink:
+    image: python:3.12-slim
+    command: ["python", "/sink/sink.py"]
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./sink:/sink:ro
+
+  loadgen:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          for i in 1 2 3 4 5; do curl -s -o /dev/null http://app:8000/products; sleep 0.2; done
+          curl -s -o /dev/null -X POST http://app:8000/checkout
+        done
+    depends_on:
+      - app

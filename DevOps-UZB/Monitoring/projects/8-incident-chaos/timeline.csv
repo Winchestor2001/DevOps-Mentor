@@ -1,0 +1,6 @@
+vaqt,hodisa
+09:55,Toʻlov servisida sekinlashuv boshlandi (foydalanuvchilar xato koʻra boshladi)
+10:02,HighErrorRate alert yondi (on-call ga xabar ketdi)
+10:05,On-call alertni qabul qildi (acknowledge)
+10:40,Vaqtincha chora: sekin instance qayta ishga tushirildi (xato ulushi tushdi)
+10:55,Asosiy sabab tuzatildi, hodisa yopildi

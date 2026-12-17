@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 8 — Incident response, postmortem, chaos · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — SLO, error budget; Dars 5 — alert, on-call, annotations; Dars 6–7 — log va treys (sabab izlash); Kubernetes · Dars 8 (HPA, probe), Docker · Dars 7 (compose)
+     Yangi (shu darsda): incident (bosqichlar, rollar, SEV darajalari), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (prognoz, headroom, N+1), chaos engineering (gipoteza, blast radius, toxiproxy, stress-ng)
+     Eslatma: Dars 7 (Q) bu darsga kerak emas. -->
+<body data-modul="Monitoring" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 8 · 2 soat</div>
+  <h1>Incident, postmortem va chaos</h1>
+  <div class="sub">Buzilish muqarrar — tayyor boʻlish va undan oʻrganish</div>
+  <div class="goal"><b>Bob maqsadi:</b> incident ni tartibli boshqarish; blameless postmortem va runbook yozish; capacity ni hisoblash; chaos tajribasi oʻtkazish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>incident</span><span>SEV</span><span>MTTR</span><span>runbook</span><span>postmortem</span><span>capacity planning</span><span>chaos</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 8 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Incident</div>
+  <h2>Incident bosqichlari</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Aniqlash</h4><p>Alert yoki foydalanuvchi shikoyati (Dars 5).</p></div>
+    <div class="card" data-n="2"><h4>Baholash</h4><p>Qanchalik jiddiy? Kim ta'sirda? SEV darajasi.</p></div>
+    <div class="card" data-n="3"><h4>Yumshatish</h4><p><b>Avval taʼsirni toʻxtating</b> (rollback, restart, trafikni oʻtkazish), keyin sababni qidiring.</p></div>
+    <div class="card" data-n="4"><h4>Tiklash va tahlil</h4><p>Asosiy sababni tuzatish; postmortem.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> yumshatmasdan «sababni topaman» deb vaqt yoʻqotish. Foydalanuvchi uchun muhimi — tezroq tiklanish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Rollar va SEV</div>
+  <h2>Kim nima qiladi</h2>
+  <table class="tbl">
+    <tr><th>Rol</th><th>Vazifa</th></tr>
+    <tr><td><b>Incident commander</b></td><td>Qaror qabul qiladi, ishni taqsimlaydi (oʻzi tuzatmaydi)</td></tr>
+    <tr><td><b>Tuzatuvchi (ops)</b></td><td>Diagnostika va tuzatish</td></tr>
+    <tr><td><b>Aloqa (comms)</b></td><td>Jamoa va mijozlarga yangilanish</td></tr>
+  </table>
+  <table class="tbl">
+    <tr><th>Daraja</th><th>Misol</th></tr>
+    <tr><td><b>SEV1</b></td><td>Xizmat butunlay ishlamayapti; hamma uygʻonadi</td></tr>
+    <tr><td><b>SEV2</b></td><td>Katta qism buzilgan yoki SLO yonyapti</td></tr>
+    <tr><td><b>SEV3</b></td><td>Kichik taʼsir; ish vaqtida hal qilinadi</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Metrikalar</div>
+  <h2>MTTD, MTTA, MTTR</h2>
+  <pre class="term">09:55  muammo boshlandi
+10:02  alert yondi          → MTTD = 7 daq
+10:05  on-call qabul qildi  → MTTA = 3 daq (alertdan)
+10:55  hodisa yopildi       → MTTR = 60 daq (boshlanishdan)</pre>
+  <div class="box"><span class="lbl">Qoida</span>MTTD ni <b>monitoring</b> (Dars 2–5) kamaytiradi, MTTR ni <b>runbook</b>, treys/log (Dars 6–7) va mashq. Birini yaxshilash — boshqasini emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Runbook</div>
+  <h2>Runbook — alert bilan birga keladigan yoʻriqnoma</h2>
+  <pre class="term">annotations:
+  summary: "5xx ulushi 5% dan yuqori"
+  runbook_url: "https://wiki.example/runbooks/higherrorrate"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Simptom</h4><p>Alert nimani anglatadi, foydalanuvchi nimani his qiladi.</p></div>
+    <div class="card" data-n="2"><h4>Tekshirish</h4><p>Aniq buyruq va panel lar.</p></div>
+    <div class="card" data-n="3"><h4>Tuzatish / Eskalatsiya</h4><p>Eng koʻp sabablar va amallar; hal boʻlmasa kimga.</p></div>
+  </div>
+  <div class="box">Tun yarmida uygʻongan odam fikrlamaydi — <b>qadamlarni bajaradi</b>. Runbook shu uchun. Alert ni (Dars 5) runbook siz yozmang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Postmortem</div>
+  <h2>Blameless postmortem</h2>
+  <div class="row">
+    <div class="col good"><h4>Yaxshi</h4><p>«Tizim nega buni oʻtkazib yubordi?» Faktlar, vaqt, taʼsir. Odamlar ochiq gapiradi.</p></div>
+    <div class="col bad"><h4>Yomon</h4><p>«Kim aybdor?» Odamlar yashiradi — keyingi safar ham xuddi shu xato.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Boʻlim</th><th>Mazmun</th></tr>
+    <tr><td>Xulosa va Taʼsir</td><td>Nima boʻldi, qancha, kimga; SLO ga taʼsiri (Dars 1)</td></tr>
+    <tr><td>Xronologiya va Sabab</td><td>Vaqt bilan; «5 nega» → asosiy sabab</td></tr>
+    <tr><td>Yaxshi / yomon ketdi</td><td>Nima ishladi, nima yoʻq</td></tr>
+    <tr><td><b>Action items</b></td><td>Egasi + muddat; aks holda hech narsa oʻzgarmaydi</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Capacity planning</div>
+  <h2>Qancha quvvat kerak boʻladi</h2>
+  <pre class="term">prognoz   = hozirgi cho‘qqi × (1 + o‘sish)
+pod uchun = limit × maqsadli bandlik      (40 × 0.7 = 28 req/s)
+pod soni  = ceil(prognoz / pod uchun)  + 1 (N+1)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Headroom</h4><p>Quvvatni 100% ga yuklamaymiz: tebranish va reliz uchun zaxira.</p></div>
+    <div class="card" data-n="2"><h4>N+1</h4><p>Bitta pod yiqilsa ham xizmat ishlaydi.</p></div>
+    <div class="card" data-n="3"><h4>Maʼlumot</h4><p>Cho‘qqi yuk — Prometheus dan (Dars 3: <code>rate</code>, tarix). Yuk sinovi limitni aniqlaydi.</p></div>
+  </div>
+  <div class="box">Kubernetes · Dars 8 dagi <b>HPA</b> yukka qarab pod ni oʻzi qoʻshadi, lekin minimum/maksimum chegarasini capacity hisobi belgilaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Chaos engineering</div>
+  <h2>Buzilishni ataylab, nazorat ostida</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Barqaror holat</h4><p>«Normal» nima? (SLI, Dars 1.)</p></div>
+    <div class="card" data-n="2"><h4>Gipoteza</h4><p>«X buzilsa, Y yonadi va Z soniyada».</p></div>
+    <div class="card" data-n="3"><h4>Tajriba</h4><p>Kichik <b>blast radius</b>: bitta servis, qisqa vaqt.</p></div>
+    <div class="card" data-n="4"><h4>Oʻrganish</h4><p>Alert yondimi? Runbook yetarlimi? Tuzatish.</p></div>
+  </div>
+  <div class="box bad"><b>Qoida:</b> production da emas, avval staging/lab da; toʻxtatish tugmasi (rollback) tayyor boʻlsin; jamoaga oldindan xabar bering.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Asboblar</div>
+  <h2>Toxiproxy va stress-ng</h2>
+  <pre class="term">$ curl -s -X POST http://127.0.0.1:8474/proxies/payments/toxics \
+    -d '{"type":"latency","attributes":{"latency":800}}'
+$ curl -s -X DELETE http://127.0.0.1:8474/proxies/payments/toxics/latency_downstream</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Toxiproxy</h4><p>Servislar orasiga proxy qoʻyadi; <b>toxic</b> — kechikish, uzilish, sekin tarmoq. API orqali qoʻshiladi/olinadi.</p></div>
+    <div class="card" data-n="2"><h4>stress-ng</h4><p>Host da CPU/xotira/disk yuklaydi: «resurs tugasa nima boʻladi?» (Dars 4 dagi USE).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lab muhiti</div>
+  <h2>Sindirish, kuzatish, hujjatlash</h2>
+  <pre class="term">$ unzip 8-incident-chaos.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/8-incident-chaos
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8474/proxies</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Alert qoidalari va Alertmanager (Dars 5) tayyor. Siz: chaos tajribasi (C2), hisobot va postmortem (C3–C4), runbook (C5), MTTD/MTTR va capacity (C6–C7). Hujjatlardagi <code>TODO:</code> ni oʻz matningiz bilan almashtiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C1–C4</span></div>
+  <h2>Monitoring · Dars 8 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus, ilova va toxiproxy (<code>:8474</code>) ishlasin.</p><div class="chk"><code>./lab.sh --check C1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="C2"><p><b>Chaos:</b> toxiproxy orqali <code>payments</code> ga +800 ms <code>latency</code> toxic qoʻshing; <code>LatencyHigh</code> yonguncha kuting; keyin toxic ni olib tashlang.</p><div class="chk"><code>./lab.sh --check C2</code></div><div class="hint">POST …/toxics → kuting (~1 daq) → DELETE …/toxics/latency_downstream</div></div>
+    <div class="task" data-id="C3"><p><code>experiment.md</code>: Gipoteza, Tajriba, Natija, Xulosa boʻlimlarini toʻldiring.</p><div class="chk"><code>./lab.sh --check C3</code></div><div class="hint">TODO qolmasin</div></div>
+    <div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): C2 ni hodisa deb oling; kamida 3 ta action item (egasi va muddati bilan).</p><div class="chk"><code>./lab.sh --check C4</code></div><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">C5–C7</span></div>
+  <h2>Monitoring · Dars 8 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C5"><p><code>runbook.md</code> (Tekshirish da kamida 2 ta konkret buyruq) va <code>rules/alerts.yml</code> da <code>HighErrorRate</code> ga <code>runbook_url</code>; Prometheus ni restart qiling.</p><div class="chk"><code>./lab.sh --check C5</code></div><div class="hint"><code>docker compose restart prometheus</code></div></div>
+    <div class="task" data-id="C6"><p><code>timeline.csv</code> dan <b>MTTD</b> va <b>MTTR</b> ni daqiqada hisoblang: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk"><code>./lab.sh --check C6</code></div><div class="hint">MTTD — alertgacha; MTTR — yopilishgacha (ikkalasi ham boshlanishdan)</div></div>
+    <div class="task" data-id="C7"><p><b>Capacity:</b> README dagi shartlar (120 req/s, +50%, 40 req/s pod ga, 70%, N+1) boʻyicha kerakli pod soni: <code>pods.txt</code>.</p><div class="chk"><code>./lab.sh --check C7</code></div><div class="hint">6-slayddagi formula; kasr chiqsa yuqoriga yaxlitlang</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 8 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — ikkinchi chaos tajribasi: <code>docker compose stop payments</code> bilan toʻlov servisini oʻchiring. Qaysi alert yonadi? Xatolar ulushi nechaga chiqadi? Hisobot yozing.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — postmortem dagi eng muhim bo‘lim nega «Action items»? Ularsiz nima boʻladi?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — chaos tajribasini productionda oʻtkazishdan oldin nimalar tayyor boʻlishi kerak? Uchta shart yozing.</p></div>
+  </div>
+  <div class="box">Modul yakuni: <code>incident.zip</code> — buzilgan monitoring stack va undagi topshiriqlar (alohida).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 8 · Xulosa</div>
+  <h2>Tayyorlan, sinab koʻr, oʻrgan</h2>
+  <div class="box">Incident: aniqlash → baholash (SEV) → <b>avval yumshatish</b> → tiklash → tahlil. MTTD/MTTR — monitoring va runbook ning ish koʻrsatkichi. Blameless postmortem: faktlar, sabab, <b>action items</b> (egasi + muddat). Capacity: prognoz, headroom, N+1. Chaos: gipoteza → kichik tajriba → oʻrganish.</div>
+</section>
+
+</body>
+</html>
