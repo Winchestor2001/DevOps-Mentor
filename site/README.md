@@ -21,7 +21,6 @@ Barcha yoʻllar nisbiy (`../assets/…`), shuning uchun repo nomi ostida ham ish
 - `site/index.html` — modullar roʻyxati
 - `site/git/index.html` — Git moduli (bitta toʻliq sahifa, 10 boʻlim)
 - `site/assets/` — `site.css`, `site.js`, shriftlar
-- Mentor rejimi: yuqoridagi tugma — «Bugun oʻtiladi» belgilari (localStorage)
 
 Manba slaydlar (`slaydlar/`), PDF va lab skriptlari oʻzgarmaydi.
 

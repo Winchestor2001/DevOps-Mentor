@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · Monitoring</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>Monitoring · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -44,7 +35,6 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi. 7-bo‘lim (treys, K8s) ixtiyoriy: keyingilar unga tayanmaydi.</p></div>
   <div class="card" data-n="2"><h4>Loyiha va lab</h4><p>Har bo‘limda <code>.zip</code> loyiha va <code>monitoring-partN-lab.sh</code> skripti. Docker Compose da ishlaydi.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilang.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
@@ -59,7 +49,7 @@
     <p class="lead">uch signalni (metrika, log, treys) ajratish; SLI va SLO ni hisoblash; error budget va burn rate ni tushunish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Docker · Dars 2 (docker logs), Docker · Dars 7 (docker compose up/logs), Linux · Dars 4 (grep, wc), Linux · Dars 8 (curl)</span><span class="chip new"><b>Yangi</b>observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/1-shop-logs.zip"><code>1-shop-logs.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shop-logs.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>5.8 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/1-shop-logs.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>1.1</small>«Ishlayapti» — yetarli emas</h3>
 <div class="cards">
     <div class="card" data-n="1"><h4>Konteyner tirik</h4><p>Jarayon ishlab turibdi, lekin foydalanuvchi toʻlov qila olmayapti.</p></div>
@@ -157,7 +147,7 @@ $ docker compose logs --no-log-prefix app | tail</pre>
     <p class="lead">Prometheus metrikani qanday yigʻishini tushunish; <code>/metrics</code> ni oʻqish; scrape job yozish; exporter ulash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — metrika, SLI; Docker · Dars 7 (docker compose up/restart/stop); Linux · Dars 8 (curl)</span><span class="chip new"><b>Yangi</b>Prometheus (pull-model, scrape), /metrics va exposition format, metrika turlari (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, exporterlar (node, blackbox), promtool check config</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/2-prometheus-stack.zip"><code>2-prometheus-stack.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-prometheus-stack.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.5 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/2-prometheus-stack.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>2.1</small>Prometheus oʻzi soʻrab oladi</h3>
 <div class="cards">
     <div class="card" data-n="1"><h4>Pull-model</h4><p>Prometheus har bir <b>target</b> ga HTTP soʻrov yuboradi va metrikalarni oladi. Ilova hech kimga yubormaydi.</p></div>
@@ -271,7 +261,7 @@ $ curl -s http://127.0.0.1:8000/metrics | head</pre>
     <p class="lead">counter dan tezlik hisoblash; agregatsiya va nisbat; histogram dan persentil; murakkab soʻrovni recording rule ga aylantirish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 2 — /metrics, counter/gauge/histogram, label, scrape job, up, prometheus.yml, docker compose restart; Monitoring · Dars 1 — SLI (xato ulushi)</span><span class="chip new"><b>Yangi</b>PromQL — instant va range vector, label matcher (=, !=, =~, !~), rate / irate / increase, agregatsiya (sum, avg, max, topk; by), arifmetika (nisbat), histogram_quantile, recording rules (rule_files, groups, record, expr), promtool check rules</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/3-promql.zip"><code>3-promql.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>3-promql.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>6.9 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/3-promql.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>3.1</small>Metrikani tanlash: nom + label</h3>
 <pre class="term">http_requests_total
 http_requests_total{route="/checkout"}
@@ -381,7 +371,7 @@ $ docker compose up -d --build</pre>
     <p class="lead">Grafana ni Prometheus ga ulash; «yaxshi dashboard» qoidalari boʻyicha panel yigʻish; dashboard ni fayl (kod) sifatida saqlash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 3 — PromQL (rate, sum by, nisbat, histogram_quantile, label matcher); Dars 2 — Prometheus URL, target; Docker · Dars 7 (docker compose, volume); YAML (K8s · Dars 2)</span><span class="chip new"><b>Yangi</b>Grafana, datasource, dashboard va panel, RED va USE, oʻzgaruvchi (label_values), $__rate_interval, provisioning (datasource va dashboard fayl sifatida), dashboard JSON export</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/4-grafana.zip"><code>4-grafana.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>4-grafana.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/4-grafana.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>4.1</small>Grafana maʼlumot saqlamaydi — koʻrsatadi</h3>
 <div class="cards">
     <div class="card" data-n="1"><h4>Prometheus</h4><p>Metrikani <b>saqlaydi</b> va PromQL bilan javob beradi.</p></div>
@@ -486,7 +476,7 @@ $ docker compose up -d --build</pre>
     <p class="lead">alert qoidasi yozish; Alertmanager da routing, silence va inhibit sozlash; shovqinsiz va amaliy (actionable) alert yaratish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 3 — PromQL, rule_files, promtool check rules; Dars 1 — SLO, burn rate; Dars 2 — prometheus.yml; Docker · Dars 7 (docker compose); YAML</span><span class="chip new"><b>Yangi</b>alert qoidasi (alert, expr, for, labels, severity, annotations), holatlar (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call, amtool; telegram/slack receiver</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/5-alertmanager.zip"><code>5-alertmanager.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>5-alertmanager.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>9.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/5-alertmanager.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>5.1</small>Dashboard ga qarab oʻtirib boʻlmaydi</h3>
 <div class="cards">
     <div class="card" data-n="1"><h4>Simptom boʻyicha</h4><p>Foydalanuvchi his qiladigan narsa: xato ulushi, kechikish. Bu — SLO (Dars 1) bilan bogʻliq.</p></div>
@@ -620,7 +610,7 @@ $ curl -s http://127.0.0.1:5001/received</pre>
     <p class="lead">strukturali log yozish; Alloy bilan Loki ga yetkazish; LogQL bilan qidirish va sanash; Loki va ELK farqini bilish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — log (nima boʻldi / aynan nima), 3 signal; Dars 3 — PromQL (rate, sum, label matcher); Dars 4 — Grafana datasource; Docker · Dars 2 (docker logs), Dars 7 (docker compose); JSON</span><span class="chip new"><b>Yangi</b>strukturali log, log darajalari, Loki (faqat label indekslanadi), Alloy (file_match, source, process, write), LogQL (selektor, |=, | json, label filtr, count_over_time), label kardinalligi, ELK umumiy qarash</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/6-loki.zip"><code>6-loki.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-loki.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.1 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/6-loki.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>6.1</small>Oddiy matn emas — maydonlar</h3>
 <pre class="term">oddiy:       2026-12-17 10:14 ERROR payment failed for order 10, gateway timeout
 strukturali: {"level":"error","msg":"payment failed","order_id":10,"reason":"gateway_timeout"}</pre>
@@ -736,7 +726,7 @@ $ docker compose logs app | tail</pre>
     <p class="lead">treys va span ni tushunish, OpenTelemetry + Tempo bilan sekin joyni topish; Kubernetes da kube-prometheus-stack va ServiceMonitor bilan servis ni monitoringga ulash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — 3 signal (treys); Dars 2 — scrape, target, up; Dars 6 — strukturali log; Kubernetes · Dars 1 (kind, kubectl), Dars 3 (Deployment, Service, label), Dars 8 (probe), Dars 10 (Helm); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>treys, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/7-tracing-k8s.zip"><code>7-tracing-k8s.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-tracing-k8s.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>11.5 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/7-tracing-k8s.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>7.1</small>Soʻrov servislar boʻylab yoʻli</h3>
 <pre class="term">trace 7d2f...  jami 218 ms
   shop-api   POST /checkout        218 ms
@@ -837,7 +827,7 @@ $ kind create cluster --name mon         # B) Kubernetes</pre>
     <p class="lead">incident ni tartibli boshqarish; blameless postmortem va runbook yozish; capacity ni hisoblash; chaos tajribasi oʻtkazish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — SLO, error budget; Dars 5 — alert, on-call, annotations; Dars 6–7 — log va treys (sabab izlash); Kubernetes · Dars 8 (HPA, probe), Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>incident (bosqichlar, rollar, SEV darajalari), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (prognoz, headroom, N+1), chaos engineering (gipoteza, blast radius, toxiproxy, stress-ng)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/8-incident-chaos.zip"><code>8-incident-chaos.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>8-incident-chaos.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>14.9 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/8-incident-chaos.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>8.1</small>Incident bosqichlari</h3>
 <div class="cards">
     <div class="card" data-n="1"><h4>Aniqlash</h4><p>Alert yoki foydalanuvchi shikoyati (Dars 5).</p></div>
@@ -940,7 +930,7 @@ $ curl -s http://127.0.0.1:8474/proxies</pre>
 
 <h3><small>8.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — ikkinchi chaos tajribasi: <code>docker compose stop payments</code> bilan toʻlov servisini oʻchiring. Qaysi alert yonadi? Xatolar ulushi nechaga chiqadi? Hisobot yozing.</li><li><b>2. Tushuncha</b> — postmortem dagi eng muhim bo‘lim nega «Action items»? Ularsiz nima boʻladi?</li><li><b>3. Tushuncha</b> — chaos tajribasini productionda oʻtkazishdan oldin nimalar tayyor boʻlishi kerak? Uchta shart yozing.</li></ul>
-<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: buzilgan monitoring stack, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</div>
+<div class="box bad"><span class="lbl">Modul insidenti</span><div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>buzilgan monitoring stack, 10 ta topshiriq (I1–I10). Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</span><small>13.3 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/incident.zip" download>⬇ Yuklab olish</a></div></div>
 <div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Incident: aniqlash → baholash (SEV) → <b>avval yumshatish</b> → tiklash → tahlil. MTTD/MTTR — monitoring va runbook ning ish koʻrsatkichi. Blameless postmortem: faktlar, sabab, <b>action items</b> (egasi + muddat). Capacity: prognoz, headroom, N+1. Chaos: gipoteza → kichik tajriba → oʻrganish.</p></div>
 </section>
 

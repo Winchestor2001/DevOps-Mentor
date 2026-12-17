@@ -37,15 +37,6 @@ b,strong{font-weight:600}
 .side a:hover{background:var(--row)}
 .side a.act{background:var(--chip);color:var(--navy);font-weight:600}
 .side a.act i{color:var(--orange)}
-.side li.picked a::after{content:"✓";margin-left:auto;color:var(--good-t);font-weight:700}
-.mentor-box{display:none;margin:0 0 18px;padding:12px;border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:8px;background:var(--bg);font-size:13px;line-height:1.5}
-body.mentor .mentor-box{display:block}
-.mentor-box p{color:var(--muted);margin-bottom:8px}
-.mentor-box .row{display:flex;gap:6px;flex-wrap:wrap}
-.mbtn{font:600 12px var(--sans);border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:6px;padding:5px 10px;cursor:pointer}
-.mbtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
-body.only .side li:not(.picked){display:none}
-body.only .sec:not(.picked){display:none}
 .main{padding:0 36px 90px;min-width:0}
 .main>*{max-width:880px}
 
@@ -87,9 +78,6 @@ body.only .sec:not(.picked){display:none}
 .chip.need{background:#fff;border:1px solid var(--line);color:var(--muted)}
 .chip.new{background:var(--chip);color:var(--chip-t)}
 .chip b{font-weight:700;text-transform:uppercase;font-size:10.5px;letter-spacing:.07em;margin-right:6px;color:var(--orange)}
-.pick{display:none;margin:12px 0 0;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer;user-select:none}
-body.mentor .pick{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px dashed var(--navy);border-radius:8px;padding:5px 12px}
-.pick input{width:17px;height:17px;accent-color:var(--orange)}
 
 /* ── matn elementlari ─────────────────────────────── */
 code{font-family:var(--mono);font-size:.86em;background:var(--chip);color:var(--chip-t);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
@@ -202,9 +190,7 @@ table.tbl.err td:last-child code{background:rgba(29,122,60,.12);color:var(--good
 .mod{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none;color:var(--text);position:relative;display:block;box-shadow:0 1px 2px rgba(15,35,65,.04)}
 .mod h3{font-size:18px;color:var(--navy);margin-bottom:3px}
 .mod p{font-size:14px;color:var(--muted);line-height:1.5}
-.mod .tag{position:absolute;top:14px;right:14px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 8px;background:var(--chip);color:var(--chip-t)}
 .mod.live{border:2px solid var(--orange)}
-.mod.live .tag{background:var(--orange);color:#fff}
 .mod.soon{opacity:.62}
 a.mod:hover{border-color:var(--navy)}
 
@@ -240,9 +226,22 @@ code.tip{border-bottom:1.5px dotted var(--orange)}
 #tipbox::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--term)}
 #tipbox.below{border-top-width:1px;border-bottom:3px solid var(--orange)}
 #tipbox.below::after{bottom:auto;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:var(--term)}
+
+/* Yuklab olish kartasi */
+.dl{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:10px;padding:12px 16px;margin:16px 0;box-shadow:0 1px 2px rgba(15,35,65,.05)}
+.dl-ic{flex:none;width:46px;height:54px;border-radius:6px;background:var(--navy);color:#fff;font:700 12px var(--sans);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;letter-spacing:.06em;position:relative}
+.dl-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.5}
+.dl-body b{font-size:15px;color:var(--navy);word-break:break-all}
+.dl-body span{color:var(--text)}
+.dl-body small{color:var(--muted);font-size:12.5px}
+.dl-btn{flex:none;background:var(--orange);color:#fff;text-decoration:none;font:700 14px var(--sans);padding:9px 16px;border-radius:8px;white-space:nowrap}
+.dl-btn:hover{filter:brightness(.93)}
+.dl.bad{border-left-color:var(--bad-t)}.dl.bad .dl-ic{background:var(--bad-t)}
+.box.bad>.dl{margin:6px 0 0;box-shadow:none}
+@media (max-width:560px){.dl{flex-wrap:wrap}.dl-btn{width:100%;text-align:center}}
 @media print{#tipbox{display:none !important}.tip{border-bottom:0}}
 @media print{
-  .top,.side,.progress,.pick,.mentor-box,.cp{display:none !important}
+  .top,.side,.progress,.cp{display:none !important}
   .wrap{display:block}.main{padding:0}
   body{background:#fff}
   pre.term{white-space:pre-wrap}
@@ -251,3 +250,6 @@ code.tip{border-bottom:1.5px dotted var(--orange)}
 /* Kirill tanlangan boʻlsa, oʻgirish tugaguncha sahifa yashirin (Lotin flash oldini oladi). JS ishlamasa — 1.5 s dan keyin ochiladi. */
 html.yz-wait body{visibility:hidden;animation:yz-show 0s 1.5s forwards}
 @keyframes yz-show{to{visibility:visible}}
+.files{margin:26px 0 8px}
+.files>h3{font-size:20px;color:var(--navy);margin-bottom:2px}
+.files>.muted{margin-bottom:6px}

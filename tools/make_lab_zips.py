@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Dars uchun lab zip: README.md + lab skript(lar) + check.sh.
+Skriptlar DevOps-UZB/<Modul>/lab/ dan nusxalanadi (ularga tegilmaydi).
+Chiqish: DevOps-UZB/<Modul>/lab-zips/<modul>-dars<N>-lab.zip. Ishlatish: python3 tools/make_lab_zips.py"""
+import os, shutil, zipfile, stat
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def rng(p, a, b): return [f"{p}{i}" for i in range(a, b + 1)]
+
+# (modul, papka, dars, sarlavha, [(skript, setup_arg, tasklar, check_arg)], tayyorgarlik, izoh)
+L = []
+def add(*a): L.append(a)
+G = "Git"; D = "Docker"; GL = "GitLab"; LX = "Linux"
+add(G, "Git", 1, "Birinchi qadamlar", [("git-part1-lab.sh", "G", rng("G", 1, 10), "G")], "Linux/macOS terminal, o‘rnatilgan Git (G1 shuni tekshiradi).", "")
+add(G, "Git", 2, "Ichki tuzilish", [("git-part1-lab.sh", "I", rng("I", 1, 10), "I")], "Git (1-darsdagi sozlamalar).", "")
+add(G, "Git", 3, "Tarix", [("git-part2-lab.sh", "H", rng("H", 1, 10), "H")], "Git. Tarix hamma talabada bir xil — SHA larni qo‘shningiz bilan solishtirish mumkin.", "")
+add(G, "Git", 4, "Bekor qilish va branchlar", [("git-part2-lab.sh", "R", rng("R", 1, 10), "R")], "Git.", "Har topshiriq — alohida repo. Buzib qo‘ysangiz, `--setup R` hammasini qayta yaratadi (avval `reflog` bilan o‘zingiz tiklab ko‘ring).")
+add(G, "Git", 5, "Birlashtirish", [("git-part3-lab.sh", "M", rng("M", 1, 10), "M")], "Git; `rebase -i` uchun muharrir sozlangan bo‘lsin.", "")
+add(G, "Git", 6, "Remote", [("git-part3-lab.sh", "P", rng("P", 1, 10), "P")], "Git. Internet shart emas: «server» — lokal bare repo.", "Hamkasbni (Bob) siz «uyg‘otasiz»: `--bob P4|P6|P7|P8` — qachon ekani topshiriq matnida yozilgan.")
+dk = "Docker Engine + Compose v2 (`docker compose version`), `docker` guruhiga kiritilgan foydalanuvchi."
+for n, (s, a, ids) in enumerate([("docker-part1-lab.sh", "K", rng("K", 1, 10)), ("docker-part1-lab.sh", "B", rng("B", 1, 10)),
+        ("docker-part2-lab.sh", "I", rng("I", 1, 10)), ("docker-part2-lab.sh", "D", rng("D", 1, 10)),
+        ("docker-part3-lab.sh", "V", rng("V", 1, 10)), ("docker-part3-lab.sh", "N", rng("N", 1, 10)),
+        ("docker-part4-lab.sh", "C", rng("C", 1, 10)), ("docker-part5-lab.sh", "T", rng("T", 1, 10)),
+        ("docker-part6-lab.sh", "P", rng("P", 1, 10))], 1):
+    add(D, "Docker", n, ["Kirish", "Asoslar", "Image va registry", "Dockerfile", "Konteyner va volume", "Tarmoq", "Compose", "Debugging", "Optimizatsiya va production"][n-1],
+        [(s, a, ids, a)], dk, "")
+add(GL, "GitLab", 1, "GitLab stendi", [("gitlab-part1-lab.sh", "A", ["A1"], "A1")], "Docker (Docker moduli) va VM — GitLab uchun kamida 4 GB RAM.", "Skript VM da ishlaydi: `scp` bilan VM ga yuboring, `ssh` orqali kirib shu yerda ishlang.")
+add(GL, "GitLab", 4, "Runner va birinchi pipeline", [("gitlab-part2-lab.sh", "C", rng("C", 1, 4), "C1 C2 C3 C4"), ("gitlab-part3-lab.sh", "G", ["G1", "G2"], "G1 G2")],
+    "2-qism (C) — istalgan VM da, GitLab siz (fayllar ustida). 3-qism (G) — haqiqiy GitLab VM da; avval 1-dars stendi tayyor bo‘lsin.", "G1–G2 uchun GitLab VM da `gitlab-part1-lab.sh --check A3` o‘tishi kerak (hello repo tayyor).")
+
+
+lx = "Linux (Ubuntu/Debian) terminali; ba’zi topshiriqlar `sudo` talab qiladi. Skriptni **o‘z serveringizda/VM da** ishlating, ish kompyuteringizda emas."
+for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"), ("linux-part1-lab.sh", "", "D", "Fayl tizimi va paketlar"), ("linux-part1-lab.sh", "", "F", "Fayllar va oqimlar"),
+        ("linux-part2-lab.sh", "T", "T", "Matn bilan ishlash"), ("linux-part2-lab.sh", "U", "U", "Foydalanuvchilar va huquqlar"), ("linux-part2-lab.sh", "P", "P", "Jarayonlar"), ("linux-part2-lab.sh", "N", "N", "Tarmoq"),
+        ("linux-part3-lab.sh", "", "B", "Bash skriptlar"), ("linux-part3-lab.sh", "", "C", "Cron"),
+        ("linux-part4-lab.sh", "A", "A", "Arxivlash va zaxira"), ("linux-part4-lab.sh", "S", "S", "systemd"), ("linux-part4-lab.sh", "K", "K", "Disklar, LVM, RAID")], 1):
+    add(LX, "Linux", n, t, [(s, a, rng(b, 1, 10), b)], lx, "")
+
+def readme(mod, folder, n, title, parts, pre, note):
+    name = f"{folder.lower()}-dars{n}-lab"
+    sc = [p[0] for p in parts]
+    first = parts[0]
+    lines = [f"# {mod} · Dars {n} — {title}: lab", "",
+             "Bu papka — shu darsning lab muhiti. Slaydga qaytmasdan, shu fayl bo‘yicha ishlang: muhit tayyorlanadi, topshiriqlarni bajarasiz, natijani o‘zingiz tekshirasiz.", "",
+             "## Kerak", "", f"- {pre}", "", "## 1. Tayyorlash", "", "```bash",
+             f"unzip {name}.zip && cd {name}", "chmod +x *.sh"]
+    for s, a, ids, c in parts:
+        lines.append(f"./{s} --setup {a}".rstrip() + "      # muhitni yaratadi")
+    lines += ["```", "", "`--setup` nima yaratganini ekranga chiqaradi (papkalar, javoblar fayli). Buzib qo‘ysangiz — shu buyruqni qaytaring.", "",
+              "## 2. Topshiriqlar", "", "| Skript | Topshiriqlar |", "|---|---|"]
+    for s, a, ids, c in parts:
+        lines.append(f"| `{s}` | {ids[0]} … {ids[-1]} |" if len(ids) > 1 else f"| `{s}` | {ids[0]} |")
+    lines += ["", "```bash", f"./{first[0]} --list          # barcha topshiriqlar", f"./{first[0]} --task {first[2][0]}     # topshiriq matni",
+              f"./{first[0]} --hint {first[2][0]}     # maslahat (avval o‘zingiz urinib ko‘ring)", "```", "",
+              "★ belgili topshiriqlar murakkabroq — bazaviylarni tugatgach boshlang.", ""]
+    if note: lines += ["## E’tibor", "", note, ""]
+    lines += ["## 3. Tekshirish", "", "Bitta topshiriq:", "", "```bash", f"./{first[0]} --check {first[2][0]}", "```", "",
+              "Hammasi bir yo‘la:", "", "```bash", "./check.sh", "```", "",
+              "Har topshiriq uchun ✓ yoki ✗ chiqadi; ✗ bo‘lsa sabab yoziladi. Maqsad — hamma ✓.", "",
+              "## 4. Tozalash", "", "```bash"]
+    for s, a, ids, c in parts:
+        lines.append(f"./{s} --clean")
+    lines += ["```", "", "Kirill yozuvida o‘qish uchun: `FBA_YOZUV=cyrl ./" + first[0] + " --task " + first[2][0] + "`.", ""]
+    return "\n".join(lines), name
+
+def check_sh(parts):
+    s = ["#!/usr/bin/env bash", "# Shu darsning barcha topshiriqlarini tekshiradi.", 'cd "$(dirname "$0")" || exit 1', "rc=0"]
+    for sc, a, ids, c in parts:
+        for t in c.split():
+            s.append(f'bash ./{sc} --check {t} || rc=1')
+    s += ['echo; [ $rc -eq 0 ] && echo "Hammasi ✓" || echo "Ba’zi topshiriqlar ✗ — ./<skript> --task ID / --hint ID"', "exit $rc"]
+    return "\n".join(s) + "\n"
+
+for mod, folder, n, title, parts, pre, note in L:
+    md, name = readme(mod, folder, n, title, parts, pre, note)
+    # Git/Docker: --check blok (G|I|...), GitLab: aniq ID
+    if mod != GL:
+        parts = [(s, a, ids, c) for s, a, ids, c in parts]
+    out = os.path.join(R, "DevOps-UZB", mod, "lab-zips"); d = os.path.join(out, name)
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    open(os.path.join(d, "README.md"), "w").write(md)
+    for s in {p[0] for p in parts}:
+        shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", s), d)
+        os.chmod(os.path.join(d, s), 0o755)
+    cp = os.path.join(d, "check.sh"); open(cp, "w").write(check_sh(parts)); os.chmod(cp, 0o755)
+    z = d + ".zip"
+    if os.path.exists(z): os.remove(z)
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(os.listdir(d)):
+            i = zipfile.ZipInfo(f"{name}/{f}", (2026, 12, 17, 0, 0, 0)); i.external_attr = (0o755 if f.endswith(".sh") else 0o644) << 16
+            i.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(i, open(os.path.join(d, f), "rb").read())
+    print(name + ".zip", os.path.getsize(z))

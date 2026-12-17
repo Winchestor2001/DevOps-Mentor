@@ -555,35 +555,17 @@ docker logs --tail 50 app</div><p>Sabab qoladi, faqat simptom yashirinadi.</p></
 </section>
 
 <section class="slide">
-  <div class="kicker">Lab · Muhit</div>
-  <h2>Lab muhitini tayyorlash</h2>
-  <div class="row">
-    <pre class="term" style="font-size:8.5px">
+  <div class="kicker">Lab · loyiha</div>
+  <h2>Lab — zip loyiha</h2>
+  <pre class="term">
+$ unzip docker-dars8-lab.zip && cd docker-dars8-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
 $ ./docker-part5-lab.sh --setup T
-T — Docker, 8-dars: Debugging va troubleshooting
-  ✓ 11 ta konteyner: dbg-logs … dbg-writer, tarmoq dbg-net, Compose loyiha dbg
-  ✓ ~/docker-lab/dbg: web/ stack/ loop/ data/
-  ✓ ~/docker-lab/javoblar5.txt
-Hamma narsa ataylab buzilgan. Kodni emas — sababni toping.
-# ~/docker-lab/dbg tuzilmasi
-dbg/
-├── data/               # T9: dbg-writer hisoboti
-├── loop/
-│   └── app.config      # T6
-├── stack/
-│   ├── compose.yaml    # T10: proxy + api
-│   └── nginx.conf
-└── web/
-    ├── Dockerfile      # T7
-    ├── entrypoint.sh
-    └── index.html
-$ ./docker-part5-lab.sh --task T1</pre>
-    <div class="col">
-      <div class="card" data-n="1"><h4>Hamma narsa buzilgan — ataylab</h4><p><code>--setup T</code> 10 ta insident yaratadi: yiqilgan, qayta ishga tushayotgan, unhealthy va javob bermayotgan konteynerlar. Har biri — bitta sabab.</p></div>
-      <div class="card" data-n="2"><h4>Tuzatish = qayta yaratish</h4><p>Konteynerni xuddi shu nom bilan <code>rm</code> + <code>run</code> qilasiz, image ni qayta yigʻasiz yoki <code>compose.yaml</code> ni tuzatasiz. Ilova kodiga tegmaysiz.</p></div>
-      <div class="card" data-n="3"><h4>Tekshiruv natijaga qaraydi</h4><p>Holat, <code>inspect</code>, real HTTP soʻrovlar. <code>javoblar5.txt</code> da faqat <span class="lat">T1</span> – <span class="lat">T3</span> — topilgan faktlar.</p></div>
-      <div class="box"><span class="lbl">Tartib</span>Avval faktlar ( <code>ps -a</code>, <code>logs</code>, <code>inspect</code> ), keyin tuzatish, keyin <code>--check</code>. Muhitni boshidan: <code>--setup T</code> — insidentlar qaytadan yaratiladi. Skript — <code>docker-part5-lab.sh</code>, <code>--check T</code> — butun blok.</div>
-    </div>
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yuklab oling</h4><p><code>docker-dars8-lab.zip</code> — saytdagi «Fayllar» bo‘limida. Ichida: <code>README.md</code>, lab skript, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>README bo‘yicha ishlang</h4><p>Muhitni tayyorlash, topshiriqlar ro‘yxati, maslahat va tozalash — hammasi shu faylda.</p></div>
+    <div class="card" data-n="3"><h4>O‘zingiz tekshiring</h4><p><code>./check.sh</code> har topshiriq uchun ✓ yoki ✗ (sabab bilan) ko‘rsatadi. Maqsad — hamma ✓.</p></div>
   </div>
 </section>
 

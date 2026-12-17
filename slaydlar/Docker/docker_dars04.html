@@ -418,26 +418,17 @@ Check complete, 2 warnings have been found!</pre>
 </section>
 
 <section class="slide">
-  <div class="kicker">Lab · Muhit</div>
-  <h2>Lab muhitini tayyorlash</h2>
-  <div class="row">
-    <pre class="term">
+  <div class="kicker">Lab · loyiha</div>
+  <h2>Lab — zip loyiha</h2>
+  <pre class="term">
+$ unzip docker-dars4-lab.zip && cd docker-dars4-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
 $ ./docker-part2-lab.sh --setup D
-D — Docker, 4-dars: Dockerfile
-  docker pull python:3.12-slim …
-  docker pull python:3.12 …
-  ✓ ~/docker-lab/df: app.py, requirements.txt (aiohttp), .env.example
-  ✓ axlat: .git/ __pycache__/ .venv/ big.log (50 MB) secret.env
-  ✓ ping/  broken/
-$ cd ~/docker-lab/df &amp;&amp; ls -a
-.  ..  .env.example  .git  .venv  __pycache__  app.py  big.log
-broken  ping  requirements.txt  secret.env
-$ ./docker-part2-lab.sh --task D1</pre>
-    <div class="col">
-      <div class="card" data-n="1"><h4>Ilova</h4><p><code>app.py</code> — aiohttp (async): <code>GET /</code> → <code>{"status": "ok", "version": …}</code>, <code>GET /health</code>. Port 8080, versiya — <code>APP_VERSION</code>.</p></div>
-      <div class="card" data-n="2"><h4>Papkalar</h4><p><code>ping/</code> — <span class="lat">D7</span> uchun, <code>broken/</code> — <span class="lat">D8</span> (SIGTERM ni ushlaydigan async worker, lekin <code>CMD</code> shell-formada).</p></div>
-      <div class="card" data-n="3"><h4>Javoblar</h4><p>D blokida <code>javoblar2.txt</code> kerak emas — skript image va konteynerlarni oʻzi tekshiradi. Internet: <code>python:3.12</code> (~400 MB) setup da yuklanadi.</p></div>
-    </div>
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yuklab oling</h4><p><code>docker-dars4-lab.zip</code> — saytdagi «Fayllar» bo‘limida. Ichida: <code>README.md</code>, lab skript, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>README bo‘yicha ishlang</h4><p>Muhitni tayyorlash, topshiriqlar ro‘yxati, maslahat va tozalash — hammasi shu faylda.</p></div>
+    <div class="card" data-n="3"><h4>O‘zingiz tekshiring</h4><p><code>./check.sh</code> har topshiriq uchun ✓ yoki ✗ (sabab bilan) ko‘rsatadi. Maqsad — hamma ✓.</p></div>
   </div>
 </section>
 

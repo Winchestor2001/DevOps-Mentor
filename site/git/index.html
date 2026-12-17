@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · Git</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>Git · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -45,7 +36,6 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
   <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Har bo‘lim oxirida lab topshiriqlari: <code>--check</code> bilan o‘zingiz tekshirasiz. Skriptlar — kurs repozitoriysida <code>DevOps-UZB/Git/lab/</code>.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
@@ -53,6 +43,19 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli: shell, fayl va papkalar, huquqlar, matn muharriri (<code>nano</code>). Git haqida oldindan bilim shart emas.</div>
 
 <!-- ═════════════ 01 · VCS va Git ═════════════ -->
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Fayllar — lab loyihalari</h3>
+<p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars1-lab.zip</b><span>Dars 1 — Birinchi qadamlar. Topshiriqlar: <code>G1–G10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars2-lab.zip</b><span>Dars 2 — Ichki tuzilish. Topshiriqlar: <code>I1–I10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars3-lab.zip</b><span>Dars 3 — Tarix. Topshiriqlar: <code>H1–H10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>12.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars3-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars4-lab.zip</b><span>Dars 4 — Bekor qilish va branchlar. Topshiriqlar: <code>R1–R10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars4-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars5-lab.zip</b><span>Dars 5 — Birlashtirish. Topshiriqlar: <code>M1–M10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.2 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars5-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars6-lab.zip</b><span>Dars 6 — Remote. Topshiriqlar: <code>P1–P10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars6-lab.zip" download>⬇ Yuklab olish</a></div>
+</div>
+<!--/fayllar-->
+
 <section class="sec first" id="vcs" data-n="01" data-sum="VCS nima uchun kerak, Git ni o‘rnatish va sozlash">
   <div class="sec-head">
     <div class="kicker">Bo‘lim 01</div>
@@ -145,18 +148,8 @@ file:.git/config            core.bare=false</pre>
   </table>
 
   <div class="lab">
-    <h3><small>LAB</small>Muhitni tayyorlash va sozlash (G1–G4)</h3>
-    <p>Lab skriptlari — kurs repozitoriysidagi <code>DevOps-UZB/Git/lab/</code>. Birinchi lab skripti (<code>git-part1-lab.sh</code>) 1–5-bo‘limlarni qamrab oladi.</p>
-    <pre class="term">
-$ chmod +x git-part1-lab.sh
-$ ./git-part1-lab.sh --setup G
-✓ ~/git-lab/javoblar.txt
-✓ ~/git-lab/zones      (G7)
-✓ ~/git-lab/oops       (G8: secret.env tasodifan staged)
-✓ ~/git-lab/typo       (G9)
-✓ ~/git-lab/history    (G10)
-$ ./git-part1-lab.sh --task G1</pre>
-    <p><code>--setup G</code> tayyor repozitoriylarni (<code>~/git-lab</code>) qaytadan yaratadi — buzib qo‘ysangiz, shu bilan boshlang. <code>--task ID</code> topshiriq matnini, <code>--check ID</code> natijani ko‘rsatadi.</p>
+    <h3><small>LAB</small>Sozlash topshiriqlari (G1–G4)</h3>
+    <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars1-lab.zip</b><span>Dars 1 lab muhiti: <code>README.md</code> bo‘yicha <code>--setup G</code>, so‘ng <code>./check.sh</code> bilan tekshiring.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/git-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
     <div class="tasks">
       <div class="task" data-id="G1"><p>Git o‘rnatilgan, versiya ≥ 2.28.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint"><code>git --version</code>; yo‘q bo‘lsa <code>apt</code> / <code>dnf</code>.</div></details></div>
       <div class="task" data-id="G2"><p>Global <code>user.name</code> va <code>user.email</code>.</p><div class="chk">TEKSHIRISH <code>./git-part1-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint"><code>git config --global user.name "…"</code></div></details></div>

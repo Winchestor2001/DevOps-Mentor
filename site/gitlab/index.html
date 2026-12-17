@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · GitLab</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>GitLab · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -45,12 +36,20 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
   <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>gitlab-part1-lab.sh</code>, <code>gitlab-part2-lab.sh</code> va <code>gitlab-part3-lab.sh</code> (kurs repozitoriysida <code>DevOps-UZB/GitLab/lab/</code>); topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
 <div class="map" id="map"></div>
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (shell, huquqlar, systemd, ssh), Git moduli (remote, push, teg, MR) va Docker moduli (Compose, volume, healthcheck — 1-bo‘lim uchun). Lab uchun: GitLab VM, runner VM va prod VM (ustozdan).</div>
+
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Fayllar — lab loyihalari</h3>
+<p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars1-lab.zip</b><span>Dars 1 — GitLab stendi. Topshiriqlar: <code>A1</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars4-lab.zip</b><span>Dars 4 — Runner va birinchi pipeline. Topshiriqlar: <code>C1–C4, G1–G2</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>33.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars4-lab.zip" download>⬇ Yuklab olish</a></div>
+</div>
+<!--/fayllar-->
 
 <section class="sec first" id="docker" data-n="01" data-sum="GitLab nima, Omnibus, compose.yaml, external_url, root paroli, gitlab-ctl status">
   <div class="sec-head">

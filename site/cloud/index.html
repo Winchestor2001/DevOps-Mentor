@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · Cloud (AWS)</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>Cloud · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -37,15 +28,14 @@
   <div class="brand">Fido-Biznes Academy</div>
   <div class="meta">Cloud (AWS) · to‘liq material</div>
   <h1>Cloud (AWS)</h1>
-  <div class="sub">Hisob va ruxsat, server, tarmoq, saqlash, yuklama va DNS, boshqariladigan servislar, serverless va xabarlar</div>
-  <div class="goal"><b>Modul maqsadi:</b> AWS da xavfsiz va nazorat ostida ishlash: IAM va budjet; EC2 server va unga kirish; o‘z VPC tarmog‘i (public / private subnet); S3 va zaxira nusxalar; yuklama balansi, Auto Scaling va DNS; RDS, DynamoDB, Secrets Manager va CloudWatch; Lambda, SQS/SNS va arxitekturani Well-Architected bo‘yicha baholash. Har bir resursni yaratish — va lab tugagach o‘chirish.</div>
-  <div class="chips"><span>region · AZ</span><span>IAM · MFA · budjet</span><span>EC2 · key pair · Security Group</span><span>VPC · subnet · IGW · NAT</span><span>S3 · versioning · lifecycle</span><span>ALB · Auto Scaling</span><span>Route 53 · CloudFront</span><span>RDS · DynamoDB</span><span>Secrets Manager · CloudWatch</span><span>Lambda · SQS · SNS</span></div>
+  <div class="sub">Hisob va ruxsat, server, tarmoq, saqlash, yuklama va DNS, boshqariladigan servislar, serverless va xabarlar, bulut arxitekturasi</div>
+  <div class="goal"><b>Modul maqsadi:</b> AWS da xavfsiz va nazorat ostida ishlash: IAM va budjet; EC2 server va unga kirish; o‘z VPC tarmog‘i (public / private subnet); S3 va zaxira nusxalar; yuklama balansi, Auto Scaling va DNS; RDS, DynamoDB, Secrets Manager va CloudWatch; Lambda, SQS/SNS va arxitekturani Well-Architected bo‘yicha baholash; servislardan chidamli tizim yig‘ish (HA, DR, RPO/RTO) va qarorni ADR da yozish. Har bir resursni yaratish — va lab tugagach o‘chirish.</div>
+  <div class="chips"><span>region · AZ</span><span>IAM · MFA · budjet</span><span>EC2 · key pair · Security Group</span><span>VPC · subnet · IGW · NAT</span><span>S3 · versioning · lifecycle</span><span>ALB · Auto Scaling</span><span>Route 53 · CloudFront</span><span>RDS · DynamoDB</span><span>Secrets Manager · CloudWatch</span><span>Lambda · SQS · SNS</span><span>HA · DR · ADR</span></div>
 </section>
 
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
   <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>cloud-part1-lab.sh</code> … <code>cloud-part7-lab.sh</code> (kurs repozitoriysida <code>DevOps-UZB/Cloud/lab/</code>). Ikki muhit: <code>--target local</code> (LocalStack, pul yo‘q) va <code>--target aws</code> (haqiqiy hisob, Free Tier). Topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
@@ -634,7 +624,7 @@ $ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
   <div class="sec-head">
     <div class="kicker">Bo‘lim 07</div>
     <h2>Serverless, xabarlar va xarajat</h2>
-    <p class="lead">Serversiz kod ishga tushirish (Lambda), servislarni xabarlar orqali bog‘lash (SQS, SNS), konteyner servislari bilan tanishuv (ECS, EKS), arxitekturani Well-Architected ustunlari bo‘yicha baholash va xarajatni nazorat qilish. Modul yakuni.</p>
+    <p class="lead">Serversiz kod ishga tushirish (Lambda), servislarni xabarlar orqali bog‘lash (SQS, SNS), konteyner servislari bilan tanishuv (ECS, EKS), arxitekturani Well-Architected ustunlari bo‘yicha baholash va xarajatni nazorat qilish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>1-bo‘lim: IAM role, policy, budjet; 2-bo‘lim: EC2, teglar; 3-bo‘lim: VPC, subnet; 5-bo‘lim: ALB, Auto Scaling; 6-bo‘lim: DynamoDB, CloudWatch logs</span><span class="chip new"><b>Yangi</b>Lambda (<code>aws lambda</code>: function, trigger, runtime, execution role), SQS (<code>aws sqs</code>: queue, visibility timeout), SNS (<code>aws sns</code>: topic, subscription, fan-out), ECS va EKS (tanishtirish), Well-Architected (6 ustun), Cost Explorer, teglar bo‘yicha xarajat</span></div>
   </div>
 <h3><small>7.1</small>Lambda: server yo‘q — faqat funksiya</h3>
@@ -703,9 +693,9 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
       <div class="task" data-id="F4"><p>Execution role bilan Lambda <code>lab-fn</code> (python3.12) yarating (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target aws --check F4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></details></div>
     </div>
   </div>
-<h3><small>7.10</small>Uy vazifasi va modul yakuni</h3>
+<h3><small>7.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Well-Architected.</b> 1–6-bo‘limlardagi <code>lab-web</code> / <code>lab-db</code> / <code>lab-vpc</code> arxitekturasini 6 ustun bo‘yicha baholang: har birida bitta kuchli va bitta zaif tomon.</li><li><b>2. Yakuniy.</b> Hisobingizdagi barcha <code>lab-*</code> resursni ro‘yxatlang va har birini o‘chirish buyrug‘ini yozing.</li></ul>
-<p class="later">Keyingi modul: IaC — Infrastructure as Code. Bu moduldagi resurslarni kod bilan yaratish.</p>
+<p class="later">Keyingi bo‘lim: Bulut arxitekturasi — shu yerdagi servislardan chidamli tizim yig‘ish (lab siz).</p>
 <h3><small>7.11</small>Shpargalka</h3>
   <div class="cheat">
     <div class="cs"><h5>Lambda</h5><dl><dt><code>aws lambda create-function --function-name … --runtime python3.12 --role … --handler … --zip-file fileb://…</code></dt><dd>funksiya</dd><dt>execution role</dt><dd>minimal ruxsat</dd></dl></div>
@@ -714,6 +704,110 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
     <div class="cs"><h5>Xarajat</h5><dl><dt>Cost Explorer · teglar</dt><dd>servis va teg bo‘yicha</dd><dt>EC2 · EBS · NAT · RDS · snapshot</dt><dd>lab tugagach o‘chiring</dd></dl></div>
   </div>
 <div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Lambda — serversiz funksiya, minimal role bilan. SQS — navbat, SNS — fan-out; muhim xabar uchun SNS → SQS. ECS/EKS — konteyner servislari (tanishtirish). Well-Architected — 6 ustun bo‘yicha baholash. Cloud moduli: IAM → EC2 → VPC → S3 → yuklama → ma’lumot → xabar. Har bir resursni o‘chirishni unutmang.</p></div>
+</section>
+
+<section class="sec" id="arxitektura" data-n="08" data-sum="servis spektri, stateless, HA, DR, RPO va RTO, DR strategiyalari, uch qatlamli andoza, asinxron andoza, trade-off, multi-region, vendor lock-in, ADR">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 08</div>
+    <h2>Bulut arxitekturasi</h2>
+    <p class="lead">Yakka servislardan chidamli tizim yig‘ish: qaysi qatlamga qaysi servis, chidamlilik (HA va DR) bilan xarajat o‘rtasidagi kelishuv va qarorni yozib qoldirish. Bu bo‘lim lab siz: natija — chizma va qisqa matn. Modul yakuni.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>2-bo‘lim: EC2; 3-bo‘lim: VPC, public/private subnet; 4-bo‘lim: S3, snapshot; 5-bo‘lim: ALB, Auto Scaling, Route 53, CloudFront; 6-bo‘lim: RDS Multi-AZ, DynamoDB, Secrets Manager, CloudWatch; 7-bo‘lim: Lambda, SQS, SNS, Well-Architected, xarajat</span><span class="chip new"><b>Yangi</b>servis spektri, stateless qatlam, HA va DR farqi, RPO/RTO, DR strategiyalari (backup &amp; restore, pilot light, warm standby, active-active), uch qatlamli va asinxron andoza, trade-off, multi-region va vendor lock-in, ADR</span></div>
+  </div>
+<h3><small>8.1</small>Servis spektri: qancha siz, qancha AWS</h3>
+<div class="flow"><div class="nd on">EC2<br><small>OS ham, ilova ham sizniki</small></div><div class="ar">→</div><div class="nd">RDS<br><small>OS — AWS, ilova — siz</small></div><div class="ar">→</div><div class="nd">Lambda · DynamoDB<br><small>faqat kod va ma’lumot</small></div><div class="ar">→</div><div class="nd">SaaS<br><small>tayyor mahsulot (Gmail kabi)</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Chapga — nazorat</h4><p>Hamma sozlama sizda, lekin patch, backup va masshtablash ham sizning ishingiz.</p></div><div class="card" data-n="2"><h4>O‘ngga — qulaylik</h4><p>Kamroq operatsiya, lekin cheklovlar ko‘proq va servisga bog‘lanish kuchliroq.</p></div></div>
+<div class="box info"><span class="lbl">6-bo‘limdan eslatma</span>«Kim nimani boshqaradi» jadvali RDS/DynamoDB uchun edi — endi uni butun tizim uchun qo‘llaymiz: har qatlamga spektrdan bitta nuqta tanlanadi.</div>
+<h3><small>8.2</small>Stateless qatlam: holatni serverdan chiqarib tashlang</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Holat serverda</h4><p>Sessiya, yuklangan fayl, kesh — instance ning o‘z diskida. Instance o‘lsa — foydalanuvchi sessiyasi va fayl ham ketadi; Auto Scaling instance ni almashtirsa, holat yo‘qoladi.</p></div><div class="card good" data-n="2"><h4>Stateless server</h4><p>Hamma instance bir xil va almashtiriladigan. Holat tashqarida: fayl — S3 (4-bo‘lim), ma’lumot — RDS/DynamoDB (6-bo‘lim), sir — Secrets Manager.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qaysi qatlam</th><th>Holat bormi</th><th>Masshtablash</th></tr>
+    <tr><td>Web / API instance</td><td>yo‘q (stateless)</td><td>Auto Scaling bilan istalgancha qo‘shish (5-bo‘lim)</td></tr>
+    <tr><td>Baza, obyekt ombori</td><td>bor</td><td>boshqariladigan servis: Multi-AZ, replika, backup</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Qoida</span>Instance ni istalgan paytda o‘chirib yuborsangiz ham hech narsa yo‘qolmasa — qatlam stateless.</div>
+<h3><small>8.3</small>Yuqori mavjudlik (HA): bitta AZ uzilsa ham tizim ishlasin</h3>
+<div class="flow"><div class="nd on">ALB<br><small>2 ta public subnet</small></div><div class="ar">→</div><div class="nd">EC2 · AZ-a<br><small>private subnet</small></div><div class="ar">→</div><div class="nd">EC2 · AZ-b<br><small>private subnet</small></div><div class="ar">→</div><div class="nd on">RDS asosiy<br><small>AZ-a</small></div><div class="ar">⇄</div><div class="nd">RDS kutish<br><small>AZ-b · failover</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Har qatlam kamida 2 AZ da</h4><p>ALB (5-bo‘lim), Auto Scaling min ≥ 2 (5-bo‘lim), RDS Multi-AZ (6-bo‘lim). Bitta AZ yetarli bo‘lmaydi.</p></div><div class="card" data-n="2"><h4>Yagona nuqta (SPOF)</h4><p>Bitta instance, bitta NAT, bitta AZ dagi baza — shu «yagona nuqta» uzilsa hammasi to‘xtaydi. Diagrammadan qidiring.</p></div></div>
+<div class="box info"><span class="lbl">Eslatma</span>HA — «kichik uzilish bilinmasin». U <b>bitta region ichidagi</b> nosozlikdan himoya qiladi; butun region yoki xato o‘chirilgan baza uchun — keyingi bo‘lim.</div>
+<h3><small>8.4</small>DR: RPO va RTO</h3>
+<div class="cards"><div class="card" data-n="1"><h4>RPO — <span class="lat">Recovery Point Objective</span></h4><p>Ma’lumotning eng ko‘pi bilan qancha <b>vaqtlik</b> qismini yo‘qotishga rozimiz. RPO = 15 daqiqa → oxirgi 15 daqiqa ketishi mumkin.</p></div><div class="card" data-n="2"><h4>RTO — <span class="lat">Recovery Time Objective</span></h4><p>Tizim qancha vaqtda qayta ishlashi shart. RTO = 1 soat → falokatdan 1 soat ichida xizmat tiklanishi kerak.</p></div></div>
+<div class="flow"><div class="nd on">oxirgi backup<br><small>ma’lumot shu yergacha bor</small></div><div class="ar">RPO →</div><div class="nd">falokat<br><small>t = 0</small></div><div class="ar">RTO →</div><div class="nd">tiklandi<br><small>xizmat qaytdi</small></div></div>
+<div class="box info"><span class="lbl">Muhim</span>RPO va RTO — texnik emas, <b>rahbariyat</b> qarori: «1 soat o‘chib turish qancha zarar?» savoliga javobdan kelib chiqadi. Qancha kichik bo‘lsa, shuncha qimmat.</div>
+<h3><small>8.5</small>DR strategiyalari: to‘rt pog‘ona</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Strategiya</th><th>Ikkinchi regionda nima turadi</th><th>RTO / RPO</th><th>Narx</th></tr>
+    <tr><td>Backup &amp; restore</td><td>faqat zaxira: snapshot va S3 nusxasi (4-bo‘lim)</td><td>soatlar / soatlar</td><td>eng arzon</td></tr>
+    <tr><td>Pilot light</td><td>baza replikasi ishlaydi, serverlar o‘chiq (faqat tayyor AMI)</td><td>o‘nlab daqiqa / daqiqalar</td><td>arzon</td></tr>
+    <tr><td>Warm standby</td><td>kichraytirilgan, lekin ishlab turgan to‘liq nusxa</td><td>daqiqalar / soniyalar</td><td>o‘rtacha</td></tr>
+    <tr><td>Active-active</td><td>ikkala region trafik qabul qiladi</td><td>≈ 0 / ≈ 0</td><td>eng qimmat, eng murakkab</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Tanlash</span>Avval RPO/RTO ni kompaniya rahbariyatidan oling, keyin <b>shartni qondiradigan eng arzon</b> pog‘onani tanlang. Ichki xizmat uchun backup &amp; restore ko‘pincha yetadi.</div>
+<div class="box bad"><span class="lbl">Xato</span>Backup olinadi, lekin hech qachon tiklab ko‘rilmaydi. Tiklanmagan backup — backup emas: DR ni davriy sinab turing.</div>
+<h3><small>8.6</small>Andoza 1: uch qatlamli veb-tizim (shop-api)</h3>
+<div class="flow"><div class="nd">Route 53<br><small>DNS</small></div><div class="ar">→</div><div class="nd">CloudFront<br><small>CDN, statik</small></div><div class="ar">→</div><div class="nd on">ALB<br><small>public subnet</small></div><div class="ar">→</div><div class="nd on">Auto Scaling · EC2<br><small>private · stateless</small></div><div class="ar">→</div><div class="nd">RDS Multi-AZ<br><small>private</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qatlam</th><th>Servis</th><th>Yordamchi</th></tr>
+    <tr><td>Kirish</td><td>Route 53, CloudFront, ALB</td><td>S3 — statik fayllar</td></tr>
+    <tr><td>Ilova</td><td>EC2 + Auto Scaling</td><td>IAM role, Secrets Manager</td></tr>
+    <tr><td>Ma’lumot</td><td>RDS Multi-AZ</td><td>snapshot, CloudWatch alarm</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Qachon</span>Hozirgi dastur server sifatida yozilgan, trafik bir tekis, jamoa an’anaviy usulga tanish. Eng oddiy va tushunarli yo‘l.</div>
+<h3><small>8.7</small>Andoza 2: navbat orqali ajratilgan (asinxron)</h3>
+<div class="flow"><div class="nd">API<br><small>buyurtmani qabul qiladi</small></div><div class="ar">→</div><div class="nd on">SQS<br><small>navbat</small></div><div class="ar">→</div><div class="nd on">Lambda<br><small>qayta ishlaydi</small></div><div class="ar">→</div><div class="nd">DynamoDB<br><small>natija</small></div><div class="ar">→</div><div class="nd">SNS<br><small>email · boshqa navbat (fan-out)</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Yuk keskin sakraydi</h4><p>Navbat «amortizator»: API tez javob beradi, ishlov o‘z tezligida. Lambda navbatdagi xabar bilan trigger orqali ishga tushadi (7-bo‘lim).</p></div><div class="card bad" data-n="2"><h4>Bahosi</h4><p>Natija darhol emas; xabar ikki marta kelishi mumkin (SQS standart navbatida; ishlov qaytarilganda ham xavfsiz bo‘lsin); xatolarni kuzatish qiyinroq.</p></div></div>
+<h3><small>8.8</small>Trade-off: to‘g‘ri javob yo‘q — kelishuv bor</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ustun</th><th>Uch qatlamli (EC2)</th><th>Asinxron (SQS + Lambda)</th></tr>
+    <tr><td>Murakkablik</td><td>past — tanish model</td><td>yuqori — ko‘p servis, kuzatuv qiyin</td></tr>
+    <tr><td>Yuk sakrashi</td><td>Auto Scaling sekin qo‘shadi (daqiqalar)</td><td>navbat yutadi, Lambda tez ulanadi</td></tr>
+    <tr><td>Doimiy yuk narxi</td><td>past: server doimiy band, narx bashorat qilinadi</td><td>ko‘p bo‘lishi mumkin (har chaqiruv)</td></tr>
+    <tr><td>Kam yuk narxi</td><td>bo‘sh server ham pul oladi</td><td>ishlamasa — pul yo‘q</td></tr>
+    <tr><td>Nazorat</td><td>to‘liq (OS, kernel)</td><td>cheklov: timeout, xotira</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">7-bo‘limdan eslatma</span>Qarorni 6 ustun (Well-Architected) bo‘yicha tekshiring, xarajatni teg bilan kuzating — yangi andoza yangi xarajat qatori degani.</div>
+<div class="box info"><span class="lbl">Eslatma</span>Andozalar aralashadi: asosiy API — EC2, yon vazifalar (rasm kichraytirish, email) — navbat + Lambda.</div>
+<h3><small>8.9</small><span class="lat">Multi-region</span> va <span class="lat">vendor lock-in</span></h3>
+<div class="cards"><div class="card" data-n="1"><h4><span class="lat">Multi-region</span></h4><p>Faqat regulyator talabi, juda qattiq RTO yoki global foydalanuvchi bo‘lsa. Narx va murakkablik keskin oshadi: ma’lumot replikatsiyasi, DNS yo‘naltirish.</p></div><div class="card" data-n="2"><h4><span class="lat">Vendor lock-in</span></h4><p>Servis qancha «o‘ziga xos» bo‘lsa (DynamoDB, Lambda), undan chiqish shuncha qimmat. Standart texnologiya (PostgreSQL, konteyner) — chiqish oson.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Yondashuv</th><th>Foydasi</th><th>Bahosi</th></tr>
+    <tr><td>Faqat AWS ning o‘z servislari</td><td>tez, kam operatsiya</td><td>kuchli bog‘lanish</td></tr>
+    <tr><td>Standart texnologiya + AWS</td><td>ko‘chirish mumkin</td><td>operatsiyaning bir qismi sizda</td></tr>
+    <tr><td>Gibrid: o‘z serverlari + AWS</td><td>ma’lumot mamlakatda, yuk bulutda</td><td>ikki muhitni yuritish</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Amaliy</span><span class="lat">Lock-in</span> dan qochish uchun hamma narsani universal qilmang: kerakli joyda qasddan bog‘laning, lekin bu qaror <b>yozilgan</b> bo‘lsin (keyingi band).</div>
+<h3><small>8.10</small>ADR: qarorni yozib qoldiring</h3>
+<div class="cards"><div class="card" data-n="1"><h4>ADR — <span class="lat">Architecture Decision Record</span></h4><p>Bitta qaror — bitta qisqa fayl (repo da, kod yonida). Nima, nega, qaysi variantlar rad etildi.</p></div><div class="card" data-n="2"><h4>Nega kerak</h4><p>Yarim yildan keyin «nega SQS?» degan savolga jamoa eslamaydi. ADR — arxitekturaning xotirasi.</p></div><div class="card" data-n="3"><h4>Oqibat — ikki tomonli</h4><p>Faqat foydani emas, bahosini ham yozing. Shunda ADR halol bo‘ladi.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th colspan="2">ADR-003 — hisobotlarni navbat orqali ishlash · 2026-12-17 · qabul qilindi</th></tr>
+    <tr><td>Kontekst</td><td>Kunlik hisobot 5 daqiqa oladi, API timeout beradi</td></tr>
+    <tr><td>Qaror</td><td>API xabarni SQS ga yozadi, Lambda hisobot yaratadi</td></tr>
+    <tr><td>Variantlar</td><td>1) Auto Scaling ni kattalashtirish — qimmat; 2) hisobotni API ichida sinxron bajarish — timeout</td></tr>
+    <tr><td>Oqibat</td><td>+ API tez javob beradi; − natija darhol emas; xatoli xabarlar uchun dead-letter navbat kerak (Dars 7)</td></tr>
+    <tr><td>Qayta ko‘rish</td><td>yuk 10 baravar oshganda</td></tr>
+  </table></div>
+<h3><small>8.11</small>Tekshiruv ro‘yxati: sxemani o‘zingiz tanqid qiling</h3>
+<ul class="dots"><li><b>Yagona nuqta bormi?</b> Bitta AZ, bitta NAT, bitta instance, qo‘lda yaratilgan resurs — har biriga savol bering.</li><li><b>Holat qayerda?</b> Server diskida hech narsa qolmasligi kerak (stateless).</li><li><b>RPO/RTO yozilganmi?</b> Tanlangan DR pog‘onasi shu raqamlarni qondiradimi? Oxirgi marta qachon tiklab ko‘rdingiz?</li><li><b>Kim nimaga ruxsat oladi?</b> Har qatlam o‘z IAM role i bilan, minimal ruxsat (1, 7-bo‘limlar).</li><li><b>Xarajat kimga yoziladi?</b> Hamma resursda teg, budjet va alarm bor (1, 7-bo‘limlar).</li><li><b>Qaror yozilganmi?</b> Muhim tanlov uchun ADR bor.</li></ul>
+<h3><small>8.12</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Sessiya va fayl instance diskida</td><td>S3, baza</td><td>Instance almashganda yo‘qoladi; Auto Scaling ishlamaydi.</td></tr>
+    <tr><td>Hamma narsa bitta AZ da</td><td>har qatlam kamida 2 AZ</td><td>AZ uzilsa butun tizim to‘xtaydi.</td></tr>
+    <tr><td>RPO/RTO ni bilmay DR tanlash</td><td>avval kompaniya talabi, keyin pog‘ona</td><td>Keraksiz qimmat yoki yetarli bo‘lmagan himoya.</td></tr>
+    <tr><td>Backup bor, tiklab ko‘rilmagan</td><td>DR ni davriy sinash</td><td>Kerak paytda tiklanmasligi mumkin.</td></tr>
+    <tr><td>Murakkab andoza «har ehtimolga»</td><td>eng oddiy yetarli yechim</td><td>Har qo‘shimcha servis — xarajat va nosozlik nuqtasi.</td></tr>
+    <tr><td>Qaror og‘zaki qolgan</td><td>ADR yozish</td><td>Yarim yildan keyin sababi esdan chiqadi.</td></tr>
+  </table></div>
+<h3><small>8.13</small>Uy vazifasi (lab siz, yozma)</h3>
+<ul class="dots"><li><b>1. Sxema.</b> Kichik onlayn do‘kon uchun arxitektura chizing: qatlamlar, subnet lar, AZ lar. Har blokka servis nomini yozing (1–7-bo‘limlardan).</li><li><b>2. SPOF.</b> Sxemangizda yagona nuqtalarni toping va ularni qanday bartaraf qilishni yozing.</li><li><b>3. RPO/RTO.</b> Do‘kon uchun RPO va RTO ni o‘zingiz belgilab, nega shunday ekanini asoslang va mos DR pog‘onasini tanlang.</li><li><b>4. ★ ADR.</b> Eng muhim bitta qaror uchun ADR yozing (kontekst, qaror, rad etilgan variant, oqibat). Ixtiyoriy: asinxron andoza bilan solishtiring.</li></ul>
+<p class="later">Natijani <code>README.md</code> sifatida repo ga qo‘ying. Keyingi modul: IaC — Infrastructure as Code.</p>
+<h3><small>8.14</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Chidamlilik</h5><dl><dt>HA</dt><dd>bitta region ichida, 2+ AZ</dd><dt>DR</dt><dd>falokatdan keyin tiklanish</dd><dt>RPO</dt><dd>qancha ma’lumot yo‘qolishi mumkin</dd><dt>RTO</dt><dd>qancha vaqtda tiklanish kerak</dd><dt>SPOF</dt><dd>yagona nosozlik nuqtasi</dd></dl></div>
+    <div class="cs"><h5>DR pog‘onalari (arzon → qimmat)</h5><dl><dt>backup &amp; restore</dt><dd>zaxira xolos</dd><dt>pilot light</dt><dd>baza ishlaydi, serverlar o‘chiq</dd><dt>warm standby</dt><dd>kichik ishlab turgan nusxa</dd><dt>active-active</dt><dd>ikki region ham ishlaydi</dd></dl></div>
+    <div class="cs"><h5>Andozalar</h5><dl><dt>uch qatlamli</dt><dd>ALB → Auto Scaling → RDS</dd><dt>asinxron</dt><dd>API → SQS → Lambda → DB</dd><dt>stateless</dt><dd>holat S3 / DB / Secrets da</dd></dl></div>
+    <div class="cs"><h5>Qaror</h5><dl><dt>trade-off</dt><dd>murakkablik · narx · chidamlilik</dd><dt>lock-in</dt><dd>qasddan bog‘laning va yozing</dd><dt>ADR</dt><dd>kontekst · qaror · variantlar · oqibat</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Servis tanlash — nazorat va qulaylik o‘rtasidagi kelishuv. Server stateless, holat S3 va bazada; har qatlam kamida 2 AZ da (HA). DR uchun avval RPO/RTO ni kompaniya rahbariyatidan oling, so‘ng shartni qondiradigan eng arzon pog‘onani tanlang va tiklashni sinang. Andoza — uch qatlamli yoki asinxron (yoki aralash); qarorni ADR da yozing. Modul yakuni: IAM → EC2 → VPC → S3 → yuklama → ma’lumot → xabar → arxitektura.</p></div>
 </section>
 
 <footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · Cloud (AWS)</span><a href="../">← Modullar</a></footer>

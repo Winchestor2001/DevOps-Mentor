@@ -216,6 +216,11 @@ window.FBA_GLOSSARY = {
     { k: "Lambda", from: 7, d: "Serversiz funksiya: kod faqat chaqirilganda ishlaydi, to‘lov ishlagan vaqt uchun." },
     { k: "SQS", from: 7, d: "Simple Queue Service — xabarlar navbati." },
     { k: "SNS", from: 7, d: "Simple Notification Service — bitta xabarni ko‘p obunachiga yuboradi." },
+    { k: "stateless", from: 8, d: "Holatsiz: server o‘zida sessiya yoki fayl saqlamaydi, shuning uchun uni istalgan paytda almashtirish mumkin." },
+    { k: "SPOF", from: 8, d: "Single Point of Failure — yagona nosozlik nuqtasi: u uzilsa butun tizim to‘xtaydi." },
+    { k: "RPO", from: 8, d: "Recovery Point Objective — falokatda eng ko‘pi bilan qancha vaqtlik ma’lumotni yo‘qotishga rozilik." },
+    { k: "RTO", from: 8, d: "Recovery Time Objective — falokatdan keyin xizmat qancha vaqt ichida tiklanishi kerak." },
+    { k: "ADR", from: 8, d: "Architecture Decision Record — arxitektura qarorini (kontekst, qaror, variantlar, oqibat) yozib qoldiruvchi qisqa hujjat." },
   ],
   kirish: [
     { k: "SSH", from: 5, d: "Masofaviy serverga shifrlangan ulanish. Parol o‘rniga kalit juftligi (ochiq + yopiq) ishlatiladi." },

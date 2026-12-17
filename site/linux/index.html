@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · Linux</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>Linux · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -45,12 +36,30 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
   <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>linux-part1-lab.sh</code> … <code>linux-part4-lab.sh</code> va yakuniy <code>final-linux.sh</code> (kurs repozitoriysida <code>DevOps-UZB/Linux/lab/</code>); topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
 <div class="map" id="map"></div>
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Kirish moduli: ishlaydigan VM (Ubuntu 24.04 yoki Rocky 9) va SSH. Linux haqida oldindan bilim shart emas.</div>
+
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Fayllar — lab loyihalari</h3>
+<p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars1-lab.zip</b><span>Dars 1 — Ilk qadamlar. Topshiriqlar: <code>L1–L10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars2-lab.zip</b><span>Dars 2 — Fayl tizimi va paketlar. Topshiriqlar: <code>D1–D10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars3-lab.zip</b><span>Dars 3 — Fayllar va oqimlar. Topshiriqlar: <code>F1–F10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars3-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars4-lab.zip</b><span>Dars 4 — Matn bilan ishlash. Topshiriqlar: <code>T1–T10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>21.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars4-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars5-lab.zip</b><span>Dars 5 — Foydalanuvchilar va huquqlar. Topshiriqlar: <code>U1–U10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>21.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars5-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars6-lab.zip</b><span>Dars 6 — Jarayonlar. Topshiriqlar: <code>P1–P10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>21.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars6-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars7-lab.zip</b><span>Dars 7 — Tarmoq. Topshiriqlar: <code>N1–N10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>21.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars7-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars8-lab.zip</b><span>Dars 8 — Bash skriptlar. Topshiriqlar: <code>B1–B10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars9-lab.zip</b><span>Dars 9 — Cron. Topshiriqlar: <code>C1–C10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Dars 10 — Arxivlash va zaxira. Topshiriqlar: <code>A1–A10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars10-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Dars 11 — systemd. Topshiriqlar: <code>S1–S10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars11-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Dars 12 — Disklar, LVM, RAID. Topshiriqlar: <code>K1–K10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars12-lab.zip" download>⬇ Yuklab olish</a></div>
+</div>
+<!--/fayllar-->
 
 <section class="sec first" id="boshlash" data-n="01" data-sum="Tarix, distributivlar, yadro va shell, birinchi buyruqlar, yordam, nano va vim">
   <div class="sec-head">
@@ -261,8 +270,8 @@ $ alias</pre>
     <tr><td><code>Permission denied</code></td><td>huquq yetishmaydi</td><td>Tizim fayli yoki port — maxsus huquq kerak; sababi 5-bo‘limda.</td></tr>
   </table></div>
   <div class="lab">
-    <h3><small>LAB</small>Lab muhitini tayyorlash va L1–L10</h3>
-    <p>Avval muhit: <code>./linux-part1-lab.sh --setup</code> (hamma fayllar <code>~/lab1/</code> da; nazariy savollar javobi — <code>~/lab1/javoblar.txt</code> ga, <code>N: javob</code> ko‘rinishida). Topshiriq: <code>--task L6</code>, maslahat: <code>--hint L6</code>, tekshirish: <code>--check L1</code> … <code>--check L10</code>. Skript hali VM da bo‘lmasa — Kirish moduli, 5-bo‘lim.</p>
+    <h3><small>LAB</small>Topshiriqlar L1–L10</h3>
+    <p>Muhit — <a href="#fayllar"><code>linux-dars1-lab.zip</code></a> (<code>README.md</code> bo‘yicha: <code>./linux-part1-lab.sh --setup</code>; hamma fayllar <code>~/lab1/</code> da; nazariy savollar javobi — <code>~/lab1/javoblar.txt</code> ga, <code>N: javob</code> ko‘rinishida). Topshiriq: <code>--task L6</code>, maslahat: <code>--hint L6</code>, tekshirish: <code>--check L1</code> … <code>--check L10</code>. Skript hali VM da bo‘lmasa — Kirish moduli, 5-bo‘lim.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
       <div class="task" data-id="L1"><p><code>~/lab1/os.txt</code>: 1-qatorda yadro versiyasi (<code>uname -r</code>), 2-qatorda distributiv to‘liq nomi (<code>/etc/os-release</code> dagi <code>PRETTY_NAME</code>).</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check L1</code></div><details><summary>Maslahat</summary><div class="hint"><code>uname -r &gt; ~/lab1/os.txt</code>, keyin nomni nano da qo‘shing.</div></details></div>
@@ -1835,17 +1844,8 @@ exit "$STATUS"</pre>
     <tr><td><code>./s.sh: Permission denied</code></td><td><code>chmod +x s.sh</code></td><td>Yoki <code>bash s.sh</code> bilan ishga tushiring.</td></tr>
     <tr><td><code>if [ $X == 1 ]</code></td><td><code>if [[ "$X" == 1 ]]</code></td><td><code>X</code> bo‘sh bo‘lsa: <code>unary operator expected</code>.</td></tr>
   </table></div>
-<h3><small>8.13</small>Lab muhitini tayyorlash — 5 daqiqa</h3>
-  <pre class="term" data-title="Setup">
-$ mkdir -p ~/bash-lab/{bin,logs,data} &amp;&amp; cd ~/bash-lab
-$ printf '%s\n' 127.0.0.1 8.8.8.8 10.255.255.1 &gt; data/hosts.txt
-$ printf '%s\n' "web01 running" "db01 stopped" "cache01 running" &gt; data/services.txt
-$ printf 'line\n%.0s' {1..20} &gt; data/app1.log
-$ printf 'line\n%.0s' {1..5} &gt; data/app2.log
-$ touch data/app3.log
-$ ls data/
-app1.log  app2.log  app3.log  hosts.txt  services.txt</pre>
-<ul class="dots"><li>Har bir skript <code>~/bash-lab/bin/</code> ichida. Birinchi ikki qator: shebang va <code>set -euo pipefail</code>.</li><li>Topshirishdan oldin: <code>shellcheck bin/*.sh</code> — chiqishsiz.</li><li>1–5 — bazaviy, 6–10 ★ — murakkab.</li></ul>
+<h3><small>8.13</small>Lab — zip loyiha</h3>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars8-lab.zip</b><span>Dars 8 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
   <div class="lab">
     <h3><small>LAB</small>Bash skriptlar (B1–B10)</h3>
     <p>Bu lab topshiriqlari skript fayllarini <b>o‘zingiz yozasiz</b>; <code>./linux-part3-lab.sh --check B</code> ularni tekshiradi (natija va kod — guruhga). Quyidagi <code>--check ID</code> lar — shu tekshiruvning har bir topshiriq uchun qismi.</p>
@@ -2006,32 +2006,8 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
     <tr><td><code>30 1 * * * /opt/app.sh</code> (cron.d da)</td><td><code>30 1 * * * dev /opt/app.sh</code></td><td>Tizim fayllarida 6-maydon (user) majburiy.</td></tr>
     <tr><td>oxirgi qatorda newline yo‘q</td><td>oxirgi qator <code>⏎</code> bilan tugasin</td><td>Ubuntu cron oxirgi qatorni o‘qimasligi mumkin.</td></tr>
   </table></div>
-<h3><small>9.11</small>Lab muhitini tayyorlash</h3>
-  <pre class="term" data-title="Setup 1/2">
-$ mkdir -p ~/cron-lab/{bin,logs,backups,data}
-$ touch ~/cron-lab/data/file{1..5}.txt
-$ cp ~/bash-lab/bin/report.sh ~/cron-lab/bin/
-$ cat &gt; ~/cron-lab/bin/health.sh &lt;&lt;'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-if curl -fs -o /dev/null --max-time 3 http://localhost:8080; then
-  echo "$(date '+%F %T') UP"
-else
-  echo "$(date '+%F %T') DOWN"
-fi
-EOF</pre>
-  <pre class="term" data-title="Setup 2/2">
-$ cat &gt; ~/cron-lab/bin/backup.sh &lt;&lt;'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-DST="$HOME/cron-lab/backups/data-$(date +%F_%H%M).tar.gz"
-tar -czf "$DST" -C "$HOME/cron-lab/data" .
-echo "$(date '+%F %T') backup -&gt; $DST"
-sleep 70
-EOF
-$ chmod +x ~/cron-lab/bin/*.sh
-$ cd ~/cron-lab &amp;&amp; python3 -m http.server 8080 &amp;</pre>
-<ul class="dots"><li><code>&lt;&lt;'EOF'</code> (heredoc) — bir nechta qatorni faylga yozish. Xohlasangiz faylni <code>nano</code> da yarating.</li><li><code>tar</code> — arxivlash buyrug‘i, 10-bo‘limda batafsil; bu yerda skript tayyor beriladi, uni yozish talab qilinmaydi. <code>sleep 70</code> — <code>flock</code> topshirig‘i uchun ataylab.</li><li>Servis o‘rnatish: Ubuntu <code>sudo apt install -y cron</code>, Rocky <code>sudo dnf install -y cronie</code>; ishlayotganini <code>pgrep -a cron</code> (Rocky: <code>crond</code>) bilan tekshiring. Servislarni yoqish — systemd bo‘limida.</li><li>Topshiriqlarni avval <code>* * * * *</code> bilan sinang, ishlagach haqiqiy jadvalga o‘tkazing.</li></ul>
+<h3><small>9.11</small>Lab — zip loyiha</h3>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars9-lab.zip</b><span>Dars 9 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
   <div class="lab">
     <h3><small>LAB</small>Cron (C1–C10)</h3>
     <p>Tekshirish: <code>./linux-part3-lab.sh --check C</code>. Quyidagi <code>--check ID</code> lar — shu tekshiruvning har bir topshiriq qismi.</p>
@@ -2189,12 +2165,8 @@ find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
     <tr><td>har kuni <code>tar … &gt; /backup</code></td><td><code>find /backup -mtime +14 -delete</code></td><td>Bir oydan keyin disk 100%, servis to‘xtaydi.</td></tr>
     <tr><td><code>tar … &amp;&amp; echo done</code></td><td><code>sha256sum -c</code>; tiklash mashqi</td><td>Buzilgan arxiv kerak bo‘lgan kuni bilinadi.</td></tr>
   </table></div>
-<h3><small>10.11</small>Lab muhitini tayyorlash</h3>
-  <pre class="term" data-title="">
-$ chmod +x linux-part4-lab.sh
-$ ./linux-part4-lab.sh --setup A
-$ ./linux-part4-lab.sh --task A1</pre>
-<div class="cards"><div class="card" data-n="1"><h4>Natijalar</h4><p>Barcha arxivlar — <code>~/arch-lab/out/</code> ga. Javob (masalan A2): <code>~/arch-lab/javoblar.txt</code> da, <code>A2: …</code> ko‘rinishida.</p></div><div class="card" data-n="2"><h4>Tayyorlanadi</h4><p><code>~/arch-lab/project</code> (src, docs, logs, node_modules, .env); <code>data.tar.gz</code>, <code>backup.tar.gz</code>, <code>perm.tar</code>; <code>big.bin</code> (15 MB); <code>mirror/old.txt</code> (eski fayl — A8).</p></div><div class="card" data-n="3"><h4>Paketlar · qayta boshlash</h4><p><code>zstd</code>, <code>zip</code>, <code>unzip</code>, <code>rsync</code>; yetishmasa <code>--setup A</code> aytadi. Qayta boshlash: <code>rm -rf ~/arch-lab &amp;&amp; ./linux-part4-lab.sh --setup A</code>.</p></div></div>
+<h3><small>10.11</small>Lab — zip loyiha</h3>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Dars 10 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars10-lab.zip" download>⬇ Yuklab olish</a></div>
   <div class="lab">
     <h3><small>LAB</small>Arxivlash va zaxira (A1–A10)</h3>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check A1</code> → ✓. Barchasi: <code>--check A</code>.</p>
@@ -2430,13 +2402,8 @@ PrivateTmp=true</pre>
     <tr><td><code>User=root</code></td><td><code>User=shop</code></td><td>Ilova buzilsa — butun server buziladi.</td></tr>
     <tr><td><code>ExecStart=/srv/app/run --daemon</code></td><td><code>ExecStart=/srv/app/run --foreground</code></td><td>Ilova fonga o‘tsa, systemd jarayonni yo‘qotadi va servisni «tugagan» deb hisoblaydi.</td></tr>
   </table></div>
-<h3><small>11.12</small>Lab muhitini tayyorlash</h3>
-  <pre class="term" data-title="">
-$ ./linux-part4-lab.sh --setup S
-$ sudo -v
-$ ./linux-part4-lab.sh --task S3
-$ ./linux-part4-lab.sh --check S3</pre>
-<div class="cards"><div class="card nonum bad"><h4>VM kerak</h4><p>WSL va konteynerlarda systemd ko‘pincha yo‘q — <code>--setup S</code> buni aniqlaydi.</p></div><div class="card nonum"><h4>Tayyorlanadi</h4><p><code>~/sys-lab/javoblar.txt</code> (S1, S2, S5 javoblari) va <code>/srv/webapp/index.html</code>.</p></div><div class="card nonum"><h4>Tozalash</h4><p><code>./linux-part4-lab.sh --clean S</code> — <code>webapp</code> va <code>sys-report</code> servislari, <code>webapp</code> foydalanuvchisi o‘chiriladi.</p></div></div>
+<h3><small>11.12</small>Lab — zip loyiha</h3>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Dars 11 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars11-lab.zip" download>⬇ Yuklab olish</a></div>
   <div class="lab">
     <h3><small>LAB</small>systemd (S1–S10)</h3>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check S1</code> → ✓. Barchasi: <code>--check S</code>.</p>
@@ -2612,13 +2579,8 @@ $ sudo mdadm --detail /dev/md0</pre>
     <tr><td><code>rm -rf /data/*</code> (RAID 1 da)</td><td><code>tar -xpf /backup/data.tar.zst -C /</code></td><td>RAID — zaxira emas: o‘chirilgan fayl ikkala diskdan ham o‘chadi.</td></tr>
     <tr><td><code>cd /mnt/data; sudo umount /mnt/data</code></td><td><code>cd ~; sudo umount /mnt/data</code></td><td>«target is busy».</td></tr>
   </table></div>
-<h3><small>12.11</small>Lab muhitini tayyorlash</h3>
-  <pre class="term" data-title="">
-$ ./linux-part4-lab.sh --setup K
-$ sudo -v
-$ ./linux-part4-lab.sh --task K2</pre>
-<div class="cards"><div class="card" data-n="1"><h4>Fayllar</h4><p><code>~/disk-lab/disk1..6.img</code> (300 MB, sparse): <code>disk1</code> — K2–K5; <code>disk2</code>, <code>disk3</code> — LVM; <code>disk4</code>, <code>disk5</code> — RAID; <code>disk6</code> — almashtirish uchun. Shuningdek <code>javoblar.txt</code> va <code>fstab.broken</code> (K10).</p></div><div class="card" data-n="2"><h4>Paketlar</h4><p><code>parted</code>, <code>lvm2</code>, <code>mdadm</code> — Ubuntu server da odatda bor; Rocky: <code>sudo dnf install mdadm</code>.</p></div><div class="card" data-n="3"><h4>Tozalash</h4><p><code>--clean K</code>: <code>umount</code>, RAID stop, VG o‘chirish, loop ajratish va <code>/etc/fstab</code> dan lab qatorlari (zaxira <code>/etc/fstab.fba-bak</code>).</p></div></div>
-<div class="alert">Faqat <code>~/disk-lab</code> dagi loop disklar bilan ishlang! Loop disklar qayta yuklashdan keyin ulanmaydi — labni bitta sessiyada tugating yoki <code>losetup</code> ni qayta bajaring.</div>
+<h3><small>12.11</small>Lab — zip loyiha</h3>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Dars 12 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars12-lab.zip" download>⬇ Yuklab olish</a></div>
   <div class="lab">
     <h3><small>LAB</small>Disklar, LVM, RAID (K1–K10)</h3>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check K1</code> → ✓. Oxirida <code>--clean K</code>.</p>

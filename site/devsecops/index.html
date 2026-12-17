@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · DevSecOps</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>DevSecOps · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -44,7 +35,6 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi. 7-bo‘lim (DAST, compliance) yakuniy: boshqa bo‘limlar unga tayanmaydi.</p></div>
   <div class="card" data-n="2"><h4>Loyiha va lab</h4><p>Har bo‘limda <code>.zip</code> loyiha va <code>devsecops-partN-lab.sh</code> skripti. Docker Compose da ishlaydi (6-bo‘lim — <code>kind</code> klasterda).</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilang.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
@@ -59,7 +49,7 @@
     <p class="lead">xavfsizlikni dasturlash boshida o‘ylash; threat model va STRIDE; OWASP Top 10 dagi eng keng tarqalgan zaifliklarni topish va kodda tuzatish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Docker · Dars 7 (docker compose up/exec), Linux · Dars 8 (curl), GitLab (pipeline — shift-left qayerda turishini ko‘rsatish uchun, buyruqsiz)</span><span class="chip new"><b>Yangi</b>DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan so‘rov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish, input validation</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/1-shift-left.zip"><code>1-shift-left.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shift-left.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>9.6 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/1-shift-left.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>1.1</small>Xavfsizlik oxirida emas — boshidan</h3>
   <div class="cards">
     <div class="card bad"><h4>Eski usul</h4><p>Kod yoziladi → relizdan oldin xavfsizlik jamoasi tekshiradi → topilmalar → ortga qaytish. Kech va qimmat.</p></div>
@@ -175,7 +165,7 @@ $ ./exploit.sh                  # 5 ta hujum — hammasi ishlaydi</pre>
     <p class="lead">sirlar nega sizadi va qanday oldini olinadi; Vault da KV, policy va dinamik sirlar bilan ishlash; gitleaks bilan repozitoriyni tekshirish; sir sizsa to‘g‘ri harakat qilish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 — shift-left, least privilege, STRIDE; Docker · Dars 7 (docker compose up/exec), Git · Dars 2 (commit, pre-commit), Git · Dars 15 (git log tarix), Linux · Dars 8 (curl)</span><span class="chip new"><b>Yangi</b>sir (secret) va uning hayot sikli, Vault (server, dev rejim, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (tushuncha), dinamik sirlar (database engine, lease, TTL), gitleaks, sir sizsa nima qilinadi (rotate)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/2-vault.zip"><code>2-vault.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-vault.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.3 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/2-vault.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>2.1</small>Sirlar qayerlarda sizadi</h3>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Kod va git</h4><p>Parol, kalit, token <code>config.py</code> da. Bir marta commit qilinsa — <b>tarixda abadiy</b>, repo klonlangan hamma joyda.</p></div>
@@ -315,7 +305,7 @@ $ ./setup-leak.sh          # leaky-repo: 3 ta commit, ichida sir</pre>
     <p class="lead">semgrep bilan koddagi zaifliklarni topish va o‘z qoidangizni yozish; pip-audit bilan kutubxonalardagi ma’lum zaifliklarni topish va yangilash; ikkalasini quality gate ga bog‘lash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 — shift-left, OWASP, zaif kod namunalari (injection); Dars 2 — gitleaks (CI da skaner g‘oyasi); Docker · Dars 7 (docker compose run); GitLab · Dars 4 (stage, job), GitLab · Dars 5 (allow_failure, artifacts)</span><span class="chip new"><b>Yangi</b>SAST, SCA, semgrep (qoida, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, tranzitiv bog‘liqlik, pin qilish, quality gate, SonarQube (tushuncha), Dependabot / Renovate (tushuncha)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/3-sast-sca.zip"><code>3-sast-sca.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>3-sast-sca.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/3-sast-sca.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>3.1</small>SAST va SCA: nimani tekshiradi</h3>
   <div class="cards">
     <div class="card" data-n="1"><h4>SAST</h4><p><b>Static Application Security Testing.</b> O‘zingiz yozgan <b>kod</b> ni ishga tushirmay tahlil qiladi: <code>shell=True</code>, <code>eval</code>, SQL f-string (Dars 1) ...</p></div>
@@ -433,7 +423,7 @@ $ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
     <p class="lead">image dagi zaifliklarni trivy bilan topish va kamaytirish; SBOM yaratish; image ni digest bo‘yicha pin qilish; cosign bilan imzolash va tekshirish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 3 — CVE, CVSS, quality gate, pin qilish; Docker · Dars 4–5 (Dockerfile, USER, build), Docker · Dars 3 (registry, digest, tag), Docker · Dars 9 (trivy / cosign / SBOM bilan tanishuv — bu darsda chuqurlashtiramiz); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>ta’minot zanjiri hujumi, image zaifliklari qatlamlari (base, paketlar, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), registry siyosatlari, cosign (generate-key-pair, sign, verify), SLSA, provenance</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/4-supply-chain.zip"><code>4-supply-chain.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>4-supply-chain.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>6.9 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/4-supply-chain.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>4.1</small>Ta’minot zanjiri hujumi</h3>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Zaif bog‘liqlik</h4><p>Siz ishlatgan kutubxona yoki base image da zaiflik (Dars 3 SCA g‘oyasi, endi image darajasida).</p></div>
@@ -564,7 +554,7 @@ $ docker build -t shop:1.0 .          # zaif image — T1</pre>
     <p class="lead">terraform va Dockerfile dagi xavfli sozlamalarni checkov va trivy config bilan topish va tuzatish; asoslangan istisno; jamoa qoidalarini Rego da yozib conftest bilan majburlash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 3 (gate, false positive), Dars 4 (trivy, tag/USER); IaC · Dars 1 (Terraform resurs), IaC · Dars 4 (CI da tekshiruv), Cloud · Dars 2 (xavfsizlik guruhi), Cloud · Dars 4 (S3); Kubernetes · Dars 3 (Deployment, label); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>IaC xavfsizligi, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, policy papkasi, good/bad namuna)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/5-iac-policy.zip"><code>5-iac-policy.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>5-iac-policy.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.6 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/5-iac-policy.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>5.1</small>Infratuzilma — ham kod, ham hujum yuzasi</h3>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Bitta qator — katta oqibat</h4><p><code>cidr_blocks = ["0.0.0.0/0"]</code> yoki <code>acl = "public-read"</code> — bazalar va fayllar internetga ochiladi.</p></div>
@@ -703,7 +693,7 @@ $ docker compose run --rm checkov -d terraform --compact --quiet</pre>
     <p class="lead">klaster ichidagi ilovani qatlam-qatlam himoyalash: Pod Security, <code>securityContext</code>, NetworkPolicy, minimal RBAC va admission qoidalari; runtime kuzatuvini (Falco) tushunish.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>Kubernetes · Dars 1 (kind), Dars 2 (Pod, exec), Dars 3 (Deployment, label), Dars 4 (Service), Dars 5 (Namespace), Dars 9 (RBAC, auth can-i); DevSecOps · Dars 1 (defense in depth), Dars 5 (policy as code, conftest)</span><span class="chip new"><b>Yangi</b>securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards va Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector, policyTypes), ServiceAccount token (automountServiceAccountToken), admission qoidasi (ValidatingAdmissionPolicy, Kyverno), Falco, kube-bench (tushuncha)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/6-k8s-security.zip"><code>6-k8s-security.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/6-k8s-security.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>6.1</small>Oddiy Pod — ochiq eshik</h3>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Standart sozlamalar qulay, xavfsiz emas</h4><p>Konteyner ko‘pincha <b>root</b> bilan ishlaydi, fayl tizimi yoziladi, <b>istalgan pod istalgan podga</b> ulana oladi, podda API tokeni bor.</p></div>
@@ -893,7 +883,7 @@ $ kubectl apply -f k8s/insecure.yaml</pre>
     <p class="lead">zAP baseline bilan ishlayotgan ilovani skanerlash, xavfsizlik sarlavhalarini qo‘shish va DAST gate qurish; audit trail yozish; nazoratlarni standartlarga (SOC 2, ISO 27001, CIS) dalil bilan bog‘lash.</p>
     <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 (OWASP, zaiflik turlari), Dars 2 (sirlar), Dars 3 (gate, false positive, asta qat’iylashtirish), Dars 5 (policy as code, istisno sabab bilan), Dars 6 (RBAC, kube-bench tushuncha); Docker · Dars 7 (compose); Monitoring · Dars 6 (Loki — loglarni yig‘ish)</span><span class="chip new"><b>Yangi</b>DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; chiqish kodlari 0/1/2), xavfsizlik sarlavhalari (Content-Security-Policy + fallback yo‘q direktivalar, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Permissions-Policy, Cache-Control: no-store), middleware, DAST gate (zap.conf), audit trail (JSON hodisa), compliance (SOC 2, ISO 27001, CIS, nazorat → dalil)</span></div>
   </div>
-<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/7-dast-compliance.zip"><code>7-dast-compliance.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-dast-compliance.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>15.1 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/7-dast-compliance.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>7.1</small>Kod toza — ilova esa xavfsizmi?</h3>
   <div class="tw"><table class="tbl">
     <tr><th>Vosita</th><th>Nimaga qaraydi</th><th>Qayerda</th></tr>
@@ -1047,7 +1037,7 @@ $ docker compose up -d --build --wait</pre>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>7.16</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>90004</code> (Cross-Origin-Embedder-Policy) uchun <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> sarlavhalarini qo‘shing yoki <code>zap.conf</code> da <code>IGNORE</code> qiling — sabab bilan. Qaysi birini tanladingiz va nega?</li><li><b>2. Tushuncha</b> — nega DAST SAST ni almashtirmaydi? Har biri topadigan ikkita zaiflik misolini keltiring.</li><li><b>3. Tushuncha</b> — audit logiga nima yozilmaydi va nega? Alice hisobiga hujumni logdan qanday tiklaysiz?</li></ul>
-<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: zaif <code>shop-api</code> va uning quvuri, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Boshlash: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (boshida hammasi ✗). Tuzatilgach hammasi ✓ bo‘lishi kerak.</div>
+<div class="box bad"><span class="lbl">Modul insidenti</span><div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>zaif shop-api va uning quvuri, 10 ta topshiriq (I1–I10). Boshlash: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (boshida hammasi ✗). Tuzatilgach hammasi ✓ bo‘lishi kerak.</span><small>14.4 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/incident.zip" download>⬇ Yuklab olish</a></div></div>
 <div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>DAST (ZAP baseline) ishlayotgan ilovani tashqaridan tekshiradi; sarlavhalar — bepul himoya; <code>zap.conf</code> + gate xavfli o‘zgarishni to‘xtatadi. Audit trail «kim nima qildi» ni saqlaydi, compliance esa nazoratni <b>dalil</b> bilan bog‘laydi. Modul bo‘yicha: kodni (Dars 1–3), image va IaC ni (Dars 4–5), klasterni (Dars 6) va ishlayotgan ilovani (Dars 7) — hammasini MR da, avtomatik tekshiring.</p></div>
 </section>
 

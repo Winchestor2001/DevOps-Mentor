@@ -1,5 +1,11 @@
 # Progress
 ## Active
+### Sayt/deck tuzatishlari (8 band) — in progress
+- Goal: badge/namuna/mentor olib tashlash; "Lab muhitini tayyorlash" -> zip+README; diagrammalar; RU (avval faqat sayt); "Fayllar" bloki
+- Steps: [x] 1 tozalash (badge, namuna, Mentor rejimi) / [x] 2 Fayllar bloki (.dl karta; Monitoring/DevSecOps ga qo'llandi) / [x] 3 lab slayd -> zip: zip lar (tools/make_lab_zips.py: Git6 Docker9 GitLab2 Linux12), slayd almashtirildi, sayt Fayllar bloki TAYYOR; decklar qayta build, checker ✓ (Git/Docker/GitLab latn+cyrl) / [ ] 4 diagrammalar / [ ] 5 RU sayt / [ ] 6 tekshiruv+reviewer
+- Next: 4-qadam diagrammalar (deck .flow + sayt). (eski:) Docker da faqat 2/9 dars zip i bor, Git/GitLab da yo'q -> zip yaratish kerak; .dl kartani shu sahifalarga ham qo'yish
+- Files: site/index.html, site/*/index.html, site/assets/*, slaydlar/{Git,Docker,GitLab}/*lab slaydlar, DevOps-UZB/{Git,GitLab}/projects
+- Notes: tools/{make_lab_zips,replace_lab_slide,site_lab_files,site_lab_inline}.py; zip lar DevOps-UZB/<M>/lab-zips/, sayt files/; zip README faqat latn; build.mjs ni ikki marta parallel ishga tushirmang (Docker ~2 daqiqa); rg yo'q -> grep ishlatiladi; lab *.sh mazmuniga tegilmaydi; RU PDF keyingi bosqich
 ### Monitoring moduli (8 dars) + DevSecOps (7 dars) — in progress
 - Goal: har modul: xarita → 8 deck (latn+cyrl PDF) → lab/*.sh (--check) → har dars uchun loyiha zip (compose + README + check.sh, Docker/projects/ namunasi) → modulga 1 insident zip (buzilgan stack, 5–10 fix topshiriq, --check) → ketma-ketlik ✓ → sayt → reviewer. Foydalanuvchi tasdiqladi (2026-12-17); tartib: Monitoring avval, so'ng DevSecOps
 - Manba: izidevops.com (ochiq, rus tili) — FAQAT mavzular xaritasi/tushunchalar; matn ko'chirilmaydi (litsenziya noma'lum). observability-deep sahifalarida matn yo'q (amaliyot login ortida), basics 6 + k8s-observability da kod bor. Vault 13 dars → DevSecOps Dars 2. Skrap: scratchpad/izi/{urls.txt,outline.txt,txt/}
@@ -22,9 +28,9 @@
 ### Cloud · Dars 8 — Bulut arxitekturasi (lab siz) — in progress
 - Goal: Cloud moduliga 8-dars (oxirida, belgi A): servislardan tizim yig‘ish. Faqat deck (latn+cyrl PDF) + site/cloud 8-bo‘lim; YANGI lab/*.sh va insident zip YO‘Q (CLAUDE.md 1.7 istisno qo‘shildi); mavjud Cloud lab lari o‘zgarmaydi. Foydalanuvchi rejani tasdiqladi (2026-12-17).
 - Reja (≈12–14 slayd): servis spektri (IaaS→PaaS→serverless→SaaS) · stateless/stateful · HA (ELB+ASG+Multi-AZ RDS) · DR (RPO/RTO, backup/pilot light/warm standby/active-active) · andoza 3 qatlamli shop-api · andoza queue (SQS/Lambda)+kesh/CDN · trade-off va xarajat · lock-in/multi-cloud (Proxmox+AWS) · ADR + tekshiruv ro‘yxati · uy vazifasi (yozma sxema + ADR, lab siz) · shpargalka · xulosa. Kerak: Cloud 1–7, K8s·8 (HPA eslatma).
-- Steps: [ ] tools/maps/cloud.tsv ga yangi tushunchalar (8-dars) / [ ] slaydlar/Cloud/cloud_dars08.html (Dars 1–7 formatida, kerak/yangi izoh) / [ ] latn+cyrl PDF (build.mjs) / [ ] ketma-ketlik ✓ / [ ] Dars 7 dagi Well-Architected/xarajat takrorlanishini tekshirish / [ ] site/cloud 8-bo‘lim / [ ] ROADMAP+KURS-REJASI (Cloud 7→8 dars, hajm jadvali) / [ ] reviewer / [ ] commit
-- Next: slaydlar/Cloud/cloud_dars07.html ni o‘qib format va Well-Architected qismini ko‘r, so‘ng xarita → deck.
-- Notes: Push bloklangan (GitHub secret scanning: AKIAQ3EXMPLR7ZK2N5VD 2-vault/setup-leak.sh:17 + incident/app/settings.py) — foydalanuvchi GitHub da unblock havolasini ochishi kerak, keyin `git push origin main` (5 commit kutmoqda).
+- Steps: hammasi [x]: xarita, deck (15 slayd, latn+cyrl PDF), ketma-ketlik ✓, Dars 7 matni, site/cloud 8-bo‘lim + glossary, KURS-REJASI, reviewer (DLQ/SaaS/ECS/HA diagramma/IaC havola tuzatildi)
+- Next: commit qilindi; Cloud Dars 8 yopiladi. Push qilindi.
+- Notes: PUSH qilindi (2026-12-17, origin/main 51c6906); secret scanning bloki yo‘qoldi. Sayt 08-bo‘lim (site/cloud) hali commit qilinmagan — boshqa sayt o‘zgarishlari bilan aralash.
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — paused (Monitoring/DevSecOps materiali kutilmoqda)
 - Goal: har modul uchun site/<modul>/index.html (bitta to'liq sahifa, dars raqamisiz, lotin) — foydalanuvchi qarori: tartib shu, avtomatik o'tish (modullar orasida to'xtamaydi, oxirida 1 qator hisobot), push faqat origin=Winchestor2001/DevOps-Mentor main
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol

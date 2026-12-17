@@ -528,38 +528,17 @@ docker push $R:1.0.1</div><p>Turli serverlarda «1.0.0» nomi ostida turli kod. 
 </section>
 
 <section class="slide">
-  <div class="kicker">Lab · Muhit</div>
-  <h2>Lab muhitini tayyorlash</h2>
-  <div class="row">
-    <div class="col" style="flex:1.1">
-    <pre class="term" style="font-size:8px">
+  <div class="kicker">Lab · loyiha</div>
+  <h2>Lab — zip loyiha</h2>
+  <pre class="term">
+$ unzip docker-dars9-lab.zip && cd docker-dars9-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
 $ ./docker-part6-lab.sh --setup P
-P — Docker, 9-dars: Optimizatsiya va production
-  ✓ ~/docker-lab/prod: main.go  go.mod  Dockerfile.fat  README.md  secrets/  testdata/
-    (git: v1.0.0, release/1.1)
-  ✓ registry: prod-reg → 127.0.0.1:5050
-  ✓ ~/docker-lab/javoblar6.txt
-Dockerfile ni oʻzingiz yozasiz. Keyingi qadam: ./docker-part6-lab.sh --task P1
-# ~/docker-lab/prod tuzilmasi
-prod/
-├── main.go            # /, /version, /health, /time; `app health`
-├── go.mod
-├── Dockerfile.fat     # P1: «ishlaydi» — 508 MB
-├── README.md
-├── build.log
-├── secrets/deploy_token
-└── testdata/fixtures.bin   # 30 MB
-$ git -C ~/docker-lab/prod log --oneline --all --decorate
-2ea4385 (tag: v1.1.0-rc.1, release/1.1) 1.1: kesh (CACHE_URL)
-9b26fc1 (HEAD -> main, tag: v1.0.0) prod-app 1.0.0</pre>
-    <div class="box"><span class="lbl">Tartib</span>Dockerfile ni <code>~/docker-lab/prod/Dockerfile</code> ga yozasiz. Muhitni boshidan: <code>--setup P</code> (repo, registry va konteynerlar qayta yaratiladi). Skript — <code>docker-part6-lab.sh</code>, <code>--check P</code> — butun blok.</div>
-    </div>
-    <div class="col">
-      <div class="card" data-n="1"><h4>Bitta servis — butun yoʻl</h4><p><code>prod-app</code> — kichik Go HTTP servis. P1–P5 da image ni kichraytirib, xavfsiz qilasiz; P6–P10 da uni relizga chiqarasiz.</p></div>
-      <div class="card" data-n="2"><h4>Git — versiya manbai</h4><p><code>v1.0.0</code> — birinchi reliz, <code>release/1.1</code> — keyingi minor ning nomzodi. <code>VERSION</code> va <code>COMMIT</code> git dan olinadi, qoʻlda emas.</p></div>
-      <div class="card" data-n="3"><h4>Lokal registry</h4><p><code>prod-reg</code> ( <code>registry:3</code> ) — <code>127.0.0.1:5050</code>. Tekshiruv registry API dan teglar va digest larni oʻqiydi.</p></div>
-      <div class="card" data-n="4"><h4>Tekshiruv natijaga qaraydi</h4><p>Image hajmi, <code>inspect</code>, label lar, real HTTP soʻrovlar, registry dagi digest lar. <code>javoblar6.txt</code> da faqat <span class="lat">P1</span> va <span class="lat">P9</span>.</p></div>
-    </div>
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yuklab oling</h4><p><code>docker-dars9-lab.zip</code> — saytdagi «Fayllar» bo‘limida. Ichida: <code>README.md</code>, lab skript, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>README bo‘yicha ishlang</h4><p>Muhitni tayyorlash, topshiriqlar ro‘yxati, maslahat va tozalash — hammasi shu faylda.</p></div>
+    <div class="card" data-n="3"><h4>O‘zingiz tekshiring</h4><p><code>./check.sh</code> har topshiriq uchun ✓ yoki ✗ (sabab bilan) ko‘rsatadi. Maqsad — hamma ✓.</p></div>
   </div>
 </section>
 

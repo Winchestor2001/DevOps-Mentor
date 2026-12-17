@@ -140,8 +140,7 @@
 
   const top = document.querySelector("header.top");
   if (top) {
-    const ref = top.querySelector("#mentorBtn");
-    ref ? top.insertBefore(btn, ref) : top.appendChild(btn);
+    top.appendChild(btn);
   }
   const q = new URLSearchParams(location.search).get("yozuv");
   const want = q === "cyrl" ? true : q === "latn" ? false : get() === "cyrl";

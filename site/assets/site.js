@@ -2,7 +2,7 @@
    1) jadvallarni gorizontal aylantiriladigan o'ramga soladi;
    2) pre.term: "$ " — buyruq, "# " — izoh; «Nusxa» tugmasi faqat buyruqlarni nusxalaydi;
    3) mundarija (sidebar) va bosh sahifadagi xarita .sec elementlaridan quriladi; scrollspy + o'qish chizig'i;
-   4) mentor rejimi: bo'limlarni belgilash, «faqat tanlanganlar», localStorage. */
+   */
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -192,41 +192,5 @@
   if (burger) burger.addEventListener("click", () => body.classList.toggle("nav"));
   if (toc) toc.addEventListener("click", (e) => { if (e.target.closest("a")) body.classList.remove("nav"); });
 
-  // 4. mentor rejimi
-  let picks = new Set(store.get("picks", []));
-  const mBtn = $("#mentorBtn"), onlyBtn = $("#onlyBtn"), clrBtn = $("#clrBtn"), allBtn = $("#allBtn"), note = $("#mnote");
-  const paint = () => {
-    secs.forEach((s) => s.classList.toggle("picked", picks.has(s.id)));
-    $$("li", toc || document.createElement("ul")).forEach((li) => li.classList.toggle("picked", picks.has(li.dataset.id)));
-    $$(".pick input").forEach((i) => (i.checked = picks.has(i.closest(".sec").id)));
-    if (note) note.textContent = picks.size ? "Tanlangan: " + picks.size + " / " + secs.length : "Hech narsa tanlanmagan — bo‘lim sarlavhasidagi katakchani belgilang.";
-    store.set("picks", [...picks]);
-  };
-  secs.forEach((s) => {
-    const head = $(".sec-head", s) || s;
-    const lab = document.createElement("label");
-    lab.className = "pick";
-    lab.innerHTML = '<input type="checkbox"> <span>Bugun o‘tiladi</span>';
-    $("input", lab).addEventListener("change", (e) => { e.target.checked ? picks.add(s.id) : picks.delete(s.id); paint(); });
-    head.appendChild(lab);
-  });
-  const setMentor = (on) => {
-    body.classList.toggle("mentor", on);
-    if (mBtn) mBtn.classList.toggle("on", on);
-    if (!on) setOnly(false);
-    store.set("mentor", on);
-  };
-  const setOnly = (on) => {
-    body.classList.toggle("only", on);
-    if (onlyBtn) onlyBtn.classList.toggle("on", on);
-    store.set("only", on);
-  };
-  if (mBtn) mBtn.addEventListener("click", () => setMentor(!body.classList.contains("mentor")));
-  if (onlyBtn) onlyBtn.addEventListener("click", () => setOnly(!body.classList.contains("only")));
-  if (clrBtn) clrBtn.addEventListener("click", () => { picks = new Set(); paint(); });
-  if (allBtn) allBtn.addEventListener("click", () => { picks = new Set(secs.map((s) => s.id)); paint(); });
-  paint();
-  setMentor(store.get("mentor", false));
-  if (store.get("mentor", false)) setOnly(store.get("only", false) && picks.size > 0);
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 50); }
 })();

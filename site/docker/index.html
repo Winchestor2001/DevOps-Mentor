@@ -14,19 +14,10 @@
   <a class="brand" href="../">Fido-Biznes Academy</a>
   <span class="crumb">DevOps kursi · Docker</span>
   <span class="sp"></span>
-  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
 </header>
 
 <div class="wrap">
 <aside class="side" id="side">
-  <div class="mentor-box">
-    <p id="mnote"></p>
-    <div class="row">
-      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
-      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
-      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
-    </div>
-  </div>
   <h6>Docker · mundarija</h6>
   <ol id="toc"></ol>
 </aside>
@@ -45,12 +36,27 @@
 <div class="how">
   <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har buyruq birinchi marta o‘z bo‘limida tushuntiriladi, undan oldin ishlatilmaydi.</p></div>
   <div class="card" data-n="2"><h4>Lab bilan mustahkamlang</h4><p>Lablar: <code>docker-part1-lab.sh</code> … <code>docker-part6-lab.sh</code> va yakuniy <code>final-docker.sh</code> (kurs repozitoriysida <code>DevOps-UZB/Docker/lab/</code>); topshiriqlarni <code>--check ID</code> bilan o‘zingiz tekshirasiz.</p></div>
-  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilab, faqat shularni ko‘rsating.</p></div>
 </div>
 
 <h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
 <div class="map" id="map"></div>
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (shell, huquqlar, jarayonlar, tarmoq) va Git moduli (9-bo‘limdagi reliz skripti uchun). Ishlaydigan Docker Engine.</div>
+
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Fayllar — lab loyihalari</h3>
+<p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars1-lab.zip</b><span>Dars 1 — Kirish. Topshiriqlar: <code>K1–K10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars2-lab.zip</b><span>Dars 2 — Asoslar. Topshiriqlar: <code>B1–B10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars3-lab.zip</b><span>Dars 3 — Image va registry. Topshiriqlar: <code>I1–I10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars3-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars4-lab.zip</b><span>Dars 4 — Dockerfile. Topshiriqlar: <code>D1–D10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars4-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars5-lab.zip</b><span>Dars 5 — Konteyner va volume. Topshiriqlar: <code>V1–V10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>18.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars5-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars6-lab.zip</b><span>Dars 6 — Tarmoq. Topshiriqlar: <code>N1–N10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>18.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars6-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars7-lab.zip</b><span>Dars 7 — Compose. Topshiriqlar: <code>C1–C10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>12.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars7-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars8-lab.zip</b><span>Dars 8 — Debugging. Topshiriqlar: <code>T1–T10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars9-lab.zip</b><span>Dars 9 — Optimizatsiya va production. Topshiriqlar: <code>P1–P10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>14.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
+</div>
+<!--/fayllar-->
 
 <section class="sec first" id="kirish" data-n="01" data-sum="konteyner = jarayon, namespaces, cgroups, o‘rnatish, docker run">
   <div class="sec-head">

@@ -308,21 +308,17 @@ $ docker system prune         # hammasi (volume siz)</pre>
 </section>
 
 <section class="slide">
-  <div class="kicker">Lab · Muhit</div>
-  <h2>Lab muhitini tayyorlash</h2>
-  <div class="row">
-    <pre class="term">
+  <div class="kicker">Lab · loyiha</div>
+  <h2>Lab — zip loyiha</h2>
+  <pre class="term">
+$ unzip docker-dars2-lab.zip && cd docker-dars2-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
 $ ./docker-part1-lab.sh --setup B
-  nginx yuklanmoqda …
-  ✓ old-web (ishlayapti), crash (yiqilgan)
-  ✓ lab/unused:1, dangling image lar: 3
-$ docker ps -a
-$ ./docker-part1-lab.sh --task B1</pre>
-    <div class="col">
-      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/docker-lab/javoblar.txt</code> : <code>B2:</code>, <code>B4:</code>, <code>B6:</code>, <code>B8:</code>.</p></div>
-      <div class="card" data-n="2"><h4>8080 band boʻlsa</h4><p><code>ss -ltnp | grep 8080</code> — boshqa servisni toʻxtating; topshiriq aynan 8080 ni tekshiradi.</p></div>
-      <div class="card" data-n="3"><h4>curl</h4><p>Yoʻq boʻlsa: <code>sudo apt install -y curl</code> / <code>sudo dnf install -y curl</code>.</p></div>
-    </div>
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yuklab oling</h4><p><code>docker-dars2-lab.zip</code> — saytdagi «Fayllar» bo‘limida. Ichida: <code>README.md</code>, lab skript, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>README bo‘yicha ishlang</h4><p>Muhitni tayyorlash, topshiriqlar ro‘yxati, maslahat va tozalash — hammasi shu faylda.</p></div>
+    <div class="card" data-n="3"><h4>O‘zingiz tekshiring</h4><p><code>./check.sh</code> har topshiriq uchun ✓ yoki ✗ (sabab bilan) ko‘rsatadi. Maqsad — hamma ✓.</p></div>
   </div>
 </section>
 
