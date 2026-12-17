@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 4 — Grafana: datasource va dashboardlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 3 — PromQL (rate, sum by, nisbat, histogram_quantile, label matcher); Dars 2 — Prometheus URL, target; Docker · Dars 7 (docker compose, volume); YAML (K8s · Dars 2)
+     Yangi (shu darsda): Grafana, datasource, dashboard va panel, RED va USE, oʻzgaruvchi (label_values), $__rate_interval, provisioning (datasource va dashboard fayl sifatida), dashboard JSON export
+     Eslatma: alert qoidalari va Alertmanager keyingi darsda; bu darsda dashboard faqat koʻrsatadi. -->
+<body data-modul="Monitoring" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 4 · 2 soat</div>
+  <h1>Grafana: dashboardlar</h1>
+  <div class="sub">Datasource, panel, RED, oʻzgaruvchi, provisioning</div>
+  <div class="goal"><b>Bob maqsadi:</b> Grafana ni Prometheus ga ulash; «yaxshi dashboard» qoidalari boʻyicha panel yigʻish; dashboard ni fayl (kod) sifatida saqlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>Grafana</span><span>datasource</span><span>panel</span><span>RED</span><span>USE</span><span>oʻzgaruvchi</span><span>$__rate_interval</span><span>provisioning</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Grafana</div>
+  <h2>Grafana maʼlumot saqlamaydi — koʻrsatadi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Prometheus</h4><p>Metrikani <b>saqlaydi</b> va PromQL bilan javob beradi.</p></div>
+    <div class="card" data-n="2"><h4>Grafana</h4><p>Soʻrovni Prometheus ga <b>yuboradi</b>, natijani grafik/raqam qilib koʻrsatadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Fikr</span>Grafana oʻzi metrikani yigʻmaydi. Datasource <b>oʻchsa</b>, panel lar boʻsh qoladi — «No data» koʻrsangiz, avval datasource va <code>up</code> ni tekshiring (Dars 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Datasource</div>
+  <h2>Prometheus ni Grafana ga ulash</h2>
+  <pre class="term"># provisioning/datasources/prometheus.yml
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>url</h4><p>Compose tarmogʻida — servis nomi (<code>prometheus</code>), <code>localhost</code> emas.</p></div>
+    <div class="card" data-n="2"><h4>access: proxy</h4><p>Soʻrovni brauzer emas, Grafana serveri yuboradi.</p></div>
+    <div class="card" data-n="3"><h4>uid</h4><p>Barqaror identifikator: dashboard JSON shunga havola qiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Panel</div>
+  <h2>Dashboard — panel lar toʻplami</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Panel</h4><p>Bitta soʻrov + vizualizatsiya: <b>Time series</b> (vaqt boʻyicha), <b>Stat</b> (bitta raqam), <b>Gauge</b>, <b>Table</b>.</p></div>
+    <div class="card" data-n="2"><h4>Soʻrov</h4><p>Dars 3 dagi PromQL: <code>sum(rate(http_requests_total[5m]))</code>.</p></div>
+    <div class="card" data-n="3"><h4>Birlik</h4><p><code>req/s</code>, <code>percent (0.0-1.0)</code>, <code>seconds</code> — oʻqish oson boʻladi.</p></div>
+  </div>
+  <div class="box">UI: <b>Dashboards → New → Add visualization</b> → datasource → soʻrov → sarlavha va birlik → <b>Save</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · RED va USE</div>
+  <h2>Nimani koʻrsatish: RED va USE</h2>
+  <table class="tbl">
+    <tr><th>Metod</th><th>Nima uchun</th><th>Uch savol</th></tr>
+    <tr><td><b>RED</b></td><td>Servis (API, ilova)</td><td><b>R</b>ate — soʻrov/s · <b>E</b>rrors — xato ulushi · <b>D</b>uration — kechikish (p95)</td></tr>
+    <tr><td><b>USE</b></td><td>Resurs (CPU, disk, tarmoq)</td><td><b>U</b>tilization — bandlik · <b>S</b>aturation — navbat · <b>E</b>rrors — xato</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Aloqa</span>RED — foydalanuvchi nimani his qiladi; Dars 1 dagi SLI (xato ulushi, kechikish) aynan shu panel lardan olinadi. USE — sababni qidirish: node-exporter (Dars 2) metrikalari.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Yaxshi dashboard</div>
+  <h2>Dashboard bitta savolga javob beradi</h2>
+  <div class="row">
+    <div class="col good"><h4>Yaxshi</h4><p>Eng muhimi tepada (SLI, xato ulushi). Har panelda sarlavha va birlik. Bitta dashboard — bitta servis/savol. Bir xil vaqt oraligʻi.</p></div>
+    <div class="col bad"><h4>Yomon</h4><p>40 ta panel «hammasi bir joyda». Birliksiz raqamlar. Izohsiz rang. Hech kim koʻrmaydigan panel lar.</p></div>
+  </div>
+  <div class="box">Sinov: yangi odam dashboard ga qarab <b>10 soniyada</b> «hammasi joyidami?» ga javob bera oladimi?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Oʻzgaruvchilar</div>
+  <h2>Oʻzgaruvchi: bitta dashboard — koʻp kesim</h2>
+  <pre class="term">Variable: route
+Query:    label_values(http_requests_total, route)
+
+Panel:    sum(rate(http_requests_total{route=~"$route"}[$__rate_interval]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>label_values</h4><p>Prometheus dagi label qiymatlaridan roʻyxat tuzadi.</p></div>
+    <div class="card" data-n="2"><h4>$route</h4><p>Tanlangan qiymat soʻrovga qoʻyiladi. Koʻp tanlov uchun <code>=~</code> (Dars 3).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · $__rate_interval</div>
+  <h2>Oyna Grafana tanlaydi</h2>
+  <pre class="term">rate(http_requests_total[5m])               # qoʻlda, qatʼiy
+rate(http_requests_total[$__rate_interval]) # Grafana hisoblaydi</pre>
+  <div class="box"><span class="lbl">Nega</span>Dars 3 da oyna scrape oraligʻidan kamida 4 baravar katta boʻlishi kerak, deb aytdik. <code>$__rate_interval</code> shuni oʻzi saqlaydi: yaqin grafik uchun qisqa, uzoq muddat uchun uzun oyna. Panel larda qoʻlda <code>[5m]</code> oʻrniga shuni ishlating.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Provisioning</div>
+  <h2>Dashboard — kod: fayl va git</h2>
+  <pre class="term"># provisioning/dashboards/dashboards.yml
+apiVersion: 1
+providers:
+  - name: shop
+    type: file
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Fayldan</h4><p><code>dashboards/*.json</code> Grafana ga avtomatik yuklanadi. Qoʻlda bosishsiz, qayta koʻtarilsa ham saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Export</h4><p>UI da yasab: <b>Export → Export as JSON → Save to file</b>; faylni <code>dashboards/</code> ga qoʻying.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> faqat UI da yasalgan dashboard — konteyner/volume yoʻqolsa, yoʻqoladi. Muhim dashboard — repoda.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lab muhiti</div>
+  <h2>shop-api + Prometheus + Grafana</h2>
+  <pre class="term">$ unzip 4-grafana.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/4-grafana
+$ docker compose up -d --build</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Grafana: <code>http://127.0.0.1:3000</code>. Labda login talab qilinmaydi — <b>faqat lab uchun</b>. <code>loadgen</code> trafikni oʻzi yaratadi. Datasource faylini <b>siz yozasiz</b>; dashboard <code>shop.json</code> boshida boʻsh.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">G1–G3</span></div>
+  <h2>Monitoring · Dars 4 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Grafana <code>http://127.0.0.1:3000</code> da ochilsin.</p><div class="chk"><code>./lab.sh --check G1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: Prometheus datasource (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Soʻng <code>docker compose restart grafana</code>.</p><div class="chk"><code>./lab.sh --check G2</code></div><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></div>
+    <div class="task" data-id="G3"><p>Dashboard «Shop API» (<code>uid shop-api</code>) da panel «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk"><code>./lab.sh --check G3</code></div><div class="hint">«Export for sharing externally» ni yoqmang</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">G4–G6</span></div>
+  <h2>Monitoring · Dars 4 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G4"><p><b>RED</b>: <code>shop.json</code> da yana 2 panel — Errors (5xx ulushi, <code>status=~"5.."</code>) va Duration (<code>histogram_quantile</code>). Jami kamida 3 panel.</p><div class="chk"><code>./lab.sh --check G4</code></div><div class="hint">Dars 3 dagi Q2 va Q4 soʻrovlari</div></div>
+    <div class="task" data-id="G5"><p>Oʻzgaruvchi <code>route</code> (<code>label_values(http_requests_total, route)</code>) qoʻshing, kamida bitta panelda <code>$route</code> ishlating.</p><div class="chk"><code>./lab.sh --check G5</code></div><div class="hint">Dashboard settings → Variables → Add variable</div></div>
+    <div class="task" data-id="G6"><p>Barcha <code>rate(...)</code> larda qoʻlda <code>[5m]</code> oʻrniga <code>$__rate_interval</code> ishlating. JSON ni qayta saqlang.</p><div class="chk"><code>./lab.sh --check G6</code></div><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 4 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — dashboard ga <b>Stat</b> panel qoʻshing: «Availability (SLI)» = <code>1 - (5xx ulushi)</code>, birligi percent, 99.9% dan pastda qizil.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — dashboard da «No data» koʻrsangiz, qaysi ikki joyni tekshirasiz?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — nega dashboard ni faqat UI da yasab qoldirish xavfli? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Alertmanager — dashboard ga qarab oʻtirmasdan, muammo oʻzi xabar beradi.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 4 · Xulosa</div>
+  <h2>Prometheus saqlaydi, Grafana koʻrsatadi</h2>
+  <div class="box">Datasource — Grafana ning Prometheus ga ulanishi (<code>uid</code>, <code>url</code>). Servis uchun RED, resurs uchun USE. Dashboard bitta savolga javob beradi. <code>$route</code> — oʻzgaruvchi; <code>$__rate_interval</code> — oyna. Datasource va dashboard — fayl: <code>provisioning</code> + <code>shop.json</code> repoda.</div>
+</section>
+
+</body>
+</html>

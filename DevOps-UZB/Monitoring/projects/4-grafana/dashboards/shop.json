@@ -1,0 +1,10 @@
+{
+  "uid": "shop-api",
+  "title": "Shop API",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-15m", "to": "now" },
+  "refresh": "10s",
+  "panels": [],
+  "templating": { "list": [] }
+}

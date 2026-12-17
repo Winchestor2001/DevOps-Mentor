@@ -13,7 +13,7 @@ node_exporter|node-exporter|blackbox_exporter|blackbox-exporter|probe_success|no
 \brate\(|\birate\(|\bincrease\(|sum by|\bby \(|\bavg\(|\bmax\(|topk\(|histogram_quantile|_over_time\(|=~|!~|\[[0-9]+[smh]\]	3	(PromQL funksiyalari, regex matcher, range vector)
 rule_files|record:|recording rule|promtool (check rules|test rules)	3	(recording rules)
 # Dars 4: Grafana
-[Gg]rafana|datasources?:|provisioning|\$__rate_interval|\$__interval|dashboard\.json|\bRED\b|\bUSE\b method	4	(Grafana, dashboard, RED/USE)
+[Gg]rafana|datasources?:|provisioning|\$__rate_interval|\$__interval|dashboard\.json|\bRED\b|\bUSE\b method|label_values|templating|allowUiUpdates|panel|dashboard	4	(Grafana, dashboard, RED/USE)
 # Dars 5: Alertmanager
 \balert:|\bfor: [0-9]|severity|annotations:|[Aa]lertmanager|alertmanager\.yml|\broute:|receivers?:|group_by|group_wait|repeat_interval|inhibit_rules|\bamtool\b|\bsilence\b|webhook_configs|telegram_configs|slack_configs|on-call	5	(alert qoidalari, routing)
 # Dars 6: Loglar
