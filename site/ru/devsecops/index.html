@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevSecOps · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="devsecops-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · DevSecOps</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../devsecops/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>DevSecOps · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · полный материал</div>
+  <h1>DevSecOps</h1>
+  <div class="sub">shift-left, секреты (Vault), SAST/SCA, supply chain, безопасность IaC и Kubernetes, DAST и compliance</div>
+  <div class="goal"><b>Цель модуля:</b> встроить безопасность в каждый шаг pipeline: проверки кода, секретов, библиотек, image, IaC и Kubernetes, сканирование снаружи и аудит. В каждом разделе — практический проект (zip) и лаба; в конце модуля — уязвимое приложение и конвейер как инцидент.</div>
+  <div class="chips"><span>shift-left · OWASP</span><span>Vault · gitleaks</span><span>semgrep · pip-audit</span><span>Trivy · SBOM · cosign</span><span>checkov · OPA</span><span>Pod Security · NetworkPolicy</span><span>ZAP · compliance</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждое понятие и команда впервые объясняются в своём разделе. Раздел 7 (DAST, compliance) — итоговый: остальные разделы на него не опираются.</p></div>
+  <div class="card" data-n="2"><h4>Проект и лаба</h4><p>В каждом разделе есть проект <code>.zip</code> и скрипт <code>devsecops-partN-lab.sh</code>. Работает в Docker Compose (раздел 6 — в кластере <code>kind</code>).</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Docker (Compose), Git, основы GitLab CI (stage, job), модули IaC (Terraform) и Kubernetes (<code>kind</code>, <code>kubectl</code>). Этот модуль — слой безопасности поверх этих блоков.</div>
+<div class="box bad"><span class="lbl">Внимание</span>Уязвимое приложение и сканеры используются <b>только в лабе</b> и <b>только на ваших собственных</b> сервисах: сканировать чужой сайт — правонарушение. По окончании <code>docker compose down -v</code>.</div>
+
+<section class="sec first" id="shift-left" data-n="01" data-sum="DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection и параметризованный запрос, IDOR / Broken Access Control, хеширование паролей (salt, pbkdf2), утечка через ошибки">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>Shift-left и основы безопасности</h2>
+    <p class="lead">думать о безопасности с самого начала разработки; threat model и STRIDE; находить самые распространённые уязвимости из OWASP Top 10 и исправлять их в коде.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Docker · Урок 7 (docker compose up/exec), Linux · Урок 8 (curl), GitLab (pipeline — чтобы показать, где стоит shift-left, без команд)</span><span class="chip new"><b>Новое</b>DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection и параметризованный запрос, IDOR / Broken Access Control, хеширование паролей (salt, pbkdf2), утечка через ошибки, input validation</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shift-left.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>9.6 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/1-shift-left.zip" download>⬇ Скачать</a></div>
+<h3><small>1.1</small>Безопасность — не в конце, а с самого начала</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Старый способ</h4><p>Код пишется → перед релизом его проверяет команда безопасности → находки → возврат назад. Поздно и дорого.</p></div>
+    <div class="card"><h4>Shift-left</h4><p>Проверка сдвигается <b>влево</b> (к началу процесса): дизайн, код, commit, CI. Чем раньше найдена ошибка, тем она дешевле.</p></div>
+  </div>
+  <pre class="term">план → код → build → тест → deploy → эксплуатация
+ ◄── безопасность начинается отсюда        (shift-left)</pre>
+  <div class="box info"><span class="lbl">DevSecOps</span>Добавить безопасность в каждый этап DevOps и <b>автоматизировать</b> её — безопасность это общее дело команды, а не отдельный барьер.</div>
+<h3><small>1.2</small>Что защищаем и как</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>CIA</h4><p><b>Confidentiality</b> — видят только те, у кого есть доступ; <b>Integrity</b> — данные не изменены; <b>Availability</b> — работает, когда нужно.</p></div>
+    <div class="card" data-n="2"><h4>Attack surface</h4><p>Всё, куда можно попасть снаружи: endpoint, порт, поле ввода. Меньше — меньше риск.</p></div>
+    <div class="card" data-n="3"><h4>Defense in depth</h4><p>Не полагайтесь на одну защиту: несколько уровней (сеть, аутентификация, код, monitoring). Если пройден один, остановит следующий.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Напоминание</span>Least privilege (минимально необходимые права) — продолжение идеи прав из Linux · Урок 5: каждый человек и каждая программа имеют права, достаточные только для своей работы.</div>
+<h3><small>1.3</small>Думайте как атакующий — до написания кода</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Что мы строим?</h4><p>Диаграмма: компоненты, поток данных, <b>границы доверия</b> (интернет → API → база).</p></div>
+    <div class="card" data-n="2"><h4>Что может пойти не так?</h4><p>Угрозы для каждой границы и потока (STRIDE — на следующем слайде).</p></div>
+    <div class="card" data-n="3"><h4>Что делаем?</h4><p>Для каждой угрозы — защита или принятие риска.</p></div>
+    <div class="card" data-n="4"><h4>Получилось ли хорошо?</h4><p>Проверка: код, тест, review.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>Threat model — не большой документ: одна страница, 30 минут с командой. Главное — записать <b>активы</b> (что защищаем) и границы.</div>
+<h3><small>1.4</small>Шесть типов угроз</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Тип</th><th>Смысл</th><th>Пример (shop-api)</th></tr>
+    <tr><td><b>S</b>poofing</td><td>выдать себя за другого</td><td>кража / подбор токена</td></tr>
+    <tr><td><b>T</b>ampering</td><td>изменение данных</td><td>изменение цены заказа</td></tr>
+    <tr><td><b>R</b>epudiation</td><td>отрицание «я этого не делал»</td><td>нет лога — не знаем, кто удалил</td></tr>
+    <tr><td><b>I</b>nformation disclosure</td><td>утечка данных</td><td>внутренние пути в ответе с ошибкой</td></tr>
+    <tr><td><b>D</b>enial of service</td><td>вывод сервиса из строя</td><td>заваливание бесконечными запросами</td></tr>
+    <tr><td><b>E</b>levation of privilege</td><td>получение лишних прав</td><td>обычный user заходит на страницу admin</td></tr>
+  </table></div>
+<h3><small>1.5</small>OWASP Top 10 — самые частые уязвимости</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Категория</th><th>Кратко</th><th>Сегодня</th></tr>
+    <tr><td>A01 Broken Access Control</td><td>доступ к чужим данным / функциям</td><td>✔ лаба</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>слабое шифрование, слабый хеш пароля</td><td>✔ лаба</td></tr>
+    <tr><td>A03 Injection</td><td>введённый текст выполняется как команда</td><td>✔ лаба</td></tr>
+    <tr><td>A04 Insecure Design</td><td>безопасность забыли на этапе дизайна</td><td>threat model</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>включён debug, лишняя информация</td><td>✔ лаба</td></tr>
+    <tr><td>A06–A10</td><td>устаревший компонент, аутентификация, целостность, лог, SSRF</td><td>следующие уроки</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Напоминание</span>OWASP — некоммерческая организация; список Top 10 периодически обновляется. Список — это <b>язык</b>: фраза «у нас A01» понятна всем.</div>
+<h3><small>1.6</small>SQL injection — и параметризованный запрос</h3>
+  <pre class="term" data-title="уязвимо">db.execute(f"SELECT * FROM products WHERE name = '{name}'")
+# name = ' OR '1'='1   →   WHERE name = '' OR '1'='1'   →   все строки</pre>
+  <pre class="term" data-title="правильно">db.execute("SELECT * FROM products WHERE name = ?", (name,))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Почему работает</h4><p>Текст и команда смешиваются в одной строке: введённое значение становится частью SQL.</p></div>
+    <div class="card" data-n="2"><h4>Решение</h4><p><b>Параметризованный запрос</b> (prepared statement): значение передаётся отдельно и никогда не становится кодом. «Очистка» вручную ненадёжна.</p></div>
+  </div>
+<h3><small>1.7</small>IDOR и права на уровне функций</h3>
+  <pre class="term">GET /orders/2   (с токеном alice)   → заказ bob!   ← IDOR
+GET /admin/users (с токеном alice)  → все пользователи!   ← права не проверены</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Аутентификация ≠ авторизация</h4><p>Login — «кто ты». Авторизация — «есть ли у тебя право на это действие». Вторая проверяется <b>в каждом запросе</b>, <b>на сервере</b>.</p></div>
+    <div class="card" data-n="2"><h4>IDOR</h4><p>Insecure Direct Object Reference: поменять ID и получить чужой объект. Решение: проверять владельца объекта.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> «мы скрыли кнопку» — не защита. Проверка должна быть не в UI, а в API.</div>
+<h3><small>1.8</small>Как хранить пароль</h3>
+  <pre class="term" data-title="уязвимо">md5("alice-pass-1")  →  всегда один и тот же хеш; вскрывается за секунды по готовым таблицам</pre>
+  <pre class="term" data-title="правильно">salt = secrets.token_hex(16)
+h = hashlib.pbkdf2_hmac("sha256", parol.encode(), salt.encode(), 200_000)
+хранить:  salt$h</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Salt</h4><p>Случайная добавка к каждому паролю: одинаковый пароль — разный хеш. Готовые таблицы не работают.</p></div>
+    <div class="card" data-n="2"><h4>Медленный хеш</h4><p>Намеренно медленный алгоритм (pbkdf2, scrypt, argon2, bcrypt): перебор шаг за шагом становится дорогим.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> обычный md5/sha256, собственный «алгоритм шифрования». Используйте готовую, проверенную библиотеку.</div>
+<h3><small>1.9</small>Утечка через ошибки и проверка ввода</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Ответ с ошибкой</h4><p>Traceback, путь к файлу, версия библиотеки дают атакующему карту. Клиенту: «internal error»; подробности — <b>только в лог</b>.</p></div>
+    <div class="card" data-n="2"><h4>Input validation</h4><p>Не доверяйте никакому вводу: тип, диапазон, длина. Это закрывает и логические ошибки вроде «отрицательное количество = возврат денег».</p></div>
+  </div>
+  <pre class="term" data-title="pydantic">quantity: int = Field(ge=1)    # 1 и больше — остальное 422</pre>
+  <div class="box info"><span class="lbl">Правило</span>Whitelist (что разрешено) лучше blacklist (что запрещено): новые виды атак заранее не запретишь.</div>
+<h3><small>1.10</small>Намеренно уязвимое приложение</h3>
+  <pre class="term">$ unzip 1-shift-left.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/1-shift-left
+$ docker compose up -d --build
+$ ./exploit.sh                  # 5 атак — все работают</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>В <code>app/main.py</code> 7 уязвимостей. Вы: смотрите атаку, затем исправляете код, пересобираете (<code>docker compose up -d --build</code>) и проверяете через <code>./lab.sh --check</code>. Приложение открывается только на <code>127.0.0.1</code>.</div>
+  <div class="box bad"><b>Внимание:</b> этот код намеренно уязвим — не выкладывайте в production. Атаковать можно только в своей лабе.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 1 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="S1"><p>Поднимите приложение и убедитесь через <code>./exploit.sh</code>, что 5 атак работают.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="S2"><p><b>SQL injection:</b> сделайте запрос <code>/products</code> параметризованным; <code>name=Laptop</code> должен продолжать работать.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S2</code></div><details><summary>Подсказка</summary><div class="hint">вместо f-string — <code>?</code> и <code>(name,)</code></div></details></div>
+<div class="task" data-id="S3"><p><b>IDOR:</b> пользователь видит только свой заказ (чужой — 403 или 404).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S3</code></div><details><summary>Подсказка</summary><div class="hint"><code>user_id</code> заказа должен равняться id текущего пользователя</div></details></div>
+<div class="task" data-id="S4"><p><code>/admin/users</code> только для <code>role=admin</code>; обычному пользователю 403.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S4</code></div><details><summary>Подсказка</summary><div class="hint"><code>current_user(...)["role"]</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 1 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="S5"><p><b>Пароль:</b> вместо md5 — медленный хеш с солью (<code>pbkdf2_hmac</code>). У двух пользователей с одинаковым паролем хеши разные; login работает.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S5</code></div><details><summary>Подсказка</summary><div class="hint">измените <code>hash_password</code> и <code>verify_password</code>; хранение: <code>salt$хеш</code></div></details></div>
+<div class="task" data-id="S6"><p><b>Утечка ошибки:</b> при неожиданной ошибке в ответе не должно быть traceback и путей; подробности — в лог.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S6</code></div><details><summary>Подсказка</summary><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + общий ответ</div></details></div>
+<div class="task" data-id="S7"><p><b>Validation:</b> в заказе <code>quantity ≥ 1</code>; отрицательное или 0 — 4xx; правильный заказ работает.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S7</code></div><details><summary>Подсказка</summary><div class="hint"><code>Field(ge=1)</code></div></details></div>
+<div class="task" data-id="S8"><p><code>threat-model.md</code>: активы, границы и таблица STRIDE (минимум 4 категории), без TODO.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S8</code></div><details><summary>Подсказка</summary><div class="hint">в каждой строке — угроза и защита, специфичные для этого приложения</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>1.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — в <code>/login</code> возможны бесконечные попытки (brute force). Какой это тип STRIDE? Какую защиту добавите (минимум два способа)?</li><li><b>2. Понятие</b> — почему «скрыть кнопку» или «проверка на frontend» не заменяет авторизацию? Двумя предложениями.</li><li><b>3. Понятие</b> — для своего проекта (или сервиса на работе) запишите 3 актива и 3 границы доверия.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Shift-left: найти ошибку рано — дёшево. Threat model (активы, границы, STRIDE) — перед кодом. OWASP Top 10 — общий язык. Injection — параметризованным запросом; access control — в каждом запросе на сервере; пароль — salt + медленный хеш; ответ с ошибкой — общий, ввод — проверенный.</p></div>
+</section>
+
+<section class="sec" id="vault" data-n="02" data-sum="секрет (secret) и его жизненный цикл, Vault (сервер, dev-режим, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (понятие), динамические секреты (database engine, lease, TTL), gitleaks, rotate при утечке">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>Управление секретами: Vault и gitleaks</h2>
+    <p class="lead">почему секреты утекают и как это предотвратить; работа с KV, policy и динамическими секретами в Vault; проверка репозитория через gitleaks; правильные действия при утечке секрета.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>DevSecOps · Урок 1 — shift-left, least privilege, STRIDE; Docker · Урок 7 (docker compose up/exec), Git · Урок 2 (commit, pre-commit), Git · Урок 15 (git log, история), Linux · Урок 8 (curl)</span><span class="chip new"><b>Новое</b>секрет (secret) и его жизненный цикл, Vault (сервер, dev-режим, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (понятие), динамические секреты (database engine, lease, TTL), gitleaks, что делать при утечке секрета (rotate)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-vault.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.3 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/2-vault.zip" download>⬇ Скачать</a></div>
+<h3><small>2.1</small>Где утекают секреты</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Код и git</h4><p>Пароль, ключ, token в <code>config.py</code>. Один раз закоммичен — <b>навсегда в истории</b>, везде, где репозиторий склонирован.</p></div>
+    <div class="card bad" data-n="2"><h4>Image и логи</h4><p>Секрет, записанный в Dockerfile или выведенный в лог, остаётся в слое image и в хранилище логов.</p></div>
+    <div class="card bad" data-n="3"><h4>Один на всех</h4><p>Долгоживущий общий пароль: не знаете, кто им пользовался, сменить тяжело.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Что такое секрет</span>Пароль, API-ключ, token, ключ сертификата, строка подключения — кто знает, тот получает доступ. <b>Секрет передаётся не в код, а в runtime.</b></div>
+<h3><small>2.2</small>Правила работы с секретами</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Правило</th><th>Почему</th></tr>
+    <tr><td>Хранить в централизованном месте</td><td>кто, когда и что получил — аудит</td></tr>
+    <tr><td>Least privilege</td><td>сервис получает только свой секрет (идея из Урока 1)</td></tr>
+    <tr><td>Короткоживущие (динамические)</td><td>даже при утечке быстро устаревают</td></tr>
+    <tr><td>Rotate (замена)</td><td>подозрение на утечку — сразу новый</td></tr>
+    <tr><td>Нет в коде</td><td>проверяется сканером (gitleaks)</td></tr>
+  </table></div>
+<h3><small>2.3</small>Что делает HashiCorp Vault</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Хранит</h4><p>Секреты хранятся в зашифрованном виде (secrets engine: KV, database ...).</p></div>
+    <div class="card" data-n="2"><h4>Кому доступ</h4><p>Через token и <b>policy</b>: кто какой путь может читать.</p></div>
+    <div class="card" data-n="3"><h4>Ведёт учёт</h4><p>Каждое обращение — в audit log; у секретов есть <b>lease</b> и срок.</p></div>
+  </div>
+  <div class="box bad"><span class="lbl">Seal</span>Запущенный Vault <b>sealed</b> — ничего не читает. Открывается ключами <b>unseal</b>. <b>Dev-режим</b> в лабе открыт автоматически и работает в памяти — только для обучения, не для production.</div>
+<h3><small>2.4</small>Запуск Vault и подключение</h3>
+  <pre class="term" data-title="compose">vault:
+  image: hashicorp/vault:1.18.3
+  environment:
+    VAULT_DEV_ROOT_TOKEN_ID: lab-root-token
+    VAULT_ADDR: http://127.0.0.1:8200
+    VAULT_TOKEN: lab-root-token</pre>
+  <pre class="term">$ docker compose exec vault vault status
+Sealed          false
+Version         1.18.3</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>VAULT_ADDR</h4><p>Адрес Vault — CLI отправляет запросы сюда.</p></div>
+    <div class="card" data-n="2"><h4>VAULT_TOKEN</h4><p>Ваша личность. Root token в dev-режиме — доступ ко всему: в production не используется.</p></div>
+  </div>
+<h3><small>2.5</small>KV — простое хранилище секретов</h3>
+  <pre class="term">$ vault kv put secret/shop/db username=shop password=S3cure-pass-123
+$ vault kv get secret/shop/db
+$ vault kv get -field=password secret/shop/db</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Путь</h4><p><code>secret/shop/db</code> — структура папок. Группируйте по имени сервиса: так проще писать policy.</p></div>
+    <div class="card" data-n="2"><h4>Версия</h4><p>KV v2 при каждой записи сохраняет новую версию — можно вернуться к старой.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Напоминание</span>Приложение получает секрет из Vault <b>при запуске</b> (HTTP API), а не из кода. <code>ansible-vault</code> из IaC · Урок 6 — другое: шифрование файла; а HashiCorp Vault — сервер.</div>
+<h3><small>2.6</small>Кто что читает</h3>
+  <pre class="term" data-title="policies/shop-read.hcl">path "secret/data/shop/*" {
+  capabilities = ["read"]
+}</pre>
+  <pre class="term">$ vault policy write shop-read /policies/shop-read.hcl
+$ vault token create -policy=shop-read -field=token</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Policy</h4><p>Файл HCL: путь + <b>capabilities</b> (read, create, update, delete, list). Всё, что не сказано — <b>запрещено</b> (default deny).</p></div>
+    <div class="card" data-n="2"><h4>Token</h4><p>Временный ключ, привязанный к policy. Сервису выдаётся не root, а <b>token со своей policy</b>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">KV v2</span>В пути API будет <code>secret/<b>data</b>/...</code> — в policy пишется именно такой путь, а CLI говорит <code>secret/shop/db</code>.</div>
+<h3><small>2.7</small>Как приложение входит: AppRole (понятие)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Проблема</h4><p>Приложению тоже нужно войти в Vault — но откуда оно возьмёт «первый секрет»? (secret zero)</p></div>
+    <div class="card" data-n="2"><h4>AppRole</h4><p>Приложение входит с <code>role_id</code> (открытый, как имя роли) и <code>secret_id</code> (секрет, выдаёт CI/оркестратор) и получает короткоживущий token.</p></div>
+    <div class="card" data-n="3"><h4>Другие способы</h4><p>Kubernetes ServiceAccount, JWT-токен CI, идентификатор облака — «личность» подтверждает платформа.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>Платформа подтверждает приложение (<i>знает, кто это</i>) → Vault выдаёт policy → приложение получает только свой секрет. Никаких паролей, вписанных вручную.</div>
+<h3><small>2.8</small>Новый login на каждый запрос — и он сам удаляется</h3>
+  <pre class="term">$ vault secrets enable database
+$ vault write database/config/shop plugin_name=postgresql-database-plugin \
+    allowed_roles=shop-ro \
+    connection_url='postgresql://{{username}}:{{password}}@postgres:5432/shop?sslmode=disable' \
+    username=postgres password=...
+$ vault write database/roles/shop-ro db_name=shop \
+    creation_statements=@/sql/shop-ro.sql default_ttl=1m max_ttl=5m
+$ vault read database/creds/shop-ro</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Что выдаёт</h4><p>При каждом чтении Vault создаёт в базе <b>нового пользователя</b>: <code>v-token-shop-ro-…</code>, только с нужными правами.</p></div>
+    <div class="card" data-n="2"><h4>Lease и TTL</h4><p>Каждый секрет приходит с <b>lease</b>: по истечении <code>TTL</code> Vault <b>удаляет</b> пользователя из базы. Даже при утечке быстро устаревает.</p></div>
+  </div>
+<h3><small>2.9</small>Подключение Vault к платформе (понятие)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Где</th><th>Как</th></tr>
+    <tr><td>Kubernetes</td><td>pod входит через ServiceAccount; секрет доставляется в pod файлом или env (Vault Agent / External Secrets). Манифест Secret в git не кладём — правило из K8s · Урок 5.</td></tr>
+    <tr><td>CI (GitLab)</td><td>job входит в Vault с короткоживущим JWT; вместо того чтобы <b>вручную</b> писать пароль в CI variable, получает его во время job.</td></tr>
+    <tr><td>Приложение</td><td>HTTP API или agent; держит секрет в памяти, в лог не пишет.</td></tr>
+  </table></div>
+  <div class="box bad"><b>Ошибка:</b> снова хранить token для входа в Vault в коде. Цель — чтобы не осталось ни одного долгоживущего секрета.</div>
+<h3><small>2.10</small>gitleaks — поиск секретов в репозитории</h3>
+  <pre class="term">$ docker run --rm -v "$PWD/leaky-repo:/repo" zricethezav/gitleaks:v8.21.2 \
+    detect --source /repo -v
+Finding:     AWS_ACCESS_KEY_ID = "AKIA..."
+RuleID:      aws-access-token
+Commit:      090a162...
+WRN leaks found: 3</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Смотрит и историю</h4><p>В обычном режиме сканируются <b>все commit</b>: найдётся и удалённый секрет (строка <code>Commit:</code>).</p></div>
+    <div class="card" data-n="2"><h4>Только текущие файлы</h4><p><code>--no-git</code> — сканирует рабочее дерево; для проверки после исправления.</p></div>
+    <div class="card" data-n="3"><h4>Куда встроить</h4><p>Локальный pre-commit hook (идея из Git · Урок 2) и CI — в обоих местах.</p></div>
+  </div>
+<h3><small>2.11</small>Сначала отзовите, потом чистите</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>1. Revoke / rotate</h4><p><b>Немедленно</b> отзовите секрет и выдайте новый. Утёкший секрет нельзя считать «нормальным».</p></div>
+    <div class="card" data-n="2"><h4>2. Уберите из кода</h4><p>Читайте из env или Vault; сделайте commit; проверьте gitleaks.</p></div>
+    <div class="card" data-n="3"><h4>3. Чистка истории</h4><p>Необязательно и тяжело (переписывание истории — все клоны ломаются). Для секрета, прошедшего rotate, обычно не нужна.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> остановиться на «я удалил commit». Кто-то мог уже склонировать — секрет всё равно <b>скомпрометирован</b>.</div>
+<h3><small>2.12</small>Vault + postgres + репозиторий с утечкой</h3>
+  <pre class="term">$ unzip 2-vault.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/2-vault
+$ docker compose up -d
+$ ./setup-leak.sh          # leaky-repo: 3 commit, внутри секрет</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Vault в dev-режиме (в памяти): если сделать <code>docker compose down</code>, записанные секреты пропадут. <code>docker compose exec vault vault …</code> — CLI внутри контейнера, <code>VAULT_TOKEN</code> уже задан.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 2 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="V1"><p>Поднимите стек (<code>docker compose up -d</code>); Vault unsealed, postgres готов; запустите <code>./setup-leak.sh</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec vault vault status</code></div></details></div>
+<div class="task" data-id="V2"><p><b>KV:</b> запишите в <code>secret/shop/db</code> <code>username</code> и <code>password</code> (≥ 12 символов); прочитайте обратно.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V2</code></div><details><summary>Подсказка</summary><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></details></div>
+<div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — только чтение <code>secret/shop/*</code>; создайте token с этой policy и запишите в <code>shop-token.txt</code> (не root).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V3</code></div><details><summary>Подсказка</summary><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 2 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="V4"><p><b>Динамические секреты:</b> database engine, подключение <code>shop</code> и роль <code>shop-ro</code> (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> должна работать.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V4</code></div><details><summary>Подсказка</summary><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — готовый SQL-файл</div></details></div>
+<div class="task" data-id="V5"><p><b>gitleaks:</b> просканируйте <code>leaky-repo</code>; короткий sha commit, в который попал секрет, запишите в <code>leak-commit.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V5</code></div><details><summary>Подсказка</summary><div class="hint">в результате строка <code>Commit:</code>; сверьте с <code>git log --oneline</code></div></details></div>
+<div class="task" data-id="V6"><p><b>Исправление:</b> в <code>config.py</code> читайте секреты из env, сделайте commit; сканер <code>--no-git</code> чист; сохраните <code>api_key</code> в Vault в <code>secret/shop/api</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V6</code></div><details><summary>Подсказка</summary><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>2.13</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — выполните <code>vault read database/creds/shop-ro</code> 2 раза и подождите 90 секунд. В <code>psql</code> через <code>\du</code> посмотрите, как пользователи устарели. Что вы заметили?</li><li><b>2. Понятие</b> — почему недостаточно просто удалить утёкший секрет из истории git? Какой первый шаг?</li><li><b>3. Понятие</b> — разница между статическим паролем (KV) и динамическим секретом (database engine), когда удобен каждый.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Секрет не в коде: в Vault (KV), через token, ограниченный policy; лучше всего — динамический секрет: новый login на каждый запрос и TTL. gitleaks проверяет репозиторий (вместе с историей). При утечке секрета: <b>сначала rotate</b>, потом очистка кода.</p></div>
+</section>
+
+<section class="sec" id="sast-sca" data-n="03" data-sum="SAST, SCA, semgrep (правило, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, транзитивная зависимость, pin, quality gate, SonarQube (понятие), Dependabot / Renovate (понятие)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>SAST и SCA</h2>
+    <p class="lead">находить уязвимости в коде через semgrep и писать собственные правила; находить известные уязвимости в библиотеках через pip-audit и обновлять их; привязать оба к quality gate.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>DevSecOps · Урок 1 — shift-left, OWASP, примеры уязвимого кода (injection); Урок 2 — gitleaks (идея сканера в CI); Docker · Урок 7 (docker compose run); GitLab · Урок 4 (stage, job), GitLab · Урок 5 (allow_failure, artifacts)</span><span class="chip new"><b>Новое</b>SAST, SCA, semgrep (правило, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, транзитивная зависимость, pin, quality gate, SonarQube (понятие), Dependabot / Renovate (понятие)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>3-sast-sca.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>8.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/3-sast-sca.zip" download>⬇ Скачать</a></div>
+<h3><small>3.1</small>SAST и SCA: что проверяют</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>SAST</h4><p><b>Static Application Security Testing.</b> Анализирует написанный вами <b>код</b>, не запуская его: <code>shell=True</code>, <code>eval</code>, SQL f-string (Урок 1) ...</p></div>
+    <div class="card" data-n="2"><h4>SCA</h4><p><b>Software Composition Analysis.</b> Сверяет <b>используемые вами библиотеки</b> с базой известных уязвимостей. Большая часть кода — чужая!</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Где</span>Оба работают <b>при написании кода</b> (IDE, pre-commit) и <b>в CI</b> (в каждом MR) — shift-left. Оба не запускают приложение: быстро и дёшево.</div>
+  <div class="box bad"><b>Предел:</b> SAST не видит проблем времени выполнения (конфигурация, реальные запросы) — для этого есть другой способ (последний раздел этого модуля).</div>
+<h3><small>3.2</small>semgrep — поиск в коде по правилам</h3>
+  <pre class="term" data-title="rules/python-basics.yml">rules:
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: "eval() выполняет введённый текст как код."
+    pattern: eval(...)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>pattern</h4><p>Шаблон, похожий на код: <code>...</code> — любые аргументы. Ищет не по тексту, а по <b>синтаксическому дереву</b> — найдёт, даже если изменились пробелы и имена.</p></div>
+    <div class="card" data-n="2"><h4>severity</h4><p><code>ERROR</code> / <code>WARNING</code> / <code>INFO</code> — насколько серьёзна находка.</p></div>
+  </div>
+<h3><small>3.3</small>Сканирование и результат</h3>
+  <pre class="term">$ docker compose run --rm semgrep --config rules/ app/ --metrics=off
+  ❯❯❱ rules.py-eval
+      eval() выполняет введённый текст как код.
+       30┆ return str(eval(request.args.get("expr", "1")))</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Назначение</th></tr>
+    <tr><td><code>--config rules/</code></td><td>папка или файл правил (или готовый набор, например <code>p/python</code>)</td></tr>
+    <tr><td><code>--json -o semgrep.json</code></td><td>машиночитаемый результат (CI, отчёт)</td></tr>
+    <tr><td><code>--error</code></td><td>при находке <b>код выхода 1</b> — для gate</td></tr>
+    <tr><td><code>--metrics=off</code></td><td>не отправлять статистику использования</td></tr>
+  </table></div>
+<h3><small>3.4</small>Находка — не всегда уязвимость</h3>
+  <div class="cards">
+    <div class="card"><h4>Настоящая находка</h4><p>Исправьте: <code>shell=True</code> → аргументы списком; <code>yaml.load</code> → <code>yaml.safe_load</code>; <code>eval</code> → <code>ast.literal_eval</code>.</p></div>
+    <div class="card bad"><h4>False positive</h4><p>Сканер ошибся (например, ввод на самом деле доверенный). Ставится комментарий с причиной: <code># nosemgrep: py-eval</code> — не тихое отключение, а <b>обоснование</b>.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> совсем отключить сканер из-за обилия шума. Правильно: настроить правило, исправить настоящие проблемы, остальное исключить с обоснованием.</div>
+<h3><small>3.5</small>Ищите правило команды в коде</h3>
+  <pre class="term" data-title="rules/no-debug.yml">rules:
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "debug=True опасен в production."
+    pattern: app.run(..., debug=True, ...)</pre>
+  <div class="box info"><span class="lbl">Когда</span>Готовые правила — общие. Правила, специфичные для вашего проекта («у нас запросы к БД только через этот модуль», «эта функция устарела») — пишутся здесь. Новое правило быстро проверяется: находит ли оно <b>неправильный код</b> и молчит ли на <b>правильном</b>?</div>
+<h3><small>3.6</small>База уязвимостей</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>CVE</h4><p>Единый номер публично известной уязвимости: <code>CVE-2020-14343</code>. В экосистеме Python часто есть и номер <code>PYSEC-…</code>.</p></div>
+    <div class="card" data-n="2"><h4>CVSS</h4><p>Оценка серьёзности 0–10: 9–10 critical, 7–8.9 high, 4–6.9 medium, остальное low. Считается: какая атака, насколько проста, каковы последствия.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>Оценка — отправная точка, а не решение: используется ли уязвимая функция в вашем коде? Открыта ли в интернет? От этого зависит приоритет.</div>
+<h3><small>3.7</small>Уязвимости в библиотеках</h3>
+  <pre class="term">$ docker compose run --rm audit -r app/requirements.txt --no-deps --disable-pip
+Name     Version  ID              Fix Versions
+pyyaml   5.3      PYSEC-2021-142  5.4
+jinja2   2.10     PYSEC-2019-217  2.10.1
+urllib3  1.24.1   PYSEC-2023-192  1.26.17,2.0.6</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Fix Versions</h4><p>В какой версии исправлено. Обновление — обычно самое простое решение.</p></div>
+    <div class="card" data-n="2"><h4>Pin</h4><p><code>пакет==версия</code> — точная версия: известно, что работает, и это можно проверить. Без pin сегодня чисто — завтра иначе.</p></div>
+    <div class="card" data-n="3"><h4>Транзитивная зависимость</h4><p>Пакеты, которые использует сам написанный вами пакет, тоже могут быть уязвимы. В реальном проекте проверяйте и их; в лабе для простоты — только перечисленные (<code>--no-deps</code>).</p></div>
+  </div>
+<h3><small>3.8</small>Не оставляйте обновление на человека</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Dependabot · Renovate</h4><p>Боты, которые при выходе новой версии или уязвимости автоматически открывают <b>MR</b>: прошли тесты CI — принимайте.</p></div>
+    <div class="card" data-n="2"><h4>Нужны тесты</h4><p>Надёжность автоматического обновления — это тесты. Без тестов обновлять страшно, поэтому откладывают.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> «работает, не трогаем» — остаться на уязвимой версии. Небольшие частые обновления безопаснее больших редких.</div>
+<h3><small>3.9</small>Gate — условие, останавливающее pipeline</h3>
+  <pre class="term" data-title="gate.sh">fail=0
+docker compose run --rm -T semgrep --config rules/ "$DIR" --error || fail=1
+docker compose run --rm -T audit -r "$DIR/requirements.txt" --no-deps --disable-pip || fail=1
+exit "$fail"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Код выхода</h4><p>0 — прошло, не 0 — pipeline красный. CI читает именно это (GitLab · Урок 4: если job провалилась, pipeline останавливается).</p></div>
+    <div class="card" data-n="2"><h4>Предел</h4><p>Не делайте всё строгим сразу: сначала отчёт (<code>allow_failure</code> — GitLab · Урок 5), потом остановка только на ERROR / HIGH.</p></div>
+  </div>
+<h3><small>3.10</small>SonarQube — качество и безопасность в одном месте (понятие)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Что это</h4><p>Сервер: анализирует код и показывает на dashboard <b>bugs, vulnerabilities, code smells</b>, покрытие тестами и дублирование.</p></div>
+    <div class="card" data-n="2"><h4>Quality gate</h4><p>Условие вроде «в новом коде 0 новых уязвимостей, покрытие ≥ 80 %»; если не выполнено — MR блокируется.</p></div>
+    <div class="card" data-n="3"><h4>Отличие от semgrep</h4><p>semgrep — лёгкий, правила писать просто, готов для CI. SonarQube — тяжелее, есть история и показатели команды.</p></div>
+  </div>
+<h3><small>3.11</small>Уязвимый код и уязвимые зависимости</h3>
+  <pre class="term">$ unzip 3-sast-sca.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/3-sast-sca
+$ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>app/</code> — код, который вы исправляете (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — неизменная уязвимая копия (для проверки правил и gate). При первом запуске загружаются image — подождите.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>A1</b> <b>до</b> исправления кода — в <code>semgrep.json</code> должны быть находки.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 3 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="A1"><p><b>SAST:</b> запустите semgrep с <code>rules/</code> на <code>app/</code>; JSON-результат запишите в <code>semgrep.json</code> (≥ 4 находки).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint"><code>--json -o semgrep.json</code></div></details></div>
+<div class="task" data-id="A2"><p>Исправьте 4 находки в <code>app/server.py</code> (endpoint должны сохраниться).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint">аргументы списком · <code>safe_load</code> · убрать <code>verify</code> · <code>ast.literal_eval</code></div></details></div>
+<div class="task" data-id="A3"><p><b>Своё правило:</b> <code>rules/no-debug.yml</code> — должно находить <code>debug=True</code> (≥ 1 в <code>samples/</code>); в <code>app/</code> — 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A3</code></div><details><summary>Подсказка</summary><div class="hint">скопируйте из <code>no-debug.yml.template</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 3 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="A4"><p><b>SCA:</b> запустите pip-audit на <code>samples/requirements.txt</code>; сколько <b>пакетов</b> уязвимо? Запишите в <code>vuln-count.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint">считайте пакеты, а не версии</div></details></div>
+<div class="task" data-id="A5"><p>Обновите пакеты в <code>app/requirements.txt</code> (все должны остаться в списке); уязвимостей должно быть 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint">столбец Fix Versions; пишите точную версию через <code>==</code></div></details></div>
+<div class="task" data-id="A6"><p><b>Quality gate:</b> дополните <code>gate.sh</code>: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint"><code>--error</code> и <code>|| fail=1</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>3.12</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — в <code>.gitlab-ci.yml</code> напишите stage <code>security</code> и job, вызывающую <code>gate.sh</code> (в формате из GitLab · Урок 4). В каких случаях вы поставите <code>allow_failure: true</code>?</li><li><b>2. Понятие</b> — как определить, что находка SAST — «false positive», и как это задокументировать?</li><li><b>3. Понятие</b> — уязвимость CVSS 9.8 в неиспользуемой функции, а CVSS 5.0 — в endpoint, открытом в интернет. Какую исправите первой и почему?</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>SAST — ваш код (semgrep: правило, <code>--error</code>, собственное правило); SCA — библиотеки (pip-audit: CVE, Fix Versions, pin). False positive — исключение с обоснованием. Оба привязываются к quality gate: если код выхода 1, pipeline останавливается.</p></div>
+</section>
+
+<section class="sec" id="supply-chain" data-n="04" data-sum="атака на цепочку поставок, уровни уязвимостей image (base, пакеты, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), политики registry">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>Контейнеры и цепочка поставок</h2>
+    <p class="lead">находить и уменьшать уязвимости в image через trivy; создавать SBOM; закреплять image по digest; подписывать и проверять через cosign.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>DevSecOps · Урок 3 — CVE, CVSS, quality gate, pin; Docker · Урок 4–5 (Dockerfile, USER, build), Docker · Урок 3 (registry, digest, tag), Docker · Урок 9 (знакомство с trivy / cosign / SBOM — в этом уроке углубляем); Docker · Урок 7 (compose)</span><span class="chip new"><b>Новое</b>атака на цепочку поставок, уровни уязвимостей image (base, пакеты, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), политики registry, cosign (generate-key-pair, sign, verify), SLSA, provenance</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>4-supply-chain.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>6.9 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/4-supply-chain.zip" download>⬇ Скачать</a></div>
+<h3><small>4.1</small>Атака на цепочку поставок</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Уязвимая зависимость</h4><p>Уязвимость в используемой библиотеке или base image (идея SCA из Урока 3, теперь на уровне image).</p></div>
+    <div class="card bad" data-n="2"><h4>Скомпрометированный источник</h4><p>Имя пакета или image похоже на настоящее (typosquatting) либо взломан аккаунт автора: вам приходит вредоносный код.</p></div>
+    <div class="card bad" data-n="3"><h4>Изменяемый tag</h4><p><code>python:3.12</code> сегодня один image, завтра другой. Вы не знаете, что именно работает.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Ответ</span><b>Видеть</b> (сканер, SBOM) · <b>зафиксировать</b> (digest pin) · <b>доверять</b> (подпись, verify). Этот урок — об этих трёх вещах.</div>
+<h3><small>4.2</small>Откуда в image берётся уязвимость</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Уровень</th><th>Риск</th><th>Мера</th></tr>
+    <tr><td>Base image (ОС)</td><td>старые пакеты Debian, лишние утилиты</td><td>свежий и небольшой base (<code>slim</code>), регулярная пересборка</td></tr>
+    <tr><td>Пакеты языка</td><td>старые библиотеки (Урок 3)</td><td>обновление, pin</td></tr>
+    <tr><td>Настройка приложения</td><td>запуск от root</td><td><code>USER</code> — обычный пользователь (напоминание из Docker · Урок 5)</td></tr>
+  </table></div>
+  <div class="box bad"><b>Ошибка:</b> «собрали image один раз — готово». Новые уязвимости в base image появляются каждый день; непересобранный image устаревает.</div>
+<h3><small>4.3</small>trivy — сканирование image</h3>
+  <pre class="term">$ docker compose run --rm trivy image --severity HIGH,CRITICAL --ignore-unfixed shop:1.0
+shop:1.0 (debian 10.13)
+Total: 14 (HIGH: 14, CRITICAL: 0)
+Python (python-pkg)
+Total: 15 (HIGH: 15, CRITICAL: 0)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Что видит</h4><p>Пакеты ОС (apt) и пакеты языка (pip). Продолжение знакомства из Docker · Урока 9: теперь мы управляем результатом.</p></div>
+    <div class="card" data-n="2"><h4>База данных</h4><p>При первом запуске база уязвимостей загружается и кешируется. База обновляется — результат со временем меняется.</p></div>
+  </div>
+<h3><small>4.4</small>Управление результатом</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Назначение</th></tr>
+    <tr><td><code>--severity HIGH,CRITICAL</code></td><td>только серьёзные (Урок 3: CVSS)</td></tr>
+    <tr><td><code>--ignore-unfixed</code></td><td>скрыть пока не исправленные уязвимости — сделать нечего</td></tr>
+    <tr><td><code>--exit-code 1</code></td><td>при находке код выхода 1 — для gate</td></tr>
+    <tr><td><code>--format json -o файл</code></td><td>машиночитаемый отчёт</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Правило</span>Делайте gate <b>полезным</b>: исправимые HIGH/CRITICAL — останавливают pipeline; пока не исправленные — в отчёте, но не преграда.</div>
+<h3><small>4.5</small>Dockerfile: до и после</h3>
+  <pre class="term" data-title="до (shop:1.0)">FROM python:3.8-slim-buster          # устаревший base
+RUN pip install -r requirements.txt   # flask==0.12.2 ...
+CMD ["python", "main.py"]             # root</pre>
+  <pre class="term" data-title="после (shop:2.0)">FROM python:3.12-slim
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 app
+...
+USER app</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>apt-get upgrade</code> — обновляет пакеты, уже исправленные в base image. <code>rm -rf /var/lib/apt/lists/*</code> — сохраняет image небольшим (идея слоёв из Docker · Урока 4).</div>
+<h3><small>4.6</small>.trivyignore — обоснованное исключение</h3>
+  <pre class="term" data-title=".trivyignore"># CVE-2026-XXXXX  — неиспользуемая функция, пересмотреть до 2027-03-01
+CVE-2026-XXXXX</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Когда</h4><p>Уязвимость в вашем случае не влияет (false positive, Урок 3) или исправления пока нет.</p></div>
+    <div class="card" data-n="2"><h4>Как</h4><p>Комментарий: <b>почему</b> и <b>до какого срока</b>. Исключение без срока и причины — это отключение безопасности.</p></div>
+  </div>
+<h3><small>4.7</small>SBOM — список всего, что есть в image</h3>
+  <pre class="term">$ docker compose run --rm trivy image --format cyclonedx -o sbom.json shop:2.0
+$ grep -c '"type"' sbom.json</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Что это</h4><p><b>Software Bill of Materials</b> — список компонентов и версий. Форматы: <b>CycloneDX</b>, <b>SPDX</b>.</p></div>
+    <div class="card" data-n="2"><h4>Зачем</h4><p>Когда выходит новая уязвимость («используем ли мы эту библиотеку?») — ответ из SBOM <b>за секунды</b>, без повторного сканирования image.</p></div>
+    <div class="card" data-n="3"><h4>Когда</h4><p>Создаётся при каждом релизе как часть build и хранится вместе с image.</p></div>
+  </div>
+<h3><small>4.8</small>Не tag, а digest</h3>
+  <pre class="term">$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json, …' http://127.0.0.1:5000/v2/shop/manifests/2.0
+Docker-Content-Digest: sha256:ad695a135149…
+image: localhost:5000/shop@sha256:ad695a135149…</pre>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Tag</h4><p><code>shop:2.0</code> — указатель; его могут перенести на другой image (tag/digest из Docker · Урока 3).</p></div>
+    <div class="card" data-n="2"><h4>Digest</h4><p><code>@sha256:…</code> — хеш содержимого. Не меняется: deploy запускает именно <b>просканированный и подписанный</b> image.</p></div>
+  </div>
+<h3><small>4.9</small>Registry — точка доверия</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Политика</th><th>Цель</th></tr>
+    <tr><td>Deploy только из своего (private) registry</td><td>нет неизвестных внешних image</td></tr>
+    <tr><td>Tag неизменяемый (immutable)</td><td>однажды отправленный tag не перезаписывается</td></tr>
+    <tr><td>Сканирование при push</td><td>уязвимый image не попадает в registry или помечается</td></tr>
+    <tr><td>Только подписанные image</td><td>verify перед deploy — следующие слайды</td></tr>
+    <tr><td>Кто может push</td><td>least privilege: только учётная запись CI</td></tr>
+  </table></div>
+<h3><small>4.10</small>cosign — подписать и проверить image</h3>
+  <pre class="term">$ docker compose run --rm cosign generate-key-pair      # cosign.key (секрет!) + cosign.pub
+$ docker compose run --rm cosign sign --key cosign.key --tlog-upload=false -y \
+    localhost:5000/shop@sha256:ad695a…
+$ docker compose run --rm cosign verify --key cosign.pub --insecure-ignore-tlog \
+    localhost:5000/shop@sha256:ad695a…
+  - The signatures were verified against the specified public key</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Подпись — на digest</h4><p>Не на tag: если tag изменится, подпись на другой image не перейдёт. Подпись хранится в registry отдельно.</p></div>
+    <div class="card" data-n="2"><h4>Ключ</h4><p><code>cosign.key</code> — <b>секрет</b> (Урок 2: храните в Vault, не кладите в git). <code>cosign.pub</code> — открытый, выдаётся проверяющим.</p></div>
+    <div class="card" data-n="3"><h4>Keyless</h4><p>Вместо долгоживущего ключа — короткоживущая подпись через идентификатор CI (OIDC, журнал прозрачности). В лабе открытый registry и локальный ключ — для простоты, tlog отключён.</p></div>
+  </div>
+<h3><small>4.11</small>SLSA и provenance</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>SLSA</h4><p>Supply-chain Levels for Software Artifacts: уровни надёжности build (build скриптован → служба build → жёсткая изоляция).</p></div>
+    <div class="card" data-n="2"><h4>Provenance</h4><p>«Откуда этот image, из какого commit, в каком CI собран» — подписанное свидетельство. SBOM — «что внутри», provenance — «как сделан».</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Итог цепочки</span>Цепочка: код (SAST/SCA, Урок 3) → build (сканер, SBOM) → registry (digest, политика) → подпись → verify перед deploy.</div>
+<h3><small>4.12</small>От уязвимого image к подписанному</h3>
+  <pre class="term">$ unzip 4-supply-chain.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/4-supply-chain
+$ docker compose up -d registry
+$ docker build -t shop:1.0 .          # уязвимый image — T1</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>trivy</code> и <code>cosign</code> — контейнеры-инструменты в compose (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. При первом запуске trivy загружается база — подождите.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>T1</b> <b>до</b> изменения Dockerfile. <code>cosign.key</code> — для лабы; в git не кладите.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 4 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="T1"><p>Соберите <code>shop:1.0</code> (уязвимый Dockerfile); отчёт trivy запишите в <code>trivy-before.json</code> (HIGH/CRITICAL).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T1</code></div><details><summary>Подсказка</summary><div class="hint"><code>--format json -o trivy-before.json</code></div></details></div>
+<div class="task" data-id="T2"><p>Исправьте Dockerfile и <code>requirements.txt</code> и соберите <code>shop:2.0</code>: новый base, новые пакеты, <code>apt upgrade</code>, non-root <code>USER</code>. trivy не должен ничего находить.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T2</code></div><details><summary>Подсказка</summary><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></details></div>
+<div class="task" data-id="T3"><p><b>SBOM:</b> создайте CycloneDX <code>sbom.json</code> для <code>shop:2.0</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T3</code></div><details><summary>Подсказка</summary><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 4 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="T4"><p><b>Gate:</b> дополните <code>scan-gate.sh</code>: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint"><code>--exit-code 1</code>; верните код выхода</div></details></div>
+<div class="task" data-id="T5"><p>Отправьте <code>shop:2.0</code> в <code>localhost:5000/shop:2.0</code> (push); полную ссылку с digest запишите в <code>pinned-image.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>Docker-Content-Digest</code> — в ответе registry</div></details></div>
+<div class="task" data-id="T6"><p><b>cosign:</b> пара ключей; подпишите <code>shop:2.0</code> по digest; неподписанный <code>shop:1.0</code> тоже должен быть в registry — verify должен проходить только для 2.0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T6</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>4.13</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — сравните через trivy <code>python:3.12-alpine</code> и <code>python:3.12-slim</code>: число уязвимостей и размер image (<code>docker image ls</code>). Какой выберете и почему?</li><li><b>2. Понятие</b> — в чём разница между SBOM и сканером trivy? Что быстрее ответит в день объявления новой уязвимости?</li><li><b>3. Понятие</b> — почему подпись ставится на digest, а не на tag? Что будет, если tag изменится?</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Уязвимость в image приходит из base, пакетов и root: найдите через trivy (<code>--exit-code</code> — gate), уменьшите новым base + upgrade + non-root. SBOM — список состава. Deploy — по digest; подписывайте через cosign и запускайте только то, что прошло verify.</p></div>
+</section>
+
+<section class="sec" id="iac-policy" data-n="05" data-sum="безопасность IaC, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, папка policy, образцы good/bad)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Безопасность IaC и policy as code</h2>
+    <p class="lead">находить и исправлять опасные настройки в terraform и Dockerfile через checkov и trivy config; обоснованное исключение; писать правила команды на Rego и обеспечивать их соблюдение через conftest.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>DevSecOps · Урок 3 (gate, false positive), Урок 4 (trivy, tag/USER); IaC · Урок 1 (ресурс Terraform), IaC · Урок 4 (проверка в CI), Cloud · Урок 2 (группа безопасности), Cloud · Урок 4 (S3); Kubernetes · Урок 3 (Deployment, label); Docker · Урок 7 (compose)</span><span class="chip new"><b>Новое</b>безопасность IaC, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, папка policy, образцы good/bad)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>5-iac-policy.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>8.6 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/5-iac-policy.zip" download>⬇ Скачать</a></div>
+<h3><small>5.1</small>Инфраструктура — и код, и поверхность атаки</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Одна строка — большие последствия</h4><p><code>cidr_blocks = ["0.0.0.0/0"]</code> или <code>acl = "public-read"</code> — базы и файлы открываются в интернет.</p></div>
+    <div class="card" data-n="2"><h4>Проверяется как код</h4><p>IaC (IaC · Урок 1) — текстовый файл: его можно автоматически проверять в MR <b>без deploy</b>. Это shift-left (Урок 1).</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Два инструмента</span><b>Сканер</b> широко проверяет по готовым правилам (checkov, trivy config). <b>Policy as code</b> — правила вашей команды («у нас :latest запрещён»).</div>
+<h3><small>5.2</small>Что ищем</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Настройка</th><th>Чем опасна</th></tr>
+    <tr><td>SG: SSH <code>0.0.0.0/0</code> (Cloud · Урок 2)</td><td>весь интернет долбится в порт 22</td></tr>
+    <tr><td>S3 <code>public-read</code> (Cloud · Урок 4)</td><td>файлы открыты всем</td></tr>
+    <tr><td>RDS не зашифрован / <code>publicly_accessible</code></td><td>данные и база открыты наружу</td></tr>
+    <tr><td>В Dockerfile нет <code>USER</code>, <code>:latest</code> (Урок 4)</td><td>root и неопределённая версия</td></tr>
+    <tr><td>Пароль в коде (Урок 2)</td><td>остаётся в истории git</td></tr>
+  </table></div>
+<h3><small>5.3</small>checkov — сканер IaC</h3>
+  <pre class="term">$ docker compose run --rm checkov -d terraform --compact --quiet
+Passed checks: 13, Failed checks: 23, Skipped checks: 0
+Check: CKV_AWS_24: "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22"
+	FAILED for resource: aws_security_group.ssh</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Terraform, Dockerfile, K8s, Ansible</h4><p>Один инструмент понимает много форматов. Файлы он <b>не запускает</b> и к облаку не подключается.</p></div>
+    <div class="card" data-n="2"><h4>Check ID</h4><p><code>CKV_AWS_24</code> — номер каждого правила. В отчёте, при исправлении и в исключении используется этот номер.</p></div>
+  </div>
+<h3><small>5.4</small>Какие проверки важны</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Назначение</th></tr>
+    <tr><td><code>-d папка</code></td><td>сканируемая папка</td></tr>
+    <tr><td><code>--check ID,ID</code></td><td>только эти проверки («ядро» для gate)</td></tr>
+    <tr><td><code>--skip-check ID</code></td><td>полностью пропустить эти проверки</td></tr>
+    <tr><td><code>-o json</code></td><td>машиночитаемый результат</td></tr>
+    <tr><td><code>--quiet</code> / <code>--compact</code></td><td>краткий вывод; код выхода: 1 при находке</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Практика</span>23 находки — не все одинаково важны. Сначала <b>критическое ядро</b> (открытый SSH, public S3, незашифрованная БД), затем остальные постепенно (Урок 3: gate ужесточается постепенно).</div>
+<h3><small>5.5</small>Terraform: до и после</h3>
+  <pre class="term" data-title="до">cidr_blocks         = ["0.0.0.0/0"]
+acl                 = "public-read"
+publicly_accessible = true</pre>
+  <pre class="term" data-title="после">cidr_blocks         = ["10.0.0.0/8"]
+acl                 = "private"
+publicly_accessible = false
+storage_encrypted   = true
+resource "aws_s3_bucket_public_access_block" "assets" { ... все 4 true ... }</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><b>Check ID</b> в отчёте показывает, какой ресурс и почему провалился: <code>FAILED for resource: aws_db_instance.shop</code>. После исправления проверьте снова по этому ID.</div>
+<h3><small>5.6</small>Inline skip — с причиной</h3>
+  <pre class="term">  #checkov:skip=CKV_AWS_382:сервису нужен выход во внешние репозитории пакетов
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Рядом с ресурсом</h4><p>Исключение — именно на этом ресурсе/блоке, рядом с кодом — видно на review.</p></div>
+    <div class="card" data-n="2"><h4>Причина обязательна</h4><p>После ID пишется <b>почему</b>. Skip без причины — такая же ошибка, как «тихое отключение» из Урока 3.</p></div>
+  </div>
+<h3><small>5.7</small>trivy config — для Dockerfile и IaC</h3>
+  <pre class="term">$ docker compose run --rm trivy config --severity MEDIUM,HIGH,CRITICAL docker
+AVD-DS-0001 (MEDIUM): Specify a tag in the 'FROM' statement for image 'python'
+AVD-DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Продолжение Урока 4</h4><p>trivy <code>image</code> проверяет готовый image, <code>config</code> — <b>файлы</b> Dockerfile и IaC: до сборки image.</p></div>
+    <div class="card" data-n="2"><h4>Что выбрать</h4><p>checkov силён в облаке/IaC, trivy — один инструмент для image + файлов. Многие используют оба: покрытие шире.</p></div>
+  </div>
+<h3><small>5.8</small>Правила — это код, а не документ</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Документ</h4><p>«Не используйте :latest в production» — написано в Wiki. Кто прочитает? Кто проверит?</p></div>
+    <div class="card"><h4>Policy as code</h4><p>Правило — файл (в git). В каждом MR его проверяет <b>машина</b>; изменения проходят review, есть версия.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Отличие от сканера</span>Сканер — <b>готовые</b> общие правила. Policy as code — <b>ваши</b> правила: имя, label, tag, регион, лимит цены — что захотите.</div>
+<h3><small>5.9</small>OPA — правила на языке Rego</h3>
+  <pre class="term" data-title="policy/k8s.rego">package main
+
+import rego.v1
+
+deny contains msg if {
+	input.kind == "Deployment"
+	some c in input.spec.template.spec.containers
+	endswith(c.image, ":latest")
+	msg := sprintf("konteyner %s: :latest tag taqiqlangan", [c.name])
+}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>input</h4><p>Проверяемый файл (YAML/JSON) — в виде дерева: <code>input.spec.…</code></p></div>
+    <div class="card" data-n="2"><h4>deny</h4><p>Если <b>все</b> условия истинны — правило нарушено и появляется сообщение <code>msg</code>. Строки внутри связаны «И».</p></div>
+    <div class="card" data-n="3"><h4>OPA</h4><p>Open Policy Agent — универсальный движок исполнения правил (CI, K8s, API ...).</p></div>
+  </div>
+<h3><small>5.10</small>conftest — проверка файлов по policy</h3>
+  <pre class="term">$ docker compose run --rm conftest test --policy policy k8s/bad.yaml
+FAIL - k8s/bad.yaml - main - konteyner shop: :latest tag taqiqlangan
+FAIL - k8s/bad.yaml - main - konteyner shop: resources.limits yo'q
+FAIL - k8s/bad.yaml - main - Deployment da team label i yo'q
+3 tests, 0 passed, 0 warnings, 3 failures</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Код выхода</h4><p>При ошибке не 0 — та же идея, что у gate из Урока 3: CI читает именно это.</p></div>
+    <div class="card" data-n="2"><h4>Тест правила</h4><p>Два образца: <b>bad.yaml</b> (правило обязано найти) и <b>good.yaml</b> (должно молчать). Тестируйте и само правило!</p></div>
+  </div>
+<h3><small>5.11</small>Где запускается</h3>
+  <pre class="term">MR открыт
+  ├─ checkov  (terraform/)            → проверки ядра, gate
+  ├─ trivy config (Dockerfile)        → MEDIUM+ gate
+  └─ conftest (k8s/)                  → правила команды
+всё ✓  →  merge  →  apply / deploy</pre>
+  <div class="box info"><span class="lbl">Правило</span>Изменение в IaC проверяется <b>до apply</b> (CI из IaC · Урока 4). Если красное — MR не сливается. Исключение — в коде, с причиной.</div>
+<h3><small>5.12</small>Уязвимые Terraform, Dockerfile и манифест</h3>
+  <pre class="term">$ unzip 5-iac-policy.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/5-iac-policy
+$ docker compose run --rm checkov -d terraform --compact --quiet</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>checkov</code>, <code>trivy</code>, <code>conftest</code> — контейнеры-инструменты в compose. Ничего не deploy-ится в облако: проверяются только файлы. <code>samples/</code> — неизменная уязвимая копия (для проверки gate).</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>P1</b> <b>до</b> исправления <code>terraform/</code>.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 5 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="P1"><p>Просканируйте <code>terraform/</code> через checkov; JSON запишите в <code>checkov-before.json</code> (≥ 15 failed).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P1</code></div><details><summary>Подсказка</summary><div class="hint"><code>-o json &gt; checkov-before.json</code> (с <code>-T</code>)</div></details></div>
+<div class="task" data-id="P2"><p>Исправьте 5 критических находок: <code>CKV_AWS_24</code>, <code>_20</code>, <code>_16</code>, <code>_17</code>, <code>CKV2_AWS_6</code> (skip не использовать).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P2</code></div><details><summary>Подсказка</summary><div class="hint">CIDR · <code>acl</code> · <code>storage_encrypted</code> · <code>publicly_accessible</code> · public access block</div></details></div>
+<div class="task" data-id="P3"><p>Просканируйте <code>docker/</code> через <code>trivy config</code> (MEDIUM+) и исправьте Dockerfile.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P3</code></div><details><summary>Подсказка</summary><div class="hint">tag image и <code>USER</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 5 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="P4"><p><b>Policy as code:</b> <code>policy/k8s.rego</code> — 3 правила (<code>:latest</code>, <code>resources.limits</code>, label <code>team</code>). В <code>bad.yaml</code> ≥ 3 ошибки, в <code>good.yaml</code> — 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P4</code></div><details><summary>Подсказка</summary><div class="hint">скопируйте из <code>k8s.rego.template</code></div></details></div>
+<div class="task" data-id="P5"><p><b>Исключение:</b> для SG egress (<code>CKV_AWS_382</code>) — <code>#checkov:skip=…:причина</code> (причина ≥ 15 символов). Результат: failed 0, skipped 1.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P5</code></div><details><summary>Подсказка</summary><div class="hint">комментарий перед блоком <code>egress</code></div></details></div>
+<div class="task" data-id="P6"><p><b>IaC gate:</b> дополните <code>iac-gate.sh</code>: <code>./iac-gate.sh terraform</code> → 0; <code>./iac-gate.sh samples/terraform</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P6</code></div><details><summary>Подсказка</summary><div class="hint"><code>--check "$CHECKS"</code>; верните код выхода checkov</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>5.13</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — напишите ещё одно правило Rego: <code>replicas</code> не меньше 2. В <code>bad.yaml</code> (replicas: 1) оно должно срабатывать, в <code>good.yaml</code> — молчать.</li><li><b>2. Понятие</b> — разница между сканером (checkov) и policy as code (conftest): когда выберете какой?</li><li><b>3. Понятие</b> — почему опасен <code>#checkov:skip</code> без причины? Что вы потребуете на review?</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>checkov и trivy config сканируют IaC и Dockerfile (check ID, <code>--check</code>, skip с причиной). Policy as code — правила команды на Rego, исполняются через conftest и проверяются образцами bad/good. Всё в MR, как gate.</p></div>
+</section>
+
+<section class="sec" id="k8s-xavfsizligi" data-n="06" data-sum="securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards и Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector">
+  <div class="sec-head">
+    <div class="kicker">Раздел 06</div>
+    <h2>Безопасность Kubernetes</h2>
+    <p class="lead">защитить приложение внутри кластера слой за слоем: Pod Security, <code>securityContext</code>, NetworkPolicy, минимальный RBAC и правила admission; понять runtime-наблюдение (Falco).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Kubernetes · Урок 1 (kind), Урок 2 (Pod, exec), Урок 3 (Deployment, label), Урок 4 (Service), Урок 5 (Namespace), Урок 9 (RBAC, auth can-i); DevSecOps · Урок 1 (defense in depth), Урок 5 (policy as code, conftest)</span><span class="chip new"><b>Новое</b>securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards и Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector, policyTypes), токен ServiceAccount (automountServiceAccountToken), правило admission (ValidatingAdmissionPolicy, Kyverno), Falco, kube-bench (понятие)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/6-k8s-security.zip" download>⬇ Скачать</a></div>
+<h3><small>6.1</small>Обычный Pod — открытая дверь</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Настройки по умолчанию удобны, но небезопасны</h4><p>Контейнер часто работает от <b>root</b>, файловая система доступна для записи, <b>любой pod может подключиться к любому pod</b>, в pod есть токен API.</p></div>
+    <div class="card" data-n="2"><h4>Если взломан один pod</h4><p>Атакующий внутри: переходит на другие сервисы (lateral movement), обращается к API с токеном, а если pod privileged — выходит на сам node.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Из Урока 1</span><b>Defense in depth</b>: не один барьер, а слои. Сегодня слои внутри Kubernetes: <b>внутри pod → сеть → права → дверь кластера → runtime</b>.</div>
+<h3><small>6.2</small>Слои и их инструменты</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Слой</th><th>Что ограничивает</th><th>Инструмент</th></tr>
+    <tr><td>Внутри pod</td><td>root, privileged, файловая система с записью</td><td><code>securityContext</code></td></tr>
+    <tr><td>Namespace</td><td>вообще не принимать опасный pod</td><td>Pod Security</td></tr>
+    <tr><td>Сеть</td><td>кто с кем общается</td><td>NetworkPolicy</td></tr>
+    <tr><td>Права</td><td>что pod может делать в API</td><td>ServiceAccount + RBAC</td></tr>
+    <tr><td>Дверь кластера</td><td>правила команды (на каждый запрос)</td><td>admission: VAP, Kyverno</td></tr>
+    <tr><td>Runtime</td><td>странное поведение в работающем pod</td><td>Falco</td></tr>
+  </table></div>
+<h3><small>6.3</small><code>securityContext</code> — закалить pod</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Поле</th><th>Назначение</th></tr>
+    <tr><td><code>runAsNonRoot: true</code> + <code>runAsUser</code></td><td>запрещает запуск от root</td></tr>
+    <tr><td><code>allowPrivilegeEscalation: false</code></td><td>процесс не может получить больше прав, чем у него есть</td></tr>
+    <tr><td><code>readOnlyRootFilesystem: true</code></td><td>файловая система только для чтения: вредоносный файл не записать</td></tr>
+    <tr><td><code>capabilities: drop: ["ALL"]</code></td><td>убирает права Linux (capabilities)</td></tr>
+    <tr><td><code>seccompProfile: RuntimeDefault</code></td><td>фильтрует опасные системные вызовы (syscall)</td></tr>
+    <tr><td><code>privileged: true</code></td><td>отключает почти все ограничения — <b>запрещено</b></td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Напоминание</span>Права и UID — Linux · Урок 5. Здесь они задаются в манифесте Kubernetes как поля YAML.</div>
+<h3><small>6.4</small>До и после</h3>
+  <pre class="term" data-title="до">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            privileged: true</pre>
+  <pre class="term" data-title="после">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+            seccompProfile: {type: RuntimeDefault}</pre>
+  <div class="box bad"><b>Внимание:</b> <code>readOnlyRootFilesystem</code> ломает приложение, если оно пишет на диск. Для папки, куда нужно писать, подключается отдельный volume — остальная файловая система остаётся закрытой.</div>
+<h3><small>6.5</small>Три уровня — для namespace</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Уровень</th><th>Что разрешено</th><th>Кому</th></tr>
+    <tr><td><code>privileged</code></td><td>никаких ограничений</td><td>системные компоненты (CNI, агенты monitoring)</td></tr>
+    <tr><td><code>baseline</code></td><td>самое опасное запрещено: privileged, hostNetwork ...</td><td>минимум для многих обычных приложений</td></tr>
+    <tr><td><code>restricted</code></td><td>требования <code>securityContext</code> выше обязательны</td><td>цель для новых приложений</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Правило</span>Новый namespace начинайте с <b>restricted</b>. На baseline спускайтесь только с причиной (как skip в IaC: причина записывается, Урок 5).</div>
+<h3><small>6.6</small>Включаем уровень label-ом на namespace</h3>
+  <pre class="term">$ kubectl label ns shop pod-security.kubernetes.io/enforce=restricted
+$ kubectl apply --dry-run=server -f k8s/test-pod.yaml
+Error from server (Forbidden): pods "test-privileged" is forbidden:
+  violates PodSecurity "restricted:latest": privileged (container "c" ...)</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Режим</th><th>Что происходит</th></tr>
+    <tr><td><code>enforce</code></td><td>нарушающий pod <b>отклоняется</b></td></tr>
+    <tr><td><code>audit</code></td><td>pod проходит, нарушение записывается в журнал</td></tr>
+    <tr><td><code>warn</code></td><td>pod проходит, пользователю выводится предупреждение</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Важно</span><code>--dry-run=server</code> — запрос идёт на сервер, проверяется, но не сохраняется. Для Deployment <code>enforce</code> только предупреждает: отклоняется при создании pod (видно в событиях ReplicaSet). Существующие pod не трогает.</div>
+<h3><small>6.7</small>По умолчанию: все подключаются ко всем</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Нет NetworkPolicy</h4><p>Любой pod в кластере может подключиться к любому pod. Взломанный pod видит всю внутреннюю сеть.</p></div>
+    <div class="card"><h4>NetworkPolicy есть</h4><p>Сначала <b>закрываем всё</b> (default-deny), затем <b>явно</b> открываем нужные пути — по <code>label</code>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Важно</span>Правило работает, только если сетевой плагин (CNI) его <b>исполняет</b>. Написанное правило — ещё не защита: всегда <b>проверяйте</b>. Кластер kind в лабе исполняет.</div>
+<h3><small>6.8</small>default-deny и явное разрешение</h3>
+  <pre class="term" data-title="default-deny">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: shop}
+spec:
+  podSelector: {}          # пусто = все pod в namespace
+  policyTypes: [Ingress]   # входящий трафик; списка разрешений нет → всё закрыто</pre>
+  <pre class="term" data-title="allow-frontend">spec:
+  podSelector:
+    matchLabels: {app: shop}      # какой pod защищаем
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {role: frontend}   # кто может войти
+      ports:
+        - port: 8080</pre>
+<h3><small>6.9</small>Что pod может делать в API?</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Напоминание: Kubernetes · Урок 9</h4><p>Права, которые даёт Role, проверяются через <code>auth can-i</code>. Pod обращается к API от имени своего <b>ServiceAccount</b>.</p></div>
+    <div class="card bad" data-n="2"><h4>Новое: токен попадает в pod сам</h4><p>По умолчанию в pod монтируется токен API. Если приложение с API не работает — токен помогает только атакующему.</p></div>
+  </div>
+  <pre class="term">spec:
+  serviceAccountName: shop-sa            # отдельный SA, не default
+  automountServiceAccountToken: false    # токен не нужен — не монтировать</pre>
+  <div class="box info"><span class="lbl">Правило</span>На каждое приложение — <b>отдельный</b> SA, в Role только нужный глагол (<code>get</code>, <code>list</code>) и ресурс. Проверка: <code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code> → <b>no</b>.</div>
+<h3><small>6.10</small>Дверь кластера: проверяется каждый запрос</h3>
+  <pre class="term">kubectl apply  →  аутентификация  →  RBAC  →  <b>admission</b>  →  запись в etcd
+                                                 ↑ правила здесь</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Инструмент</th><th>Как</th><th>Когда</th></tr>
+    <tr><td>Pod Security</td><td>встроен в кластер; только безопасность pod</td><td>основной минимум</td></tr>
+    <tr><td><code>ValidatingAdmissionPolicy</code></td><td>встроена; правило — выражение CEL; любой ресурс</td><td>простые правила, без доустановки</td></tr>
+    <tr><td><b>Kyverno</b></td><td>устанавливается отдельно; правило — YAML <code>ClusterPolicy</code></td><td>сложные правила, автоисправление</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Связь с Уроком 5</span>conftest — <b>в MR</b>, до deploy. Admission — <b>на двери кластера</b>, во время deploy. Нужны оба: что пропустил один, поймает другой.</div>
+<h3><small>6.11</small>Правило — выражение CEL</h3>
+  <pre class="term" data-title="policy.yaml">kind: ValidatingAdmissionPolicy
+metadata: {name: max-replicas}
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  validations:
+    - expression: "object.spec.replicas &lt;= 3"
+      message: "replicas 3 dan oshmasin"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Policy + Binding</h4><p>Policy — <b>правило</b>. <code>ValidatingAdmissionPolicyBinding</code> — где оно действует (namespace) и реакция: <code>Deny</code>.</p></div>
+    <div class="card" data-n="2"><h4>Результат</h4><p><code>denied request: replicas 3 dan oshmasin</code> — <code>apply</code> сразу отклоняется.</p></div>
+  </div>
+<h3><small>6.12</small>Kyverno — правило в YAML (понятие)</h3>
+  <pre class="term" data-title="ClusterPolicy">kind: ClusterPolicy
+metadata: {name: require-team-label}
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: need-team
+      match: {any: [{resources: {kinds: [Deployment]}}]}
+      validate:
+        message: "team label kerak"
+        pattern: {metadata: {labels: {team: "?*"}}}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Rego/CEL писать не нужно</h4><p>Правило — <b>pattern</b> в виде такого же YAML. Команде проще понять.</p></div>
+    <div class="card" data-n="2"><h4>Больше возможностей</h4><p>Не только проверяет — может <b>изменять</b> манифест (mutate) и <b>создавать</b> новые ресурсы (generate). Цена: отдельная программа в кластере.</p></div>
+  </div>
+<h3><small>6.13</small>После запуска: Falco и kube-bench</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Falco — runtime-наблюдение</h4><p>Следит за системными вызовами на node. Если правило нарушено — оповещение: <i>«в pod открыт shell»</i>, <i>«прочитан /etc/shadow»</i>. Ловит то, что пропустили предыдущие слои.</p></div>
+    <div class="card" data-n="2"><h4>kube-bench — настройки кластера</h4><p>Проверяет настройки компонентов кластера по security benchmark и говорит, что нужно исправить.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Напоминание</span>Эти два инструмента в уроке не устанавливаем — цель: знать, <b>какой слой</b> они закрывают. Остальные слои <b>предотвращают</b>, Falco — <b>замечает</b> (идея alert из Monitoring: наблюдение + сообщение).</div>
+<h3><small>6.14</small>Слои в pipeline и кластере</h3>
+  <pre class="term">MR открыт
+  ├─ conftest (k8s/)            → правила команды          (Урок 5)
+  └─ checkov / trivy config     → сканер манифестов        (Урок 5)
+merge → kubectl apply
+  ├─ admission                  → Pod Security + VAP/Kyverno
+  ├─ pod запущен                → securityContext, NetworkPolicy, SA
+  └─ runtime                    → Falco: странное поведение</pre>
+  <div class="box info"><span class="lbl">Правило</span>Каждый слой ловит то, что <b>пропустил другой</b>. Если какой-то красный — исправьте причину; переход на <code>privileged</code> — крайняя мера, с причиной.</div>
+<h3><small>6.15</small>Уязвимое приложение — в локальном кластере kind</h3>
+  <pre class="term">$ unzip 6-k8s-security.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/6-k8s-security
+$ kind create cluster --name sec
+$ kubectl apply -f k8s/insecure.yaml</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Всё в локальном кластере (<code>sec</code>), облако не нужно. В первый раз загружается <code>python:3.12-slim</code>. По окончании: <code>kind delete cluster --name sec</code>.</div>
+  <div class="box bad"><b>Внимание:</b> задания последовательные: после K2 в <b>K3</b> вы закаляете уязвимый pod — иначе новый pod не создастся.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 6 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужны <code>kind</code> и <code>kubectl</code>.</p>
+<div class="tasks">
+<div class="task" data-id="K1"><p>Создайте кластер kind <code>sec</code>, примените <code>k8s/insecure.yaml</code>: Deployment <code>shop</code> готов.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K1</code></div><details><summary>Подсказка</summary><div class="hint"><code>kind create cluster --name sec</code></div></details></div>
+<div class="task" data-id="K2"><p>На namespace <code>shop</code> — <code>enforce=restricted</code>. Проверьте <code>k8s/test-pod.yaml</code> через <code>--dry-run=server</code> — должен быть отклонён.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K2</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></details></div>
+<div class="task" data-id="K3"><p><code>k8s/secure.yaml</code>: копия <code>insecure.yaml</code> с полным <code>securityContext</code>. Примените — pod Running.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K3</code></div><details><summary>Подсказка</summary><div class="hint"><code>runAsNonRoot</code>, <code>runAsUser</code>, <code>capabilities</code>, <code>seccompProfile</code> ...</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 6 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужны <code>kind</code> и <code>kubectl</code>.</p>
+<div class="tasks">
+<div class="task" data-id="K4"><p>Примените <code>k8s/clients.yaml</code>. <code>k8s/netpol.yaml</code>: default-deny + только <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K4</code></div><details><summary>Подсказка</summary><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></details></div>
+<div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (только <code>pods</code>: get, list), RoleBinding. В <code>secure.yaml</code> — SA и <code>automountServiceAccountToken: false</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K5</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></details></div>
+<div class="task" data-id="K6"><p><b>Admission:</b> <code>k8s/policy.yaml</code> (из template): <code>replicas</code> не больше 3. <code>replicas: 5</code> — отклонить, <code>2</code> — пропустить.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K6</code></div><details><summary>Подсказка</summary><div class="hint"><code>expression: "object.spec.replicas &lt;= 3"</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>kind delete cluster --name sec</code>.</div>
+<h3><small>6.16</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — ещё одна NetworkPolicy: закройте и <code>Egress</code> (<code>policyTypes: [Ingress, Egress]</code>), разрешите pod выход только на нужный адрес. Объясните, почему DNS нужно открывать отдельно.</li><li><b>2. Понятие</b> — conftest (Урок 5) и правило admission внутри кластера: зачем нужны оба? Какой пробел остаётся, если нет одного из них?</li><li><b>3. Понятие</b> — <code>enforce</code>, <code>audit</code>, <code>warn</code>: составьте план перевода существующих 30 namespace на <code>restricted</code> — с какого режима начнёте и почему?</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p><code>securityContext</code> закаляет pod, Pod Security принуждает к этому на уровне namespace, NetworkPolicy закрывает сеть, отдельный ServiceAccount даёт минимальные права, admission (VAP/Kyverno) ловит правила команды на двери кластера, а Falco следит за работающим pod. Каждый слой — чтобы поймать то, что пропустил другой.</p></div>
+</section>
+
+<section class="sec" id="dast-compliance" data-n="07" data-sum="DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; коды выхода 0/1/2), заголовки безопасности (Content-Security-Policy + директивы без fallback, X-Content-Type-Options">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07 · Q (другие уроки на него не опираются)</div>
+    <h2>DAST, заголовки, аудит и compliance</h2>
+    <p class="lead">сканировать работающее приложение через ZAP baseline, добавлять заголовки безопасности и строить DAST gate; вести audit trail; связывать контроли со стандартами (SOC 2, ISO 27001, CIS) через доказательства.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>DevSecOps · Урок 1 (OWASP, типы уязвимостей), Урок 2 (секреты), Урок 3 (gate, false positive, постепенное ужесточение), Урок 5 (policy as code, исключение с причиной), Урок 6 (RBAC, понятие kube-bench); Docker · Урок 7 (compose); Monitoring · Урок 6 (Loki — сбор логов)</span><span class="chip new"><b>Новое</b>DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; коды выхода 0/1/2), заголовки безопасности (Content-Security-Policy + директивы без fallback, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Permissions-Policy, Cache-Control: no-store), middleware, DAST gate (zap.conf), audit trail (событие JSON), compliance (SOC 2, ISO 27001, CIS, контроль → доказательство)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-dast-compliance.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>15.1 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/7-dast-compliance.zip" download>⬇ Скачать</a></div>
+<h3><small>7.1</small>Код чист — а приложение безопасно?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Инструмент</th><th>На что смотрит</th><th>Где</th></tr>
+    <tr><td>SAST и SCA (Урок 3)</td><td>исходный код, библиотеки</td><td>в MR, приложение не запущено</td></tr>
+    <tr><td>trivy (Урок 4)</td><td>состав image</td><td>в build</td></tr>
+    <tr><td>checkov, conftest (Урок 5)</td><td>файлы IaC и манифестов</td><td>в MR</td></tr>
+    <tr><td><b>DAST</b></td><td><b>работающее</b> приложение — снаружи</td><td>в тестовой среде (staging)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Зачем нужен</span>Некоторые ошибки видны <b>только в работе</b>: заголовки в ответе, неверно настроенный сервер, открытый endpoint. И код, и image могут быть чистыми, а настройки — нет.</div>
+<h3><small>7.2</small>DAST — глазами атакующего (black-box)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Кода не видит</h4><p>Только HTTP: отправляет запрос, анализирует ответ — как атакующий. Язык и фреймворк не важны.</p></div>
+    <div class="card" data-n="2"><h4>Пассивный и активный</h4><p><b>Пассивный</b> — читает ответы на обычные запросы (безвредно). <b>Активный</b> — отправляет атакующие запросы (может изменить данные).</p></div>
+    <div class="card bad" data-n="3"><h4>Только своё</h4><p>Сканировать чужой сайт — правонарушение. Активное сканирование — только в <b>тестовой среде</b> и с разрешением.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Связь с OWASP</span>DAST чаще находит «неверные настройки» (A05 из Урока 1) и слабые заголовки ответа; логические ошибки (IDOR) он найти не может — для них code review и тесты.</div>
+<h3><small>7.3</small>ZAP — baseline-сканирование</h3>
+  <pre class="term">$ docker compose run --rm zap zap-baseline.py -t http://app:8000 -J reports/zap-before.json -m 1
+WARN-NEW: Missing Anti-clickjacking Header [10020] x 1
+WARN-NEW: X-Content-Type-Options Header Missing [10021] x 3
+WARN-NEW: Content Security Policy (CSP) Header Not Set [10038] x 1
+FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 6	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 62</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Baseline = spider + пассивное</h4><p>ZAP обходит сайт (spider) и проверяет ответы <b>пассивными</b> правилами. Атак не отправляет — безопасно и быстро для CI (~1 минута).</p></div>
+    <div class="card" data-n="2"><h4>ZAP — в контейнере</h4><p><code>http://app:8000</code> — адрес внутри сети compose: контейнер ZAP обращается к приложению по имени сервиса.</p></div>
+  </div>
+<h3><small>7.4</small>zap-baseline.py: чем управляем</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Назначение</th></tr>
+    <tr><td><code>-t URL</code></td><td>цель (только ваше приложение)</td></tr>
+    <tr><td><code>-J файл</code></td><td>отчёт JSON (читает машина)</td></tr>
+    <tr><td><code>-m N</code></td><td>максимум минут для spider</td></tr>
+    <tr><td><code>-c zap.conf</code></td><td>настройка правил: каждое правило <code>IGNORE</code> / <code>WARN</code> / <code>FAIL</code></td></tr>
+    <tr><td><code>-I</code></td><td>не менять код выхода из-за WARN (меняет только FAIL)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Код выхода</span><b>0</b> — чисто · <b>1</b> — есть FAIL · <b>2</b> — есть только WARN (с <code>-I</code> — 0). CI читает именно этот код — та же идея, что у gate из Урока 3.</div>
+<h3><small>7.5</small>Находка в отчёте</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Поле (JSON)</th><th>Смысл</th></tr>
+    <tr><td><code>pluginid</code> (<code>10038</code>)</td><td>номер правила — используется в <code>zap.conf</code> и в исключении (как ID checkov, Урок 5)</td></tr>
+    <tr><td><code>riskcode</code> 0–3</td><td>info / low / medium / high</td></tr>
+    <tr><td><code>instances</code></td><td>на каких URL встретилось</td></tr>
+    <tr><td><code>solution</code></td><td>рекомендация ZAP по исправлению</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">False positive</span>Не каждый WARN — ошибка (Урок 3). Решение: исправляем или ставим <code>IGNORE</code> — <b>с причиной</b> (правило исключений из Урока 5). Отключение без причины — «тихое отключение».</div>
+<h3><small>7.6</small>Заголовки ответа — бесплатная защита</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Заголовок</th><th>От чего защищает</th></tr>
+    <tr><td><code>Content-Security-Policy</code></td><td>XSS: браузер знает, из каких источников разрешено загружать</td></tr>
+    <tr><td><code>X-Content-Type-Options: nosniff</code></td><td>браузер не «угадывает» тип файла</td></tr>
+    <tr><td><code>X-Frame-Options: DENY</code></td><td>clickjacking: страницу нельзя встроить в <code>iframe</code></td></tr>
+    <tr><td><code>Strict-Transport-Security</code></td><td>браузер заходит на сайт только по HTTPS</td></tr>
+    <tr><td><code>Permissions-Policy</code></td><td>отключает возможности вроде камеры, геолокации</td></tr>
+    <tr><td><code>Cache-Control: no-store</code></td><td>личный ответ не остаётся в кеше прокси и браузера</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Напоминание</span><code>Strict-Transport-Security</code> работает только по <b>HTTPS</b>: перед приложением должен быть TLS (прокси). В лабе HTTP — заголовок всё равно добавляем и проверяем.</div>
+<h3><small>7.7</small>CSP: <code>default-src</code> закрывает не всё</h3>
+  <pre class="term">Content-Security-Policy: default-src 'self';
+                         frame-ancestors 'none';
+                         form-action 'self';
+                         base-uri 'self'</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>default-src</h4><p>«Запасной вариант» для загрузок вроде скриптов, картинок, стилей: только свой домен (<code>'self'</code>).</p></div>
+    <div class="card bad" data-n="2"><h4>Директивы без fallback</h4><p><code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code> — на <code>default-src</code> не опираются. Если не написать — «разрешено всё». ZAP находит это как <code>10055</code>.</p></div>
+  </div>
+<h3><small>7.8</small>Один middleware — для всех ответов</h3>
+  <pre class="term" data-title="app/main.py">@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Cache-Control"] = "no-store"
+    # ... CSP, Strict-Transport-Security, Permissions-Policy — в лабе
+    return resp</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>В одном месте</h4><p>Не пишется вручную в каждом endpoint. Middleware добавляет и в ответы с ошибками (404, 500) — ZAP проверяет и их.</p></div>
+    <div class="card" data-n="2"><h4>Или на прокси</h4><p>Многие команды добавляют заголовки не в приложении, а на прокси перед ним — сразу для всех сервисов в одном месте.</p></div>
+  </div>
+<h3><small>7.9</small>zap.conf и скрипт gate</h3>
+  <pre class="term" data-title="zap.conf">10038	FAIL	CSP yo'q
+10020	FAIL	clickjacking
+10021	FAIL	nosniff
+90004	IGNORE	COEP: bu servis tashqi resurs ishlatmaydi</pre>
+  <pre class="term" data-title="dast-gate.sh">docker compose run --rm -T zap zap-baseline.py -t "$URL" -c zap.conf -I -m 1
+exit $?</pre>
+  <div class="box info"><span class="lbl">Стратегия</span>Как в Уроке 3: сначала правила <b>ядра</b> — <code>FAIL</code> (заголовки), остальные <code>WARN</code>; затем ужесточайте постепенно. <code>IGNORE</code> — только с причиной, в <code>zap.conf</code>, чтобы было видно на review.</div>
+<h3><small>7.10</small>Где запускается DAST</h3>
+  <pre class="term">MR     → SAST · SCA · IaC · image (Урок 3–5)     ← приложение не запущено
+merge  → build → deploy на staging
+         └─ ZAP baseline (dast-gate.sh)           ← приложение работает
+всё ✓ → production</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Staging, не prod</h4><p>Для DAST приложение должно работать: в тестовой среде. Активное сканирование — только там.</p></div>
+    <div class="card" data-n="2"><h4>Две ступени</h4><p>При каждом изменении — быстрый <b>baseline</b>. Ночью или перед релизом — глубокое (активное) сканирование.</p></div>
+  </div>
+<h3><small>7.11</small>Audit trail — кто, что, когда</h3>
+  <pre class="term">{"ts":"2026-12-18T09:41:07Z","event":"login_fail","user":"alice","ip":"172.18.0.1","outcome":"fail"}
+{"ts":"2026-12-18T09:41:09Z","event":"login_ok","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:15Z","event":"order_created","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:20Z","event":"admin_denied","user":"alice","ip":"172.18.0.1","outcome":"fail"}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Пять вопросов</h4><p><b>Когда</b> (<code>ts</code>), <b>что</b> (<code>event</code>), <b>кто</b> (<code>user</code>), <b>откуда</b> (<code>ip</code>), <b>результат</b> (<code>outcome</code>).</p></div>
+    <div class="card" data-n="2"><h4>Отличие от лога приложения</h4><p>Лог приложения — «что сломалось». Аудит — «кто что сделал» (ответственность): login, отказ в правах, заказ, запросы admin.</p></div>
+  </div>
+<h3><small>7.12</small>Что не писать, где хранить</h3>
+  <div class="cards">
+    <div class="card bad"><h4>В лог не попадать</h4><p>Пароль, token, номер карты, персональные данные. Лог — тоже поверхность атаки (правило секретов из Урока 2 действует и здесь).</p></div>
+    <div class="card"><h4>Надёжное хранение</h4><p>Вне контейнера приложения, в центральном месте (как Loki из Monitoring · Урока 6), неизменяемо и со сроком хранения.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Польза</span>При инциденте: «alice ошиблась в пароле, потом вошла, потом попыталась в admin» — восстанавливается по этим строкам. Аудитору показывают именно это доказательство.</div>
+<h3><small>7.13</small>Compliance — доказать соответствие стандарту</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Стандарт</th><th>Что это</th></tr>
+    <tr><td><b>SOC 2</b></td><td>независимый аудитор оценивает контроли компании-поставщика услуг (требуют клиенты); коды: <code>CC6.1</code>, <code>CC7.2</code> ...</td></tr>
+    <tr><td><b>ISO 27001</b></td><td>система управления информационной безопасностью; контроли Annex A: <code>A.8.15</code> (logging) ...</td></tr>
+    <tr><td><b>CIS</b> Controls / Benchmarks</td><td>практический перечень; Benchmark — конкретная настройка (<code>kube-bench</code> из Урока 6 проверяет именно это для кластера)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Что спрашивает аудитор</span>Не «вы безопасны?» — «<b>докажите</b>». Каждый контроль: требование → наша практика → <b>доказательство</b> (файл, отчёт, результат команды).</div>
+<h3><small>7.14</small>Что мы построили в модуле — становится доказательством</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Контроль</th><th>Практика (урок)</th><th>Доказательство</th></tr>
+    <tr><td>Контроль доступа</td><td>роли, RBAC (Урок 1, 6)</td><td>код, манифест, лог <code>admin_denied</code></td></tr>
+    <tr><td>Выявление уязвимостей</td><td>SCA, trivy, DAST (Урок 3, 4, 7)</td><td>отчёты сканеров, <code>zap-after.json</code></td></tr>
+    <tr><td>Секреты</td><td>Vault, gitleaks (Урок 2)</td><td>результат gate, policy Vault</td></tr>
+    <tr><td>Audit log</td><td>события JSON (Урок 7)</td><td>строки лога</td></tr>
+    <tr><td>Контроль изменений</td><td>MR + gate (Урок 3, 5, 7)</td><td>история pipeline</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Compliance as code</span>Доказательства собираются <b>автоматически</b>: каждый pipeline сохраняет отчёт, таблица (<code>compliance.md</code>) в git — изменения проходят review. Не за день до аудита, а каждый день.</div>
+<h3><small>7.15</small>shop-api, ZAP и таблица compliance</h3>
+  <pre class="term">$ unzip 7-dast-compliance.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/7-dast-compliance
+$ docker compose up -d --build --wait</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>app</code> — shop-api из Урока 1, уязвимости исправлены, но заголовков и аудита нет. <code>zap</code> — контейнер-инструмент (image ~2 GB: первая загрузка долгая). <code>app-bad</code> — неизменная копия без заголовков (для проверки gate). ZAP направляется <b>только</b> на эти сервисы.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>D1</b> <b>до</b> исправления <code>app/main.py</code>.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 7 — задания (1/2)</h3>
+<p>Скрипт: <code>devsecops-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="D1"><p>Просканируйте <code>http://app:8000</code> через ZAP baseline; результат — <code>reports/zap-before.json</code> (есть находки 10038, 10020, 10021).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D1</code></div><details><summary>Подсказка</summary><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></details></div>
+<div class="task" data-id="D2"><p>В <code>app/main.py</code> — middleware: в <b>каждый</b> ответ (и в 404) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D2</code></div><details><summary>Подсказка</summary><div class="hint"><code>@app.middleware("http")</code>, затем <code>docker compose up -d --build --wait</code></div></details></div>
+<div class="task" data-id="D3"><p>Запустите ZAP заново на исправленном приложении: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 не должны остаться.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D3</code></div><details><summary>Подсказка</summary><div class="hint"><code>-J reports/zap-after.json</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Урок 7 — задания (2/2)</h3>
+<p>Скрипт: <code>devsecops-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="D4"><p><b>DAST gate:</b> в <code>zap.conf</code> 10038, 10020, 10021 — <code>FAIL</code>; дополните <code>dast-gate.sh</code>: <code>./dast-gate.sh http://app:8000</code> → 0; для <code>http://app-bad:8000</code> без заголовков → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D4</code></div><details><summary>Подсказка</summary><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (проверка ~2 минуты)</div></details></div>
+<div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — строка JSON (<code>ts, event, user, ip, outcome</code>). События: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Паролей и token нет.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D5</code></div><details><summary>Подсказка</summary><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></details></div>
+<div class="task" data-id="D6"><p><b>Compliance:</b> в <code>compliance.md</code> для 6 контролей — практика (какой урок) и доказательство; среди доказательств — <code>reports/zap-after.json</code> и audit log.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D6</code></div><details><summary>Подсказка</summary><div class="hint">доказательство — файл или <code>docker compose logs app | grep …</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
+<h3><small>7.16</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — для <code>90004</code> (Cross-Origin-Embedder-Policy) добавьте заголовки <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> или поставьте <code>IGNORE</code> в <code>zap.conf</code> — с причиной. Что вы выбрали и почему?</li><li><b>2. Понятие</b> — почему DAST не заменяет SAST? Приведите по два примера уязвимостей, которые находит каждый.</li><li><b>3. Понятие</b> — что не записывается в audit log и почему? Как по логу восстановить атаку на аккаунт Alice?</li></ul>
+<div class="box bad"><span class="lbl">Инцидент модуля</span><div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>уязвимый shop-api и его конвейер, 10 заданий (I1–I10). Начало: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (в начале всё ✗). После исправлений всё должно стать ✓.</span><small>14.4 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/incident.zip" download>⬇ Скачать</a></div></div>
+<div class="sum"><div class="kicker">Итог модуля</div><p>DAST (ZAP baseline) проверяет работающее приложение снаружи; заголовки — бесплатная защита; <code>zap.conf</code> + gate останавливает опасное изменение. Audit trail хранит «кто что сделал», а compliance связывает контроль с <b>доказательством</b>. По модулю: код (Урок 1–3), image и IaC (Урок 4–5), кластер (Урок 6) и работающее приложение (Урок 7) — всё проверяйте в MR, автоматически.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · DevSecOps</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
