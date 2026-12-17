@@ -1,0 +1,13 @@
+# K2 uchun: bu pod restricted namespace da qabul qilinmasligi kerak.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-privileged
+  namespace: shop
+spec:
+  containers:
+    - name: c
+      image: python:3.12-slim
+      command: ["sleep", "3600"]
+      securityContext:
+        privileged: true

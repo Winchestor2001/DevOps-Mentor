@@ -1,0 +1,40 @@
+# Sinov podlari (restricted ga mos). frontend — ruxsat berilishi kerak, intruder — yo'q.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  namespace: shop
+  labels: {role: frontend}
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: c
+      image: python:3.12-slim
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}
+        seccompProfile: {type: RuntimeDefault}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: intruder
+  namespace: shop
+  labels: {role: other}
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: c
+      image: python:3.12-slim
+      command: ["sleep", "3600"]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}
+        seccompProfile: {type: RuntimeDefault}

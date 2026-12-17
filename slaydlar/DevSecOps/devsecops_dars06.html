@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 6 — Kubernetes xavfsizligi · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Kubernetes · Dars 1 (kind), Dars 2 (Pod, exec), Dars 3 (Deployment, label), Dars 4 (Service), Dars 5 (Namespace), Dars 9 (RBAC, auth can-i); DevSecOps · Dars 1 (defense in depth), Dars 5 (policy as code, conftest)
+     Yangi (shu darsda): securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards va Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector, policyTypes), ServiceAccount token (automountServiceAccountToken), admission qoidasi (ValidatingAdmissionPolicy, Kyverno), Falco, kube-bench (tushuncha)
+     Eslatma: DAST va muvofiqlik (audit) — keyingi darsda. -->
+<body data-modul="DevSecOps" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 6 · 2 soat</div>
+  <h1>Kubernetes xavfsizligi</h1>
+  <div class="sub">Pod ni qotiring, tarmoqni yoping, eshikda qoida qo‘ying</div>
+  <div class="goal"><b>Bob maqsadi:</b> klaster ichidagi ilovani qatlam-qatlam himoyalash: Pod Security, <code>securityContext</code>, NetworkPolicy, minimal RBAC va admission qoidalari; runtime kuzatuvini (Falco) tushunish.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>securityContext</span><span>Pod Security</span><span>NetworkPolicy</span><span>ServiceAccount</span><span>admission</span><span>Kyverno</span><span>Falco</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega</div>
+  <h2>Oddiy Pod — ochiq eshik</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Standart sozlamalar qulay, xavfsiz emas</h4><p>Konteyner ko‘pincha <b>root</b> bilan ishlaydi, fayl tizimi yoziladi, <b>istalgan pod istalgan podga</b> ulana oladi, podda API tokeni bor.</p></div>
+    <div class="card" data-n="2"><h4>Bitta pod buzilsa</h4><p>Hujumchi ichkarida: boshqa servislarga o‘tadi (lateral movement), tokendan API ga murojaat qiladi, privileged bo‘lsa — nodening o‘ziga chiqadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Dars 1 dan</span><b>Defense in depth</b>: bitta to‘siq emas, qatlamlar. Bugun Kubernetes ichidagi qatlamlar: <b>pod ichi → tarmoq → huquqlar → klaster eshigi → runtime</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Xarita</div>
+  <h2>Qatlamlar va ularning vositalari</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qatlam</th><th>Nimani cheklaydi</th><th>Vosita</th></tr>
+    <tr><td>Pod ichi</td><td>root, privileged, yoziladigan fayl tizimi</td><td><code>securityContext</code></td></tr>
+    <tr><td>Namespace</td><td>xavfli podni umuman qabul qilmaslik</td><td>Pod Security</td></tr>
+    <tr><td>Tarmoq</td><td>kim kim bilan gaplashadi</td><td>NetworkPolicy</td></tr>
+    <tr><td>Huquqlar</td><td>pod API da nima qila oladi</td><td>ServiceAccount + RBAC</td></tr>
+    <tr><td>Klaster eshigi</td><td>jamoa qoidalari (har so‘rovda)</td><td>admission: VAP, Kyverno</td></tr>
+    <tr><td>Runtime</td><td>ishlayotgan podda g‘alati xatti-harakat</td><td>Falco</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · securityContext</div>
+  <h2><code>securityContext</code> — podni qotirish</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon</th><th>Vazifasi</th></tr>
+    <tr><td><code>runAsNonRoot: true</code> + <code>runAsUser</code></td><td>root bilan ishga tushishni taqiqlaydi</td></tr>
+    <tr><td><code>allowPrivilegeEscalation: false</code></td><td>jarayon o‘zidan yuqori huquq ololmaydi</td></tr>
+    <tr><td><code>readOnlyRootFilesystem: true</code></td><td>fayl tizimi faqat o‘qiladi: zararli fayl yozib bo‘lmaydi</td></tr>
+    <tr><td><code>capabilities: drop: ["ALL"]</code></td><td>Linux huquqlarini (capabilities) olib tashlaydi</td></tr>
+    <tr><td><code>seccompProfile: RuntimeDefault</code></td><td>xavfli sistem chaqiruvlarini (syscall) filtrlaydi</td></tr>
+    <tr><td><code>privileged: true</code></td><td>deyarli barcha cheklovlarni o‘chiradi — <b>taqiq</b></td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Eslatma</span>Huquqlar va UID — Linux · Dars 5. Bu yerda ular Kubernetes manifestida YAML maydon sifatida beriladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Misol</div>
+  <h2>Oldin va keyin</h2>
+  <pre class="term" data-title="oldin">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            privileged: true</pre>
+  <pre class="term" data-title="keyin">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+            seccompProfile: {type: RuntimeDefault}</pre>
+  <div class="box bad"><b>Diqqat:</b> <code>readOnlyRootFilesystem</code> ilova diskka yozsa uni sindiradi. Yozish kerak bo‘lgan papka uchun alohida volume ulanadi — qolgan fayl tizimi yopiq qoladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Pod Security Standards</div>
+  <h2>Uch daraja — namespace uchun</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Daraja</th><th>Nimaga ruxsat</th><th>Kimga</th></tr>
+    <tr><td><code>privileged</code></td><td>hech qanday cheklov</td><td>tizim komponentlari (CNI, monitoring agentlari)</td></tr>
+    <tr><td><code>baseline</code></td><td>eng xavfli narsalar taqiq: privileged, hostNetwork ...</td><td>ko‘p oddiy ilovalar uchun minimum</td></tr>
+    <tr><td><code>restricted</code></td><td>yuqoridagi <code>securityContext</code> talablari majburiy</td><td>yangi ilovalar uchun maqsad</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Qoida</span>Yangi namespace — <b>restricted</b> dan boshlang. Baseline ga faqat sabab bilan tushing (IaC dagi skip kabi: sabab yozib qo‘yiladi, Dars 5).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Pod Security Admission</div>
+  <h2>Darajani namespace ga label bilan yoqamiz</h2>
+  <pre class="term">$ kubectl label ns shop pod-security.kubernetes.io/enforce=restricted
+$ kubectl apply --dry-run=server -f k8s/test-pod.yaml
+Error from server (Forbidden): pods "test-privileged" is forbidden:
+  violates PodSecurity "restricted:latest": privileged (container "c" ...)</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Rejim</th><th>Nima bo‘ladi</th></tr>
+    <tr><td><code>enforce</code></td><td>buzuvchi pod <b>rad etiladi</b></td></tr>
+    <tr><td><code>audit</code></td><td>pod o‘tadi, buzilish jurnalga yoziladi</td></tr>
+    <tr><td><code>warn</code></td><td>pod o‘tadi, foydalanuvchiga ogohlantirish chiqadi</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Muhim</span><code>--dry-run=server</code> — so‘rov serverga boradi, tekshiriladi, lekin saqlanmaydi. Deployment da <code>enforce</code> faqat ogohlantiradi: pod yaratilayotganda rad etiladi (ReplicaSet hodisalarida ko‘rinadi). Mavjud podlarga tegmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · NetworkPolicy</div>
+  <h2>Standart: hamma hammaga ulanadi</h2>
+  <div class="row">
+    <div class="col bad"><h4>NetworkPolicy yo‘q</h4><p>Klasterdagi har pod har podga ulana oladi. Buzilgan pod butun ichki tarmoqni ko‘radi.</p></div>
+    <div class="col good"><h4>NetworkPolicy bor</h4><p>Avval <b>hammasini yopamiz</b> (default-deny), keyin kerakli yo‘llarni <b>aniq</b> ochamiz — <code>label</code> bo‘yicha.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Muhim</span>Qoida faqat tarmoq plagini (CNI) uni <b>bajarsa</b> ishlaydi. Qoida yozilgani — himoya degani emas: har doim <b>sinab ko‘ring</b>. Lab dagi kind klasteri bajaradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · NetworkPolicy YAML</div>
+  <h2>default-deny va aniq ruxsat</h2>
+  <pre class="term" data-title="default-deny">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: shop}
+spec:
+  podSelector: {}          # bo‘sh = namespace dagi barcha podlar
+  policyTypes: [Ingress]   # kiruvchi trafik; ruxsat ro‘yxati yo‘q → hammasi yopiq</pre>
+  <pre class="term" data-title="allow-frontend">spec:
+  podSelector:
+    matchLabels: {app: shop}      # qaysi podni himoyalaymiz
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {role: frontend}   # kim kirishi mumkin
+      ports:
+        - port: 8080</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · ServiceAccount va RBAC</div>
+  <h2>Pod API da nima qila oladi?</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Eslatma: Kubernetes · Dars 9</h4><p>Role beradigan huquq, <code>auth can-i</code> bilan tekshiriladi. Pod o‘z <b>ServiceAccount</b> nomidan API ga murojaat qiladi.</p></div>
+    <div class="card bad" data-n="2"><h4>Yangi: token podga o‘zi tushadi</h4><p>Standart bo‘yicha pod ichiga API tokeni ulanadi. Ilova API bilan gaplashmasa — token faqat hujumchiga yordam.</p></div>
+  </div>
+  <pre class="term">spec:
+  serviceAccountName: shop-sa            # alohida SA, default emas
+  automountServiceAccountToken: false    # token kerak emas — ulanmasin</pre>
+  <div class="box"><span class="lbl">Qoida</span>Har ilovaga <b>alohida</b> SA, Role da faqat kerakli fe’l (<code>get</code>, <code>list</code>) va resurs. Tekshiruv: <code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code> → <b>no</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Admission</div>
+  <h2>Klaster eshigi: har so‘rov tekshiriladi</h2>
+  <pre class="term">kubectl apply  →  autentifikatsiya  →  RBAC  →  <b>admission</b>  →  etcd ga yoziladi
+                                                 ↑ qoidalar shu yerda</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vosita</th><th>Qanday</th><th>Qachon</th></tr>
+    <tr><td>Pod Security</td><td>klasterga o‘rnatilgan; faqat pod xavfsizligi</td><td>asosiy minimum</td></tr>
+    <tr><td><code>ValidatingAdmissionPolicy</code></td><td>o‘rnatilgan; qoida CEL ifodasi; istalgan resurs</td><td>oddiy qoidalar, qo‘shimcha o‘rnatmasdan</td></tr>
+    <tr><td><b>Kyverno</b></td><td>alohida o‘rnatiladi; qoida — YAML <code>ClusterPolicy</code></td><td>murakkab qoidalar, avto-tuzatish</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Dars 5 bilan bog‘liq</span>conftest — <b>MR da</b>, deploy dan oldin. Admission — <b>klaster eshigida</b>, deploy paytida. Ikkalasi kerak: biri o‘tkazib yuborganini ikkinchisi tutadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · ValidatingAdmissionPolicy</div>
+  <h2>Qoida — CEL ifodasi</h2>
+  <pre class="term" data-title="policy.yaml">kind: ValidatingAdmissionPolicy
+metadata: {name: max-replicas}
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  validations:
+    - expression: "object.spec.replicas &lt;= 3"
+      message: "replicas 3 dan oshmasin"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Policy + Binding</h4><p>Policy — <b>qoida</b>. <code>ValidatingAdmissionPolicyBinding</code> — qayerda amal qilishi (namespace) va javob: <code>Deny</code>.</p></div>
+    <div class="card" data-n="2"><h4>Natija</h4><p><code>denied request: replicas 3 dan oshmasin</code> — <code>apply</code> darhol rad etiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Kyverno</div>
+  <h2>Kyverno — qoida YAML da (tushuncha)</h2>
+  <pre class="term" data-title="ClusterPolicy">kind: ClusterPolicy
+metadata: {name: require-team-label}
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: need-team
+      match: {any: [{resources: {kinds: [Deployment]}}]}
+      validate:
+        message: "team label kerak"
+        pattern: {metadata: {labels: {team: "?*"}}}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Rego/CEL yozmaysiz</h4><p>Qoida — o‘sha ko‘rinishdagi YAML <b>pattern</b>. Jamoaga tushunish osonroq.</p></div>
+    <div class="card" data-n="2"><h4>Ko‘proq imkoniyat</h4><p>Faqat tekshirmaydi — manifestni <b>o‘zgartira</b> (mutate) va yangi resurs <b>yarata</b> (generate) oladi. Narxi: klasterda alohida dastur.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Runtime</div>
+  <h2>Ishga tushgandan keyin: Falco va kube-bench</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Falco — runtime kuzatuvi</h4><p>Nodedagi sistem chaqiruvlarini kuzatadi. Qoida buzilsa — ogohlantirish: <i>«podda shell ochildi»</i>, <i>«/etc/shadow o‘qildi»</i>. Oldingi qatlamlar o‘tkazib yuborganini ushlaydi.</p></div>
+    <div class="card" data-n="2"><h4>kube-bench — klaster sozlamalari</h4><p>Klaster komponentlarining sozlamasini xavfsizlik benchmarki bo‘yicha tekshiradi va nimani tuzatish kerakligini aytadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Bu ikki vositani bu darsda o‘rnatmaymiz — maqsad: ular <b>qaysi qatlamni</b> yopishini bilish. Boshqa qatlamlar <b>oldini oladi</b>, Falco — <b>sezadi</b> (Monitoring dagi alert g‘oyasi: kuzatish + xabar).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Yaxlit</div>
+  <h2>Qatlamlar pipeline va klasterda</h2>
+  <pre class="term">MR ochildi
+  ├─ conftest (k8s/)            → jamoa qoidalari          (Dars 5)
+  └─ checkov / trivy config     → manifest skaneri         (Dars 5)
+merge → kubectl apply
+  ├─ admission                  → Pod Security + VAP/Kyverno
+  ├─ pod ishga tushdi           → securityContext, NetworkPolicy, SA
+  └─ runtime                    → Falco: g‘alati xatti-harakat</pre>
+  <div class="box"><span class="lbl">Qoida</span>Har qatlam <b>boshqasi o‘tkazib yuborganini</b> ushlaydi. Birortasi qizil bo‘lsa — sababini tuzating; <code>privileged</code> ga o‘tish — oxirgi chora, sabab bilan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Lab muhiti</div>
+  <h2>Zaif ilova — lokal kind klasterida</h2>
+  <pre class="term">$ unzip 6-k8s-security.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/6-k8s-security
+$ kind create cluster --name sec
+$ kubectl apply -f k8s/insecure.yaml</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Hamma narsa lokal klasterda (<code>sec</code>), bulut kerak emas. Birinchi marta <code>python:3.12-slim</code> yuklanadi. Tugagach: <code>kind delete cluster --name sec</code>.</div>
+  <div class="box bad"><b>Diqqat:</b> topshiriqlar ketma-ket: K2 dan keyin <b>K3</b> da zaif podni qotirasiz — aks holda yangi pod yaratilmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K1–K3</span></div>
+  <h2>DevSecOps · Dars 6 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p>kind klaster <code>sec</code> yarating, <code>k8s/insecure.yaml</code> ni qo‘llang: Deployment <code>shop</code> tayyor.</p><div class="chk"><code>./lab.sh --check K1</code></div><div class="hint"><code>kind create cluster --name sec</code></div></div>
+    <div class="task" data-id="K2"><p>Namespace <code>shop</code> ga <code>enforce=restricted</code>. <code>k8s/test-pod.yaml</code> ni <code>--dry-run=server</code> bilan sinang — rad etilsin.</p><div class="chk"><code>./lab.sh --check K2</code></div><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></div>
+    <div class="task" data-id="K3"><p><code>k8s/secure.yaml</code>: <code>insecure.yaml</code> dan nusxa, <code>securityContext</code> ni to‘liq qo‘ying. Qo‘llang — pod Running.</p><div class="chk"><code>./lab.sh --check K3</code></div><div class="hint"><code>runAsNonRoot</code>, <code>runAsUser</code>, <code>capabilities</code>, <code>seccompProfile</code> ...</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">K4–K6</span></div>
+  <h2>DevSecOps · Dars 6 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K4"><p><code>k8s/clients.yaml</code> ni qo‘llang. <code>k8s/netpol.yaml</code>: default-deny + faqat <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk"><code>./lab.sh --check K4</code></div><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></div>
+    <div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (faqat <code>pods</code>: get, list), RoleBinding. <code>secure.yaml</code> da SA va <code>automountServiceAccountToken: false</code>.</p><div class="chk"><code>./lab.sh --check K5</code></div><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></div>
+    <div class="task" data-id="K6"><p><b>Admission:</b> <code>k8s/policy.yaml</code> (template dan): <code>replicas</code> 3 dan oshmasin. <code>replicas: 5</code> rad, <code>2</code> o‘tsin.</p><div class="chk"><code>./lab.sh --check K6</code></div><div class="hint"><code>expression: "object.spec.replicas &lt;= 3"</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>kind delete cluster --name sec</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 6 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir NetworkPolicy: <code>Egress</code> ni ham yoping (<code>policyTypes: [Ingress, Egress]</code>), podga faqat kerakli manzilga chiqishga ruxsat bering. Nima uchun DNS alohida ochilishi kerakligini tushuntiring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — conftest (Dars 5) va klaster ichidagi admission qoidasi: nega ikkalasi ham kerak? Biri bo‘lmasa qanday bo‘shliq qoladi?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — <code>enforce</code>, <code>audit</code>, <code>warn</code>: mavjud 30 ta namespace ni <code>restricted</code> ga o‘tkazish rejasini tuzing — qaysi rejim bilan boshlaysiz va nega?</p></div>
+  </div>
+  <p class="later">Keyingi dars: DAST va muvofiqlik — ishlayotgan ilovani tashqaridan tekshirish va auditga tayyorlanish.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 6</div>
+  <h2>Kubernetes xavfsizligi — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>securityContext</h5><dl>
+      <dt><code>runAsNonRoot: true</code></dt><dd>root taqiq</dd>
+      <dt><code>allowPrivilegeEscalation: false</code></dt><dd>yuqori huquq olmaydi</dd>
+      <dt><code>readOnlyRootFilesystem: true</code></dt><dd>fayl tizimi yopiq</dd>
+      <dt><code>capabilities: drop: ["ALL"]</code></dt><dd>huquqlarni olish</dd>
+      <dt><code>seccompProfile: RuntimeDefault</code></dt><dd>syscall filtri</dd></dl></div>
+    <div class="cs"><h5>Pod Security</h5><dl>
+      <dt><code>pod-security.kubernetes.io/enforce=restricted</code></dt><dd>ns label</dd>
+      <dt><code>enforce</code> / <code>audit</code> / <code>warn</code></dt><dd>rad / jurnal / ogohlantirish</dd>
+      <dt><code>apply --dry-run=server</code></dt><dd>saqlamasdan tekshirish</dd></dl></div>
+    <div class="cs"><h5>Tarmoq va huquq</h5><dl>
+      <dt><code>podSelector: {}</code> + <code>policyTypes</code></dt><dd>default-deny</dd>
+      <dt><code>ingress: - from: - podSelector</code></dt><dd>aniq ruxsat</dd>
+      <dt><code>automountServiceAccountToken: false</code></dt><dd>token ulanmasin</dd>
+      <dt><code>auth can-i … --as=system:serviceaccount:ns:sa</code></dt><dd>huquqni sinash</dd></dl></div>
+    <div class="cs"><h5>Admission va runtime</h5><dl>
+      <dt><code>ValidatingAdmissionPolicy</code> + Binding</dt><dd>CEL qoidasi</dd>
+      <dt><code>ClusterPolicy</code> (Kyverno)</dt><dd>YAML qoidasi, mutate/generate</dd>
+      <dt>Falco</dt><dd>runtime ogohlantirish</dd>
+      <dt>kube-bench</dt><dd>klaster sozlamasi tekshiruvi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 6 · Xulosa</div>
+  <h2>Qatlam-qatlam himoya</h2>
+  <div class="box"><code>securityContext</code> podni qotiradi, Pod Security namespace da buni majburlaydi, NetworkPolicy tarmoqni yopadi, alohida ServiceAccount minimal huquq beradi, admission (VAP/Kyverno) jamoa qoidalarini klaster eshigida tutadi, Falco esa ishlayotgan podni kuzatadi. Har qatlam — boshqasi o‘tkazib yuborganini ushlash uchun.</div>
+</section>
+
+</body>
+</html>
