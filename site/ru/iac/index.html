@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IaC · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="iac-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · IaC</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../iac/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>IaC · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · полный материал</div>
+  <h1>IaC — Terraform и Ansible</h1>
+  <div class="sub">Инфраструктура как код: создание VM через Terraform, state, модули и CI; настройка сервера через Ansible; цепочка Terraform + Ansible</div>
+  <div class="goal"><b>Цель модуля:</b> управлять инфраструктурой не вручную, а кодом: создавать VM в Proxmox через Terraform (provider, resource, variable, output, <code>for_each</code>); хранить state в GitLab с блокировкой; разбивать код на модули и безопасно запускать в CI; настраивать содержимое VM через Ansible (inventory, playbook, role, template, handler, Vault); собрать и затем очистить полную цепочку, где Terraform сам пишет inventory.</div>
+  <div class="chips"><span>Terraform · HCL</span><span>provider · resource</span><span>init · plan · apply · destroy</span><span>variable · output · for_each</span><span>state · lock · import · drift</span><span>module · workspace · CI</span><span>Ansible · inventory · playbook</span><span>role · template · handler · Vault</span><span>OpenTofu</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждое понятие и команда впервые объясняются в своём разделе и раньше не используются.</p></div>
+  <div class="card" data-n="2"><h4>Закрепляйте лабами</h4><p>Лабы: <code>iac-part1-lab.sh</code> … <code>iac-part5-lab.sh</code>, <code>ansible-part1-lab.sh</code>, <code>ansible-part2-lab.sh</code> (в репозитории курса <code>DevOps-UZB/IaC/lab/</code>). Лабы Terraform — на стенде Proxmox; <code>--target local</code> — упражнение без стенда (<code>local_file</code>). Задания вы проверяете сами через <code>--check ID</code>.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Linux (терминал, SSH, права), модуль Git (<code>.gitignore</code>) и модуль GitLab (проект, токен, runner — для remote state и CI). Для лабы: стенд Proxmox (выдаёт ментор) или только локальная среда.</div>
+<div class="box bad"><span class="lbl">Внимание</span>Лаб-VM — ресурс стенда: после каждой лабы выполняйте <code>terraform destroy</code>. Исключение — VM web и db из раздела 2: они нужны в разделах Ansible (5–6), поэтому там <code>destroy</code> не делайте.</div>
+
+<section class="sec first" id="terraform" data-n="01" data-sum="IaC, Terraform, HCL, provider, resource, desired state, init, plan, apply, destroy, lock-файл, local-режим">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>Infrastructure as Code и основы Terraform</h2>
+    <p class="lead">Создавать виртуальную машину (VM) кодом, а не нажатием кнопки: четыре команды Terraform — <code>init</code>, <code>plan</code>, <code>apply</code>, <code>destroy</code> — и их смысл.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Модуль Linux (терминал, переменная окружения, <code>export</code>); модуль Git (<code>.gitignore</code>, почему секрет не должен попасть в репозиторий); лаб-среда курса (VM + SSH)</span><span class="chip new"><b>Новое</b>IaC, HCL, provider, resource, desired state, <code>terraform init / plan / apply / destroy</code>, lock-файл, <code>clone</code>, <code>local_file</code></span></div>
+  </div>
+<h3><small>1.1</small>Инфраструктура — как код</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Через консоль</h4><p>Создаётся нажатием кнопок в веб-интерфейсе Proxmox. Никто это не записывает, повторить трудно, dev и prod различаются.</p></div><div class="card" data-n="2"><h4>Через код</h4><p>Пишется в файле, хранится в git, проходит ревью, может быть пересоздана в любой момент. Dev и prod одинаковы.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>HCL</td><td>Язык Terraform. Блоки: <code>provider</code>, <code>resource</code>.</td></tr>
+    <tr><td>Provider</td><td>Подключение к платформе (плагин, его скачивает <code>init</code>). У нас — Proxmox.</td></tr>
+    <tr><td>Resource</td><td>Один элемент инфраструктуры (у нас — VM).</td></tr>
+    <tr><td>Desired state</td><td>Состояние, описанное в коде. Terraform приводит реальное состояние к нему: <i>что</i> нужно — пишете вы, <i>как</i> — делает Terraform.</td></tr>
+  </table></div>
+<h3><small>1.2</small>Provider — в коде, ключ — в env</h3>
+  <pre class="term" data-title="provider.tf">
+terraform {
+  required_providers {
+    proxmox = {
+      source  = "bpg/proxmox"
+      version = "0.125.2"
+    }
+  }
+}
+provider "proxmox" {}</pre>
+  <pre class="term" data-title="данные для входа — через env">
+$ export PROXMOX_VE_ENDPOINT="https://&lt;PVE IP&gt;:8006/"
+$ export PROXMOX_VE_API_TOKEN="&lt;user&gt;@pve!&lt;token-id&gt;=&lt;secret&gt;"
+$ export PROXMOX_VE_INSECURE="true"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Версия указана точно</h4><p><code>0.125.2</code> — версия provider зафиксирована. <code>provider "proxmox" {}</code> пуст: адрес и токен берутся не из кода, а из env.</p></div><div class="card bad" data-n="2"><h4>Токен — секрет</h4><p>Вместо пароля — API-токен (права только на ваш pool). Не пишите в <code>.tf</code>, не добавляйте в git. <code>INSECURE</code> — для самоподписанного сертификата на стенде.</p></div></div>
+<h3><small>1.3</small>Первый resource — VM</h3>
+  <pre class="term" data-title="main.tf">
+resource "proxmox_virtual_environment_vm" "app" {
+  name      = "iac-t1"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9100
+  clone {
+    vm_id = 9000
+  }
+  agent {
+    enabled = false
+  }
+}</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Поле</th><th>Что это</th></tr>
+    <tr><td><code>app</code></td><td>имя внутри кода (от Proxmox не зависит)</td></tr>
+    <tr><td><code>name</code></td><td>имя, видимое в Proxmox</td></tr>
+    <tr><td><code>node_name</code></td><td>на каком сервере (node)</td></tr>
+    <tr><td><code>pool_id</code></td><td>pool, в который попадёт VM; права ограничены им</td></tr>
+    <tr><td><code>vm_id</code></td><td>VMID; у каждого студента свой диапазон</td></tr>
+    <tr><td><code>clone</code></td><td>копия с шаблона, подготовленного ментором (<code>vm_id</code> — номер шаблона)</td></tr>
+    <tr><td><code>agent</code></td><td>пока <code>false</code>: apply не должен ждать ответа агента</td></tr>
+  </table></div>
+<h3><small>1.4</small>Рабочий цикл: init → plan → apply → destroy</h3>
+<div class="flow"><div class="nd">init<br><small>загрузка provider</small></div><div class="ar">→</div><div class="nd on">plan<br><small>что изменится</small></div><div class="ar">→</div><div class="nd">apply<br><small>выполнение</small></div><div class="ar">→</div><div class="nd">destroy<br><small>удалить всё</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что делает</th></tr>
+    <tr><td><code>terraform init</code></td><td>скачивает provider, пишет <code>.terraform.lock.hcl</code></td></tr>
+    <tr><td><code>terraform plan</code></td><td>показывает, что изменится, ничего не делает</td></tr>
+    <tr><td><code>terraform apply</code></td><td>выполняет изменение (запрашивает подтверждение)</td></tr>
+    <tr><td><code>terraform destroy</code></td><td>удаляет все созданные ресурсы</td></tr>
+  </table></div>
+  <pre class="term" data-title="результат plan">
+  # proxmox_virtual_environment_vm.app will be created
+  + resource "proxmox_virtual_environment_vm" "app" {
+      + name    = "iac-t1"
+      + vm_id   = 9100
+      # (остальные поля сокращены)
+    }
+Plan: 1 to add, 0 to change, 0 to destroy.</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>+</code> <code>~</code> <code>-</code></h4><p><code>+</code> создаётся, <code>~</code> изменяется, <code>-</code> удаляется.</p></div><div class="card" data-n="2"><h4>Lock-файл</h4><p><code>.terraform.lock.hcl</code> фиксирует версию provider — храните в git. Второй <code>plan</code> — <code>No changes</code>.</p></div></div>
+<div class="box bad"><span class="lbl">Правило</span>Перед <code>apply</code> читайте <code>plan</code>. Не прочитаете — в prod может удалиться VM.</div>
+<h3><small>1.5</small>Упражнение без Proxmox: local_file</h3>
+  <pre class="term" data-title="local-режим">
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "2.9.1"
+    }
+  }
+}
+resource "local_file" "app" {
+  filename = "${path.module}/app.txt"
+  content  = "salom"
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Тот же цикл</h4><p><code>init → plan → apply → destroy</code>. Только ресурс — не VM, а файл.</p></div><div class="card" data-n="2"><h4>Когда нужно</h4><p>Если нет доступа к стенду или хочется быстро потренировать цикл. Лаба: <code>--target local</code>.</p></div></div>
+<h3><small>1.6</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Писать токен в <code>.tf</code></td><td><code>export PROXMOX_VE_API_TOKEN=…</code></td><td><code>.tf</code> попадает в git — секрет раскрывается.</td></tr>
+    <tr><td><code>apply</code> без чтения <code>plan</code></td><td>сначала посмотрите на <code>-</code> и <code>~</code> в <code>plan</code></td><td>Неожиданное удаление или пересоздание.</td></tr>
+    <tr><td>Добавить lock-файл в <code>.gitignore</code></td><td>хранить <code>.terraform.lock.hcl</code> в git</td><td>Чтобы команда получала ту же версию provider.</td></tr>
+    <tr><td>Не указывать версию provider</td><td><code>version = "0.125.2"</code></td><td>Новая версия может сломать код.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · T1–T5 — первая VM: init → plan → apply → destroy</h3>
+    <p>Скрипт: <code>iac-part1-lab.sh</code>. Среда: запишите значения, выданные ментором, в <code>~/.fba-iac.env</code> (образец — <code>.env.example</code>), затем <code>./iac-part1-lab.sh --setup T</code> — будут готовы <code>~/iac-lab/t1</code> и <code>provider.tf</code>. VMID — начало вашего диапазона (<code>PVE_VMID_BASE</code>). Без стенда — добавьте к каждой команде (и к <code>--setup</code>) <code>--target local</code>, ресурс — <code>local_file</code> (1.5).</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="T1"><p>Напишите в <code>~/iac-lab/t1/main.tf</code> resource VM (<code>app</code>): clone с шаблона, свой node, pool и VMID.</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T1</code></div><details><summary>Подсказка</summary><div class="hint"><code>resource "proxmox_virtual_environment_vm" "app" { … }</code></div></details></div>
+      <div class="task" data-id="T2"><p>Выполнен <code>init</code> — есть <code>.terraform.lock.hcl</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T2</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform init</code> (папка: <code>~/iac-lab/t1</code>)</div></details></div>
+      <div class="task" data-id="T3"><p>Выполнен <code>apply</code> — VM действительно создана в Proxmox.</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T3</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform plan</code> → <code>terraform apply</code></div></details></div>
+      <div class="task" data-id="T4"><p>Второй <code>plan</code> — <code>No changes</code>: изменений нет.</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform plan</code></div></details></div>
+      <div class="task" data-id="T5"><p>В конце — <code>destroy</code>: VM удалена (лаба завершена).</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform destroy</code></div></details></div>
+    </div>
+  </div>
+<h3><small>1.7</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте к VM <code>description = "…"</code>, посмотрите <code>~</code> в <code>plan</code>.</li><li><b>2. Понятие.</b> Если VM создана вручную и её нет в коде, что покажет <code>plan</code>? Напишите одним предложением.</li></ul>
+<p class="later">Следующий раздел: переменные, выходные значения, data source, locals, повторяющиеся ресурсы.</p>
+<h3><small>1.8</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Цикл</h5><dl><dt><code>terraform init</code></dt><dd>provider + lock-файл</dd><dt><code>terraform plan</code></dt><dd>посмотреть, не меняет</dd><dt><code>terraform apply</code></dt><dd>выполнить</dd><dt><code>terraform destroy</code></dt><dd>удалить всё</dd></dl></div>
+    <div class="cs"><h5>Блоки</h5><dl><dt><code>provider "proxmox" {}</code></dt><dd>пустой — ключ в env</dd><dt><code>resource "tur" "ism" { … }</code></dt><dd>один элемент</dd><dt><code>clone { vm_id = … }</code></dt><dd>копия с шаблона</dd></dl></div>
+    <div class="cs"><h5>Env</h5><dl><dt><code>PROXMOX_VE_ENDPOINT</code></dt><dd>адрес Proxmox</dd><dt><code>PROXMOX_VE_API_TOKEN</code></dt><dd>токен (секрет)</dd><dt><code>PROXMOX_VE_INSECURE</code></dt><dd>самоподписанный сертификат</dd></dl></div>
+    <div class="cs"><h5>Обозначения</h5><dl><dt><code>+</code> · <code>~</code> · <code>-</code></dt><dd>создаётся · изменяется · удаляется</dd><dt><code>.terraform.lock.hcl</code></dt><dd>храните в git</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>IaC — инфраструктура в коде. Terraform — desired state. Provider — подключение к Proxmox, ключ в env. Resource — одна VM. Цикл: <code>init → plan → apply → destroy</code>. Lock-файл фиксирует версию.</p></div>
+</section>
+<section class="sec" id="variables" data-n="02" data-sum="variable, tfvars, locals, data source, output, for_each, count, cloud-init, initialization, ipv4_addresses">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>Переменные, выходные значения и повторы</h2>
+    <p class="lead">Использовать один и тот же код с разными значениями; выводить нужные данные (IP-адрес VM); читать файл; безопасно создавать несколько VM.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: provider, <code>resource</code>, <code>clone</code>, <code>init / plan / apply</code>, <code>local_file</code>, токен в env; Linux: пара SSH-ключей</span><span class="chip new"><b>Новое</b><code>variable</code>, <code>terraform.tfvars</code>, <code>locals</code>, <code>data</code>, <code>output</code>, <code>terraform output</code>, <code>for_each</code>, <code>count</code>, cloud-init (<code>initialization</code>), <code>ipv4_addresses</code></span></div>
+  </div>
+<h3><small>2.1</small>Входные значения: variable и tfvars</h3>
+  <pre class="term" data-title="variables.tf">
+variable "pool" {
+  type    = string
+  default = "student01"
+}
+variable "vmid_base" {
+  type = number
+}
+resource "proxmox_virtual_environment_vm" "app" {
+  pool_id = var.pool
+  vm_id   = var.vmid_base
+  # ...
+}</pre>
+  <pre class="term" data-title="terraform.tfvars">
+node         = "pve1"
+pool         = "student01"
+template_id  = 9000
+vmid_base    = 9100
+ssh_key_file = "/home/ubuntu/.ssh/id_ed25519.pub"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>type и источник</h4><p><code>string</code>, <code>number</code>, <code>bool</code>, <code>list(...)</code>, <code>set(...)</code>. Значение: <code>default</code>, <code>-var</code>, <code>terraform.tfvars</code>, <code>TF_VAR_*</code>.</p></div><div class="card bad" data-n="2"><h4>tfvars — не секрет</h4><p>Terraform сам читает <code>terraform.tfvars</code>: код один, значения — у каждого студента свои. Токена здесь нет — он в env (раздел 1).</p></div></div>
+<h3><small>2.2</small>Locals, data и output</h3>
+  <pre class="term" data-title="locals и data">
+locals {
+  prefix = "iac-${var.pool}"
+  vms    = { web = 1, db = 2 }
+}   # использование: local.vms
+data "local_file" "ssh_key" {
+  filename = var.ssh_key_file
+}   # data.local_file.ssh_key.content</pre>
+  <pre class="term" data-title="output">
+output "web_ip" {
+  value = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+}
+$ terraform output web_ip
+$ terraform output -raw web_ip
+$ terraform output -json</pre>
+<div class="cards"><div class="card" data-n="1"><h4>variable / locals</h4><p><code>variable</code> — приходит снаружи. <code>locals</code> — вычисляется внутри кода.</p></div><div class="card" data-n="2"><h4>resource / data</h4><p><code>resource</code> — Terraform создаёт. <code>data</code> — только читает: файл, список node, результат другого проекта.</p></div><div class="card" data-n="3"><h4>output</h4><p>IP в коде не пишется: после <code>apply</code> он берётся из Proxmox. Затем этот IP передаётся другому инструменту.</p></div></div>
+<h3><small>2.3</small>Несколько VM: for_each и count</h3>
+  <pre class="term" data-title="for_each — по ключу">
+resource "proxmox_virtual_environment_vm" "vm" {
+  for_each  = local.vms
+  name      = "iac-${each.key}"
+  node_name = var.node
+  pool_id   = var.pool
+  vm_id     = var.vmid_base + each.value
+  clone {
+    vm_id = var.template_id
+  }
+  # agent и initialization — в следующем разделе
+}</pre>
+  <pre class="term" data-title="count — по индексу">
+resource "local_file" "note" {
+  count    = 3
+  filename = "${path.module}/note-${count.index}.txt"
+  content  = "n"
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>for_each</h4><p>Каждая VM со своим ключом: <code>vm["web"]</code>, <code>vm["db"]</code>. Уберёте один из <code>local.vms</code> — удалится только эта VM.</p></div><div class="card bad" data-n="2"><h4>count — опасно</h4><p>Если убрать элемент из середины списка, индексы сдвигаются — все последующие ресурсы пересоздаются (для VM — удаляются). Нужны имена — <code>for_each</code>; простое «N копий» — <code>count</code>.</p></div></div>
+<h3><small>2.4</small>Cloud-init: вход в VM и IP</h3>
+  <pre class="term" data-title="внутри VM">
+  agent {
+    enabled = true
+  }
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+<div class="cards"><div class="card" data-n="1"><h4>initialization</h4><p>При первом запуске VM создаёт пользователя и ставит SSH-ключ (cloud-init). IP — из DHCP.</p></div><div class="card" data-n="2"><h4>agent = true</h4><p>Через агента Terraform узнаёт <code>ipv4_addresses</code> VM (<code>[1][0]</code> — первая сетевая карта).</p></div></div>
+<h3><small>2.5</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Жёстко прописывать значения в коде</td><td><code>variable</code> + <code>terraform.tfvars</code></td><td>Код один, значения у каждого студента свои.</td></tr>
+    <tr><td>Писать токен в <code>terraform.tfvars</code></td><td>токен — в env</td><td>tfvars может попасть в git.</td></tr>
+    <tr><td><code>count</code> для именованных VM</td><td><code>for_each</code></td><td>При изменении списка индексы сдвигаются.</td></tr>
+    <tr><td>Вписывать IP в код вручную</td><td>брать из <code>output</code></td><td>При пересоздании VM IP из DHCP меняется.</td></tr>
+    <tr><td>Читать файл SSH-ключа с символом новой строки</td><td><code>trimspace(…)</code></td><td>Пустая строка в конце ломает ключ.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · T6–T10 — variable, data, for_each, count, output</h3>
+    <p>Скрипт: <code>iac-part2-lab.sh</code>. Папка: <code>~/iac-lab/t2</code>. В local-режиме (<code>--target local</code>): <code>variable vmid_base</code>, <code>ssh_key_file</code>; <code>for_each</code> — <code>vm-web.txt</code>, <code>vm-db.txt</code>; <code>count</code> — <code>note-0.txt</code>; <code>output "first_file"</code>. Cloud-init и IP — только в режиме Proxmox.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="T6"><p>Блоки <code>variable</code>: <code>node</code>, <code>pool</code>, <code>template_id</code>, <code>vmid_base</code>, <code>ssh_key_file</code>. В ресурсе используйте <code>var.*</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T6</code></div><details><summary>Подсказка</summary><div class="hint"><code>variable "node" { type = string }</code></div></details></div>
+      <div class="task" data-id="T7"><p><code>data "local_file" "ssh_key"</code> и в <code>locals</code> — <code>vms = { web = 1, db = 2 }</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T7</code></div><details><summary>Подсказка</summary><div class="hint"><code>data.local_file.ssh_key.content</code></div></details></div>
+      <div class="task" data-id="T8"><p>Resource VM <code>"vm"</code> — <code>for_each = local.vms</code>, <code>vm_id = var.vmid_base + each.value</code>, <code>initialization</code>, agent включён.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T8</code></div><details><summary>Подсказка</summary><div class="hint"><code>keys = [trimspace(data.local_file.ssh_key.content)]</code></div></details></div>
+      <div class="task" data-id="T9"><p><code>local_file "note"</code> с <code>count = 2</code>: <code>note-${count.index}.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T9</code></div><details><summary>Подсказка</summary><div class="hint"><code>count.index</code></div></details></div>
+      <div class="task" data-id="T10"><p>Напишите <code>output "web_ip"</code> и выполните <code>apply</code>: обе VM созданы, IP выводится.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T10</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform apply</code>, затем <code>terraform output web_ip</code> (папка: <code>~/iac-lab/t2</code>)</div></details></div>
+    </div>
+  </div>
+<div class="box bad"><span class="lbl">Внимание</span>В этом разделе <code>destroy</code> не делайте — VM web и db понадобятся в следующих разделах.</div>
+<h3><small>2.6</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>local.vms</code> <code>app = 3</code> — в <code>plan</code> должен быть только один <code>+</code>; напишите разницу с <code>-var pool=...</code>.</li><li><b>2. Понятие.</b> Что делают <code>count</code> и <code>for_each</code>, если убрать элемент из середины? Двумя предложениями.</li></ul>
+<p class="later">Следующий раздел: файл state, remote state (GitLab), lock, import, drift.</p>
+<h3><small>2.7</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Значения</h5><dl><dt><code>variable "x" { type = string }</code></dt><dd>вход; <code>var.x</code></dd><dt><code>terraform.tfvars</code></dt><dd>файл значений</dd><dt><code>locals { … }</code></dt><dd>внутреннее имя; <code>local.x</code></dd></dl></div>
+    <div class="cs"><h5>Data и output</h5><dl><dt><code>data "tur" "ism" { … }</code></dt><dd>прочитать существующее</dd><dt><code>output "x" { value = … }</code></dt><dd>результат</dd><dt><code>terraform output -raw x</code></dt><dd>чистое значение для скрипта</dd></dl></div>
+    <div class="cs"><h5>Повторы</h5><dl><dt><code>for_each = local.vms</code></dt><dd><code>each.key</code>, <code>each.value</code></dd><dt><code>count = N</code></dt><dd><code>count.index</code></dd></dl></div>
+    <div class="cs"><h5>Cloud-init</h5><dl><dt><code>initialization { … }</code></dt><dd>пользователь, ключ, IP</dd><dt><code>ipv4_addresses[1][0]</code></dt><dd>IP VM (с агентом)</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p><code>variable</code> — внешний вход (значения в tfvars). <code>locals</code> — внутреннее имя. <code>data</code> — чтение существующего. <code>output</code> — результат (IP VM). <code>for_each</code> — множественность по ключу; <code>count</code> — по индексу, осторожно. <code>initialization</code> + agent — вход в VM и IP.</p></div>
+</section>
+<section class="sec" id="state" data-n="03" data-sum="state, terraform.tfstate, remote state (GitLab backend http), lock, force-unlock, state list/show/rm, import, drift">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>State — память Terraform</h2>
+    <p class="lead">Понять, что такое state; хранить его в GitLab с блокировкой; взять вручную созданную VM под управление Terraform и обнаружить расхождение (drift).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 1–2: <code>plan / apply / destroy</code>, <code>resource</code>, <code>variable</code>; модуль GitLab: проект и личный токен (scope <code>api</code>)</span><span class="chip new"><b>Новое</b><code>terraform.tfstate</code>, <code>terraform state list / show / rm</code>, <code>backend "http"</code>, <code>lock_address</code>, <code>TF_HTTP_*</code>, <code>-migrate-state</code>, <code>force-unlock</code>, <code>terraform import</code>, drift</span></div>
+  </div>
+<h3><small>3.1</small>Что «помнит» Terraform</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Код</h4><p>Желаемое вами состояние (desired state).</p></div><div class="card" data-n="2"><h4>State</h4><p>Созданные ресурсы и их ID (VMID): <code>terraform.tfstate</code>.</p></div><div class="card" data-n="3"><h4>Реальность</h4><p>Текущее состояние в Proxmox.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Вариант</th><th>Где</th><th>Проблема</th></tr>
+    <tr><td>Local</td><td><code>terraform.tfstate</code> — на компьютере</td><td>у команды нет общего state</td></tr>
+    <tr><td>Remote (GitLab)</td><td>в проекте GitLab — один для всех</td><td>двое могут одновременно выполнить <code>apply</code> → нужен lock</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Ошибка</span>Править файл state вручную или добавлять его в git — внутри данные, храните в безопасном месте. И remote state, и lock — на нашем Omnibus GitLab (модуль GitLab).</div>
+<h3><small>3.2</small>Remote state: backend "http" — GitLab</h3>
+  <pre class="term" data-title="backend.tf">
+terraform {
+  backend "http" {
+    address        = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3"
+    lock_address   = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    unlock_address = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    lock_method    = "POST"
+    unlock_method  = "DELETE"
+  }
+}</pre>
+  <pre class="term" data-title="доступ — через env">
+$ export TF_HTTP_USERNAME="&lt;пользователь GitLab&gt;"
+$ export TF_HTTP_PASSWORD="glpat-..."
+$ terraform init -migrate-state</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Миграция</h4><p><code>terraform init -migrate-state</code> — local state переезжает в GitLab. В блоке backend <code>var.*</code> не работает; <code>t3</code> — имя state.</p></div><div class="card bad" data-n="2"><h4>Токен в env</h4><p>Токен из модуля GitLab (scope <code>api</code>, не используйте для другого). Не пишите в блок backend — <code>.tf</code> попадёт в git.</p></div><div class="card" data-n="3"><h4>Lock</h4><p>Второй <code>apply</code> отклоняется: <code>Error acquiring the state lock</code>. Если завис — <code>terraform force-unlock &lt;ID&gt;</code>, только убедившись, что больше никто не работает. <i>Who / Created</i> — сначала спросите этого человека.</p></div></div>
+<h3><small>3.3</small>Просмотр и очистка state</h3>
+  <pre class="term" data-title="команды state">
+$ terraform state list
+proxmox_virtual_environment_vm.app
+$ terraform state show proxmox_virtual_environment_vm.app
+$ terraform state rm proxmox_virtual_environment_vm.app</pre>
+<div class="box info"><span class="lbl">Напоминание</span><code>state rm</code> только убирает из state — VM в Proxmox продолжает работать.</div>
+<h3><small>3.4</small>Import: взять вручную созданную VM</h3>
+  <pre class="term" data-title="import — два шага">
+# 1) resource в коде
+resource "proxmox_virtual_environment_vm" "legacy" {
+  name      = "iac-legacy"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9109
+  memory {
+    dedicated = 1536
+  }
+}
+# 2) добавить в state: node/VMID
+$ terraform import proxmox_virtual_environment_vm.legacy pve1/9109</pre>
+<div class="box info"><span class="lbl">Правило</span><code>import</code> только записывает в state. Код должен соответствовать реальным настройкам VM: если в <code>plan</code> появилось <code>-</code> или «replace» — не делайте <code>apply</code>, исправьте код.</div>
+<h3><small>3.5</small>Drift: кто-то изменил вручную</h3>
+  <pre class="term" data-title="обнаружение drift">
+$ terraform plan -detailed-exitcode
+# exit code 0 — разницы нет, 2 — разница есть (~ memory)</pre>
+<div class="box info"><span class="lbl">Drift</span>Кто-то изменил память VM в Proxmox. Исправление: обновить код или вернуть реальность к коду через <code>apply</code>.</div>
+<h3><small>3.6</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Добавить <code>terraform.tfstate</code> в git</td><td>remote state (GitLab); <code>.gitignore</code></td><td>В state есть данные VM, а иногда и секреты.</td></tr>
+    <tr><td>Писать токен в блок <code>backend</code></td><td><code>TF_HTTP_PASSWORD</code> в env</td><td><code>.tf</code> попадает в git.</td></tr>
+    <tr><td>Сразу <code>force-unlock</code>, когда lock завис</td><td>сначала спросить человека из <i>Who / Created</i></td><td>Другой <code>apply</code> может ещё выполняться.</td></tr>
+    <tr><td>Не читать <code>plan</code> после <code>import</code></td><td>подогнать код под VM до <code>No changes</code></td><td>Иначе <code>apply</code> изменит или пересоздаст VM.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · T11–T15 — remote state, import, drift</h3>
+    <p>Скрипт: <code>iac-part3-lab.sh</code>. Среда: в <code>~/.fba-iac.env</code> — <code>GITLAB_URL</code>, <code>GITLAB_PROJECT_ID</code>, <code>TF_HTTP_USERNAME</code>, <code>TF_HTTP_PASSWORD</code>; <code>source ~/.fba-iac.env</code>. <code>./iac-part3-lab.sh --setup T</code> — готовы <code>~/iac-lab/t3</code>, VM <code>app</code> и «созданная вручную» <code>iac-legacy</code>; печатает адрес backend. Для state создайте в GitLab отдельный проект — ID на странице проекта. Лаба работает только с Proxmox + GitLab.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="T11"><p>Пока local state: <code>init</code> и <code>apply</code> — VM <code>app</code> создана. В <code>terraform state list</code> виден <code>app</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T11</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform init</code> → <code>terraform apply</code> → <code>terraform state list</code></div></details></div>
+      <div class="task" data-id="T12"><p>Напишите <code>backend "http"</code> (имя state <code>t3</code>) и выполните <code>terraform init -migrate-state</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T12</code></div><details><summary>Подсказка</summary><div class="hint">адрес: тот, что напечатал <code>--setup</code>; <code>source ~/.fba-iac.env</code></div></details></div>
+      <div class="task" data-id="T13"><p>State теперь в GitLab: <code>terraform state list</code> показывает <code>app</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T13</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform state show proxmox_virtual_environment_vm.app</code></div></details></div>
+      <div class="task" data-id="T14"><p>Импортируйте «созданную вручную» VM <code>iac-legacy</code>: resource <code>legacy</code> + <code>terraform import</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T14</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform import proxmox_virtual_environment_vm.legacy &lt;node&gt;/&lt;VMID&gt;</code></div></details></div>
+      <div class="task" data-id="T15"><p>Drift: измените память VM в Proxmox, <code>plan</code> должен показать разницу, <code>apply</code> — вернуть. Код и память VM совпадают.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T15</code></div><details><summary>Подсказка</summary><div class="hint">Proxmox: VM → Hardware → Memory; затем <code>plan</code>, <code>apply</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">После лабы</span><code>terraform destroy</code> — удалятся <code>app</code> и <code>legacy</code>. VM web/db из раздела 2 не затрагиваются (другая папка и state).</div>
+<h3><small>3.7</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Запустите <code>apply</code> одновременно в двух терминалах: второй должен показать ошибку lock, запишите ID.</li><li><b>2. Понятие.</b> Почему опасно добавлять local state в git? Одним предложением.</li></ul>
+<p class="later">Следующий раздел: модули, среды (dev/stage), workspaces, Terraform в CI.</p>
+<h3><small>3.8</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>State</h5><dl><dt><code>terraform state list</code></dt><dd>список ресурсов</dd><dt><code>terraform state show &lt;адрес&gt;</code></dt><dd>детали одного</dd><dt><code>terraform state rm &lt;адрес&gt;</code></dt><dd>убрать только из state</dd></dl></div>
+    <div class="cs"><h5>Remote</h5><dl><dt><code>backend "http" { … }</code></dt><dd>state в GitLab</dd><dt><code>terraform init -migrate-state</code></dt><dd>local → remote</dd><dt><code>TF_HTTP_USERNAME</code> · <code>TF_HTTP_PASSWORD</code></dt><dd>доступ, в env</dd></dl></div>
+    <div class="cs"><h5>Lock</h5><dl><dt><code>Error acquiring the state lock</code></dt><dd>идёт другой apply</dd><dt><code>terraform force-unlock &lt;ID&gt;</code></dt><dd>крайняя мера</dd></dl></div>
+    <div class="cs"><h5>Import и drift</h5><dl><dt><code>terraform import &lt;адрес&gt; &lt;node&gt;/&lt;VMID&gt;</code></dt><dd>существующую VM — в state</dd><dt><code>terraform plan -detailed-exitcode</code></dt><dd>0 — разницы нет, 2 — есть</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>State — карта ресурсов. Remote (GitLab) — для команды; токен в env. Lock останавливает параллельный <code>apply</code> (<code>force-unlock</code> — крайняя мера). Import — взять существующую VM в state. Drift — обнаруживается через <code>plan</code>.</p></div>
+</section>
+<section class="sec" id="modullar" data-n="04" data-sum="module, required_providers в модуле, среды (dev/stage/prod), workspace, fmt, validate, Terraform в CI (validate → plan → ручной apply)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>Модули, среды и CI</h2>
+    <p class="lead">Выделять код в переиспользуемый модуль; разделять один и тот же код VM на dev и stage; безопасно запускать Terraform в CI pipeline.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 1–3: <code>resource</code>, <code>variable</code>, <code>output</code>, <code>for_each</code>, remote state и lock; модуль GitLab: <code>.gitlab-ci.yml</code>, runner, masked / protected variable</span><span class="chip new"><b>Новое</b><code>module</code>, <code>source = "./modules/…"</code>, способы организации сред, <code>terraform workspace</code>, <code>terraform fmt</code>, <code>terraform validate</code>, <code>plan -out</code></span></div>
+  </div>
+<h3><small>4.1</small>Модуль: переиспользуемый блок кода</h3>
+  <pre class="term" data-title="структура модуля">
+modules/vm/
+  main.tf       resource "proxmox_virtual_environment_vm" "this"
+  variables.tf  variable "name", "vm_id", "node", "pool", "template_id"
+  outputs.tf    output "vm_id"
+
+# начало modules/vm/main.tf:
+terraform {
+  required_providers {
+    proxmox = {
+      source = "bpg/proxmox"
+    }
+  }
+}</pre>
+  <pre class="term" data-title="корневой main.tf — вызов модуля">
+module "dev" {
+  source      = "./modules/vm"
+  name        = "iac-dev"
+  vm_id       = var.vmid_base + 6
+  node        = var.node
+  pool        = var.pool
+  template_id = var.template_id
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Вход — внутри — выход</h4><p><code>variable</code> — что модуль принимает, <code>resource</code> — что создаётся внутри, <code>output</code> — что возвращается.</p></div><div class="card bad" data-n="2"><h4>Правило provider</h4><p>В модуле не пишите блок <code>provider</code> — он в корне. Но <code>source</code> в <code>required_providers</code> обязателен: иначе будет искаться <code>hashicorp/proxmox</code> и случится ошибка. Версия — только в корне.</p></div></div>
+<h3><small>4.2</small>Среды: dev, stage, prod</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Способ</th><th>Как</th><th>Преимущество / риск</th></tr>
+    <tr><td>Модуль + код</td><td>вызов <code>module</code> для каждой среды</td><td>явно, код повторяется</td></tr>
+    <tr><td>Workspaces</td><td>один код, отдельный state</td><td>просто, но можно попасть не в ту среду</td></tr>
+    <tr><td>Папка</td><td><code>envs/dev</code>, <code>envs/prod</code></td><td>самый безопасный, prod отдельно</td></tr>
+  </table></div>
+  <pre class="term" data-title="команды workspace">
+$ terraform workspace list
+* default
+$ terraform workspace new prod
+$ terraform workspace select prod
+$ terraform workspace show</pre>
+<div class="box bad"><span class="lbl">Ошибка</span>Делать <code>apply</code>, не проверив, что вы в workspace prod, — VM могут удалиться. Всегда смотрите <code>terraform workspace show</code>. Для prod обычно отдельная папка и state; workspaces — для сред с небольшой разницей.</div>
+<h3><small>4.3</small>Проверка перед apply</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что делает</th></tr>
+    <tr><td><code>terraform fmt -check</code></td><td>правильный ли формат (только проверяет)</td></tr>
+    <tr><td><code>terraform validate</code></td><td>синтаксис и зависимости (в Proxmox не ходит)</td></tr>
+    <tr><td><code>terraform plan</code></td><td>сравнивает с Proxmox и показывает изменения</td></tr>
+  </table></div>
+<h3><small>4.4</small>Terraform в CI</h3>
+  <pre class="term" data-title=".gitlab-ci.yml">
+stages: [validate, plan, apply]
+validate:
+  stage: validate
+  script:
+    - terraform fmt -check
+    - terraform init -backend=false
+    - terraform validate
+plan:
+  stage: plan
+  script:
+    - terraform init
+    - terraform plan -out=tfplan
+  artifacts:
+    paths: [tfplan]
+apply:
+  stage: apply
+  when: manual
+  script:
+    - terraform apply tfplan</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Apply — вручную</h4><p><code>when: manual</code>; plan — артефакт: <code>apply</code> выполняет именно просмотренный plan. Runner работает в чистой папке — state только remote (раздел 3).</p></div><div class="card bad" data-n="2"><h4>Токен</h4><p>Не пишите в <code>.gitlab-ci.yml</code>: CI/CD variables (<code>PROXMOX_VE_ENDPOINT</code>, <code>PROXMOX_VE_API_TOKEN</code>) — masked, protected. На VM runner есть <code>terraform</code>, и он достаёт до Proxmox.</p></div></div>
+<h3><small>4.5</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Нет <code>required_providers</code> в модуле</td><td><code>source = "bpg/proxmox"</code></td><td>Ищется <code>hashicorp/proxmox</code> — ошибка init.</td></tr>
+    <tr><td>Блок <code>provider</code> и версия в модуле</td><td>provider — только в корне</td><td>Версия в нескольких местах даёт конфликт.</td></tr>
+    <tr><td>Workspace и для prod тоже</td><td>отдельная папка и state</td><td>Риск сделать <code>apply</code> не в ту среду.</td></tr>
+    <tr><td><code>apply</code> в CI автоматически</td><td><code>when: manual</code></td><td>Чтобы человек просмотрел plan и подтвердил.</td></tr>
+    <tr><td>Не делать plan артефактом</td><td><code>plan -out=tfplan</code> + <code>artifacts</code></td><td>Иначе <code>apply</code> может сделать не то, что просмотрено.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · T16–T20 — модуль, workspace, fmt, validate, CI</h3>
+    <p>Скрипт: <code>iac-part4-lab.sh</code>. <code>./iac-part4-lab.sh --setup T</code> — готовы <code>~/iac-lab/t4</code>, <code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>. В лабе: module, workspace, fmt, validate, plan/apply (local state); pipeline проверяется только по <code>.gitlab-ci.yml</code> + <code>validate</code>.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="T16"><p>В <code>modules/vm/</code> — <code>variables.tf</code>, <code>outputs.tf</code> (<code>vm_id</code>) и <code>main.tf</code> (VM <code>"this"</code>, <code>required_providers</code>).</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T16</code></div><details><summary>Подсказка</summary><div class="hint">вход: <code>name</code>, <code>vm_id</code>, <code>node</code>, <code>pool</code>, <code>template_id</code></div></details></div>
+      <div class="task" data-id="T17"><p>В корневом <code>main.tf</code> два вызова модуля: <code>dev</code> и <code>stage</code> (<code>source = "./modules/vm"</code>), затем <code>init</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T17</code></div><details><summary>Подсказка</summary><div class="hint"><code>vm_id = var.vmid_base + 6</code> (dev), <code>+ 7</code> (stage)</div></details></div>
+      <div class="task" data-id="T18"><p>Создайте workspace <code>prod</code>, посмотрите в <code>workspace show</code>, вернитесь на <code>default</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T18</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform workspace new prod</code>, затем <code>select default</code></div></details></div>
+      <div class="task" data-id="T19"><p><code>apply</code> в workspace <code>default</code> — VM dev и stage созданы.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T19</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform workspace select default &amp;&amp; terraform apply</code></div></details></div>
+      <div class="task" data-id="T20"><p><code>~/iac-lab/t4/.gitlab-ci.yml</code>: jobs <code>validate</code> и <code>plan</code>, <code>fmt -check</code>; токена в коде нет; <code>terraform validate</code> проходит.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T20</code></div><details><summary>Подсказка</summary><div class="hint">похоже на pipeline из 4.4</div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">После лабы</span><code>terraform destroy</code> в workspace <code>default</code> — VM dev и stage удалятся.</div>
+<h3><small>4.6</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Создайте папку <code>envs/prod</code>, пусть она тоже вызывает модуль; напишите разницу между workspace и папкой.</li><li><b>2. Понятие.</b> Почему важно сохранять plan в CI как артефакт? Одним предложением.</li></ul>
+<p class="later">Следующий раздел: Ansible — настройка сервера изнутри (хост — VM, созданная Terraform).</p>
+<h3><small>4.7</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Модуль</h5><dl><dt><code>module "ism" { source = "./modules/vm" … }</code></dt><dd>вызов</dd><dt><code>variables.tf</code> · <code>main.tf</code> · <code>outputs.tf</code></dt><dd>внутри модуля</dd><dt><code>required_providers</code> + <code>source</code></dt><dd>нужны и в модуле</dd></dl></div>
+    <div class="cs"><h5>Workspace</h5><dl><dt><code>terraform workspace list / new / select / show</code></dt><dd>среды; проверяйте <code>show</code></dd></dl></div>
+    <div class="cs"><h5>Проверка</h5><dl><dt><code>terraform fmt -check</code></dt><dd>формат</dd><dt><code>terraform validate</code></dt><dd>синтаксис</dd><dt><code>terraform plan -out=tfplan</code></dt><dd>сохранить plan</dd></dl></div>
+    <div class="cs"><h5>CI</h5><dl><dt><code>validate → plan → apply</code></dt><dd>три этапа</dd><dt><code>when: manual</code></dt><dd>apply — вручную</dd><dt>masked + protected</dt><dd>токен здесь</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Модуль — <code>variable</code>, <code>resource</code>, <code>output</code>; <code>required_providers</code> нужен и в модуле. Среда — вызов модуля, workspace или папка. <code>fmt</code> и <code>validate</code> — до <code>apply</code>. CI — <code>validate → plan →</code> (вручную) <code>apply</code>; токен — masked variable.</p></div>
+</section>
+<section class="sec" id="ansible" data-n="05" data-sum="Ansible, без агента, inventory, ad-hoc (-m, -b), playbook, module (file, copy, apt, command), идемпотентность (changed=0)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Основы Ansible</h2>
+    <p class="lead">Управлять серверами по SSH; применять одинаковую настройку к нескольким серверам; написать playbook и безопасно запускать его снова и снова.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Модуль Linux: SSH, <code>sudo</code>, права на файлы и каталоги (<code>0755</code>); раздел 2: <code>terraform output</code>, SSH-ключ cloud-init; YAML — увидите в этом разделе</span><span class="chip new"><b>Новое</b>Ansible (без агента), <code>inventory</code>, <code>ansible -m</code> (ad-hoc), <code>-b</code>, <code>ansible-playbook</code>, task, module, идемпотентность (<code>changed=0</code>)</span></div>
+  </div>
+<h3><small>5.1</small>Настройка сервера снаружи — на кого: inventory</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Без агента</h4><p>На сервер ничего не устанавливается — нужны только SSH и Python.</p></div><div class="card" data-n="2"><h4>Конфигурация</h4><p>Пакет, файл, пользователь, сервис — внутреннее состояние сервера.</p></div><div class="card" data-n="3"><h4>Вместе с Terraform</h4><p>Terraform создаёт ресурс (VM). Ansible настраивает его внутри. Обычно вместе (следующий раздел).</p></div></div>
+  <pre class="term" data-title="inventory.ini">
+[web]
+academy1 ansible_host=203.0.113.10 ansible_user=ubuntu
+[db]
+academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
+[all:vars]
+ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
+<div class="box info"><span class="lbl">Правило</span>Команда отправляется по группе (<code>[web]</code>, <code>[db]</code>). Пароль — не в inventory, а по ключу. Адрес — выданный Terraform: <code>terraform output web_ip</code> (раздел 2); пользователь — <code>ubuntu</code> из cloud-init.</div>
+<h3><small>5.2</small>Ad-hoc: одна команда</h3>
+  <pre class="term" data-title="ad-hoc">
+$ ansible -i inventory.ini web -m ping
+$ ansible -i inventory.ini web -m command -a "uptime"
+$ ansible -i inventory.ini web -b -m copy \
+    -a "content=salom dest=/tmp/x.txt"</pre>
+<div class="box info"><span class="lbl">Флаги</span><code>-m</code> — module (<code>ping</code>, <code>command</code>, <code>copy</code>); <code>-b</code> — become, права root (sudo). Ad-hoc — быстрая проверка; повторяющуюся работу — в playbook.</div>
+<h3><small>5.3</small>Playbook: список задач (YAML)</h3>
+  <pre class="term" data-title="site.yml">
+- hosts: web
+  become: true
+  tasks:
+    - name: Katalog bor bo‘lsin
+      ansible.builtin.file:
+        path: /tmp/fido-app
+        state: directory
+        mode: "0755"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>hosts</h4><p>к какой группе применяется.</p></div><div class="card" data-n="2"><h4>task</h4><p>одна работа, один module.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Module</th><th>Что делает</th></tr>
+    <tr><td><code>ansible.builtin.file</code></td><td>файл / каталог, права</td></tr>
+    <tr><td><code>ansible.builtin.copy</code></td><td>копирование или запись текста</td></tr>
+    <tr><td><code>ansible.builtin.apt</code></td><td>пакеты Debian / Ubuntu</td></tr>
+    <tr><td><code>ansible.builtin.command</code></td><td>крайняя мера — не знает состояния</td></tr>
+  </table></div>
+<h3><small>5.4</small>Идемпотентность: со второго раза — без изменений</h3>
+  <pre class="term" data-title="запуск дважды">
+$ ansible-playbook -i inventory.ini site.yml
+... changed=1 ...
+$ ansible-playbook -i inventory.ini site.yml
+... changed=0 ...</pre>
+<div class="box info"><span class="lbl">Правило</span>Playbook приводит к состоянию, а не выполняет команду. Второй запуск должен дать <code>changed=0</code>.</div>
+<div class="box bad"><span class="lbl">Ошибка</span>Использовать <code>command</code> / <code>shell</code> везде — идемпотентность нарушается. Есть подходящий module — выбирайте его.</div>
+<h3><small>5.5</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Писать пароль в inventory</td><td>SSH-ключ (<code>ansible_ssh_private_key_file</code>)</td><td>Inventory может попасть в git.</td></tr>
+    <tr><td>Нужны права root, а <code>-b</code> / <code>become</code> нет</td><td><code>-b</code> или <code>become: true</code></td><td><code>apt</code> и запись в <code>/etc</code> требуют root.</td></tr>
+    <tr><td><code>command</code> на всё</td><td><code>file</code>, <code>copy</code>, <code>apt</code></td><td><code>command</code> каждый раз говорит «changed».</td></tr>
+    <tr><td>Во втором запуске playbook <code>changed≠0</code></td><td>module, описывающий состояние</td><td>Не идемпотентно — неожиданные изменения.</td></tr>
+    <tr><td>IP VM изменился, inventory старый</td><td>обновить через <code>terraform output web_ip</code></td><td>IP из DHCP меняется при пересоздании VM.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · A1–A5 — inventory, ad-hoc, playbook, идемпотентность</h3>
+    <p>Скрипт: <code>ansible-part1-lab.sh</code>. Хост лабы — VM <code>web</code>, созданная в разделе 2; IP — <code>terraform output web_ip</code> в <code>~/iac-lab/t2</code>, запишите его в <code>~/ansible-lab/inventory.ini</code>. Если VM нет — вернитесь в раздел 2 и сделайте <code>apply</code>: лаба VM не создаёт, а только проверяет подключение. SSH-ключ — пара ключей из раздела 2 (<code>~/.ssh/id_ed25519</code>).</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="A1"><p>В <code>~/ansible-lab/inventory.ini</code> есть группа <code>[web]</code> (хост — IP VM из Terraform), VM подключается: <code>ansible web -m ping</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint">IP: <code>terraform output web_ip</code> (<code>~/iac-lab/t2</code>); <code>academy1 ansible_host=… ansible_user=ubuntu</code></div></details></div>
+      <div class="task" data-id="A2"><p>Через ad-hoc создайте на VM файл <code>/tmp/fido-a2.txt</code> с текстом <code>salom</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible web -m copy -a "content=salom dest=/tmp/fido-a2.txt"</code></div></details></div>
+      <div class="task" data-id="A3"><p>Playbook <code>site.yml</code>: каталог <code>/tmp/fido-a3</code> создаётся module <code>file</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A3</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible.builtin.file</code>, <code>state: directory</code></div></details></div>
+      <div class="task" data-id="A4"><p>Запустите <code>site.yml</code> дважды: во втором запуске <code>changed=0</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible-playbook -i inventory.ini site.yml</code> (дважды)</div></details></div>
+      <div class="task" data-id="A5"><p>Добавьте в playbook через <code>ansible.builtin.copy</code> файл <code>/tmp/fido-a5.txt</code>: текст <code>hello-ansible</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint">module <code>copy</code>, поле <code>content:</code></div></details></div>
+    </div>
+  </div>
+<div class="box info"><span class="lbl">После лабы</span>Удалите файлы <code>/tmp/fido-*</code> с VM (<code>ansible web -b -m file -a "path=… state=absent"</code>).</div>
+<h3><small>5.6</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Установите <code>curl</code> через module <code>apt</code>; при втором запуске должно быть <code>changed=0</code>.</li><li><b>2. Понятие.</b> Почему module <code>command</code> не идемпотентен? Одним предложением.</li></ul>
+<p class="later">Следующий раздел: роли, шаблоны (Jinja2), handler, Ansible Vault, Terraform + Ansible вместе.</p>
+<h3><small>5.7</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Inventory</h5><dl><dt><code>[web]</code> · <code>[db]</code></dt><dd>группы</dd><dt><code>ansible_host</code> · <code>ansible_user</code></dt><dd>адрес и пользователь</dd><dt><code>[all:vars]</code></dt><dd>общее для всех</dd></dl></div>
+    <div class="cs"><h5>Ad-hoc</h5><dl><dt><code>ansible -i inventory.ini web -m ping</code></dt><dd>проверка подключения</dd><dt><code>-m</code> · <code>-a</code> · <code>-b</code></dt><dd>module · аргумент · root</dd></dl></div>
+    <div class="cs"><h5>Playbook</h5><dl><dt><code>ansible-playbook -i inventory.ini site.yml</code></dt><dd>запуск</dd><dt><code>hosts</code> · <code>become</code> · <code>tasks</code></dt><dd>кому · root · что</dd></dl></div>
+    <div class="cs"><h5>Module</h5><dl><dt><code>file</code> · <code>copy</code> · <code>apt</code></dt><dd>знают состояние</dd><dt><code>command</code></dt><dd>крайняя мера</dd><dt><code>changed=0</code></dt><dd>признак идемпотентности</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Inventory — на кого. Ad-hoc — быстрая команда. Playbook — повторяемое состояние. Module — подходящая работа. Идемпотентность — повторный запуск без изменений.</p></div>
+</section>
+<section class="sec" id="rollar" data-n="06" data-sum="role, template (Jinja2), handler (notify), group_vars, Ansible Vault, Terraform + Ansible (templatefile)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 06</div>
+    <h2>Роли, шаблоны и секреты</h2>
+    <p class="lead">Разбить playbook на переиспользуемые роли; создавать конфигурацию из шаблона; хранить секреты в зашифрованном виде; использовать Terraform и Ansible вместе.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 5: inventory, playbook, module (<code>file</code>, <code>copy</code>), идемпотентность; раздел 2: <code>output</code>, <code>ipv4_addresses</code>; раздел 1: <code>local_file</code>; раздел 4: CI</span><span class="chip new"><b>Новое</b>role, <code>template</code> (Jinja2, <code>.j2</code>), handler (<code>notify</code>), <code>group_vars</code>, <code>ansible-vault</code>, <code>templatefile</code></span></div>
+  </div>
+<h3><small>6.1</small>Role: playbook — на переиспользуемые части</h3>
+  <pre class="term" data-title="структура role">
+roles/webapp/
+  tasks/main.yml        задачи
+  templates/app.conf.j2 шаблон
+  handlers/main.yml     handler (с notify)
+  defaults/main.yml     переменные по умолчанию</pre>
+<div class="box info"><span class="lbl">Напоминание</span>В <code>site.yml</code> теперь только <code>roles: [webapp]</code>. Каркас для начала: <code>ansible-galaxy role init webapp</code> (или папки вручную).</div>
+<h3><small>6.2</small>Template и Jinja2</h3>
+  <pre class="term" data-title="templates/app.conf.j2">
+app={{ app_name }}
+host={{ inventory_hostname }}
+port={{ app_port | default(8080) }}</pre>
+<div class="box info"><span class="lbl">Jinja2</span><code>{{ }}</code> — переменная; <code>inventory_hostname</code> — имя в inventory; <code>default(…)</code> — запасное значение.</div>
+<h3><small>6.3</small>Handler: только при изменении</h3>
+  <pre class="term" data-title="tasks/main.yml и handlers/main.yml">
+# tasks/main.yml
+- name: Konfiguratsiya
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /tmp/fido-app.conf
+  notify: yozuv yangilandi
+# handlers/main.yml
+- name: yozuv yangilandi
+  ansible.builtin.copy:
+    content: "handler ran\n"
+    dest: /tmp/fido-handler.log</pre>
+<div class="box info"><span class="lbl">Правило</span>Handler срабатывает только при <code>changed</code>, один раз за запуск. Для перезагрузки сервиса здесь используется module <code>service</code>.</div>
+<h3><small>6.4</small>Источники переменных</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Место</th><th>Приоритет</th></tr>
+    <tr><td><code>defaults/main.yml</code></td><td>самый низкий — значения по умолчанию</td></tr>
+    <tr><td><code>group_vars/web/</code></td><td>для группы inventory</td></tr>
+    <tr><td><code>-e</code> (extra vars)</td><td>самый высокий — в командной строке</td></tr>
+  </table></div>
+<h3><small>6.5</small>Ansible Vault: шифрование секретов</h3>
+  <pre class="term" data-title="vault">
+$ ansible-vault create group_vars/web/vault.yml
+vault_app_secret: "..."
+$ ansible-vault view group_vars/web/vault.yml</pre>
+<div class="cards"><div class="card bad" data-n="1"><h4>Ошибка</h4><p>Хранить пароль в обычном текстовом файле или в git.</p></div><div class="card" data-n="2"><h4>Vault</h4><p>Файл шифруется AES-256; пароль — в <code>.vault_pass</code> (не в git). Именование: зашифрованное — <code>vault_*</code>, используемое — <code>app_secret: "{{ vault_app_secret }}"</code>.</p></div></div>
+<h3><small>6.6</small>Terraform + Ansible: одна цепочка</h3>
+<div class="flow"><div class="nd">Terraform<br><small>создаёт VM, выдаёт IP</small></div><div class="ar">→</div><div class="nd on">inventory<br><small>IP записывается сюда</small></div><div class="ar">→</div><div class="nd">Ansible<br><small>настраивает сервер</small></div></div>
+  <pre class="term" data-title="inventory.tftpl и main.tf">
+# inventory.tftpl
+[web]
+academy1 ansible_host=${web_ip} ansible_user=ubuntu
+[db]
+academy2 ansible_host=${db_ip} ansible_user=ubuntu
+# main.tf (в папке из раздела 2)
+resource "local_file" "inventory" {
+  filename = "${path.module}/inventory.ini"
+  content = templatefile("${path.module}/inventory.tftpl", {
+    web_ip = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+    db_ip  = proxmox_virtual_environment_vm.vm["db"].ipv4_addresses[1][0]
+  })
+}</pre>
+<div class="box info"><span class="lbl">Правило</span><code>templatefile</code> — шаблон + значения. После <code>apply</code> <code>inventory.ini</code> готов; если VM пересоздать, IP изменится — файл тоже обновится (в разделе 5 IP вы вписывали вручную). Оба шага могут быть в одном CI pipeline (раздел 4).</div>
+<h3><small>6.7</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Жёстко писать конфигурацию через <code>copy</code></td><td><code>template</code> + <code>.j2</code></td><td>Нужен файл, подстроенный под каждый сервер.</td></tr>
+    <tr><td>Писать handler как обычную task</td><td><code>notify</code> + handler</td><td>Handler срабатывает только при изменении.</td></tr>
+    <tr><td>Добавить <code>.vault_pass</code> в git</td><td>в <code>.gitignore</code></td><td>Если пароль открыт, шифрование бессмысленно.</td></tr>
+    <tr><td>Оставить незашифрованный секрет в <code>group_vars</code></td><td><code>vault_*</code> в зашифрованном файле</td><td>Останется в истории git.</td></tr>
+    <tr><td>Обновлять inventory вручную</td><td>пусть Terraform пишет через <code>templatefile</code></td><td>При пересоздании VM IP меняется — вручную забудут.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · A6–A11 — role, template, handler, Vault, inventory от Terraform</h3>
+    <p>Скрипт: <code>ansible-part2-lab.sh</code>. Проверяется: структура role, результат template, handler, Vault, ping с inventory, который записал Terraform. Условие: VM из раздела 2 работают, а <code>inventory.ini</code> (раздел 5) готов. Пароль Vault создаёт лаба (<code>~/ansible-lab/.vault_pass</code>).</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="A6"><p>Структура <code>roles/webapp/</code>: <code>tasks/main.yml</code>, <code>templates/app.conf.j2</code>, <code>handlers/main.yml</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible-galaxy role init webapp</code> или вручную</div></details></div>
+      <div class="task" data-id="A7"><p>Шаблон записывается на сервер в <code>/tmp/fido-app.conf</code>: <code>app=fido</code>, <code>host=&lt;имя в inventory&gt;</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A7</code></div><details><summary>Подсказка</summary><div class="hint">module <code>template</code>, <code>inventory_hostname</code></div></details></div>
+      <div class="task" data-id="A8"><p>Handler сработал: на сервере есть <code>/tmp/fido-handler.log</code> с текстом <code>handler ran</code> (<code>notify</code> при изменении конфигурации).</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A8</code></div><details><summary>Подсказка</summary><div class="hint"><code>notify:</code> и <code>handlers/main.yml</code></div></details></div>
+      <div class="task" data-id="A9"><p>В <code>site.yml</code> вызвана роль <code>webapp</code>, и playbook выполняется без ошибок.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A9</code></div><details><summary>Подсказка</summary><div class="hint"><code>hosts: web</code>, <code>roles: [webapp]</code></div></details></div>
+      <div class="task" data-id="A10"><p><code>group_vars/web/vault.yml</code> зашифрован: есть <code>vault_app_secret</code>, открывается с <code>.vault_pass</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A10</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible-vault create group_vars/web/vault.yml</code></div></details></div>
+      <div class="task" data-id="A11"><p>В <code>~/iac-lab/t2</code> пусть Terraform сам пишет <code>inventory.ini</code> (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>); <code>ping</code> через <code>ansible -i</code> с этим файлом проходит.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A11</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform apply</code>, затем <code>ansible -i ~/iac-lab/t2/inventory.ini web -m ping</code></div></details></div>
+    </div>
+  </div>
+<h3><small>6.8</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Установите <code>nginx</code> через <code>apt</code>, создайте конфигурацию nginx из <code>app.conf.j2</code>; при изменении перезагрузите через handler.</li><li><b>2. Понятие.</b> Что делать, если <code>vault_app_secret</code> попал в git? Двумя предложениями.</li></ul>
+<p class="later">Следующий раздел: шаблонная VM в Proxmox, статический IP, OpenTofu и итоговая лаба.</p>
+<h3><small>6.9</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Role</h5><dl><dt><code>roles/&lt;ism&gt;/tasks · templates · handlers · defaults</code></dt><dd>структура</dd><dt><code>roles: [webapp]</code></dt><dd>вызов в playbook</dd><dt><code>ansible-galaxy role init webapp</code></dt><dd>каркас</dd></dl></div>
+    <div class="cs"><h5>Template и handler</h5><dl><dt><code>{{ o‘zgaruvchi }}</code> · <code>| default(…)</code></dt><dd>Jinja2</dd><dt><code>notify: nom</code></dt><dd>вызвать handler</dd></dl></div>
+    <div class="cs"><h5>Vault</h5><dl><dt><code>ansible-vault create / view / edit</code></dt><dd>зашифрованный файл</dd><dt><code>vault_*</code> → <code>"{{ vault_* }}"</code></dt><dd>правило именования</dd><dt><code>.vault_pass</code></dt><dd>не в git</dd></dl></div>
+    <div class="cs"><h5>Terraform → inventory</h5><dl><dt><code>templatefile(yo‘l, { … })</code></dt><dd>шаблон + значения</dd><dt><code>local_file</code></dt><dd>пишет <code>inventory.ini</code></dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Role — структура папок. Template — файл, подстроенный под сервер через Jinja2. Handler — только при изменении. Vault — шифрование секретов. Terraform создаёт и пишет inventory, Ansible настраивает.</p></div>
+</section>
+<section class="sec" id="yakuniy" data-n="07" data-sum="шаблонная VM (proxmox_download_file, template = true), статический IP (address + gateway), OpenTofu, итоговая лаба: Terraform + GitLab state + Ansible, очистка">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07</div>
+    <h2>Шаблон, статический IP и итоговая лаба</h2>
+    <p class="lead">Знать, откуда берётся шаблонная VM; задавать VM статический IP; уметь использовать OpenTofu вместо Terraform; выполнить всю цепочку — создание, настройка, очистка — вместе.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 1–4: <code>resource</code>, <code>clone</code>, <code>for_each</code>, <code>initialization</code>, remote state (GitLab), <code>destroy</code>; разделы 5–6: inventory, role, template, handler, <code>templatefile</code></span><span class="chip new"><b>Новое</b><code>proxmox_download_file</code>, <code>template = true</code>, статический IP (<code>address</code> + <code>gateway</code>), OpenTofu (<code>tofu</code>), итоговая лаба</span></div>
+  </div>
+<h3><small>7.1</small>Откуда берётся шаблон</h3>
+  <pre class="term" data-title="cloud image → шаблонная VM">
+resource "proxmox_download_file" "ubuntu" {
+  content_type = "import"
+  datastore_id = "local"
+  node_name    = "pve1"
+  url          = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+  file_name    = "noble-server-cloudimg-amd64.qcow2"
+}
+resource "proxmox_virtual_environment_vm" "template" {
+  name      = "ubuntu-template"
+  node_name = "pve1"
+  vm_id     = 9000
+  template  = true
+  started   = false
+  disk {
+    datastore_id = "local-lvm"
+    import_from  = proxmox_download_file.ubuntu.id
+    interface    = "scsi0"
+  }
+}</pre>
+<div class="box info"><span class="lbl">Напоминание</span>Шаблон выдал ментор; код нужен, чтобы показать, как он создаётся (datastore и права зависят от стенда). Собирается и через Packer — в курсе не проходится.</div>
+<h3><small>7.2</small>Статический IP вместо DHCP</h3>
+  <pre class="term" data-title="initialization — статика">
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "192.168.10.51/24"
+        gateway = "192.168.10.1"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+<div class="box info"><span class="lbl">address / gateway</span>IP/маска и шлюз. В <code>for_each</code> — каждой VM свой адрес (<code>.51</code>, <code>.52</code>).</div>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>DHCP</th><th>Статика</th></tr>
+    <tr><td>Удобство</td><td>управлять адресами не нужно</td><td>inventory и DNS готовы заранее</td></tr>
+    <tr><td>IP</td><td>после запуска VM; узнаётся через агента</td><td>записан в коде</td></tr>
+    <tr><td>Риск</td><td>при пересоздании VM IP меняется</td><td>конфликты адресов, ручной учёт</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">В лабе</span>DHCP: IP берём из <code>output</code>, <code>inventory.ini</code> пишет Terraform. Статический IP — для prod.</div>
+<h3><small>7.3</small>OpenTofu: открытая альтернатива Terraform</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Terraform</th><th>OpenTofu</th></tr>
+    <tr><td>Команда</td><td><code>terraform</code></td><td><code>tofu</code></td></tr>
+    <tr><td>Код</td><td><code>.tf</code> (HCL)</td><td>тот же <code>.tf</code></td></tr>
+    <tr><td>Provider</td><td><code>bpg/proxmox</code></td><td>тот же provider</td></tr>
+    <tr><td>Лицензия</td><td>BSL (HashiCorp)</td><td>MPL, Linux Foundation</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Переход</span><code>tofu init</code> → <code>tofu plan</code> → <code>tofu apply</code>, код не меняется. State должен вести один инструмент — не смешивайте.</div>
+<h3><small>7.4</small>Вся цепочка</h3>
+<div class="flow"><div class="nd">Terraform<br><small>2 VM + state в GitLab</small></div><div class="ar">→</div><div class="nd">inventory<br><small>пишет Terraform</small></div><div class="ar">→</div><div class="nd on">Ansible<br><small>роль nginx</small></div><div class="ar">→</div><div class="nd">destroy<br><small>очистка</small></div></div>
+<h3><small>7.5</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Одинаковые статические IP у двух VM</td><td>каждой VM свой адрес</td><td>Конфликт адресов — сеть не работает.</td></tr>
+    <tr><td>Вести один state и через <code>terraform</code>, и через <code>tofu</code></td><td>выберите один инструмент</td><td>Конфликт формата и версий state.</td></tr>
+    <tr><td><code>destroy</code> до F1–F3</td><td>сначала завершите цепочку, потом очистка</td><td>Исчезнут VM, которые настраивает Ansible.</td></tr>
+    <tr><td>Писать токен в код</td><td>env (<code>PROXMOX_*</code>, <code>TF_HTTP_*</code>)</td><td>Код попадает в git.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Итоговая лаба · F1–F4 — создать, настроить, очистить</h3>
+    <p>Скрипт: <code>iac-part5-lab.sh</code>. Цепочка: F1 Terraform (2 VM, state — GitLab) → F2 <code>inventory.ini</code> → F3 Ansible nginx → F4 <code>destroy</code>. <code>./iac-part5-lab.sh --setup F</code> — готов <code>~/iac-lab/final</code> (<code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>, <code>ansible.cfg</code>), печатает VMID и адрес backend. Env: <code>~/.fba-iac.env</code> (Proxmox, <code>GITLAB_URL</code>, <code>TF_HTTP_*</code>); имя state — <code>final</code>. VM из раздела 2 делать <code>destroy</code> не обязательно (другие VMID) — лишь бы в pool хватало места.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="F1"><p>Terraform: две VM (<code>web1</code>, <code>web2</code>), state — GitLab (<code>backend "http"</code>, имя <code>final</code>), <code>output web1_ip</code> и <code>web2_ip</code>. <code>apply</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F1</code></div><details><summary>Подсказка</summary><div class="hint"><code>for_each</code>, <code>vm_id = var.vmid_base + each.value</code> (20 и 21); <code>agent</code> + <code>initialization</code></div></details></div>
+      <div class="task" data-id="F2"><p>Пусть Terraform пишет <code>inventory.ini</code> (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>): в <code>[web]</code> обе VM; <code>ansible web -m ping</code> проходит к обеим.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F2</code></div><details><summary>Подсказка</summary><div class="hint">похоже на образец <code>templatefile</code> из 6.6</div></details></div>
+      <div class="task" data-id="F3"><p>Ansible: роль <code>nginx</code> (<code>apt</code>, template <code>index.html.j2</code> с <code>{{ inventory_hostname }}</code>, handler) и <code>site.yml</code>. Страница открывается на обеих VM; при повторном запуске <code>changed=0</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F3</code></div><details><summary>Подсказка</summary><div class="hint">сначала один раз запустите playbook (<code>become: true</code>); проверьте и через <code>curl http://&lt;IP&gt;/</code></div></details></div>
+      <div class="task" data-id="F4"><p>Очистка: <code>terraform destroy</code> — обе VM удалены, в state на GitLab VM не осталось.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F4</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform destroy</code> (только после F1–F3)</div></details></div>
+    </div>
+  </div>
+<h3><small>7.6</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Запустите <code>tofu init</code> и <code>tofu plan</code> на коде F1 (если делали <code>apply</code> через Terraform — должно быть <code>No changes</code>); если есть разница, запишите.</li><li><b>2. Понятие.</b> Почему лучше получать <code>inventory.ini</code> из Terraform, а не вручную? Двумя предложениями.</li></ul>
+<p class="later">Следующий модуль: Kubernetes.</p>
+<h3><small>7.7</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Шаблон</h5><dl><dt><code>proxmox_download_file</code></dt><dd>загрузка cloud image</dd><dt><code>template = true</code></dt><dd>VM — шаблон</dd></dl></div>
+    <div class="cs"><h5>Статический IP</h5><dl><dt><code>address = "…/24"</code></dt><dd>IP и маска</dd><dt><code>gateway = "…"</code></dt><dd>шлюз</dd></dl></div>
+    <div class="cs"><h5>OpenTofu</h5><dl><dt><code>tofu init · plan · apply</code></dt><dd>тот же код</dd><dt>один state — один инструмент</dt><dd>не смешивайте</dd></dl></div>
+    <div class="cs"><h5>Цепочка</h5><dl><dt>Terraform → inventory → Ansible → destroy</dt><dd>создать, настроить, очистить</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог модуля</div><p>Terraform (provider, resource, variable, output, <code>for_each</code>, module) создаёт VM; state — в GitLab, с lock; Ansible (inventory, role, template, handler, Vault) настраивает внутренность; Terraform сам пишет inventory. Шаблон — от ментора или кодом; OpenTofu — альтернативный инструмент для того же кода. Всё — в git, воспроизводимо.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · IaC</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
