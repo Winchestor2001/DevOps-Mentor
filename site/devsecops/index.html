@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevSecOps · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script>try{var q=new URLSearchParams(location.search).get("yozuv");if(q==="cyrl"||(q!=="latn"&&localStorage.getItem("fba:yozuv")==="cyrl"))document.documentElement.classList.add("yz-wait")}catch(e){}</script>
+</head>
+<body data-modul="devsecops">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · DevSecOps</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>DevSecOps · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · to‘liq material</div>
+  <h1>DevSecOps</h1>
+  <div class="sub">shift-left, sirlar (Vault), SAST/SCA, supply chain, IaC va Kubernetes xavfsizligi, DAST va compliance</div>
+  <div class="goal"><b>Modul maqsadi:</b> xavfsizlikni pipeline ning har qadamiga qo‘shish: kod, sirlar, kutubxona, image, IaC va Kubernetes tekshiruvlari, tashqaridan skanerlash va audit. Har bo‘limda amaliy loyiha (zip) va lab; modul oxirida zaif ilova va quvur — insident.</div>
+  <div class="chips"><span>shift-left · OWASP</span><span>Vault · gitleaks</span><span>semgrep · pip-audit</span><span>Trivy · SBOM · cosign</span><span>checkov · OPA</span><span>Pod Security · NetworkPolicy</span><span>ZAP · compliance</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi. 7-bo‘lim (DAST, compliance) yakuniy: boshqa bo‘limlar unga tayanmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Loyiha va lab</h4><p>Har bo‘limda <code>.zip</code> loyiha va <code>devsecops-partN-lab.sh</code> skripti. Docker Compose da ishlaydi (6-bo‘lim — <code>kind</code> klasterda).</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilang.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Docker (Compose), Git, GitLab CI asoslari (stage, job), IaC (Terraform) va Kubernetes (<code>kind</code>, <code>kubectl</code>) modullari. Modul shu bloklarning xavfsizlik qatlamidir.</div>
+<div class="box bad"><span class="lbl">Diqqat</span>Zaif ilova va skanerlar <b>faqat lab da</b> va <b>faqat o‘zingizning</b> servislaringizda ishlatiladi: begona saytni skanerlash — huquqbuzarlik. Tugagach <code>docker compose down -v</code>.</div>
+
+<section class="sec first" id="shift-left" data-n="01" data-sum="DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan so‘rov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>Shift-left va xavfsizlik asoslari</h2>
+    <p class="lead">xavfsizlikni dasturlash boshida o‘ylash; threat model va STRIDE; OWASP Top 10 dagi eng keng tarqalgan zaifliklarni topish va kodda tuzatish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Docker · Dars 7 (docker compose up/exec), Linux · Dars 8 (curl), GitLab (pipeline — shift-left qayerda turishini ko‘rsatish uchun, buyruqsiz)</span><span class="chip new"><b>Yangi</b>DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan so‘rov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish, input validation</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/1-shift-left.zip"><code>1-shift-left.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>1.1</small>Xavfsizlik oxirida emas — boshidan</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Eski usul</h4><p>Kod yoziladi → relizdan oldin xavfsizlik jamoasi tekshiradi → topilmalar → ortga qaytish. Kech va qimmat.</p></div>
+    <div class="card"><h4>Shift-left</h4><p>Tekshiruv <b>chapga</b> (jarayonning boshiga) suriladi: dizayn, kod, commit, CI. Xato qancha erta topilsa, shuncha arzon.</p></div>
+  </div>
+  <pre class="term">reja → kod → build → test → deploy → ishlatish
+ ◄── xavfsizlik shu yerdan boshlanadi        (shift-left)</pre>
+  <div class="box info"><span class="lbl">DevSecOps</span>DevOps ning har bosqichiga xavfsizlikni qo‘shish va uni <b>avtomatlashtirish</b> — xavfsizlik jamoaning umumiy ishi, alohida to‘siq emas.</div>
+<h3><small>1.2</small>Nimani himoya qilamiz va qanday</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>CIA</h4><p><b>Confidentiality</b> — faqat ruxsatli ko‘radi; <b>Integrity</b> — ma’lumot o‘zgartirilmagan; <b>Availability</b> — kerak paytda ishlaydi.</p></div>
+    <div class="card" data-n="2"><h4>Attack surface</h4><p>Tashqaridan kirish mumkin bo‘lgan hamma joy: endpoint, port, kiritish maydoni. Kam bo‘lsa — xavf kam.</p></div>
+    <div class="card" data-n="3"><h4>Defense in depth</h4><p>Bitta himoyaga ishonmang: bir necha qatlam (tarmoq, autentifikatsiya, kod, monitoring). Biri o‘tsa, keyingisi to‘xtatadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Eslatma</span>Least privilege (kamida kerakli huquq) — Linux · Dars 5 dagi huquqlar g‘oyasining davomi: har kim va har dastur faqat o‘z ishiga yetadigan huquqqa ega.</div>
+<h3><small>1.3</small>Hujumchi kabi o‘ylang — kod yozishdan oldin</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nima quryapmiz?</h4><p>Diagramma: komponentlar, ma’lumot oqimi, <b>ishonch chegaralari</b> (internet → API → baza).</p></div>
+    <div class="card" data-n="2"><h4>Nima noto‘g‘ri ketishi mumkin?</h4><p>Har chegara va oqim uchun tahdidlar (STRIDE — keyingi slayd).</p></div>
+    <div class="card" data-n="3"><h4>Nima qilamiz?</h4><p>Har tahdid uchun himoya yoki xavfni qabul qilish.</p></div>
+    <div class="card" data-n="4"><h4>Yaxshi chiqdimi?</h4><p>Tekshirish: kod, test, review.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span>Threat model — katta hujjat emas: bir sahifa, jamoa bilan 30 daqiqa. Muhimi — <b>aktivlarni</b> (nimani himoya qilamiz) va chegaralarni yozib qo‘yish.</div>
+<h3><small>1.4</small>Oltita tahdid turi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tur</th><th>Ma’nosi</th><th>Misol (shop-api)</th></tr>
+    <tr><td><b>S</b>poofing</td><td>boshqa birovning nomidan chiqish</td><td>tokenni o‘g‘irlash / taxmin qilish</td></tr>
+    <tr><td><b>T</b>ampering</td><td>ma’lumotni o‘zgartirish</td><td>buyurtma narxini o‘zgartirish</td></tr>
+    <tr><td><b>R</b>epudiation</td><td>«men qilmadim» deb inkor</td><td>log yo‘q — kim o‘chirganini bilmaymiz</td></tr>
+    <tr><td><b>I</b>nformation disclosure</td><td>ma’lumot sizib chiqishi</td><td>xato javobida ichki yo‘llar</td></tr>
+    <tr><td><b>D</b>enial of service</td><td>xizmatni ishdan chiqarish</td><td>cheksiz so‘rov bilan to‘ldirish</td></tr>
+    <tr><td><b>E</b>levation of privilege</td><td>kerakdan ko‘p huquq olish</td><td>oddiy user admin sahifaga kiradi</td></tr>
+  </table></div>
+<h3><small>1.5</small>OWASP Top 10 — eng ko‘p uchraydigan zaifliklar</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Toifa</th><th>Qisqacha</th><th>Bugun</th></tr>
+    <tr><td>A01 Broken Access Control</td><td>boshqaning ma’lumotiga / funksiyasiga kirish</td><td>✔ lab</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>zaif shifrlash, zaif parol xeshi</td><td>✔ lab</td></tr>
+    <tr><td>A03 Injection</td><td>kiritilgan matn buyruq sifatida bajariladi</td><td>✔ lab</td></tr>
+    <tr><td>A04 Insecure Design</td><td>xavfsizlik dizaynda unutilgan</td><td>threat model</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>debug yoqilgan, ortiqcha ma’lumot</td><td>✔ lab</td></tr>
+    <tr><td>A06–A10</td><td>eskirgan komponent, autentifikatsiya, yaxlitlik, log, SSRF</td><td>keyingi darslar</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Eslatma</span>OWASP — notijorat tashkilot; Top 10 ro‘yxati yangilanib turadi. Ro‘yxat — <b>til</b>: «bizda A01 bor» deyish hammaga tushunarli.</div>
+<h3><small>1.6</small>SQL injection — va parametrlangan so‘rov</h3>
+  <pre class="term" data-title="zaif">db.execute(f"SELECT * FROM products WHERE name = '{name}'")
+# name = ' OR '1'='1   →   WHERE name = '' OR '1'='1'   →   hamma qator</pre>
+  <pre class="term" data-title="to‘g‘ri">db.execute("SELECT * FROM products WHERE name = ?", (name,))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nega ishlaydi</h4><p>Matn va buyruq bitta qatorda aralashadi: kiritilgan qiymat SQL ning bir qismiga aylanadi.</p></div>
+    <div class="card" data-n="2"><h4>Yechim</h4><p><b>Parametrlangan so‘rov</b> (prepared statement): qiymat alohida uzatiladi, hech qachon kod bo‘lmaydi. Qo‘lda «tozalash» ishonchsiz.</p></div>
+  </div>
+<h3><small>1.7</small>IDOR va funksiya darajasidagi ruxsat</h3>
+  <pre class="term">GET /orders/2   (alice tokeni bilan)   → bob ning buyurtmasi!   ← IDOR
+GET /admin/users (alice tokeni bilan)  → hamma foydalanuvchi!   ← ruxsat tekshirilmagan</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Autentifikatsiya ≠ avtorizatsiya</h4><p>Login — «sen kimsan». Avtorizatsiya — «bu amalga ruxsating bormi». Ikkinchisi <b>har so‘rovda</b>, <b>serverda</b> tekshiriladi.</p></div>
+    <div class="card" data-n="2"><h4>IDOR</h4><p>Insecure Direct Object Reference: ID ni o‘zgartirib, boshqaning obyektiga kirish. Yechim: obyekt egasini tekshirish.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «tugmani yashirdik» — himoya emas. Tekshiruv UI da emas, API da bo‘lishi shart.</div>
+<h3><small>1.8</small>Parolni qanday saqlash</h3>
+  <pre class="term" data-title="zaif">md5("alice-pass-1")  →  har doim bir xil xesh; tayyor jadvallar bilan soniyalarda ochiladi</pre>
+  <pre class="term" data-title="to‘g‘ri">salt = secrets.token_hex(16)
+h = hashlib.pbkdf2_hmac("sha256", parol.encode(), salt.encode(), 200_000)
+saqlash:  salt$h</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Salt</h4><p>Har parolga tasodifiy qo‘shimcha: bir xil parol — turli xesh. Tayyor jadvallar ishlamaydi.</p></div>
+    <div class="card" data-n="2"><h4>Sekin xesh</h4><p>Ataylab sekin algoritm (pbkdf2, scrypt, argon2, bcrypt): bosqichma-bosqich tanlab topishni qimmatlashtiradi.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> oddiy md5/sha256, o‘z «shifrlash» algoritmini yozish. Tayyor, sinalgan kutubxona ishlating.</div>
+<h3><small>1.9</small>Xato orqali sizish va kiritishni tekshirish</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Xato javobi</h4><p>Traceback, fayl yo‘li, kutubxona versiyasi hujumchiga xarita beradi. Mijozga: «internal error»; tafsilot — <b>faqat logga</b>.</p></div>
+    <div class="card" data-n="2"><h4>Input validation</h4><p>Hamma kiritishga ishonmang: tur, diapazon, uzunlik. «Manfiy miqdor = pul qaytarish» kabi mantiq xatolarini ham shu yopadi.</p></div>
+  </div>
+  <pre class="term" data-title="pydantic">quantity: int = Field(ge=1)    # 1 va undan katta — qolgani 422</pre>
+  <div class="box info"><span class="lbl">Qoida</span>Whitelist (nimaga ruxsat) — blacklist (nima taqiqlangan) dan yaxshi: yangi hujum turlarini oldindan taqiqlab bo‘lmaydi.</div>
+<h3><small>1.10</small>Ataylab zaif ilova</h3>
+  <pre class="term">$ unzip 1-shift-left.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/1-shift-left
+$ docker compose up -d --build
+$ ./exploit.sh                  # 5 ta hujum — hammasi ishlaydi</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>app/main.py</code> da 7 ta zaiflik bor. Siz: hujumni ko‘rasiz, so‘ng kodni tuzatib, qayta yig‘asiz (<code>docker compose up -d --build</code>) va <code>./lab.sh --check</code> bilan tekshirasiz. Ilova faqat <code>127.0.0.1</code> da ochiladi.</div>
+  <div class="box bad"><b>Diqqat:</b> bu kod ataylab zaif — productionga qo‘ymang. Hujum qilish faqat o‘z lab ingizda.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="S1"><p>Ilovani ko‘taring va <code>./exploit.sh</code> bilan 5 ta hujum ishlashini ko‘ring.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="S2"><p><b>SQL injection:</b> <code>/products</code> so‘rovini parametrlangan qiling; <code>name=Laptop</code> ishlashda qolsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S2</code></div><details><summary>Maslahat</summary><div class="hint">f-string o‘rniga <code>?</code> va <code>(name,)</code></div></details></div>
+<div class="task" data-id="S3"><p><b>IDOR:</b> foydalanuvchi faqat o‘z buyurtmasini ko‘rsin (boshqasiniki — 403 yoki 404).</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S3</code></div><details><summary>Maslahat</summary><div class="hint">buyurtma <code>user_id</code> si joriy foydalanuvchi id siga teng bo‘lsin</div></details></div>
+<div class="task" data-id="S4"><p><code>/admin/users</code> faqat <code>role=admin</code> uchun; oddiy foydalanuvchiga 403.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S4</code></div><details><summary>Maslahat</summary><div class="hint"><code>current_user(...)["role"]</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="S5"><p><b>Parol:</b> md5 o‘rniga tuzli sekin xesh (<code>pbkdf2_hmac</code>). Bir xil parolli ikki foydalanuvchida xesh turlicha; login ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S5</code></div><details><summary>Maslahat</summary><div class="hint"><code>hash_password</code> va <code>verify_password</code> ni o‘zgartiring; saqlash: <code>salt$xesh</code></div></details></div>
+<div class="task" data-id="S6"><p><b>Xato sizishi:</b> kutilmagan xatoda javobda traceback va yo‘llar bo‘lmasin; tafsilot logga.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S6</code></div><details><summary>Maslahat</summary><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + umumiy javob</div></details></div>
+<div class="task" data-id="S7"><p><b>Validation:</b> buyurtmada <code>quantity ≥ 1</code>; manfiy yoki 0 — 4xx; to‘g‘ri buyurtma ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S7</code></div><details><summary>Maslahat</summary><div class="hint"><code>Field(ge=1)</code></div></details></div>
+<div class="task" data-id="S8"><p><code>threat-model.md</code>: aktivlar, chegaralar va STRIDE jadvali (kamida 4 kategoriya), TODO qolmasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S8</code></div><details><summary>Maslahat</summary><div class="hint">har qatorda shu ilovaga xos tahdid va himoya</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>1.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>/login</code> da cheksiz urinish mumkin (brute force). STRIDE ning qaysi turi? Qanday himoya qo‘shasiz (kamida ikkita yo‘l)?</li><li><b>2. Tushuncha</b> — nega «tugmani yashirish» yoki «frontend da tekshirish» avtorizatsiya o‘rnini bosmaydi? Ikki gapda.</li><li><b>3. Tushuncha</b> — o‘z loyihangiz (yoki ishdagi servis) uchun 3 ta aktiv va 3 ta ishonch chegarasini yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Shift-left: xatoni erta topish arzon. Threat model (aktivlar, chegaralar, STRIDE) kod oldidan. OWASP Top 10 — umumiy til. Injection — parametrlangan so‘rov bilan; access control — har so‘rovda serverda; parol — salt + sekin xesh; xato javobi — umumiy, kirish — tekshirilgan.</p></div>
+</section>
+
+<section class="sec" id="vault" data-n="02" data-sum="sir (secret) va uning hayot sikli, Vault (server, dev rejim, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (tushuncha), dinamik sirlar (database engine">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>Sirlarni boshqarish: Vault va gitleaks</h2>
+    <p class="lead">sirlar nega sizadi va qanday oldini olinadi; Vault da KV, policy va dinamik sirlar bilan ishlash; gitleaks bilan repozitoriyni tekshirish; sir sizsa to‘g‘ri harakat qilish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 — shift-left, least privilege, STRIDE; Docker · Dars 7 (docker compose up/exec), Git · Dars 2 (commit, pre-commit), Git · Dars 15 (git log tarix), Linux · Dars 8 (curl)</span><span class="chip new"><b>Yangi</b>sir (secret) va uning hayot sikli, Vault (server, dev rejim, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (tushuncha), dinamik sirlar (database engine, lease, TTL), gitleaks, sir sizsa nima qilinadi (rotate)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/2-vault.zip"><code>2-vault.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>2.1</small>Sirlar qayerlarda sizadi</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Kod va git</h4><p>Parol, kalit, token <code>config.py</code> da. Bir marta commit qilinsa — <b>tarixda abadiy</b>, repo klonlangan hamma joyda.</p></div>
+    <div class="card bad" data-n="2"><h4>Image va loglar</h4><p>Dockerfile ga yozilgan yoki log ga chiqqan sir image qatlamida va log omborida qoladi.</p></div>
+    <div class="card bad" data-n="3"><h4>Hamma uchun bitta</h4><p>Uzoq yashaydigan umumiy parol: kim ishlatganini bilmaysiz, almashtirish og‘ir.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Sir nima</span>Parol, API kalit, token, sertifikat kaliti, ulanish qatori — biladigan odam (yoki dastur) ruxsat oladi. <b>Sir kodga emas, runtime da beriladi.</b></div>
+<h3><small>2.2</small>Sirlar bilan ishlash qoidalari</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qoida</th><th>Nega</th></tr>
+    <tr><td>Markazlashgan joyda saqlash</td><td>kim, qachon, nimani oldi — audit</td></tr>
+    <tr><td>Least privilege</td><td>servis faqat o‘z sirini oladi (Dars 1 dagi g‘oya)</td></tr>
+    <tr><td>Qisqa muddatli (dinamik)</td><td>sizsa ham tez eskiradi</td></tr>
+    <tr><td>Rotate (almashtirish)</td><td>sizdi deb gumon — darrov yangisi</td></tr>
+    <tr><td>Kodda yo‘q</td><td>skaner bilan tekshiriladi (gitleaks)</td></tr>
+  </table></div>
+<h3><small>2.3</small>HashiCorp Vault nima qiladi</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Saqlaydi</h4><p>Sirlar shifrlangan holda saqlanadi (secrets engine lar: KV, database ...).</p></div>
+    <div class="card" data-n="2"><h4>Kimga ruxsat</h4><p>Token va <b>policy</b> orqali: kim qaysi yo‘lni o‘qiy oladi.</p></div>
+    <div class="card" data-n="3"><h4>Hisob yuritadi</h4><p>Har murojaat audit logda; sirlarning <b>lease</b> i va muddati bor.</p></div>
+  </div>
+  <div class="box bad"><span class="lbl">Seal</span>Ishga tushgan Vault <b>sealed</b> — hech narsani o‘qimaydi. <b>Unseal</b> kalitlari bilan ochiladi. Labdagi <b>dev rejim</b> avtomatik ochiq va xotirada ishlaydi — faqat o‘rganish uchun, productionda emas.</div>
+<h3><small>2.4</small>Vault ni ishga tushirish va ulanish</h3>
+  <pre class="term" data-title="compose">vault:
+  image: hashicorp/vault:1.18.3
+  environment:
+    VAULT_DEV_ROOT_TOKEN_ID: lab-root-token
+    VAULT_ADDR: http://127.0.0.1:8200
+    VAULT_TOKEN: lab-root-token</pre>
+  <pre class="term">$ docker compose exec vault vault status
+Sealed          false
+Version         1.18.3</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>VAULT_ADDR</h4><p>Vault manzili — CLI shu yerga so‘rov yuboradi.</p></div>
+    <div class="card" data-n="2"><h4>VAULT_TOKEN</h4><p>Sizning shaxsingiz. Dev rejimdagi root token — hamma narsaga ruxsat: productionda ishlatilmaydi.</p></div>
+  </div>
+<h3><small>2.5</small>KV — oddiy sirlar ombori</h3>
+  <pre class="term">$ vault kv put secret/shop/db username=shop password=S3cure-pass-123
+$ vault kv get secret/shop/db
+$ vault kv get -field=password secret/shop/db</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Yo‘l</h4><p><code>secret/shop/db</code> — papka tuzilishi. Servis nomi bo‘yicha guruhlang: policy yozish oson.</p></div>
+    <div class="card" data-n="2"><h4>Versiya</h4><p>KV v2 har yozishda yangi versiya saqlaydi — eskisiga qaytish mumkin.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Eslatma</span>Ilova sirni <b>ishga tushganda</b> Vault dan oladi (HTTP API), kodda emas. IaC · Dars 6 dagi <code>ansible-vault</code> — boshqa narsa: fayl shifrlash; HashiCorp Vault esa server.</div>
+<h3><small>2.6</small>Kim nimani o‘qiydi</h3>
+  <pre class="term" data-title="policies/shop-read.hcl">path "secret/data/shop/*" {
+  capabilities = ["read"]
+}</pre>
+  <pre class="term">$ vault policy write shop-read /policies/shop-read.hcl
+$ vault token create -policy=shop-read -field=token</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Policy</h4><p>HCL fayl: yo‘l + <b>capabilities</b> (read, create, update, delete, list). Aytilmagan narsa — <b>taqiqlangan</b> (default deny).</p></div>
+    <div class="card" data-n="2"><h4>Token</h4><p>Policy ga bog‘langan vaqtinchalik kalit. Servisga root emas, <b>o‘z policy si bor token</b> beriladi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">KV v2</span>API yo‘lida <code>secret/<b>data</b>/...</code> bo‘ladi — policy da shu yo‘l yoziladi, CLI esa <code>secret/shop/db</code> deydi.</div>
+<h3><small>2.7</small>Ilova qanday kiradi: AppRole (tushuncha)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Muammo</h4><p>Ilova ham Vault ga kirishi kerak — lekin «birinchi sir» ni qayerdan oladi? (secret zero)</p></div>
+    <div class="card" data-n="2"><h4>AppRole</h4><p>Ilova <code>role_id</code> (ochiq, rolning nomi kabi) va <code>secret_id</code> (sir, CI/orkestrator beradi) bilan kiradi va qisqa muddatli token oladi.</p></div>
+    <div class="card" data-n="3"><h4>Boshqa usullar</h4><p>Kubernetes ServiceAccount, CI ning JWT tokeni, bulut identifikatori — «kimligini» platforma tasdiqlaydi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span>Platforma ilovani tasdiqlaydi (<i>kim ekanini</i> biladi) → Vault policy beradi → ilova faqat o‘z sirini oladi. Qo‘lda parol yozib qo‘yish yo‘q.</div>
+<h3><small>2.8</small>Har so‘rovga yangi login — va u o‘zi o‘chadi</h3>
+  <pre class="term">$ vault secrets enable database
+$ vault write database/config/shop plugin_name=postgresql-database-plugin \
+    allowed_roles=shop-ro \
+    connection_url='postgresql://{{username}}:{{password}}@postgres:5432/shop?sslmode=disable' \
+    username=postgres password=...
+$ vault write database/roles/shop-ro db_name=shop \
+    creation_statements=@/sql/shop-ro.sql default_ttl=1m max_ttl=5m
+$ vault read database/creds/shop-ro</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nima beradi</h4><p>Har o‘qishda Vault bazada <b>yangi foydalanuvchi</b> yaratadi: <code>v-token-shop-ro-…</code>, faqat kerakli huquq bilan.</p></div>
+    <div class="card" data-n="2"><h4>Lease va TTL</h4><p>Har sir <b>lease</b> bilan keladi: <code>TTL</code> tugagach Vault foydalanuvchini bazadan <b>o‘chiradi</b>. Sizsa ham tez eskiradi.</p></div>
+  </div>
+<h3><small>2.9</small>Vault ni platformaga ulash (tushuncha)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qayerda</th><th>Qanday</th></tr>
+    <tr><td>Kubernetes</td><td>pod ServiceAccount orqali kiradi; sir pod ga fayl yoki env sifatida yetkaziladi (Vault Agent / External Secrets). Secret manifestni gitga qo‘ymaymiz — K8s · Dars 5 dagi qoida.</td></tr>
+    <tr><td>CI (GitLab)</td><td>job qisqa muddatli JWT bilan Vault ga kiradi; parolni CI variable ga <b>qo‘lda</b> yozish o‘rniga job vaqtida oladi.</td></tr>
+    <tr><td>Ilova</td><td>HTTP API yoki agent; sirni xotirada ushlaydi, logga yozmaydi.</td></tr>
+  </table></div>
+  <div class="box bad"><b>Xato:</b> Vault ga kirish tokenini yana kodda saqlash. Maqsad — hech qanday uzoq yashovchi sir qolmasin.</div>
+<h3><small>2.10</small>gitleaks — repozitoriydan sirlarni qidirish</h3>
+  <pre class="term">$ docker run --rm -v "$PWD/leaky-repo:/repo" zricethezav/gitleaks:v8.21.2 \
+    detect --source /repo -v
+Finding:     AWS_ACCESS_KEY_ID = "AKIA..."
+RuleID:      aws-access-token
+Commit:      090a162...
+WRN leaks found: 3</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Tarixni ham ko‘radi</h4><p>Oddiy rejimda <b>hamma commit lar</b> skanerlanadi: o‘chirilgan sir ham topiladi (<code>Commit:</code> qatori).</p></div>
+    <div class="card" data-n="2"><h4>Faqat joriy fayllar</h4><p><code>--no-git</code> — ish daraxtini skanerlaydi; tuzatishdan keyingi tekshiruv uchun.</p></div>
+    <div class="card" data-n="3"><h4>Qayerga qo‘yiladi</h4><p>Lokal pre-commit hook (Git · Dars 2 dagi g‘oya) va CI — ikkala joyda.</p></div>
+  </div>
+<h3><small>2.11</small>Avval bekor qiling, keyin tozalang</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>1. Revoke / rotate</h4><p>Sirni <b>darrov</b> bekor qiling va yangisini bering. Sizgan sirni «yaxshi» deb hisoblab bo‘lmaydi.</p></div>
+    <div class="card" data-n="2"><h4>2. Koddan oling</h4><p>Env yoki Vault dan o‘qing; commit qiling; gitleaks bilan tekshiring.</p></div>
+    <div class="card" data-n="3"><h4>3. Tarixni tozalash</h4><p>Ixtiyoriy va og‘ir (tarixni qayta yozish — hamma klonlar buziladi). Rotate qilingan sir uchun odatda shart emas.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «commit ni o‘chirdim» deb to‘xtash. Kimdir allaqachon klonlagan bo‘lishi mumkin — sir baribir <b>buzilgan</b>.</div>
+<h3><small>2.12</small>Vault + postgres + sizgan repo</h3>
+  <pre class="term">$ unzip 2-vault.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/2-vault
+$ docker compose up -d
+$ ./setup-leak.sh          # leaky-repo: 3 ta commit, ichida sir</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Vault dev rejimda (xotirada): <code>docker compose down</code> qilsangiz yozgan sirlaringiz yo‘qoladi. <code>docker compose exec vault vault …</code> — CLI konteyner ichida, <code>VAULT_TOKEN</code> tayyor.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="V1"><p>Stackni ko‘taring (<code>docker compose up -d</code>); Vault unsealed, postgres tayyor; <code>./setup-leak.sh</code> ni ishga tushiring.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec vault vault status</code></div></details></div>
+<div class="task" data-id="V2"><p><b>KV:</b> <code>secret/shop/db</code> ga <code>username</code> va <code>password</code> (≥ 12 belgi) yozing; qaytarib o‘qing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V2</code></div><details><summary>Maslahat</summary><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></details></div>
+<div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — faqat <code>secret/shop/*</code> ni o‘qish; shu policy li token yarating va <code>shop-token.txt</code> ga yozing (root emas).</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V3</code></div><details><summary>Maslahat</summary><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="V4"><p><b>Dinamik sirlar:</b> database engine, <code>shop</code> ulanishi va <code>shop-ro</code> roli (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V4</code></div><details><summary>Maslahat</summary><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — tayyor SQL fayl</div></details></div>
+<div class="task" data-id="V5"><p><b>gitleaks:</b> <code>leaky-repo</code> ni skanerlang; sir kiritilgan commit ning qisqa sha sini <code>leak-commit.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V5</code></div><details><summary>Maslahat</summary><div class="hint">natijada <code>Commit:</code> qatori; <code>git log --oneline</code> bilan solishtiring</div></details></div>
+<div class="task" data-id="V6"><p><b>Tuzatish:</b> <code>config.py</code> da sirlarni env dan o‘qing, commit qiling; <code>--no-git</code> skaneri toza; <code>api_key</code> ni <code>secret/shop/api</code> ga Vault da saqlang.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V6</code></div><details><summary>Maslahat</summary><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>2.13</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>vault read database/creds/shop-ro</code> ni 2 marta bajaring va 90 soniya kuting. <code>psql</code> da <code>\du</code> bilan foydalanuvchilarning eskirganini ko‘ring. Nima kuzatdingiz?</li><li><b>2. Tushuncha</b> — nega sizgan sirni faqat git tarixidan o‘chirish yetarli emas? Birinchi qadam nima?</li><li><b>3. Tushuncha</b> — statik parol (KV) va dinamik sir (database engine) farqi, har birining qachon qulayligi.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Sir kodda emas: Vault da (KV), policy bilan cheklangan token orqali; eng yaxshisi — dinamik sir: har so‘rovga yangi login va TTL. gitleaks repo ni (tarix bilan) tekshiradi. Sir sizsa: <b>avval rotate</b>, keyin kodni tozalash.</p></div>
+</section>
+
+<section class="sec" id="sast-sca" data-n="03" data-sum="SAST, SCA, semgrep (qoida, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, tranzitiv bog‘liqlik, pin qilish, quality gate, SonarQube (tushuncha), Dependabot / Renovate (tushuncha)">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>SAST va SCA</h2>
+    <p class="lead">semgrep bilan koddagi zaifliklarni topish va o‘z qoidangizni yozish; pip-audit bilan kutubxonalardagi ma’lum zaifliklarni topish va yangilash; ikkalasini quality gate ga bog‘lash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 — shift-left, OWASP, zaif kod namunalari (injection); Dars 2 — gitleaks (CI da skaner g‘oyasi); Docker · Dars 7 (docker compose run); GitLab · Dars 4 (stage, job), GitLab · Dars 5 (allow_failure, artifacts)</span><span class="chip new"><b>Yangi</b>SAST, SCA, semgrep (qoida, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, tranzitiv bog‘liqlik, pin qilish, quality gate, SonarQube (tushuncha), Dependabot / Renovate (tushuncha)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/3-sast-sca.zip"><code>3-sast-sca.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>3.1</small>SAST va SCA: nimani tekshiradi</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>SAST</h4><p><b>Static Application Security Testing.</b> O‘zingiz yozgan <b>kod</b> ni ishga tushirmay tahlil qiladi: <code>shell=True</code>, <code>eval</code>, SQL f-string (Dars 1) ...</p></div>
+    <div class="card" data-n="2"><h4>SCA</h4><p><b>Software Composition Analysis.</b> Siz <b>ishlatgan kutubxonalar</b> ni ma’lum zaifliklar bazasi bilan solishtiradi. Kodning ko‘pi — o‘zgalarniki!</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qaerda</span>Ikkalasi ham <b>kod yozilganda</b> (IDE, pre-commit) va <b>CI da</b> (har MR da) ishlaydi — shift-left. Ikkalasi ham ilovani ishga tushirmaydi: tez va arzon.</div>
+  <div class="box bad"><b>Chegara:</b> SAST ishlash vaqtidagi muammolarni (konfiguratsiya, haqiqiy so‘rovlar) ko‘rmaydi — buning uchun boshqa usul bor (Dars 7).</div>
+<h3><small>3.2</small>semgrep — qoidalar bilan kod qidirish</h3>
+  <pre class="term" data-title="rules/python-basics.yml">rules:
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: "eval() kiritilgan matnni kod sifatida bajaradi."
+    pattern: eval(...)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>pattern</h4><p>Kodga o‘xshash shablon: <code>...</code> — istalgan argumentlar. Matn emas, <b>sintaksis daraxti</b> bo‘yicha qidiradi — probel va nom o‘zgarsa ham topadi.</p></div>
+    <div class="card" data-n="2"><h4>severity</h4><p><code>ERROR</code> / <code>WARNING</code> / <code>INFO</code> — topilma qanchalik jiddiy.</p></div>
+  </div>
+<h3><small>3.3</small>Skanerlash va natija</h3>
+  <pre class="term">$ docker compose run --rm semgrep --config rules/ app/ --metrics=off
+  ❯❯❱ rules.py-eval
+      eval() kiritilgan matnni kod sifatida bajaradi.
+       30┆ return str(eval(request.args.get("expr", "1")))</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>--config rules/</code></td><td>qoidalar papkasi yoki fayli (yoki tayyor to‘plam, masalan <code>p/python</code>)</td></tr>
+    <tr><td><code>--json -o semgrep.json</code></td><td>mashina o‘qiydigan natija (CI, hisobot)</td></tr>
+    <tr><td><code>--error</code></td><td>topilma bo‘lsa <b>chiqish kodi 1</b> — gate uchun</td></tr>
+    <tr><td><code>--metrics=off</code></td><td>foydalanish statistikasini yubormaslik</td></tr>
+  </table></div>
+<h3><small>3.4</small>Topilma — har doim ham zaiflik emas</h3>
+  <div class="cards">
+    <div class="card"><h4>Haqiqiy topilma</h4><p>Tuzating: <code>shell=True</code> → ro‘yxat argument; <code>yaml.load</code> → <code>yaml.safe_load</code>; <code>eval</code> → <code>ast.literal_eval</code>.</p></div>
+    <div class="card bad"><h4>False positive</h4><p>Skaner xato topgan (masalan, kiritish aslida ishonchli). Sabab bilan izoh qo‘yiladi: <code># nosemgrep: py-eval</code> — jim o‘chirish emas, <b>asoslash</b>.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> shovqin ko‘p deb skanerni butunlay o‘chirish. To‘g‘risi: qoidani sozlash, haqiqiy muammolarni tuzatish, qolganini asoslab istisno qilish.</div>
+<h3><small>3.5</small>Jamoa qoidasini koddan qidiring</h3>
+  <pre class="term" data-title="rules/no-debug.yml">rules:
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "debug=True productionda xavfli."
+    pattern: app.run(..., debug=True, ...)</pre>
+  <div class="box info"><span class="lbl">Qachon</span>Tayyor qoidalar umumiy. Sizning loyihangizga xos qoida («bizda DB so‘rovi faqat shu modul orqali», «bu funksiya eskirgan») — shu yerda yoziladi. Yangi qoida tezda sinab ko‘riladi: <b>noto‘g‘ri kod</b> da topadimi, <b>to‘g‘ri kod</b> da jim turadimi?</div>
+<h3><small>3.6</small>Zaifliklar bazasi</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>CVE</h4><p>Ommaga ma’lum zaiflikning yagona raqami: <code>CVE-2020-14343</code>. Python ekosistemasida ko‘pincha <code>PYSEC-…</code> raqami ham bor.</p></div>
+    <div class="card" data-n="2"><h4>CVSS</h4><p>Jiddiylik bahosi 0–10: 9–10 critical, 7–8.9 high, 4–6.9 medium, qolgani low. Hisoblanadi: qanday hujum, qanchalik oson, oqibati.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span>Baho — boshlang‘ich nuqta, qaror emas: zaif funksiya sizning kodingizda ishlatiladimi? Internetga ochiqmi? Shunga qarab ustuvorlik beriladi.</div>
+<h3><small>3.7</small>Kutubxonalardagi zaifliklar</h3>
+  <pre class="term">$ docker compose run --rm audit -r app/requirements.txt --no-deps --disable-pip
+Name     Version  ID              Fix Versions
+pyyaml   5.3      PYSEC-2021-142  5.4
+jinja2   2.10     PYSEC-2019-217  2.10.1
+urllib3  1.24.1   PYSEC-2023-192  1.26.17,2.0.6</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Fix Versions</h4><p>Qaysi versiyada tuzatilgan. Yangilash — odatda eng oddiy yechim.</p></div>
+    <div class="card" data-n="2"><h4>Pin qilish</h4><p><code>paket==versiya</code> — aniq versiya: nima ishlayotgani ma’lum va tekshiriladigan bo‘ladi. Pin qilinmasa, bugun toza — ertaga boshqa.</p></div>
+    <div class="card" data-n="3"><h4>Tranzitiv bog‘liqlik</h4><p>Siz yozgan paketning o‘zi ishlatadigan paketlar ham zaif bo‘lishi mumkin. Haqiqiy loyihada ularni ham tekshiring; labda soddalik uchun faqat ro‘yxatdagilar (<code>--no-deps</code>).</p></div>
+  </div>
+<h3><small>3.8</small>Yangilashni odamga qoldirmaslik</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Dependabot · Renovate</h4><p>Yangi versiya yoki zaiflik chiqsa, avtomatik <b>MR</b> ochadigan botlar: CI testlari o‘tsa — qabul qiling.</p></div>
+    <div class="card" data-n="2"><h4>Test kerak</h4><p>Avtomatik yangilashning ishonchi — testlar. Test yo‘q bo‘lsa, yangilash qo‘rqinchli, shuning uchun kechiktiriladi.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «ishlayapti, tegmaymiz» — zaif versiyada qolish. Kichik, tez-tez yangilash katta, kam yangilashdan xavfsizroq.</div>
+<h3><small>3.9</small>Gate — pipeline ni to‘xtatadigan shart</h3>
+  <pre class="term" data-title="gate.sh">fail=0
+docker compose run --rm -T semgrep --config rules/ "$DIR" --error || fail=1
+docker compose run --rm -T audit -r "$DIR/requirements.txt" --no-deps --disable-pip || fail=1
+exit "$fail"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Chiqish kodi</h4><p>0 — o‘tdi, 0 emas — pipeline qizil. CI shuni o‘qiydi (GitLab · Dars 4: job muvaffaqiyatsiz bo‘lsa pipeline to‘xtaydi).</p></div>
+    <div class="card" data-n="2"><h4>Chegara</h4><p>Hammasini birdaniga qat’iy qilmang: avval hisobot (<code>allow_failure</code> — GitLab · Dars 5), keyin faqat ERROR / HIGH da to‘xtatish.</p></div>
+  </div>
+<h3><small>3.10</small>SonarQube — sifat va xavfsizlik bir joyda (tushuncha)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nima</h4><p>Server: kodni tahlil qilib <b>bugs, vulnerabilities, code smells</b>, test qamrovi va takrorlanishni dashboard da ko‘rsatadi.</p></div>
+    <div class="card" data-n="2"><h4>Quality gate</h4><p>«Yangi kodda yangi zaiflik 0, qamrov ≥ 80%» kabi shart; bajarilmasa MR bloklanadi.</p></div>
+    <div class="card" data-n="3"><h4>semgrep bilan farq</h4><p>semgrep — yengil, qoida yozish oson, CI uchun tayyor. SonarQube — og‘irroq, tarix va jamoa ko‘rsatkichlari bor.</p></div>
+  </div>
+<h3><small>3.11</small>Zaif kod va zaif bog‘liqliklar</h3>
+  <pre class="term">$ unzip 3-sast-sca.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/3-sast-sca
+$ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>app/</code> — siz tuzatadigan kod (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — o‘zgarmas zaif nusxa (qoida va gate ni sinash uchun). Birinchi ishga tushirishda image lar yuklanadi — kuting.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>A1</b> ni kodni tuzatishdan <b>oldin</b> bajaring — <code>semgrep.json</code> da topilmalar bo‘lishi kerak.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="A1"><p><b>SAST:</b> semgrep ni <code>rules/</code> bilan <code>app/</code> da ishga tushiring; JSON natijani <code>semgrep.json</code> ga yozing (≥ 4 topilma).</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>--json -o semgrep.json</code></div></details></div>
+<div class="task" data-id="A2"><p><code>app/server.py</code> dagi 4 ta topilmani tuzating (endpoint lar saqlansin).</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">ro‘yxat argument · <code>safe_load</code> · <code>verify</code> ni olib tashlash · <code>ast.literal_eval</code></div></details></div>
+<div class="task" data-id="A3"><p><b>O‘z qoidangiz:</b> <code>rules/no-debug.yml</code> — <code>debug=True</code> ni topsin (<code>samples/</code> da ≥ 1); <code>app/</code> da 0 bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint"><code>no-debug.yml.template</code> dan nusxa oling</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="A4"><p><b>SCA:</b> <code>samples/requirements.txt</code> da pip-audit ni ishga tushiring; nechta <b>paket</b> zaif? <code>vuln-count.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint">versiyalarni emas, paketlarni sanang</div></details></div>
+<div class="task" data-id="A5"><p><code>app/requirements.txt</code> dagi paketlarni yangilang (hammasi ro‘yxatda qolsin); zaiflik 0 bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint">Fix Versions ustuni; aniq <code>==</code> versiya yozing</div></details></div>
+<div class="task" data-id="A6"><p><b>Quality gate:</b> <code>gate.sh</code> ni to‘ldiring: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint"><code>--error</code> va <code>|| fail=1</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>3.12</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>.gitlab-ci.yml</code> ga <code>security</code> stage va <code>gate.sh</code> ni chaqiradigan job yozing (GitLab · Dars 4 dagi formatda). Qaysi hollarda <code>allow_failure: true</code> qo‘yasiz?</li><li><b>2. Tushuncha</b> — SAST topilmasi «false positive» ekanini qanday aniqlaysiz va qanday hujjatlaysiz?</li><li><b>3. Tushuncha</b> — CVSS 9.8 zaiflik ishlatilmaydigan funksiyada, CVSS 5.0 esa internetga ochiq endpoint da. Qaysi birini birinchi tuzatasiz va nega?</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>SAST — sizning kodingiz (semgrep: qoida, <code>--error</code>, o‘z qoidangiz); SCA — kutubxonalar (pip-audit: CVE, Fix Versions, pin). False positive — asoslab istisno. Ikkalasi quality gate ga bog‘lanadi: chiqish kodi 1 bo‘lsa, pipeline to‘xtaydi.</p></div>
+</section>
+
+<section class="sec" id="supply-chain" data-n="04" data-sum="ta’minot zanjiri hujumi, image zaifliklari qatlamlari (base, paketlar, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), registry siyosatlari">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>Container va ta’minot zanjiri</h2>
+    <p class="lead">image dagi zaifliklarni trivy bilan topish va kamaytirish; SBOM yaratish; image ni digest bo‘yicha pin qilish; cosign bilan imzolash va tekshirish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 3 — CVE, CVSS, quality gate, pin qilish; Docker · Dars 4–5 (Dockerfile, USER, build), Docker · Dars 3 (registry, digest, tag), Docker · Dars 9 (trivy / cosign / SBOM bilan tanishuv — bu darsda chuqurlashtiramiz); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>ta’minot zanjiri hujumi, image zaifliklari qatlamlari (base, paketlar, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), registry siyosatlari, cosign (generate-key-pair, sign, verify), SLSA, provenance</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/4-supply-chain.zip"><code>4-supply-chain.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>4.1</small>Ta’minot zanjiri hujumi</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Zaif bog‘liqlik</h4><p>Siz ishlatgan kutubxona yoki base image da zaiflik (Dars 3 SCA g‘oyasi, endi image darajasida).</p></div>
+    <div class="card bad" data-n="2"><h4>Buzilgan manba</h4><p>Paket yoki image nomi o‘xshash (typosquatting) yoki muallifning hisobi buzilgan: sizga zararli kod keladi.</p></div>
+    <div class="card bad" data-n="3"><h4>O‘zgaruvchan tag</h4><p><code>python:3.12</code> bugun bitta, ertaga boshqa image. Nima ishlayotganini bilmaysiz.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Javob</span><b>Ko‘rish</b> (skaner, SBOM) · <b>qotirish</b> (digest pin) · <b>ishonish</b> (imzo, verify). Shu dars shu uch narsa haqida.</div>
+<h3><small>4.2</small>Image da zaiflik qayerdan keladi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qatlam</th><th>Xavf</th><th>Chora</th></tr>
+    <tr><td>Base image (OS)</td><td>eski Debian paketlari, ortiqcha utilitlar</td><td>yangi va kichik base (<code>slim</code>), muntazam qayta yig‘ish</td></tr>
+    <tr><td>Til paketlari</td><td>eski kutubxonalar (Dars 3)</td><td>yangilash, pin</td></tr>
+    <tr><td>Ilova sozlamasi</td><td>root bilan ishlash</td><td><code>USER</code> — oddiy foydalanuvchi (Docker · Dars 5 dan eslatma)</td></tr>
+  </table></div>
+  <div class="box bad"><b>Xato:</b> «image ni bir marta yig‘dik — tayyor». Base image dagi yangi zaifliklar har kuni chiqadi; qayta yig‘ilmagan image eskiradi.</div>
+<h3><small>4.3</small>trivy — image ni skanerlash</h3>
+  <pre class="term">$ docker compose run --rm trivy image --severity HIGH,CRITICAL --ignore-unfixed shop:1.0
+shop:1.0 (debian 10.13)
+Total: 14 (HIGH: 14, CRITICAL: 0)
+Python (python-pkg)
+Total: 15 (HIGH: 15, CRITICAL: 0)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nimani ko‘radi</h4><p>OS paketlari (apt) va til paketlari (pip). Docker · Dars 9 dagi tanishuvning davomi: endi natijani boshqaramiz.</p></div>
+    <div class="card" data-n="2"><h4>Ma’lumotlar bazasi</h4><p>Birinchi ishga tushirishda zaifliklar bazasi yuklanadi va keshlanadi. Baza yangilanib turadi — natija vaqt o‘tishi bilan o‘zgaradi.</p></div>
+  </div>
+<h3><small>4.4</small>Natijani boshqarish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>--severity HIGH,CRITICAL</code></td><td>faqat jiddiylari (Dars 3: CVSS)</td></tr>
+    <tr><td><code>--ignore-unfixed</code></td><td>hali tuzatilmagan zaifliklarni yashirish — qiladigan ish yo‘q</td></tr>
+    <tr><td><code>--exit-code 1</code></td><td>topilmada chiqish kodi 1 — gate uchun</td></tr>
+    <tr><td><code>--format json -o fayl</code></td><td>mashina o‘qiydigan hisobot</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Qoida</span>Gate ni <b>foydali</b> qiling: tuzatish mumkin bo‘lgan HIGH/CRITICAL — pipeline ni to‘xtatadi; hozircha tuzatilmaganlari — hisobotda, lekin to‘siq emas.</div>
+<h3><small>4.5</small>Dockerfile: oldin va keyin</h3>
+  <pre class="term" data-title="oldin (shop:1.0)">FROM python:3.8-slim-buster          # eskirgan base
+RUN pip install -r requirements.txt   # flask==0.12.2 ...
+CMD ["python", "main.py"]             # root</pre>
+  <pre class="term" data-title="keyin (shop:2.0)">FROM python:3.12-slim
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 app
+...
+USER app</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>apt-get upgrade</code> — base image da allaqachon tuzatilgan paketlarni yangilaydi. <code>rm -rf /var/lib/apt/lists/*</code> — image ni kichik saqlaydi (Docker · Dars 4 dagi qatlam g‘oyasi).</div>
+<h3><small>4.6</small>.trivyignore — asoslangan istisno</h3>
+  <pre class="term" data-title=".trivyignore"># CVE-2026-XXXXX  — ishlatilmaydigan funksiya, 2027-03-01 gacha qayta ko‘rish
+CVE-2026-XXXXX</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Qachon</h4><p>Zaiflik sizning holatda ta’sir qilmaydi (false positive, Dars 3) yoki hozircha tuzatish yo‘q.</p></div>
+    <div class="card" data-n="2"><h4>Qanday</h4><p>Izoh: <b>nega</b> va <b>qachongacha</b>. Muddatsiz va sababsiz istisno — xavfsizlikni o‘chirib qo‘yish.</p></div>
+  </div>
+<h3><small>4.7</small>SBOM — image ichidagi hamma narsaning ro‘yxati</h3>
+  <pre class="term">$ docker compose run --rm trivy image --format cyclonedx -o sbom.json shop:2.0
+$ grep -c '"type"' sbom.json</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nima</h4><p><b>Software Bill of Materials</b> — komponentlar va versiyalar ro‘yxati. Formatlar: <b>CycloneDX</b>, <b>SPDX</b>.</p></div>
+    <div class="card" data-n="2"><h4>Nega</h4><p>Yangi zaiflik chiqqanda («biz shu kutubxonani ishlatamizmi?») image ni qayta skanerlamasdan, SBOM dan <b>soniyalarda</b> javob.</p></div>
+    <div class="card" data-n="3"><h4>Qachon</h4><p>Har reliz da build ning bir qismi sifatida yaratiladi va image bilan birga saqlanadi.</p></div>
+  </div>
+<h3><small>4.8</small>Tag emas — digest</h3>
+  <pre class="term">$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json, …' http://127.0.0.1:5000/v2/shop/manifests/2.0
+Docker-Content-Digest: sha256:ad695a135149…
+image: localhost:5000/shop@sha256:ad695a135149…</pre>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Tag</h4><p><code>shop:2.0</code> — ko‘rsatkich; boshqa image ga ko‘chirilishi mumkin (Docker · Dars 3 dagi tag/digest).</p></div>
+    <div class="card" data-n="2"><h4>Digest</h4><p><code>@sha256:…</code> — tarkibning xeshi. O‘zgarmaydi: deploy aynan <b>skanerlangan va imzolangan</b> image ni ishga tushiradi.</p></div>
+  </div>
+<h3><small>4.9</small>Registry — ishonch nuqtasi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Siyosat</th><th>Maqsad</th></tr>
+    <tr><td>Faqat o‘zingizning (private) registry dan deploy</td><td>noma’lum tashqi image yo‘q</td></tr>
+    <tr><td>Tag o‘zgarmas (immutable)</td><td>bir marta push qilingan tag qayta yozilmaydi</td></tr>
+    <tr><td>Push da skanerlash</td><td>zaif image registry ga kirmaydi yoki belgilanadi</td></tr>
+    <tr><td>Faqat imzolangan image</td><td>deploy oldidan verify — keyingi slaydlar</td></tr>
+    <tr><td>Kimlar push qila oladi</td><td>least privilege: faqat CI hisobi</td></tr>
+  </table></div>
+<h3><small>4.10</small>cosign — image ni imzolash va tekshirish</h3>
+  <pre class="term">$ docker compose run --rm cosign generate-key-pair      # cosign.key (sir!) + cosign.pub
+$ docker compose run --rm cosign sign --key cosign.key --tlog-upload=false -y \
+    localhost:5000/shop@sha256:ad695a…
+$ docker compose run --rm cosign verify --key cosign.pub --insecure-ignore-tlog \
+    localhost:5000/shop@sha256:ad695a…
+  - The signatures were verified against the specified public key</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Imzo — digest ga</h4><p>Tag ga emas: tag o‘zgarsa imzo boshqa image ga o‘tmaydi. Imzo registry da alohida saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Kalit</h4><p><code>cosign.key</code> — <b>sir</b> (Dars 2: Vault da saqlang, gitga qo‘ymang). <code>cosign.pub</code> — ochiq, tekshiruvchilarga beriladi.</p></div>
+    <div class="card" data-n="3"><h4>Keyless</h4><p>Uzoq yashaydigan kalit o‘rniga CI identifikatori orqali qisqa muddatli imzo (OIDC, shaffoflik jurnali). Labda ochiq registry va lokal kalit — soddalik uchun, tlog o‘chirilgan.</p></div>
+  </div>
+<h3><small>4.11</small>SLSA va provenance</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>SLSA</h4><p>Supply-chain Levels for Software Artifacts: build ning qanchalik ishonchli ekanligi darajalari (build skriptlashtirilgan → build xizmati → qattiq izolyatsiya).</p></div>
+    <div class="card" data-n="2"><h4>Provenance</h4><p>«Bu image qayerdan, qaysi commit dan, qaysi CI da yig‘ilgan» — imzolangan guvohnoma. SBOM «ichida nima», provenance «qanday yasalgan».</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Yig‘indi</span>Zanjir: kod (SAST/SCA, Dars 3) → build (skaner, SBOM) → registry (digest, siyosat) → imzo → deploy oldidan verify.</div>
+<h3><small>4.12</small>Zaif image dan imzolangan image gacha</h3>
+  <pre class="term">$ unzip 4-supply-chain.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/4-supply-chain
+$ docker compose up -d registry
+$ docker build -t shop:1.0 .          # zaif image — T1</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>trivy</code> va <code>cosign</code> — compose dagi asbob konteynerlari (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. Birinchi trivy ishga tushirishida baza yuklanadi — kuting.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>T1</b> ni Dockerfile ni o‘zgartirishdan <b>oldin</b> bajaring. <code>cosign.key</code> — lab uchun; gitga qo‘ymang.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="T1"><p><code>shop:1.0</code> ni yig‘ing (zaif Dockerfile); trivy hisobotini <code>trivy-before.json</code> ga yozing (HIGH/CRITICAL).</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T1</code></div><details><summary>Maslahat</summary><div class="hint"><code>--format json -o trivy-before.json</code></div></details></div>
+<div class="task" data-id="T2"><p>Dockerfile va <code>requirements.txt</code> ni tuzatib <code>shop:2.0</code> yig‘ing: yangi base, yangi paketlar, <code>apt upgrade</code>, non-root <code>USER</code>. trivy topilma bermasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T2</code></div><details><summary>Maslahat</summary><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></details></div>
+<div class="task" data-id="T3"><p><b>SBOM:</b> <code>shop:2.0</code> uchun CycloneDX <code>sbom.json</code> yarating.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T3</code></div><details><summary>Maslahat</summary><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="T4"><p><b>Gate:</b> <code>scan-gate.sh</code> ni to‘ldiring: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T4</code></div><details><summary>Maslahat</summary><div class="hint"><code>--exit-code 1</code>; chiqish kodini qaytaring</div></details></div>
+<div class="task" data-id="T5"><p><code>shop:2.0</code> ni <code>localhost:5000/shop:2.0</code> ga push qiling; digest li to‘liq havolani <code>pinned-image.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T5</code></div><details><summary>Maslahat</summary><div class="hint"><code>Docker-Content-Digest</code> — registry javobida</div></details></div>
+<div class="task" data-id="T6"><p><b>cosign:</b> kalit juftligi; <code>shop:2.0</code> ni digest bo‘yicha imzolang; imzosiz <code>shop:1.0</code> ham registry da bo‘lsin — verify faqat 2.0 da o‘tsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T6</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>4.13</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>python:3.12-alpine</code> va <code>python:3.12-slim</code> ni trivy bilan solishtiring: zaiflik soni va image hajmi (<code>docker image ls</code>). Qaysi birini tanlaysiz va nega?</li><li><b>2. Tushuncha</b> — SBOM va trivy skaneri farqi nima? Yangi zaiflik e’lon qilingan kuni qaysi biri tezroq javob beradi?</li><li><b>3. Tushuncha</b> — nega imzo tag ga emas digest ga qo‘yiladi? Tag o‘zgarsa nima bo‘ladi?</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Image da zaiflik base, paketlar va root dan keladi: trivy bilan toping (<code>--exit-code</code> — gate), yangi base + upgrade + non-root bilan kamaytiring. SBOM — tarkib ro‘yxati. Deploy — digest bo‘yicha; cosign bilan imzolab, verify dan o‘tganini ishlating.</p></div>
+</section>
+
+<section class="sec" id="iac-policy" data-n="05" data-sum="IaC xavfsizligi, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, policy papkasi, good/bad namuna)">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>IaC xavfsizligi va policy as code</h2>
+    <p class="lead">terraform va Dockerfile dagi xavfli sozlamalarni checkov va trivy config bilan topish va tuzatish; asoslangan istisno; jamoa qoidalarini Rego da yozib conftest bilan majburlash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 3 (gate, false positive), Dars 4 (trivy, tag/USER); IaC · Dars 1 (Terraform resurs), IaC · Dars 4 (CI da tekshiruv), Cloud · Dars 2 (xavfsizlik guruhi), Cloud · Dars 4 (S3); Kubernetes · Dars 3 (Deployment, label); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>IaC xavfsizligi, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, policy papkasi, good/bad namuna)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/5-iac-policy.zip"><code>5-iac-policy.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>5.1</small>Infratuzilma — ham kod, ham hujum yuzasi</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Bitta qator — katta oqibat</h4><p><code>cidr_blocks = ["0.0.0.0/0"]</code> yoki <code>acl = "public-read"</code> — bazalar va fayllar internetga ochiladi.</p></div>
+    <div class="card" data-n="2"><h4>Kod sifatida tekshiriladi</h4><p>IaC (IaC · Dars 1) — matn fayl: <b>deploy qilmasdan</b>, MR da avtomatik tekshirish mumkin. Bu — shift-left (Dars 1).</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Ikki vosita</span><b>Skaner</b> tayyor qoidalar bilan keng tekshiradi (checkov, trivy config). <b>Policy as code</b> — sizning jamoangiz qoidalari («bizda :latest taqiqlangan»).</div>
+<h3><small>5.2</small>Nimani qidiramiz</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Sozlama</th><th>Nega xavfli</th></tr>
+    <tr><td>SG: SSH <code>0.0.0.0/0</code> (Cloud · Dars 2)</td><td>butun internet 22-portga urinadi</td></tr>
+    <tr><td>S3 <code>public-read</code> (Cloud · Dars 4)</td><td>fayllar hammaga ochiq</td></tr>
+    <tr><td>RDS shifrlanmagan / <code>publicly_accessible</code></td><td>ma’lumot va baza tashqariga ochiq</td></tr>
+    <tr><td>Dockerfile da <code>USER</code> yo‘q, <code>:latest</code> (Dars 4)</td><td>root va noaniq versiya</td></tr>
+    <tr><td>Kodda parol (Dars 2)</td><td>git tarixida qoladi</td></tr>
+  </table></div>
+<h3><small>5.3</small>checkov — IaC skaneri</h3>
+  <pre class="term">$ docker compose run --rm checkov -d terraform --compact --quiet
+Passed checks: 13, Failed checks: 23, Skipped checks: 0
+Check: CKV_AWS_24: "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22"
+	FAILED for resource: aws_security_group.ssh</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Terraform, Dockerfile, K8s, Ansible</h4><p>Bir vosita ko‘p formatni tushunadi. Fayllarni <b>ishga tushirmaydi</b> va bulutga ulanmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Check ID</h4><p><code>CKV_AWS_24</code> — har qoidaning raqami. Hisobotda, tuzatishda va istisnoda shu raqam ishlatiladi.</p></div>
+  </div>
+<h3><small>5.4</small>Qaysi tekshiruvlar muhim</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>-d papka</code></td><td>skanerlanadigan papka</td></tr>
+    <tr><td><code>--check ID,ID</code></td><td>faqat shu tekshiruvlar (gate uchun «yadro» ro‘yxati)</td></tr>
+    <tr><td><code>--skip-check ID</code></td><td>shu tekshiruvlarni butunlay o‘tkazib yuborish</td></tr>
+    <tr><td><code>-o json</code></td><td>mashina o‘qiydigan natija</td></tr>
+    <tr><td><code>--quiet</code> / <code>--compact</code></td><td>qisqa chiqish; chiqish kodi: topilma bo‘lsa 1</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Amaliyot</span>23 ta topilma — hammasi bir xil muhim emas. Avval <b>kritik yadro</b> (ochiq SSH, public S3, shifrlanmagan DB) — keyin qolganlari bosqichma-bosqich (Dars 3: gate ni asta qat’iylashtirish).</div>
+<h3><small>5.5</small>Terraform: oldin va keyin</h3>
+  <pre class="term" data-title="oldin">cidr_blocks         = ["0.0.0.0/0"]
+acl                 = "public-read"
+publicly_accessible = true</pre>
+  <pre class="term" data-title="keyin">cidr_blocks         = ["10.0.0.0/8"]
+acl                 = "private"
+publicly_accessible = false
+storage_encrypted   = true
+resource "aws_s3_bucket_public_access_block" "assets" { ... barcha 4 ta true ... }</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Hisobotdagi <b>check ID</b> — qaysi resurs va nima uchun yiqilgani: <code>FAILED for resource: aws_db_instance.shop</code>. Tuzatgach, shu ID bilan qayta tekshiring.</div>
+<h3><small>5.6</small>Inline skip — sabab bilan</h3>
+  <pre class="term">  #checkov:skip=CKV_AWS_382:servis tashqi paket repolariga chiqishi kerak
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Resurs yonida</h4><p>Istisno aynan shu resurs/blokda, kodning yonida — review da ko‘rinadi.</p></div>
+    <div class="card" data-n="2"><h4>Sabab majburiy</h4><p>ID dan keyin <b>nega</b> yoziladi. Sababsiz skip — Dars 3 dagi «jim o‘chirish» kabi xato.</p></div>
+  </div>
+<h3><small>5.7</small>trivy config — Dockerfile va IaC uchun</h3>
+  <pre class="term">$ docker compose run --rm trivy config --severity MEDIUM,HIGH,CRITICAL docker
+AVD-DS-0001 (MEDIUM): Specify a tag in the 'FROM' statement for image 'python'
+AVD-DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Dars 4 ning davomi</h4><p>trivy <code>image</code> — tayyor image ni, <code>config</code> — Dockerfile va IaC <b>fayllarini</b> tekshiradi: image yig‘ilishidan oldin.</p></div>
+    <div class="card" data-n="2"><h4>Qaysi birini</h4><p>checkov — bulut/IaC ga kuchli, trivy — bitta asbob bilan image + fayl. Ko‘pchilik ikkalasini ham ishlatadi: qoplama kengayadi.</p></div>
+  </div>
+<h3><small>5.8</small>Qoidalar — kod, hujjat emas</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Hujjat</h4><p>«Production da :latest ishlatmang» — Wiki da yozilgan. Kim o‘qiydi? Kim tekshiradi?</p></div>
+    <div class="card"><h4>Policy as code</h4><p>Qoida — fayl (git da). Har MR da <b>mashina</b> tekshiradi; o‘zgarishi review qilinadi, versiyasi bor.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Skanerdan farqi</span>Skaner — <b>tayyor</b> umumiy qoidalar. Policy as code — <b>sizning</b> qoidalaringiz: nom, label, tag, region, narx chegarasi — nimani xohlasangiz.</div>
+<h3><small>5.9</small>OPA — Rego tilidagi qoidalar</h3>
+  <pre class="term" data-title="policy/k8s.rego">package main
+
+import rego.v1
+
+deny contains msg if {
+	input.kind == "Deployment"
+	some c in input.spec.template.spec.containers
+	endswith(c.image, ":latest")
+	msg := sprintf("konteyner %s: :latest tag taqiqlangan", [c.name])
+}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>input</h4><p>Tekshiriladigan fayl (YAML/JSON) — daraxt sifatida: <code>input.spec.…</code></p></div>
+    <div class="card" data-n="2"><h4>deny</h4><p>Shartlarning <b>hammasi</b> to‘g‘ri bo‘lsa — qoida buzilgan va <code>msg</code> xabar bo‘ladi. Ichidagi qatorlar «VA» bilan bog‘lanadi.</p></div>
+    <div class="card" data-n="3"><h4>OPA</h4><p>Open Policy Agent — qoidalarni bajaruvchi umumiy dvigatel (CI, K8s, API ...).</p></div>
+  </div>
+<h3><small>5.10</small>conftest — fayllarni policy bilan tekshirish</h3>
+  <pre class="term">$ docker compose run --rm conftest test --policy policy k8s/bad.yaml
+FAIL - k8s/bad.yaml - main - konteyner shop: :latest tag taqiqlangan
+FAIL - k8s/bad.yaml - main - konteyner shop: resources.limits yo'q
+FAIL - k8s/bad.yaml - main - Deployment da team label i yo'q
+3 tests, 0 passed, 0 warnings, 3 failures</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Chiqish kodi</h4><p>Xato bo‘lsa 0 emas — Dars 3 dagi gate bilan bir xil g‘oya: CI shuni o‘qiydi.</p></div>
+    <div class="card" data-n="2"><h4>Qoidani sinash</h4><p>Ikkita namuna: <b>bad.yaml</b> (qoida topishi shart) va <b>good.yaml</b> (jim turishi shart). Qoidani ham test qiling!</p></div>
+  </div>
+<h3><small>5.11</small>Qayerda ishga tushiriladi</h3>
+  <pre class="term">MR ochildi
+  ├─ checkov  (terraform/)            → yadro tekshiruvlari, gate
+  ├─ trivy config (Dockerfile)        → MEDIUM+ gate
+  └─ conftest (k8s/)                  → jamoa qoidalari
+hammasi ✓  →  merge  →  apply / deploy</pre>
+  <div class="box info"><span class="lbl">Qoida</span>IaC dagi o‘zgarish <b>apply dan oldin</b> tekshiriladi (IaC · Dars 4 dagi CI). Qizil bo‘lsa — MR birlashmaydi. Istisno — kodda, sabab bilan.</div>
+<h3><small>5.12</small>Zaif Terraform, Dockerfile va manifest</h3>
+  <pre class="term">$ unzip 5-iac-policy.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/5-iac-policy
+$ docker compose run --rm checkov -d terraform --compact --quiet</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>checkov</code>, <code>trivy</code>, <code>conftest</code> — compose dagi asbob konteynerlari. Hech narsa bulutga deploy qilinmaydi: faqat fayllar tekshiriladi. <code>samples/</code> — o‘zgarmas zaif nusxa (gate ni sinash uchun).</div>
+  <div class="box bad"><b>Diqqat:</b> <b>P1</b> ni <code>terraform/</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="P1"><p>checkov bilan <code>terraform/</code> ni skanerlang; JSON ni <code>checkov-before.json</code> ga yozing (≥ 15 failed).</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P1</code></div><details><summary>Maslahat</summary><div class="hint"><code>-o json &gt; checkov-before.json</code> (<code>-T</code> bilan)</div></details></div>
+<div class="task" data-id="P2"><p>5 ta kritik topilmani tuzating: <code>CKV_AWS_24</code>, <code>_20</code>, <code>_16</code>, <code>_17</code>, <code>CKV2_AWS_6</code> (skip ishlatmang).</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P2</code></div><details><summary>Maslahat</summary><div class="hint">CIDR · <code>acl</code> · <code>storage_encrypted</code> · <code>publicly_accessible</code> · public access block</div></details></div>
+<div class="task" data-id="P3"><p><code>trivy config</code> bilan <code>docker/</code> ni skanerlang (MEDIUM+) va Dockerfile ni tuzating.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P3</code></div><details><summary>Maslahat</summary><div class="hint">image tag va <code>USER</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="P4"><p><b>Policy as code:</b> <code>policy/k8s.rego</code> — 3 ta qoida (<code>:latest</code>, <code>resources.limits</code>, <code>team</code> label). <code>bad.yaml</code> da ≥ 3 xato, <code>good.yaml</code> da 0.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P4</code></div><details><summary>Maslahat</summary><div class="hint"><code>k8s.rego.template</code> dan nusxa oling</div></details></div>
+<div class="task" data-id="P5"><p><b>Istisno:</b> SG egress (<code>CKV_AWS_382</code>) uchun <code>#checkov:skip=…:sabab</code> (sabab ≥ 15 belgi). Natija: failed 0, skipped 1.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P5</code></div><details><summary>Maslahat</summary><div class="hint">izoh <code>egress</code> blokidan oldin</div></details></div>
+<div class="task" data-id="P6"><p><b>IaC gate:</b> <code>iac-gate.sh</code> ni to‘ldiring: <code>./iac-gate.sh terraform</code> → 0; <code>./iac-gate.sh samples/terraform</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P6</code></div><details><summary>Maslahat</summary><div class="hint"><code>--check "$CHECKS"</code>; checkov chiqish kodini qaytaring</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>5.13</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir Rego qoidasi yozing: <code>replicas</code> 2 dan kam bo‘lmasin. <code>bad.yaml</code> (replicas: 1) da topilsin, <code>good.yaml</code> da jim bo‘lsin.</li><li><b>2. Tushuncha</b> — skaner (checkov) va policy as code (conftest) farqi: qachon qaysi birini tanlaysiz?</li><li><b>3. Tushuncha</b> — nega sababsiz <code>#checkov:skip</code> xavfli? Review da nimani talab qilasiz?</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>checkov va trivy config — IaC va Dockerfile ni skanerlaydi (check ID, <code>--check</code>, sabab bilan skip). Policy as code — jamoa qoidalari Rego da, conftest bilan majburlanadi va bad/good namuna bilan sinaladi. Hammasi MR da, gate sifatida.</p></div>
+</section>
+
+<section class="sec" id="k8s-xavfsizligi" data-n="06" data-sum="securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards va Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Kubernetes xavfsizligi</h2>
+    <p class="lead">klaster ichidagi ilovani qatlam-qatlam himoyalash: Pod Security, <code>securityContext</code>, NetworkPolicy, minimal RBAC va admission qoidalari; runtime kuzatuvini (Falco) tushunish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Kubernetes · Dars 1 (kind), Dars 2 (Pod, exec), Dars 3 (Deployment, label), Dars 4 (Service), Dars 5 (Namespace), Dars 9 (RBAC, auth can-i); DevSecOps · Dars 1 (defense in depth), Dars 5 (policy as code, conftest)</span><span class="chip new"><b>Yangi</b>securityContext (runAsNonRoot, allowPrivilegeEscalation, readOnlyRootFilesystem, capabilities, seccompProfile), Pod Security Standards va Admission (enforce/audit/warn, --dry-run=server), NetworkPolicy (default-deny, podSelector, policyTypes), ServiceAccount token (automountServiceAccountToken), admission qoidasi (ValidatingAdmissionPolicy, Kyverno), Falco, kube-bench (tushuncha)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/6-k8s-security.zip"><code>6-k8s-security.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>6.1</small>Oddiy Pod — ochiq eshik</h3>
+  <div class="cards">
+    <div class="card bad" data-n="1"><h4>Standart sozlamalar qulay, xavfsiz emas</h4><p>Konteyner ko‘pincha <b>root</b> bilan ishlaydi, fayl tizimi yoziladi, <b>istalgan pod istalgan podga</b> ulana oladi, podda API tokeni bor.</p></div>
+    <div class="card" data-n="2"><h4>Bitta pod buzilsa</h4><p>Hujumchi ichkarida: boshqa servislarga o‘tadi (lateral movement), tokendan API ga murojaat qiladi, privileged bo‘lsa — nodening o‘ziga chiqadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Dars 1 dan</span><b>Defense in depth</b>: bitta to‘siq emas, qatlamlar. Bugun Kubernetes ichidagi qatlamlar: <b>pod ichi → tarmoq → huquqlar → klaster eshigi → runtime</b>.</div>
+<h3><small>6.2</small>Qatlamlar va ularning vositalari</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qatlam</th><th>Nimani cheklaydi</th><th>Vosita</th></tr>
+    <tr><td>Pod ichi</td><td>root, privileged, yoziladigan fayl tizimi</td><td><code>securityContext</code></td></tr>
+    <tr><td>Namespace</td><td>xavfli podni umuman qabul qilmaslik</td><td>Pod Security</td></tr>
+    <tr><td>Tarmoq</td><td>kim kim bilan gaplashadi</td><td>NetworkPolicy</td></tr>
+    <tr><td>Huquqlar</td><td>pod API da nima qila oladi</td><td>ServiceAccount + RBAC</td></tr>
+    <tr><td>Klaster eshigi</td><td>jamoa qoidalari (har so‘rovda)</td><td>admission: VAP, Kyverno</td></tr>
+    <tr><td>Runtime</td><td>ishlayotgan podda g‘alati xatti-harakat</td><td>Falco</td></tr>
+  </table></div>
+<h3><small>6.3</small><code>securityContext</code> — podni qotirish</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon</th><th>Vazifasi</th></tr>
+    <tr><td><code>runAsNonRoot: true</code> + <code>runAsUser</code></td><td>root bilan ishga tushishni taqiqlaydi</td></tr>
+    <tr><td><code>allowPrivilegeEscalation: false</code></td><td>jarayon o‘zidan yuqori huquq ololmaydi</td></tr>
+    <tr><td><code>readOnlyRootFilesystem: true</code></td><td>fayl tizimi faqat o‘qiladi: zararli fayl yozib bo‘lmaydi</td></tr>
+    <tr><td><code>capabilities: drop: ["ALL"]</code></td><td>Linux huquqlarini (capabilities) olib tashlaydi</td></tr>
+    <tr><td><code>seccompProfile: RuntimeDefault</code></td><td>xavfli sistem chaqiruvlarini (syscall) filtrlaydi</td></tr>
+    <tr><td><code>privileged: true</code></td><td>deyarli barcha cheklovlarni o‘chiradi — <b>taqiq</b></td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Eslatma</span>Huquqlar va UID — Linux · Dars 5. Bu yerda ular Kubernetes manifestida YAML maydon sifatida beriladi.</div>
+<h3><small>6.4</small>Oldin va keyin</h3>
+  <pre class="term" data-title="oldin">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            privileged: true</pre>
+  <pre class="term" data-title="keyin">      containers:
+        - name: shop
+          image: python:3.12-slim
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+            seccompProfile: {type: RuntimeDefault}</pre>
+  <div class="box bad"><b>Diqqat:</b> <code>readOnlyRootFilesystem</code> ilova diskka yozsa uni sindiradi. Yozish kerak bo‘lgan papka uchun alohida volume ulanadi — qolgan fayl tizimi yopiq qoladi.</div>
+<h3><small>6.5</small>Uch daraja — namespace uchun</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Daraja</th><th>Nimaga ruxsat</th><th>Kimga</th></tr>
+    <tr><td><code>privileged</code></td><td>hech qanday cheklov</td><td>tizim komponentlari (CNI, monitoring agentlari)</td></tr>
+    <tr><td><code>baseline</code></td><td>eng xavfli narsalar taqiq: privileged, hostNetwork ...</td><td>ko‘p oddiy ilovalar uchun minimum</td></tr>
+    <tr><td><code>restricted</code></td><td>yuqoridagi <code>securityContext</code> talablari majburiy</td><td>yangi ilovalar uchun maqsad</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Qoida</span>Yangi namespace — <b>restricted</b> dan boshlang. Baseline ga faqat sabab bilan tushing (IaC dagi skip kabi: sabab yozib qo‘yiladi, Dars 5).</div>
+<h3><small>6.6</small>Darajani namespace ga label bilan yoqamiz</h3>
+  <pre class="term">$ kubectl label ns shop pod-security.kubernetes.io/enforce=restricted
+$ kubectl apply --dry-run=server -f k8s/test-pod.yaml
+Error from server (Forbidden): pods "test-privileged" is forbidden:
+  violates PodSecurity "restricted:latest": privileged (container "c" ...)</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Rejim</th><th>Nima bo‘ladi</th></tr>
+    <tr><td><code>enforce</code></td><td>buzuvchi pod <b>rad etiladi</b></td></tr>
+    <tr><td><code>audit</code></td><td>pod o‘tadi, buzilish jurnalga yoziladi</td></tr>
+    <tr><td><code>warn</code></td><td>pod o‘tadi, foydalanuvchiga ogohlantirish chiqadi</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Muhim</span><code>--dry-run=server</code> — so‘rov serverga boradi, tekshiriladi, lekin saqlanmaydi. Deployment da <code>enforce</code> faqat ogohlantiradi: pod yaratilayotganda rad etiladi (ReplicaSet hodisalarida ko‘rinadi). Mavjud podlarga tegmaydi.</div>
+<h3><small>6.7</small>Standart: hamma hammaga ulanadi</h3>
+  <div class="cards">
+    <div class="card bad"><h4>NetworkPolicy yo‘q</h4><p>Klasterdagi har pod har podga ulana oladi. Buzilgan pod butun ichki tarmoqni ko‘radi.</p></div>
+    <div class="card"><h4>NetworkPolicy bor</h4><p>Avval <b>hammasini yopamiz</b> (default-deny), keyin kerakli yo‘llarni <b>aniq</b> ochamiz — <code>label</code> bo‘yicha.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Muhim</span>Qoida faqat tarmoq plagini (CNI) uni <b>bajarsa</b> ishlaydi. Qoida yozilgani — himoya degani emas: har doim <b>sinab ko‘ring</b>. Lab dagi kind klasteri bajaradi.</div>
+<h3><small>6.8</small>default-deny va aniq ruxsat</h3>
+  <pre class="term" data-title="default-deny">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: shop}
+spec:
+  podSelector: {}          # bo‘sh = namespace dagi barcha podlar
+  policyTypes: [Ingress]   # kiruvchi trafik; ruxsat ro‘yxati yo‘q → hammasi yopiq</pre>
+  <pre class="term" data-title="allow-frontend">spec:
+  podSelector:
+    matchLabels: {app: shop}      # qaysi podni himoyalaymiz
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {role: frontend}   # kim kirishi mumkin
+      ports:
+        - port: 8080</pre>
+<h3><small>6.9</small>Pod API da nima qila oladi?</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Eslatma: Kubernetes · Dars 9</h4><p>Role beradigan huquq, <code>auth can-i</code> bilan tekshiriladi. Pod o‘z <b>ServiceAccount</b> nomidan API ga murojaat qiladi.</p></div>
+    <div class="card bad" data-n="2"><h4>Yangi: token podga o‘zi tushadi</h4><p>Standart bo‘yicha pod ichiga API tokeni ulanadi. Ilova API bilan gaplashmasa — token faqat hujumchiga yordam.</p></div>
+  </div>
+  <pre class="term">spec:
+  serviceAccountName: shop-sa            # alohida SA, default emas
+  automountServiceAccountToken: false    # token kerak emas — ulanmasin</pre>
+  <div class="box info"><span class="lbl">Qoida</span>Har ilovaga <b>alohida</b> SA, Role da faqat kerakli fe’l (<code>get</code>, <code>list</code>) va resurs. Tekshiruv: <code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code> → <b>no</b>.</div>
+<h3><small>6.10</small>Klaster eshigi: har so‘rov tekshiriladi</h3>
+  <pre class="term">kubectl apply  →  autentifikatsiya  →  RBAC  →  <b>admission</b>  →  etcd ga yoziladi
+                                                 ↑ qoidalar shu yerda</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vosita</th><th>Qanday</th><th>Qachon</th></tr>
+    <tr><td>Pod Security</td><td>klasterga o‘rnatilgan; faqat pod xavfsizligi</td><td>asosiy minimum</td></tr>
+    <tr><td><code>ValidatingAdmissionPolicy</code></td><td>o‘rnatilgan; qoida CEL ifodasi; istalgan resurs</td><td>oddiy qoidalar, qo‘shimcha o‘rnatmasdan</td></tr>
+    <tr><td><b>Kyverno</b></td><td>alohida o‘rnatiladi; qoida — YAML <code>ClusterPolicy</code></td><td>murakkab qoidalar, avto-tuzatish</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Dars 5 bilan bog‘liq</span>conftest — <b>MR da</b>, deploy dan oldin. Admission — <b>klaster eshigida</b>, deploy paytida. Ikkalasi kerak: biri o‘tkazib yuborganini ikkinchisi tutadi.</div>
+<h3><small>6.11</small>Qoida — CEL ifodasi</h3>
+  <pre class="term" data-title="policy.yaml">kind: ValidatingAdmissionPolicy
+metadata: {name: max-replicas}
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  validations:
+    - expression: "object.spec.replicas &lt;= 3"
+      message: "replicas 3 dan oshmasin"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Policy + Binding</h4><p>Policy — <b>qoida</b>. <code>ValidatingAdmissionPolicyBinding</code> — qayerda amal qilishi (namespace) va javob: <code>Deny</code>.</p></div>
+    <div class="card" data-n="2"><h4>Natija</h4><p><code>denied request: replicas 3 dan oshmasin</code> — <code>apply</code> darhol rad etiladi.</p></div>
+  </div>
+<h3><small>6.12</small>Kyverno — qoida YAML da (tushuncha)</h3>
+  <pre class="term" data-title="ClusterPolicy">kind: ClusterPolicy
+metadata: {name: require-team-label}
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: need-team
+      match: {any: [{resources: {kinds: [Deployment]}}]}
+      validate:
+        message: "team label kerak"
+        pattern: {metadata: {labels: {team: "?*"}}}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Rego/CEL yozmaysiz</h4><p>Qoida — o‘sha ko‘rinishdagi YAML <b>pattern</b>. Jamoaga tushunish osonroq.</p></div>
+    <div class="card" data-n="2"><h4>Ko‘proq imkoniyat</h4><p>Faqat tekshirmaydi — manifestni <b>o‘zgartira</b> (mutate) va yangi resurs <b>yarata</b> (generate) oladi. Narxi: klasterda alohida dastur.</p></div>
+  </div>
+<h3><small>6.13</small>Ishga tushgandan keyin: Falco va kube-bench</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Falco — runtime kuzatuvi</h4><p>Nodedagi sistem chaqiruvlarini kuzatadi. Qoida buzilsa — ogohlantirish: <i>«podda shell ochildi»</i>, <i>«/etc/shadow o‘qildi»</i>. Oldingi qatlamlar o‘tkazib yuborganini ushlaydi.</p></div>
+    <div class="card" data-n="2"><h4>kube-bench — klaster sozlamalari</h4><p>Klaster komponentlarining sozlamasini xavfsizlik benchmarki bo‘yicha tekshiradi va nimani tuzatish kerakligini aytadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Eslatma</span>Bu ikki vositani bu darsda o‘rnatmaymiz — maqsad: ular <b>qaysi qatlamni</b> yopishini bilish. Boshqa qatlamlar <b>oldini oladi</b>, Falco — <b>sezadi</b> (Monitoring dagi alert g‘oyasi: kuzatish + xabar).</div>
+<h3><small>6.14</small>Qatlamlar pipeline va klasterda</h3>
+  <pre class="term">MR ochildi
+  ├─ conftest (k8s/)            → jamoa qoidalari          (Dars 5)
+  └─ checkov / trivy config     → manifest skaneri         (Dars 5)
+merge → kubectl apply
+  ├─ admission                  → Pod Security + VAP/Kyverno
+  ├─ pod ishga tushdi           → securityContext, NetworkPolicy, SA
+  └─ runtime                    → Falco: g‘alati xatti-harakat</pre>
+  <div class="box info"><span class="lbl">Qoida</span>Har qatlam <b>boshqasi o‘tkazib yuborganini</b> ushlaydi. Birortasi qizil bo‘lsa — sababini tuzating; <code>privileged</code> ga o‘tish — oxirgi chora, sabab bilan.</div>
+<h3><small>6.15</small>Zaif ilova — lokal kind klasterida</h3>
+  <pre class="term">$ unzip 6-k8s-security.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/6-k8s-security
+$ kind create cluster --name sec
+$ kubectl apply -f k8s/insecure.yaml</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Hamma narsa lokal klasterda (<code>sec</code>), bulut kerak emas. Birinchi marta <code>python:3.12-slim</code> yuklanadi. Tugagach: <code>kind delete cluster --name sec</code>.</div>
+  <div class="box bad"><b>Diqqat:</b> topshiriqlar ketma-ket: K2 dan keyin <b>K3</b> da zaif podni qotirasiz — aks holda yangi pod yaratilmaydi.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="K1"><p>kind klaster <code>sec</code> yarating, <code>k8s/insecure.yaml</code> ni qo‘llang: Deployment <code>shop</code> tayyor.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K1</code></div><details><summary>Maslahat</summary><div class="hint"><code>kind create cluster --name sec</code></div></details></div>
+<div class="task" data-id="K2"><p>Namespace <code>shop</code> ga <code>enforce=restricted</code>. <code>k8s/test-pod.yaml</code> ni <code>--dry-run=server</code> bilan sinang — rad etilsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K2</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></details></div>
+<div class="task" data-id="K3"><p><code>k8s/secure.yaml</code>: <code>insecure.yaml</code> dan nusxa, <code>securityContext</code> ni to‘liq qo‘ying. Qo‘llang — pod Running.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K3</code></div><details><summary>Maslahat</summary><div class="hint"><code>runAsNonRoot</code>, <code>runAsUser</code>, <code>capabilities</code>, <code>seccompProfile</code> ...</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="K4"><p><code>k8s/clients.yaml</code> ni qo‘llang. <code>k8s/netpol.yaml</code>: default-deny + faqat <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K4</code></div><details><summary>Maslahat</summary><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></details></div>
+<div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (faqat <code>pods</code>: get, list), RoleBinding. <code>secure.yaml</code> da SA va <code>automountServiceAccountToken: false</code>.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K5</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></details></div>
+<div class="task" data-id="K6"><p><b>Admission:</b> <code>k8s/policy.yaml</code> (template dan): <code>replicas</code> 3 dan oshmasin. <code>replicas: 5</code> rad, <code>2</code> o‘tsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K6</code></div><details><summary>Maslahat</summary><div class="hint"><code>expression: "object.spec.replicas &lt;= 3"</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>kind delete cluster --name sec</code>.</div>
+<h3><small>6.16</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir NetworkPolicy: <code>Egress</code> ni ham yoping (<code>policyTypes: [Ingress, Egress]</code>), podga faqat kerakli manzilga chiqishga ruxsat bering. Nima uchun DNS alohida ochilishi kerakligini tushuntiring.</li><li><b>2. Tushuncha</b> — conftest (Dars 5) va klaster ichidagi admission qoidasi: nega ikkalasi ham kerak? Biri bo‘lmasa qanday bo‘shliq qoladi?</li><li><b>3. Tushuncha</b> — <code>enforce</code>, <code>audit</code>, <code>warn</code>: mavjud 30 ta namespace ni <code>restricted</code> ga o‘tkazish rejasini tuzing — qaysi rejim bilan boshlaysiz va nega?</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p><code>securityContext</code> podni qotiradi, Pod Security namespace da buni majburlaydi, NetworkPolicy tarmoqni yopadi, alohida ServiceAccount minimal huquq beradi, admission (VAP/Kyverno) jamoa qoidalarini klaster eshigida tutadi, Falco esa ishlayotgan podni kuzatadi. Har qatlam — boshqasi o‘tkazib yuborganini ushlash uchun.</p></div>
+</section>
+
+<section class="sec" id="dast-compliance" data-n="07" data-sum="DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; chiqish kodlari 0/1/2), xavfsizlik sarlavhalari (Content-Security-Policy + fallback yo‘q direktivalar, X-Content-Type-Options">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 07 · Q (boshqa darslar unga tayanmaydi)</div>
+    <h2>DAST, sarlavhalar, audit va compliance</h2>
+    <p class="lead">zAP baseline bilan ishlayotgan ilovani skanerlash, xavfsizlik sarlavhalarini qo‘shish va DAST gate qurish; audit trail yozish; nazoratlarni standartlarga (SOC 2, ISO 27001, CIS) dalil bilan bog‘lash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>DevSecOps · Dars 1 (OWASP, zaiflik turlari), Dars 2 (sirlar), Dars 3 (gate, false positive, asta qat’iylashtirish), Dars 5 (policy as code, istisno sabab bilan), Dars 6 (RBAC, kube-bench tushuncha); Docker · Dars 7 (compose); Monitoring · Dars 6 (Loki — loglarni yig‘ish)</span><span class="chip new"><b>Yangi</b>DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; chiqish kodlari 0/1/2), xavfsizlik sarlavhalari (Content-Security-Policy + fallback yo‘q direktivalar, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Permissions-Policy, Cache-Control: no-store), middleware, DAST gate (zap.conf), audit trail (JSON hodisa), compliance (SOC 2, ISO 27001, CIS, nazorat → dalil)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/7-dast-compliance.zip"><code>7-dast-compliance.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>7.1</small>Kod toza — ilova esa xavfsizmi?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Vosita</th><th>Nimaga qaraydi</th><th>Qayerda</th></tr>
+    <tr><td>SAST va SCA (Dars 3)</td><td>manba kodi, kutubxonalar</td><td>MR da, ilova ishlamaydi</td></tr>
+    <tr><td>trivy (Dars 4)</td><td>image tarkibi</td><td>build da</td></tr>
+    <tr><td>checkov, conftest (Dars 5)</td><td>IaC va manifest fayllari</td><td>MR da</td></tr>
+    <tr><td><b>DAST</b></td><td><b>ishlayotgan</b> ilova — tashqaridan</td><td>test muhitida (staging)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Nega kerak</span>Ba’zi xatolar <b>faqat ishlayotganda</b> ko‘rinadi: javobdagi sarlavhalar, noto‘g‘ri sozlangan server, ochiq endpoint. Kod ham, image ham toza bo‘lishi mumkin — sozlama esa yo‘q.</div>
+<h3><small>7.2</small>DAST — hujumchi ko‘zi bilan (black-box)</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Kodni ko‘rmaydi</h4><p>Faqat HTTP: so‘rov yuboradi, javobni tahlil qiladi — hujumchi kabi. Til va freymvork farqi yo‘q.</p></div>
+    <div class="card" data-n="2"><h4>Passiv va aktiv</h4><p><b>Passiv</b> — oddiy so‘rovlar javobini o‘qiydi (zararsiz). <b>Aktiv</b> — hujum so‘rovlarini yuboradi (ma’lumotni o‘zgartirishi mumkin).</p></div>
+    <div class="card bad" data-n="3"><h4>Faqat o‘zingizniki</h4><p>Begona saytni skanerlash — huquqbuzarlik. Aktiv skan — faqat <b>test muhitida</b> va ruxsat bilan.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">OWASP bilan aloqa</span>DAST ko‘proq «noto‘g‘ri sozlama» (Dars 1 dagi A05) va zaif javob sarlavhalarini topadi; mantiqiy xatolarni (IDOR) topa olmaydi — ular uchun kod review va testlar.</div>
+<h3><small>7.3</small>ZAP — baseline skan</h3>
+  <pre class="term">$ docker compose run --rm zap zap-baseline.py -t http://app:8000 -J reports/zap-before.json -m 1
+WARN-NEW: Missing Anti-clickjacking Header [10020] x 1
+WARN-NEW: X-Content-Type-Options Header Missing [10021] x 3
+WARN-NEW: Content Security Policy (CSP) Header Not Set [10038] x 1
+FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 6	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 62</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Baseline = spider + passiv</h4><p>ZAP saytni aylanib chiqadi (spider) va javoblarni <b>passiv</b> qoidalar bilan tekshiradi. Hujum yubormaydi — CI uchun xavfsiz va tez (~1 daqiqa).</p></div>
+    <div class="card" data-n="2"><h4>ZAP — konteynerda</h4><p><code>http://app:8000</code> — compose tarmog‘i ichidagi manzil: ZAP konteyneri ilovaga servis nomi bilan murojaat qiladi.</p></div>
+  </div>
+<h3><small>7.4</small>zap-baseline.py: nimani boshqaramiz</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>-t URL</code></td><td>nishon (faqat o‘zingizning ilova)</td></tr>
+    <tr><td><code>-J fayl</code></td><td>JSON hisobot (mashina o‘qiydi)</td></tr>
+    <tr><td><code>-m N</code></td><td>spider uchun maksimal daqiqa</td></tr>
+    <tr><td><code>-c zap.conf</code></td><td>qoidalar sozlamasi: har qoida <code>IGNORE</code> / <code>WARN</code> / <code>FAIL</code></td></tr>
+    <tr><td><code>-I</code></td><td>WARN uchun chiqish kodini buzmaslik (faqat FAIL buzadi)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Chiqish kodi</span><b>0</b> — toza · <b>1</b> — FAIL bor · <b>2</b> — faqat WARN bor (<code>-I</code> bilan 0). CI aynan shu kodni o‘qiydi — Dars 3 dagi gate bilan bir xil g‘oya.</div>
+<h3><small>7.5</small>Hisobotdagi topilma</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Maydon (JSON)</th><th>Ma’nosi</th></tr>
+    <tr><td><code>pluginid</code> (<code>10038</code>)</td><td>qoida raqami — <code>zap.conf</code> va istisnoda shu ishlatiladi (checkov ID kabi, Dars 5)</td></tr>
+    <tr><td><code>riskcode</code> 0–3</td><td>info / low / medium / high</td></tr>
+    <tr><td><code>instances</code></td><td>qaysi URL larda uchradi</td></tr>
+    <tr><td><code>solution</code></td><td>ZAP ning tuzatish tavsiyasi</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">False positive</span>Hamma WARN xato emas (Dars 3). Qaror: tuzatamiz, yoki <code>IGNORE</code> — <b>sabab bilan</b> (Dars 5 dagi istisno qoidasi). Sababsiz o‘chirish — «jim o‘chirish».</div>
+<h3><small>7.6</small>Javob sarlavhalari — bepul himoya</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Sarlavha</th><th>Nimadan himoya qiladi</th></tr>
+    <tr><td><code>Content-Security-Policy</code></td><td>XSS: brauzer qaysi manbadan yuklashga ruxsat berilganini biladi</td></tr>
+    <tr><td><code>X-Content-Type-Options: nosniff</code></td><td>brauzer fayl turini «taxmin qilmaydi»</td></tr>
+    <tr><td><code>X-Frame-Options: DENY</code></td><td>clickjacking: sahifani <code>iframe</code> ichiga solib bo‘lmaydi</td></tr>
+    <tr><td><code>Strict-Transport-Security</code></td><td>brauzer saytga faqat HTTPS orqali kiradi</td></tr>
+    <tr><td><code>Permissions-Policy</code></td><td>kamera, geolokatsiya kabi imkoniyatlarni o‘chiradi</td></tr>
+    <tr><td><code>Cache-Control: no-store</code></td><td>shaxsiy javob proksi va brauzer keshida qolmaydi</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Eslatma</span><code>Strict-Transport-Security</code> faqat <b>HTTPS</b> da ishlaydi: ilova oldida TLS (proksi) bo‘lishi kerak. Lab da HTTP — sarlavhani shunga qaramay qo‘shamiz va tekshiramiz.</div>
+<h3><small>7.7</small>CSP: <code>default-src</code> hammasini yopmaydi</h3>
+  <pre class="term">Content-Security-Policy: default-src 'self';
+                         frame-ancestors 'none';
+                         form-action 'self';
+                         base-uri 'self'</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>default-src</h4><p>Skript, rasm, stil kabi yuklashlar uchun «zaxira»: faqat o‘z domeni (<code>'self'</code>).</p></div>
+    <div class="card bad" data-n="2"><h4>Zaxirasi yo‘q direktivalar</h4><p><code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code> — <code>default-src</code> ga tushmaydi. Yozilmasa — «hamma narsaga ruxsat». ZAP shuni <code>10055</code> deb topadi.</p></div>
+  </div>
+<h3><small>7.8</small>Bitta middleware — barcha javoblarga</h3>
+  <pre class="term" data-title="app/main.py">@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Cache-Control"] = "no-store"
+    # ... CSP, Strict-Transport-Security, Permissions-Policy — lab da
+    return resp</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Bir joyda</h4><p>Har endpointga qo‘lda yozilmaydi. Middleware xato javoblariga (404, 500) ham qo‘shadi — ZAP aynan ularni ham tekshiradi.</p></div>
+    <div class="card" data-n="2"><h4>Yoki proksida</h4><p>Ko‘p jamoa sarlavhalarni ilovada emas, ilova oldidagi proksida qo‘shadi — barcha servislar uchun bir joyda.</p></div>
+  </div>
+<h3><small>7.9</small>zap.conf va gate skripti</h3>
+  <pre class="term" data-title="zap.conf">10038	FAIL	CSP yo'q
+10020	FAIL	clickjacking
+10021	FAIL	nosniff
+90004	IGNORE	COEP: bu servis tashqi resurs ishlatmaydi</pre>
+  <pre class="term" data-title="dast-gate.sh">docker compose run --rm -T zap zap-baseline.py -t "$URL" -c zap.conf -I -m 1
+exit $?</pre>
+  <div class="box info"><span class="lbl">Strategiya</span>Dars 3 dagidek: avval <b>yadro</b> qoidalar <code>FAIL</code> (sarlavhalar), qolganlari <code>WARN</code>; keyin bosqichma-bosqich qat’iylashtiring. <code>IGNORE</code> — faqat sabab bilan, <code>zap.conf</code> da, review da ko‘rinadigan qilib.</div>
+<h3><small>7.10</small>DAST qayerda ishga tushiriladi</h3>
+  <pre class="term">MR     → SAST · SCA · IaC · image (Dars 3–5)     ← ilova ishlamaydi
+merge  → build → staging ga deploy
+         └─ ZAP baseline (dast-gate.sh)           ← ilova ishlayapti
+hammasi ✓ → production</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Staging, prod emas</h4><p>DAST uchun ilova ishlab turishi kerak: test muhitida. Aktiv skan — faqat u yerda.</p></div>
+    <div class="card" data-n="2"><h4>Ikki bosqich</h4><p>Har o‘zgarishda — tez <b>baseline</b>. Kechasi yoki reliz oldidan — chuqur (aktiv) skan.</p></div>
+  </div>
+<h3><small>7.11</small>Audit trail — kim, nima, qachon</h3>
+  <pre class="term">{"ts":"2026-12-18T09:41:07Z","event":"login_fail","user":"alice","ip":"172.18.0.1","outcome":"fail"}
+{"ts":"2026-12-18T09:41:09Z","event":"login_ok","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:15Z","event":"order_created","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:20Z","event":"admin_denied","user":"alice","ip":"172.18.0.1","outcome":"fail"}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Beshta savol</h4><p><b>Qachon</b> (<code>ts</code>), <b>nima</b> (<code>event</code>), <b>kim</b> (<code>user</code>), <b>qayerdan</b> (<code>ip</code>), <b>natija</b> (<code>outcome</code>).</p></div>
+    <div class="card" data-n="2"><h4>Ilova logidan farqi</h4><p>Ilova logi — «nima buzildi». Audit — «kim nima qildi» (javobgarlik): login, huquq rad etilishi, buyurtma, admin so‘rovlari.</p></div>
+  </div>
+<h3><small>7.12</small>Nimani yozmaslik, qayerda saqlash</h3>
+  <div class="cards">
+    <div class="card bad"><h4>Logga tushmasin</h4><p>Parol, token, karta raqami, shaxsiy ma’lumot. Log ham hujum yuzasi (Dars 2 dagi sirlar qoidasi shu yerda ham).</p></div>
+    <div class="card"><h4>Ishonchli saqlash</h4><p>Ilova konteyneridan tashqarida, markaziy joyda (Monitoring · Dars 6 dagi Loki kabi), o‘zgartirib bo‘lmaydigan va saqlash muddati bilan.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Foydasi</span>Insidentda: «alice parolni xato kiritdi, keyin kirdi, keyin admin ga urindi» — shu qatorlardan tiklanadi. Auditorga ham aynan shu dalil ko‘rsatiladi.</div>
+<h3><small>7.13</small>Compliance — standartga mos ekanini isbotlash</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Standart</th><th>Nima bu</th></tr>
+    <tr><td><b>SOC 2</b></td><td>xizmat ko‘rsatuvchi kompaniya nazoratlarini mustaqil auditor baholaydi (mijozlar so‘raydi); kodlari: <code>CC6.1</code>, <code>CC7.2</code> ...</td></tr>
+    <tr><td><b>ISO 27001</b></td><td>axborot xavfsizligini boshqarish tizimi; Annex A nazoratlari: <code>A.8.15</code> (logging) ...</td></tr>
+    <tr><td><b>CIS</b> Controls / Benchmarks</td><td>amaliy ro‘yxat; Benchmark — aniq sozlama (Dars 6 dagi <code>kube-bench</code> klaster uchun shuni tekshiradi)</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Auditor nima so‘raydi</span>«Xavfsizmisiz?» emas — «<b>isbotlang</b>». Har nazorat: talab → bizdagi amaliyot → <b>dalil</b> (fayl, hisobot, buyruq natijasi).</div>
+<h3><small>7.14</small>Modulda qurganimiz — dalilga aylanadi</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Nazorat</th><th>Amaliyot (dars)</th><th>Dalil</th></tr>
+    <tr><td>Kirish nazorati</td><td>rollar, RBAC (Dars 1, 6)</td><td>kod, manifest, <code>admin_denied</code> logi</td></tr>
+    <tr><td>Zaifliklarni aniqlash</td><td>SCA, trivy, DAST (Dars 3, 4, 7)</td><td>skaner hisobotlari, <code>zap-after.json</code></td></tr>
+    <tr><td>Sirlar</td><td>Vault, gitleaks (Dars 2)</td><td>gate natijasi, Vault policy</td></tr>
+    <tr><td>Audit logi</td><td>JSON hodisalar (Dars 7)</td><td>log qatorlari</td></tr>
+    <tr><td>O‘zgarishlar nazorati</td><td>MR + gate lar (Dars 3, 5, 7)</td><td>pipeline tarixi</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Compliance as code</span>Dalil <b>avtomatik</b> yig‘iladi: har pipeline hisobot saqlaydi, jadval (<code>compliance.md</code>) git da — o‘zgarishi review qilinadi. Auditdan bir kun oldin emas, har kuni.</div>
+<h3><small>7.15</small>shop-api, ZAP va compliance jadvali</h3>
+  <pre class="term">$ unzip 7-dast-compliance.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/7-dast-compliance
+$ docker compose up -d --build --wait</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>app</code> — Dars 1 dagi shop-api, zaiflari tuzatilgan, lekin sarlavha va audit yo‘q. <code>zap</code> — asbob konteyneri (image ~2 GB: birinchi yuklash uzoq). <code>app-bad</code> — sarlavhasiz o‘zgarmas nusxa (gate ni sinash uchun). ZAP <b>faqat</b> shu servislarga yo‘naltiriladi.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>D1</b> ni <code>app/main.py</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>devsecops-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="D1"><p>ZAP baseline bilan <code>http://app:8000</code> ni skanerlang; natija <code>reports/zap-before.json</code> (10038, 10020, 10021 topilmalari bor).</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D1</code></div><details><summary>Maslahat</summary><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></details></div>
+<div class="task" data-id="D2"><p><code>app/main.py</code> ga middleware: <b>har</b> javobga (404 ga ham) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D2</code></div><details><summary>Maslahat</summary><div class="hint"><code>@app.middleware("http")</code>, keyin <code>docker compose up -d --build --wait</code></div></details></div>
+<div class="task" data-id="D3"><p>Tuzatilgan ilovada ZAP ni qayta ishga tushiring: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 qolmasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D3</code></div><details><summary>Maslahat</summary><div class="hint"><code>-J reports/zap-after.json</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>devsecops-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="D4"><p><b>DAST gate:</b> <code>zap.conf</code> da 10038, 10020, 10021 — <code>FAIL</code>; <code>dast-gate.sh</code> ni to‘ldiring: <code>./dast-gate.sh http://app:8000</code> → 0; sarlavhasiz <code>http://app-bad:8000</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D4</code></div><details><summary>Maslahat</summary><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (tekshiruv ~2 daqiqa)</div></details></div>
+<div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — JSON qator (<code>ts, event, user, ip, outcome</code>). Hodisalar: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Parol va token yo‘q.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D5</code></div><details><summary>Maslahat</summary><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></details></div>
+<div class="task" data-id="D6"><p><b>Compliance:</b> <code>compliance.md</code> da 6 nazorat uchun amaliyot (qaysi dars) va dalil; dalillar orasida <code>reports/zap-after.json</code> va audit log.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D6</code></div><details><summary>Maslahat</summary><div class="hint">dalil — fayl yoki <code>docker compose logs app | grep …</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+<h3><small>7.16</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>90004</code> (Cross-Origin-Embedder-Policy) uchun <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> sarlavhalarini qo‘shing yoki <code>zap.conf</code> da <code>IGNORE</code> qiling — sabab bilan. Qaysi birini tanladingiz va nega?</li><li><b>2. Tushuncha</b> — nega DAST SAST ni almashtirmaydi? Har biri topadigan ikkita zaiflik misolini keltiring.</li><li><b>3. Tushuncha</b> — audit logiga nima yozilmaydi va nega? Alice hisobiga hujumni logdan qanday tiklaysiz?</li></ul>
+<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: zaif <code>shop-api</code> va uning quvuri, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>DAST (ZAP baseline) ishlayotgan ilovani tashqaridan tekshiradi; sarlavhalar — bepul himoya; <code>zap.conf</code> + gate xavfli o‘zgarishni to‘xtatadi. Audit trail «kim nima qildi» ni saqlaydi, compliance esa nazoratni <b>dalil</b> bilan bog‘laydi. Modul bo‘yicha: kodni (Dars 1–3), image va IaC ni (Dars 4–5), klasterni (Dars 6) va ishlayotgan ilovani (Dars 7) — hammasini MR da, avtomatik tekshiring.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · DevSecOps</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/keep-latin.js"></script>
+<script src="../assets/yozuv.js"></script>
+</body>
+</html>
