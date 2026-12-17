@@ -178,8 +178,9 @@ Har darsda: deck (latn+cyrl), lab (`--check`) va **loyiha zip** (`DevOps-UZB/Mon
 | 7 | **Treyslar**: OpenTelemetry, Tempo; K8s monitoringi (kube-prometheus-stack) | Q |
 | 8 | Incident response, **postmortem**, capacity planning, chaos engineering | A |
 
-### 11 · DevSecOps — 7 dars 🆕
-Yangi obyekt yoʻq — oldingi bloklardagi CI, image, IaC, K8s xavfsizlik nuqtai nazaridan.
+### 11 · DevSecOps — 7 dars ✅
+Yangi obyekt yoʻq — oldingi bloklardagi CI, image, IaC, K8s xavfsizlik nuqtai nazaridan. Har darsda: deck (latn+cyrl), lab (`--check`) va **loyiha zip** (`DevOps-UZB/DevSecOps/projects/<N>-*.zip`); modul oxirida **insident zip** (`projects/incident.zip`, 10 ta nosozlik). Dars 7 — Q: boshqa darslar unga tayanmaydi.
+
 
 | # | Dars | Belgi |
 |---|---|---|
@@ -211,8 +212,8 @@ Kod → GitLab CI (test + SAST + image skan) → registry → Terraform (Proxmox
 | IaC | 7 | 🆕 |
 | Kubernetes | 11 | 🆕 |
 | Monitoring | 8 | ✅ |
-| DevSecOps | 7 | 🆕 |
-| **Jami** | **≈ 89 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 39 tayyor · 50 yangi |
+| DevSecOps | 7 | ✅ |
+| **Jami** | **≈ 89 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 46 tayyor · 43 yangi |
 
 Faqat **A** darslar bilan — taxminan 74 dars (≈ 8.5 oy). Mentor Q darslarni olib tashlab yoki ikki darsni bitta kunga siqib, kursni guruhga moslaydi.
 

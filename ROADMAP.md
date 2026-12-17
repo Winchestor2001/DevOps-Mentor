@@ -808,7 +808,7 @@ Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
 1. ✅ **Monitoring va Observability** — tayyor: 8 dars (SLI/SLO, Prometheus, PromQL, Grafana, Alertmanager, Loki+Alloy, treys va K8s monitoringi (Q), incident/postmortem/chaos), har darsga loyiha zip va modul insidenti (`DevOps-UZB/Monitoring/`)
 2. **Infrastructure as Code** — Terraform (provider, state, module), Ansible (playbook, role, inventory)
 3. **Kubernetes** — arxitektura, Pod/Deployment/Service, ConfigMap/Secret, Gateway API (Ingress kontekstida), PV/PVC/StatefulSet, probes/HPA, DaemonSet/Job/CronJob/RBAC, Helm, ArgoCD (GitOps)
-4. **DevSecOps** — Vault, image scanning (Trivy), SAST/DAST, secret management
+4. ✅ **DevSecOps** — tayyor: 7 dars (shift-left/threat model/OWASP, Vault+gitleaks, SAST/SCA, Trivy/SBOM/cosign, IaC xavfsizligi va Policy as Code, K8s xavfsizligi, DAST/compliance (Q)), har darsga loyiha zip va modul insidenti (`DevOps-UZB/DevSecOps/`)
 5. **Yakuniy loyiha** — toʻliq pipeline: kod → CI → image → K8s deploy → monitoring
 
 ---
