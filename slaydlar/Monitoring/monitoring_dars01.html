@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 1 — Observability, SLI, SLO, error budget · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Docker · Dars 2 (docker logs), Docker · Dars 7 (docker compose up/logs), Linux · Dars 4 (grep, wc), curl (Networking)
+     Yangi (shu darsda): observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate
+     Eslatma: sintaksis yoʻq — faqat tushuncha va hisob-kitob. Metrika formati, soʻrov tili, dashboard va alert keyingi darslarda. -->
+<body data-modul="Monitoring" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 1 · 2 soat</div>
+  <h1>Observability, SLI va SLO</h1>
+  <div class="sub">Tizim yaxshi ishlayaptimi? — raqam bilan javob</div>
+  <div class="goal"><b>Bob maqsadi:</b> uch signalni (metrika, log, treys) ajratish; SLI va SLO ni hisoblash; error budget va burn rate ni tushunish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>observability</span><span>metrika</span><span>log</span><span>treys</span><span>SLI</span><span>SLO</span><span>error budget</span><span>burn rate</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega kerak</div>
+  <h2>«Ishlayapti» — yetarli emas</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Konteyner tirik</h4><p>Jarayon ishlab turibdi, lekin foydalanuvchi toʻlov qila olmayapti.</p></div>
+    <div class="card" data-n="2"><h4>Xato kech bilinadi</h4><p>Mijoz yozguncha hech kim bilmaydi. Monitoring — buni <b>oldin</b> bilish.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Savol</span>Tizim «yaxshi» boʻlishi nimani anglatadi? Javob raqamda boʻlishi kerak — SLI va SLO (shu darsning oxirgi qismi).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Observability</div>
+  <h2>Ichkarini tashqaridan koʻrish</h2>
+  <div class="box"><span class="lbl">Taʼrif</span><b>Observability</b> — tizim chiqarayotgan signallarga qarab, ichida nima boʻlayotganini tushunish qobiliyati. <b>Monitoring</b> — shu signallarni yigʻish, koʻrsatish va ogohlantirish.</div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Monitoring</h4><p>Oldindan maʼlum savollar: «xotira 90% dan oshdimi?»</p></div>
+    <div class="card" data-n="2"><h4>Observability</h4><p>Oldindan oʻylanmagan savollar: «nega aynan shu mijozda sekin?»</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Uch signal</div>
+  <h2>Metrika, log, treys</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Metrika</h4><p>Vaqt boʻyicha <b>raqamlar</b>: soʻrovlar soni, xatolar ulushi, xotira. Arzon, tez, trend koʻrsatadi. <i>«Nima sodir boʻldi?»</i></p></div>
+    <div class="card" data-n="2"><h4>Log</h4><p>Alohida <b>voqealar</b> matni: «buyurtma 4821 toʻlanmadi, shlyuz timeout». <i>«Aynan nima boʻldi?»</i></p></div>
+    <div class="card" data-n="3"><h4>Treys</h4><p>Bitta soʻrovning servislar boʻylab <b>yoʻli</b> va har qadam vaqti. <i>«Qayerda sekin?»</i></p></div>
+  </div>
+  <div class="box">Birgalikda ishlaydi: metrika muammoni koʻrsatadi, treys joyini topadi, log sababini aytadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Qaysi signal</div>
+  <h2>Savolga qarab tanlang</h2>
+  <table class="tbl">
+    <tr><th>Savol</th><th>Signal</th></tr>
+    <tr><td>Oxirgi 5 daqiqada xatolar ulushi oshdimi?</td><td>metrika</td></tr>
+    <tr><td>Buyurtma nega toʻlanmadi?</td><td>log</td></tr>
+    <tr><td>Soʻrov 240 ms — qaysi servis sekin?</td><td>treys</td></tr>
+  </table>
+  <div class="box bad"><b>Xato:</b> hamma narsani logdan qidirish. Trend va ulush uchun metrika tez va arzon; log faqat «nima boʻlgan» ni aniqlaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · SLI</div>
+  <h2>SLI — nimani oʻlchaymiz</h2>
+  <div class="box"><span class="lbl">Taʼrif</span><b>SLI</b> (Service Level Indicator) — xizmat sifatining oʻlchanadigan koʻrsatkichi.</div>
+  <pre class="term">SLI = yaxshi soʻrovlar / barcha soʻrovlar × 100%
+
+shop-api: 400 soʻrov, 10 tasi 500 xato
+SLI = (400 − 10) / 400 × 100% = 97.5%</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Mavjudlik</h4><p>Muvaffaqiyatli javoblar ulushi.</p></div>
+    <div class="card" data-n="2"><h4>Kechikish</h4><p>Soʻrovlarning qancha ulushi 300 ms dan tez.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · SLO va SLA</div>
+  <h2>SLO — maqsad, SLA — vaʼda</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SLO</h4><p>Ichki maqsad: «30 kunda soʻrovlarning <b>99.9%</b> i muvaffaqiyatli». Jamoa oʻzi belgilaydi.</p></div>
+    <div class="card" data-n="2"><h4>SLA</h4><p>Mijozga <b>shartnoma</b> vaʼdasi, buzilsa jarima/kompensatsiya. Odatda SLO dan yumshoqroq.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>SLI <b>oʻlchaydi</b>, SLO <b>maqsad qoʻyadi</b>, SLA <b>vaʼda beradi</b>. 100% maqsad emas: u tezkor oʻzgarishni toʻxtatadi va juda qimmat.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Error budget</div>
+  <h2>Xato byudjeti — xavf qilish huquqi</h2>
+  <pre class="term">error budget = 1 − SLO
+SLO 99.9%  →  byudjet 0.1%
+
+30 kun × 24 soat × 60 daqiqa × 0.001 ≈ 43 daqiqa</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Byudjet bor</h4><p>Yangi funksiyani chiqaramiz, tajriba qilamiz.</p></div>
+    <div class="card bad" data-n="2"><h4>Byudjet tugadi</h4><p>Yangi relizlar toʻxtaydi, barqarorlik ishlanadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Burn rate</div>
+  <h2>Byudjet qanchalik tez yonyapti</h2>
+  <pre class="term">burn rate = joriy xato ulushi / SLO ruxsat bergan xato ulushi
+
+joriy xato ulushi 2.5%, ruxsat 0.1%  →  burn rate = 25</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1</h4><p>Byudjet 30 kunga <b>aniq</b> yetadi.</p></div>
+    <div class="card bad" data-n="2"><h4>25</h4><p>Shu tempda byudjet 30 kunda emas, taxminan <b>1 kun</b>dan oshiq vaqtda tugaydi.</p></div>
+  </div>
+  <div class="box">Burn rate yuqori boʻlsa — darhol harakat. Past, lekin barqaror ortiqcha boʻlsa — rejali ish. (Alertga aylantirish — 5-dars.)</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lab muhiti</div>
+  <h2>shop-api va loglar</h2>
+  <pre class="term">$ unzip 1-shop-logs.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/1-shop-logs
+$ docker compose up -d --build
+$ ./load.sh
+$ docker compose logs --no-log-prefix app | tail</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>docker compose</code> — Docker · Dars 7, <code>grep</code> — Linux · Dars 4. Har 10-chi <code>/checkout</code> soʻrovi <code>500</code> qaytaradi — hisob aniq chiqadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">M1–M3</span></div>
+  <h2>Monitoring · Dars 1 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M1"><p>Loyiha papkasida stackni koʻtaring: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> javob bersin.</p><div class="chk"><code>./lab.sh --check M1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="M2"><p><code>./load.sh</code> ni ishga tushiring. Loglardan <b>SLI</b> ni hisoblang (muvaffaqiyatli soʻrovlar foizi) va <code>sli.txt</code> ga yozing (masalan <code>97.5</code>).</p><div class="chk"><code>./lab.sh --check M2</code></div><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — xatolar; <code>grep -c 'HTTP/1.1"'</code> — hammasi</div></div>
+    <div class="task" data-id="M3"><p><b>SLO 99.9% / 30 kun</b> uchun error budget ni daqiqada hisoblang va <code>budget.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check M3</code></div><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">M4–M5</span></div>
+  <h2>Monitoring · Dars 1 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M4"><p><code>signals.txt</code> ga 4 stsenariyning signalini yozing (<code>metrika</code>, <code>log</code> yoki <code>treys</code>), har satrda bittadan: <code>1=...</code>. Stsenariylar: <b>1</b> oxirgi 5 daqiqada xatolar ulushi oshdimi · <b>2</b> buyurtma №4821 nega toʻlanmadi · <b>3</b> soʻrov 240 ms, qaysi servis sekin · <b>4</b> xotira sutkada qanday oʻsyapti.</p><div class="chk"><code>./lab.sh --check M4</code></div><div class="hint">trend/ulush — metrika; bitta voqea tafsiloti — log; servislar boʻylab yoʻl — treys</div></div>
+    <div class="task" data-id="M5"><p><b>Burn rate</b> ni hisoblang: joriy xato ulushi / SLO ruxsat bergan xato ulushi. <code>burn.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check M5</code></div><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI ni 100 ga boʻlib oling</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 1 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>compose.yaml</code> dagi <code>FAIL_EVERY</code> ni <code>100</code> ga oʻzgartiring, stackni qayta koʻtaring, <code>./load.sh</code> dan keyin SLI ni qayta hisoblang. SLO 99.9% bajarildimi?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — oʻz xizmatingiz uchun bitta SLI va bitta SLO yozing (nima oʻlchanadi, qancha vaqt oraligʻida, qaysi raqam).</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — nega SLO ni 100% qilib qoʻymaymiz? Ikki gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Prometheus — metrikalarni avtomatik yigʻish.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 1 · Xulosa</div>
+  <h2>Avval raqam, keyin maqsad</h2>
+  <div class="box">Observability — signallarga qarab ichkarini tushunish. Uch signal: metrika (nima boʻldi), log (aynan nima), treys (qayerda). SLI oʻlchaydi, SLO maqsad qoʻyadi, SLA vaʼda beradi. Error budget = 1 − SLO. Burn rate — byudjet yonish tezligi.</div>
+</section>
+
+</body>
+</html>

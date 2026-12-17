@@ -1,0 +1,24 @@
+# Monitoring moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Manba: KURS-REJASI.md, "10 · Monitoring — 8 dars". Qoida: har tushuncha/buyruq bitta "uy" darsda; keyingi darsda "Keyingi dars: ..." havolasi.
+# Oldingi modullarda o'tilgan (qayta o'rgatilmaydi, "eslatma" bilan): Docker (compose, logs), Kubernetes (probe=Dars 8, logs/exec=Dars 2, Helm=Dars 10)
+# Dars 1: Observability, SLI/SLO/SLA, error budget, burn rate (sintaksissiz — PromQL/YAML yo'q)
+\bSLI\b|\bSLO\b|\bSLA\b|error budget|burn rate	1	(SLI/SLO/SLA, error budget)
+# Dars 2: Prometheus — scrape, /metrics, metrika turlari, exporterlar, oddiy selektor
+prometheus\.yml|scrape_configs|scrape_interval|job_name|static_configs|evaluation_interval	2	(Prometheus konfiguratsiyasi)
+/metrics\b|# TYPE|# HELP	2	(exposition format)
+\bcounter\b|\bgauge\b|\bhistogram\b|_bucket\b|_total\b	2	(metrika turlari)
+node_exporter|node-exporter|blackbox_exporter|blackbox-exporter|probe_success|node_cpu_seconds_total	2	(exporterlar)
+\bup\{|\bup == 0|\bup\b metrikasi|promtool check config	2	(up va konfig tekshiruvi)
+# Dars 3: PromQL va recording rules
+\brate\(|\birate\(|\bincrease\(|sum by|\bby \(|\bavg\(|\bmax\(|topk\(|histogram_quantile|_over_time\(|=~|!~|\[[0-9]+[smh]\]	3	(PromQL funksiyalari, regex matcher, range vector)
+rule_files|record:|recording rule|promtool (check rules|test rules)	3	(recording rules)
+# Dars 4: Grafana
+[Gg]rafana|datasources?:|provisioning|\$__rate_interval|\$__interval|dashboard\.json|\bRED\b|\bUSE\b method	4	(Grafana, dashboard, RED/USE)
+# Dars 5: Alertmanager
+\balert:|\bfor: [0-9]|severity|annotations:|[Aa]lertmanager|alertmanager\.yml|\broute:|receivers?:|group_by|group_wait|repeat_interval|inhibit_rules|\bamtool\b|\bsilence\b|webhook_configs|telegram_configs|slack_configs|on-call	5	(alert qoidalari, routing)
+# Dars 6: Loglar
+\bLoki\b|\bloki\b|LogQL|\bAlloy\b|\balloy\b|promtail|logcli|count_over_time|\| json|\| logfmt|\|=|loki\.(source|write)|\bELK\b|Elasticsearch|Kibana|Logstash|Filebeat|structured log|strukturali log|log level|log darajas	6	(Loki, LogQL, Alloy, ELK)
+# Dars 7 (Q): Treyslar va K8s monitoringi
+OpenTelemetry|\botel\b|OTLP|\bTempo\b|trace_id|\bspan\b|kube-prometheus-stack|ServiceMonitor|PodMonitor|PrometheusRule|kubectl top|metrics-server	7	(treys, kube-prometheus-stack)
+# Dars 8: Incident response va postmortem
+postmortem|blameless|\bMTTR\b|\bMTTD\b|\bMTTA\b|runbook|capacity planning|chaos|stress-ng|toxiproxy|\bSEV[1-4]\b|escalation	8	(incident, postmortem, chaos)
