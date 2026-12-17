@@ -22,6 +22,7 @@ b,strong{font-weight:600}
 .top .crumb{font-size:13px;color:#c9d8ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .sp{flex:1}
 .btn{font:600 13px var(--sans);border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+a.btn{text-decoration:none;display:inline-block}
 .btn:hover{background:rgba(255,255,255,.16)}
 .btn.on{background:var(--orange);border-color:var(--orange)}
 .burger{display:none}

@@ -1,0 +1,1710 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="git-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · Git</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../git/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>Git · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · полный материал</div>
+  <h1>Git</h1>
+  <div class="sub">От первого коммита до командного Merge Request — на одной странице</div>
+  <div class="goal"><b>Цель модуля:</b> понять, как работает Git, и уверенно пользоваться им в повседневной работе: вести и читать историю, безопасно отменять ошибки, объединять параллельную работу и работать в команде через GitLab. В DevOps Git нужен не только разработчикам: скрипты, Dockerfile, pipeline и конфиги тоже живут в Git.</div>
+  <div class="chips"><span>init · add · commit</span><span>SHA, объекты</span><span>branch</span><span><code>.gitignore</code></span><span>log · diff · blame</span><span>reset · revert · reflog</span><span>merge · rebase</span><span>remote · MR</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждая команда впервые объясняется в своём разделе и раньше не используется.</p></div>
+  <div class="card" data-n="2"><h4>Закрепляйте лабами</h4><p>В конце каждого раздела — лабораторные задания: вы проверяете себя сами через <code>--check</code>. Скрипты — в репозитории курса: <code>DevOps-UZB/Git/lab/</code>.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Linux: shell, файлы и папки, права доступа, текстовый редактор (<code>nano</code>). Знать Git заранее не нужно.</div>
+
+<!-- ═════════════ 01 · VCS и Git ═════════════ -->
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Файлы — лабораторные проекты</h3>
+<p class="muted">Отдельный zip для каждого урока. Распакуйте, работайте по <code>README.md</code>, результат проверяйте через <code>./check.sh</code>.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars1-lab.zip</b><span>Урок 1 — Первые шаги. Задания: <code>G1–G10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars1-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars2-lab.zip</b><span>Урок 2 — Внутреннее устройство. Задания: <code>I1–I10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars2-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars3-lab.zip</b><span>Урок 3 — История. Задания: <code>H1–H10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>12.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars3-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars4-lab.zip</b><span>Урок 4 — Отмена изменений и ветки. Задания: <code>R1–R10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>13.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars4-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars5-lab.zip</b><span>Урок 5 — Объединение. Задания: <code>M1–M10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>13.2 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars5-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars6-lab.zip</b><span>Урок 6 — Remote. Задания: <code>P1–P10</code>. Внутри: README, лаб-скрипт, <code>check.sh</code>.</span><small>13.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars6-lab.zip" download>⬇ Скачать</a></div>
+</div>
+<!--/fayllar-->
+
+<section class="sec first" id="vcs" data-n="01" data-sum="Зачем нужна VCS, установка и настройка Git">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>VCS и Git: проблема, установка, настройка</h2>
+    <p class="lead">Хранить историю файлов вместе с тем, кто, когда и зачем их менял, — и почему сегодня Git используют все.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Модуль Linux: shell и файлы</span><span class="chip new"><b>Новое</b>VCS, <code>git --version</code>, <code>git config</code></span></div>
+  </div>
+
+  <h3><small>1.1</small>Жизнь без VCS</h3>
+  <p>Без контроля версий проект обычно выглядит так: отдельная копия для каждого «важного» состояния. На первый взгляд безобидно, но когда проект растёт, появляются три проблемы.</p>
+  <pre class="term">
+$ ls ~/project
+project.zip
+project_final.zip
+project_final_v2.zip
+project_final_v2_USE_THIS.zip
+project_final_v2_USE_THIS_fixed (1).zip
+$ diff -r project_final_v2 project_final_v2_USE_THIS | wc -l
+1843</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Кто, когда, зачем?</h4><p>Нигде не записано, кто изменил строку и почему. Читая разницу в 1843 строки, причину не найти.</p></div>
+    <div class="card" data-n="2"><h4>Страх изменений</h4><p>«Сломается — не смогу вернуть»: поэтому рефакторинг и уборка откладываются, и проект стареет.</p></div>
+    <div class="card" data-n="3"><h4>Команда</h4><p>Если двое правят один файл, побеждает тот, кто сохранил последним: работа другого молча затирается.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Определение</span><b>VCS (Version Control System)</b> — система, которая записывает каждое изменение файлов и позволяет вернуться к любому предыдущему состоянию.</div>
+
+  <h3><small>1.2</small>Что даёт VCS</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>История</h4><p>Каждое изменение — с автором, датой и комментарием. Можно вернуться к любому состоянию.</p></div>
+    <div class="card" data-n="2"><h4>Code review</h4><p>Прежде чем изменение попадёт в основной код, коллега его проверяет (Merge Request).</p></div>
+    <div class="card" data-n="3"><h4>Параллельная работа</h4><p>Каждый работает в своей копии, потом работа объединяется.</p></div>
+    <div class="card" data-n="4"><h4>Основа CI/CD</h4><p>Каждый коммит автоматически запускает тесты, сборку и деплой (модуль GitLab CI опирается именно на это).</p></div>
+    <div class="card" data-n="5"><h4>«Кто написал?»</h4><p>Автор и причина каждой строки находятся — об этом в разделе <a href="#tarix">Чтение истории</a>.</p></div>
+    <div class="card" data-n="6"><h4>IaC и GitOps</h4><p>Конфиги серверов, Terraform, манифесты Kubernetes тоже хранятся в Git.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Вывод</span>В DevOps Git нужен не только разработчикам: скрипты, Dockerfile, pipeline и конфиги тоже живут в Git. Поэтому знать его нужно глубже уровня «немного умею».</div>
+  <p class="later">Параллельная работа — «branch» (раздел 4). Кто написал — «blame» (раздел 6).</p>
+
+  <h3><small>1.3</small>От локальной к распределённой</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Локальная</h4><p>RCS: один компьютер, история в файлах (v1…v9). Командной работы нет.</p></div>
+    <div class="card" data-n="2"><h4>Централизованная</h4><p>CVS, SVN: единый сервер. Если сервер выключен или нет сети — нет ни коммитов, ни истории.</p></div>
+    <div class="card big" data-n="3"><h4>Распределённая</h4><p>Git, Mercurial: <b>у каждого полная история</b> (папка <code>.git</code>). Сервер нужен только для обмена; каждый ноутбук — резервная копия.</p></div>
+  </div>
+  <p class="later">Практическое следствие распределённой модели — «clone» (раздел 9).</p>
+
+  <h3><small>1.4</small>Почему именно Git</h3>
+  <ul class="dots">
+    <li><b>Быстрый:</b> <code>log</code>, <code>diff</code>, <code>commit</code> — всё локально, без сети, мгновенно.</li>
+    <li><b>Целостность:</b> каждый объект называется по SHA-1 хешу, вычисленному от его содержимого: незаметно изменить историю нельзя (подробно — в разделе 3).</li>
+    <li><b>Дешёвая параллельная работа:</b> отдельная линия под каждую задачу — обычное дело.</li>
+    <li><b>Экосистема:</b> GitHub, GitLab, Bitbucket; каждая IDE и CI-система работает с Git.</li>
+  </ul>
+  <div class="box"><span class="lbl">История</span>В 2005 году Линус Торвальдс написал Git для ядра Linux. <b>Git</b> — программа; <b>GitHub</b> и <b>GitLab</b> — сервисы, где хранятся Git-репозитории. Не путайте их.</div>
+
+  <h3><small>1.5</small>Установка</h3>
+  <pre class="term">
+$ git --version
+git version 2.43.0
+$ sudo apt install -y git      # Debian / Ubuntu
+$ sudo dnf install -y git      # Rocky / Fedora</pre>
+  <p>Для курса нужна версия <b>2.28 или выше</b> (настройка <code>init.defaultBranch</code> появилась именно с неё). На Windows ставьте внутри WSL — тогда все команды работают так же, как в Linux.</p>
+
+  <h3><small>1.6</small>Представьтесь: <code>git config</code></h3>
+  <p>Git записывает в каждый коммит имя и email автора. Если они не настроены, Git откажется делать коммит. Достаточно один раз настроить:</p>
+  <pre class="term">
+$ git config --global user.name "Ali Valiyev"
+$ git config --global user.email ali@example.com
+$ git config --global init.defaultBranch main
+$ git config --global core.editor nano
+$ git config --list --show-origin
+file:/home/dev/.gitconfig   user.name=Ali Valiyev
+file:/home/dev/.gitconfig   user.email=ali@example.com
+file:.git/config            core.bare=false</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>--system</h4><p><code>/etc/gitconfig</code> — для всех пользователей на сервере.</p></div>
+    <div class="card" data-n="2"><h4>--global</h4><p><code>~/.gitconfig</code> — для вас (пользователя ОС), во всех репозиториях.</p></div>
+    <div class="card" data-n="3"><h4>--local</h4><p><code>.git/config</code> — только для этого репозитория. <b>Имеет наивысший приоритет.</b></p></div>
+  </div>
+  <p>Порядок приоритета: <code>local</code> &gt; <code>global</code> &gt; <code>system</code>. Поэтому, если в рабочем проекте нужен другой email, глобальную настройку не трогаете, а только в этом репо пишете <code>git config --local user.email …</code>. Откуда берётся то или иное значение, показывает <code>--show-origin</code>.</p>
+  <div class="box"><span class="lbl">Примечание</span>Имя и email — не подпись, а просто запись: любой человек может указать любой email. Для настоящего подтверждения используется подпись коммита (GPG/SSH). Но первая информация, отвечающая на вопрос «кто?», — именно эта.</div>
+  <div class="box"><span class="lbl">Редактор</span>Если вызвать <code>git commit</code> без сообщения, откроется редактор, указанный в <code>core.editor</code>. Если он не настроен, чаще всего открывается <code>vim</code>, и тот, кто не знает, как выйти, застревает (<kbd>Esc</kbd>, <code>:wq</code>). Новичкам удобен <code>nano</code>.</div>
+
+  <h3><small>1.7</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td>Имя и email не настроены</td><td><code>Author identity unknown</code> — Git отказывается делать коммит.</td><td><code>git config --global user.email …</code></td></tr>
+    <tr><td>Старый Git (&lt; 2.28)</td><td><code>init.defaultBranch</code> игнорируется, основная ветка остаётся <code>master</code>.</td><td>Обновите Git; проверьте через <code>git --version</code></td></tr>
+    <tr><td>Глобальный email в рабочем проекте личный</td><td>В рабочих коммитах виден личный адрес.</td><td>В этом репо: <code>git config --local user.email …</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Задания по настройке (G1–G4)</h3>
+    <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>git-dars1-lab.zip</b><span>Лаб-среда урока 1: выполните <code>--setup G</code> по <code>README.md</code>, затем проверьте через <code>./check.sh</code>.</span><small>10.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../git/files/git-dars1-lab.zip" download>⬇ Скачать</a></div>
+    <div class="tasks">
+      <div class="task" data-id="G1"><p>Git установлен, версия ≥ 2.28.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G1</code></div><details><summary>Подсказка</summary><div class="hint"><code>git --version</code>; если нет — <code>apt</code> / <code>dnf</code>.</div></details></div>
+      <div class="task" data-id="G2"><p>Глобальные <code>user.name</code> и <code>user.email</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G2</code></div><details><summary>Подсказка</summary><div class="hint"><code>git config --global user.name "…"</code></div></details></div>
+      <div class="task" data-id="G3"><p>Новые репозитории создаются с веткой <code>main</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G3</code></div><details><summary>Подсказка</summary><div class="hint"><code>git config --global init.defaultBranch main</code></div></details></div>
+      <div class="task" data-id="G4"><p>Глобальный редактор (<code>nano</code> или <code>vim</code>).</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G4</code></div><details><summary>Подсказка</summary><div class="hint"><code>git config --global core.editor nano</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">На протяжении курса</span>G1–G4 — глобальные настройки: понадобятся на протяжении всего курса.</div>
+  </div>
+</section>
+
+<!-- ═════════════ 02 · Три зоны и основной цикл ═════════════ -->
+<section class="sec" id="sikl" data-n="02" data-sum="Три зоны, init/status/add/commit, отмена, хороший коммит">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>Три зоны и основной цикл</h2>
+    <p class="lead">90% повседневной работы с Git — здесь: изменил файл → выбрал, что коммитить → сохранил. Поймёте этот цикл — всё остальное строится на нём.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: Git установлен и настроен (<code>user.name</code>, <code>user.email</code>)</span><span class="chip new"><b>Новое</b><code>init</code> · <code>status</code> · <code>add</code> · <code>commit</code> · <code>diff</code> · <code>restore</code> · <code>commit --amend</code> · <code>log --oneline</code></span></div>
+  </div>
+
+  <h3><small>2.1</small>Три зоны: где находится файл?</h3>
+  <p>В Git файл не просто «сохранён» или «не сохранён» — он находится в <b>одном из трёх мест</b>. Именно эта тройка отличает Git от других систем и чаще всего сбивает новичков.</p>
+  <div class="flow">
+    <div class="nd"><b>Working tree</b><i>рабочая папка — файлы, которые вы редактируете</i></div>
+    <div class="ar">git add<br>→</div>
+    <div class="nd or"><b>Index (staging)</b><i>что попадёт в следующий commit — «корзина»</i></div>
+    <div class="ar">git commit<br>→</div>
+    <div class="nd on"><b>Repository (.git)</b><i>сохранённые снимки — коммиты</i></div>
+  </div>
+  <p><b>Зачем нужна промежуточная зона?</b> Допустим, вы проработали два часа и изменили три разные вещи: исправили ошибку в логине, поменяли цвет в CSS, поправили опечатку в README. Без index всё попало бы в один commit. С index вы сначала кладёте в «корзину» только исправление логина и коммитите, потом — следующее. Итог: <b>один commit — одно логическое изменение</b>. Это сильно упрощает чтение истории, поиск ошибок и их отмену.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Состояние</th><th>Значение</th><th>Где</th></tr>
+    <tr><td><code>untracked</code></td><td>Git этот файл ещё не отслеживает (новый файл)</td><td>только working tree</td></tr>
+    <tr><td><code>modified</code></td><td>Отслеживается и изменён, но не staged</td><td>working tree ≠ последний commit</td></tr>
+    <tr><td><code>staged</code></td><td>Войдёт в следующий commit</td><td>index</td></tr>
+    <tr><td><code>committed</code></td><td>Сохранён в репозитории</td><td>.git</td></tr>
+  </table></div>
+
+  <h3><small>2.2</small>Первый репозиторий: init, status, add, commit</h3>
+  <pre class="term" data-title="От начала до конца">
+$ mkdir hello &amp;&amp; cd hello
+$ git init
+Initialized empty Git repository in /home/dev/hello/.git/
+$ echo "# Hello" > README.md
+$ git status -s
+?? README.md
+$ git add README.md
+$ git status -s
+A  README.md
+$ git commit -m "docs: add README"
+[main (root-commit) 3f2a1c9] docs: add README
+ 1 file changed, 1 insertion(+)</pre>
+  <p>Что здесь произошло: <code>git init</code> создал в папке <code>.git/</code> — вся история хранится здесь (внутреннее устройство — в разделе 3). <code>README.md</code> сначала был <code>??</code> (untracked), после <code>add</code> стал <code>A</code> (staged), а после <code>commit</code> попал в репозиторий. <code>3f2a1c9</code> — короткий идентификатор коммита.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что делает</th></tr>
+    <tr><td><code>git init</code></td><td>создаёт <code>.git/</code> в текущей папке — начинается репозиторий</td></tr>
+    <tr><td><code>git status</code> / <code>-s</code></td><td>состояние трёх зон (<code>-s</code> — короткий вид)</td></tr>
+    <tr><td><code>git add файл</code></td><td>добавляет файл в staging</td></tr>
+    <tr><td><code>git add -A</code></td><td>все изменения — включая новые и удалённые файлы</td></tr>
+    <tr><td><code>git add -p</code></td><td>выборочное добавление по частям (один файл можно разбить на два)</td></tr>
+    <tr><td><code>git commit -m "…"</code></td><td>сохраняет staged с сообщением</td></tr>
+    <tr><td><code>git log --oneline</code></td><td>история, каждый commit в одну строку</td></tr>
+  </table></div>
+  <div class="alert">Выполняйте <code>git init</code> только <b>в специально созданной папке</b>. <code>cd ~ &amp;&amp; git init</code> превратит в репозиторий всю домашнюю папку (включая <code>~/.ssh</code>). Сначала <code>mkdir proj &amp;&amp; cd proj</code>.</div>
+
+  <h3><small>2.3</small><code>git status -s</code>: двухбуквенные коды</h3>
+  <p>Обычный <code>git status</code> многословен, хотя и наглядно объясняет. Опытные пользователи берут <code>-s</code> (short): каждый файл в одной строке с двухбуквенным кодом.</p>
+  <pre class="term">
+$ git status -s
+ M app.py
+ M config.yml
+MM README.md
+A  new.py
+ D old.sh
+?? notes.txt</pre>
+  <p><b>Правило:</b> <b>1-й столбец — index</b> (staged), <b>2-й столбец — working tree</b>; пробел — изменений нет. Поэтому <code>MM</code> — «добавили в staged, а потом изменили ещё раз»: одна часть файла войдёт в commit, а последняя правка — нет.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Код</th><th>Значение</th></tr>
+    <tr><td><code>␣M</code></td><td>изменён, не staged</td></tr>
+    <tr><td><code>M␣</code></td><td>изменён и staged</td></tr>
+    <tr><td><code>MM</code></td><td>staged, потом изменён ещё раз</td></tr>
+    <tr><td><code>A␣</code></td><td>новый файл, staged</td></tr>
+    <tr><td><code>␣D</code></td><td>удалён, ещё не staged</td></tr>
+    <tr><td><code>??</code></td><td>untracked (новый, Git о нём не знает)</td></tr>
+  </table></div>
+
+  <h3><small>2.4</small>Что изменилось: <code>git diff</code></h3>
+  <p>Перед коммитом смотреть, <b>что именно</b> вы коммитите, — должно войти в привычку. Есть два вида <code>diff</code>, они сравнивают две пары зон:</p>
+  <div class="cards">
+    <div class="card nonum"><h4><code>git diff</code></h4><p>working tree ↔ index: изменения, <b>ещё не добавленные в staged</b>.</p></div>
+    <div class="card nonum"><h4><code>git diff --staged</code></h4><p>index ↔ последний commit: изменения, <b>которые войдут в commit</b>.</p></div>
+  </div>
+  <pre class="term">
+$ git diff app.py
+--- a/app.py
++++ b/app.py
+@@ -3,3 +3,4 @@ def login(email):
+-    return user
++    if not email:
++        raise ValueError("empty email")
++    return user</pre>
+  <p>Строки с <code>-</code> удалены, строки с <code>+</code> добавлены. <code>@@</code> — номера строк в изменённом месте.</p>
+
+  <h3><small>2.5</small>Исправление ошибки до commit</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ситуация</th><th>Команда</th></tr>
+    <tr><td>Убрать файл из staging (изменения в файле остаются)</td><td><code>git restore --staged файл</code></td></tr>
+    <tr><td>Отбросить изменения и вернуть состояние последнего commit <b>⚠ необратимо</b></td><td><code>git restore файл</code></td></tr>
+    <tr><td>Исправить сообщение последнего commit</td><td><code>git commit --amend -m "…"</code></td></tr>
+    <tr><td>Добавить в последний commit забытый файл</td><td><code>git add f &amp;&amp; git commit --amend --no-edit</code></td></tr>
+  </table></div>
+  <pre class="term" data-title="Вы случайно добавили secret.env в staging">
+$ git add .
+$ git status -s
+A  app.py
+A  secret.env
+$ git restore --staged secret.env
+$ git status -s
+A  app.py
+?? secret.env</pre>
+  <div class="alert"><code>git restore файл</code> <b>безвозвратно теряет</b> ваши некоммиченные изменения: они нигде не сохранены, вернуть нельзя. Сначала посмотрите через <code>git diff файл</code>, что вы выбрасываете.</div>
+  <div class="alert"><code>--amend</code> <b>заменяет</b> commit новым (SHA меняется). Используйте только для commit, который ещё не отправлен другим; после отправки изменение истории создаёт конфликты у коллег.</div>
+
+  <h3><small>2.6</small>Что такое хороший commit</h3>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Небольшой и цельный</h4><p>«Форма логина + цвет CSS + ошибка в README» — <b>3</b> отдельных commit.</p></div>
+    <div class="card" data-n="2"><h4>Сообщение: что и зачем</h4><p><code>fix: handle empty email in login</code> — а не «update», «asd», «final».</p></div>
+    <div class="card bad" data-n="3"><h4>Без секретов</h4><p>Пароли, ключи, <code>.env</code> не должны попадать в commit. Если попали — убрать из истории очень трудно.</p></div>
+  </div>
+  <div class="row-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+    <pre class="term good" data-title="✓ понятная история">
+$ git log --oneline
+3f2a1c9 docs: add README
+9b7e2d1 feat(auth): add login form
+c41a0f3 fix(auth): handle empty email</pre>
+    <pre class="term bad" data-title="✗ бесполезная история">
+$ git log --oneline
+a1 update
+b2 asd
+c3 final fix 2</pre>
+  </div>
+  <p class="later">Как полностью исключить ненужные файлы (<code>.env</code>, логи) из Git — в разделе 5. Формат сообщений (Conventional Commits) — в разделе 6.</p>
+
+  <h3><small>2.7</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>cd ~ &amp;&amp; git init</code></td><td>Вся домашняя папка (и <code>.ssh</code>!) становится репозиторием.</td><td><code>mkdir proj &amp;&amp; cd proj &amp;&amp; git init</code></td></tr>
+    <tr><td><code>git add . &amp;&amp; git commit -m wip</code></td><td><code>.env</code>, логи, <code>node_modules</code> попадают в commit.</td><td>Посмотрите <code>git status -s</code>; <code>git add файл</code></td></tr>
+    <tr><td><code>git commit</code> (без сообщения)</td><td>Открывается редактор — не выйти из <code>vim</code>: <kbd>Esc</kbd>, <code>:wq</code>.</td><td><code>git commit -m "feat: …"</code></td></tr>
+    <tr><td><code>git commit --amend</code> (отправленный commit)</td><td>История меняется — конфликты у коллег.</td><td>новый commit</td></tr>
+    <tr><td><code>git restore app.py</code></td><td>Некоммиченные изменения теряются полностью.</td><td>сначала <code>git diff app.py</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Первый репозиторий (G5–G10)</h3>
+    <p>Готовые репозитории в <code>~/git-lab</code> созданы командой <code>--setup G</code> в разделе 1. Если что-то сломали — повторите эту команду.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="G5"><p><code>~/git-lab/hello</code>: init, <code>README.md</code>, первый commit; status чистый.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git init</code>, <code>git add README.md</code>, <code>git commit -m "docs: add README"</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Дополнительные</p>
+    <div class="tasks">
+      <div class="task" data-id="G6 ★"><p>Только в репо <code>hello</code> — другой (рабочий) email; глобальный не менять.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G6</code></div><details><summary>Подсказка</summary><div class="hint"><code>git config --local user.email …</code>; <code>--show-origin</code>.</div></details></div>
+      <div class="task" data-id="G7 ★"><p>В <code>zones</code> одновременно: <code>a.txt</code> modified, <code>b.txt</code> staged, <code>c.txt</code> untracked.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G7</code></div><details><summary>Подсказка</summary><div class="hint"><code>git status -s</code> → <code>M</code>, <code>A</code>, <code>??</code>.</div></details></div>
+      <div class="task" data-id="G8 ★"><p>В <code>oops</code> уберите <code>secret.env</code> из индекса — файл должен остаться, <code>app.py</code> остаётся staged.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G8</code></div><details><summary>Подсказка</summary><div class="hint"><code>git restore --staged secret.env</code></div></details></div>
+      <div class="task" data-id="G9 ★"><p>В <code>typo</code> исправьте сообщение последнего commit на <code>fix: typo in README</code> — без нового commit.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G9</code></div><details><summary>Подсказка</summary><div class="hint"><code>git commit --amend -m …</code></div></details></div>
+      <div class="task" data-id="G10 ★"><p>Сколько commit в <code>history</code>? Ответ — в строку <code>G10:</code> файла <code>~/git-lab/javoblar.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check G10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log --oneline | wc -l</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Файл находится в одном из трёх мест: <b>working tree → index → .git</b>. <code>add</code> — «в корзину», <code>commit</code> — «сохранить». Перед каждым commit используйте <code>status -s</code> и <code>diff</code>. <code>restore</code> исправляет ошибку до commit, <code>--amend</code> — только последний, не отправленный commit.</p></div>
+</section>
+
+<!-- ═════════════ 03 · Git изнутри ═════════════ -->
+<section class="sec" id="ichki" data-n="03" data-sum="Snapshot, 4 объекта, SHA, папка .git">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>Git изнутри: объекты, SHA и <code>.git</code></h2>
+    <p class="lead">Git — не волшебная коробка: он построен на обычном хранилище «ключ-значение». Когда внутреннее устройство понятно, «опасные» операции в следующих разделах перестают быть загадкой.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: <code>init</code>, <code>add</code>, <code>commit</code>, <code>log --oneline</code></span><span class="chip new"><b>Новое</b>модель snapshot · blob/tree/commit/tag · SHA · структура <code>.git/</code> · <code>hash-object</code>, <code>cat-file</code></span></div>
+  </div>
+
+  <h3><small>3.1</small>Snapshot: не разница, а снимок</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Delta (SVN)</h4><p>Базовый файл + <b>список изменений</b> для каждой версии. Получить старую версию — значит последовательно применить все дельты.</p></div>
+    <div class="card nonum big"><h4>Snapshot (Git)</h4><p>Каждый commit — <b>снимок всего проекта</b>. Неизменённый файл не сохраняется заново: делается ссылка на предыдущую копию.</p></div>
+  </div>
+  <p>Практическое следствие: открыть старую версию, сделать <code>diff</code> или перейти на другую линию — всё мгновенно и без сети, потому что ничего не нужно «пересчитывать».</p>
+  <pre class="term">
+$ git log --oneline
+c3 feat: v3
+b2 feat: v2
+a1 feat: v1
+$ git cat-file -p a1:app.py      # старая версия — сразу
+print('v1')
+$ du -sh .git
+92K	.git</pre>
+  <div class="box"><span class="lbl">На диске</span>Позже Git сжимает похожие объекты в <b>pack</b>-файлы (об этом в разделе 4). Но логически каждый commit всё равно остаётся полным снимком.</div>
+
+  <h3><small>3.2</small>Четыре вида объектов</h3>
+  <p>В хранилище Git всего <b>четыре вида объектов</b>. Каждый называется по своему SHA.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Объект</th><th>Что внутри</th></tr>
+    <tr><td><code>blob</code></td><td>только <b>содержимое файла</b> (ни имени, ни прав доступа)</td></tr>
+    <tr><td><code>tree</code></td><td>папка: имена, права, SHA объектов blob / tree</td></tr>
+    <tr><td><code>commit</code></td><td>корневой tree + parent + автор + дата + сообщение</td></tr>
+    <tr><td><code>tag</code></td><td>аннотированный тег: имя commit, автор, сообщение (для релизов)</td></tr>
+  </table></div>
+  <div class="flow">
+    <div class="nd on"><b>commit a1b2c3d</b><i>автор, дата, сообщение<br>parent → 4d5e6f7</i></div>
+    <div class="ar">→</div>
+    <div class="nd or"><b>tree 9f8e7d6</b><i>корневая папка: имена + права<br>src/ — вложенный tree</i></div>
+    <div class="ar">→</div>
+    <div class="nd"><b>blob ce01362</b><i>содержимое README.md<br>(77aa88b — содержимое app.py)</i></div>
+  </div>
+  <p><b>Важный вывод:</b> имя файла хранится не в blob, а в <b>tree</b>. Поэтому переименование файла не сохраняет содержимое заново: обновляется только tree. И <b>одинаковое содержимое — одинаковый SHA</b>: для 100 одинаковых файлов будет один blob (пустой файл всегда <code>e69de29</code>).</p>
+
+  <h3><small>3.3</small>SHA: содержимое — это адрес</h3>
+  <p>Имя объекта (SHA-1, 40 hex-символов) <b>вычисляется из его содержимого</b>. Поэтому имя — одновременно и идентификатор, и контроль целостности.</p>
+  <pre class="term">
+$ echo hello | git hash-object --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+$ echo hello > a.txt &amp;&amp; git hash-object a.txt
+ce013625030ba8dba906f756967f9e9ca394464a
+$ git cat-file -t ce01362
+blob
+$ git cat-file -p HEAD
+tree 4d5e6f7…
+parent 9f8e7d6…
+author Ali Valiyev 1761206400 +0500
+committer Ali Valiyev 1761206400 +0500
+
+feat: v3</pre>
+  <ul class="dots">
+    <li><b>Целостность:</b> изменится один байт файла — SHA станет совсем другим. SHA commit <b>включает и parent</b>, поэтому изменение в любом месте истории меняет SHA всех последующих commit. Незаметно испортить историю нельзя.</li>
+    <li><b>Короткий SHA:</b> обычно достаточно первых 7 символов: <code>git cat-file -p 3f2a1c9</code>.</li>
+    <li><b>SHA-256:</b> поддерживается в новых версиях Git (<code>git init --object-format=sha256</code>), но пока почти везде используется SHA-1.</li>
+  </ul>
+  <div class="box info"><span class="lbl">Примечание</span><code>git cat-file</code> — инструмент для просмотра хранилища «изнутри»: <code>-t</code> показывает тип, <code>-p</code> — содержимое. В повседневной работе нужен редко, но если что-то непонятно, правду скажет именно он.</div>
+
+  <h3><small>3.4</small><code>.git/</code> — сам репозиторий</h3>
+  <p>В Git нет ни «сервера», ни «базы данных»: весь репозиторий — одна папка в корне проекта.</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Путь</th><th>Что это</th></tr>
+    <tr><td><code>.git/objects/</code></td><td>все объекты (сжатые, разложенные по папкам по SHA)</td></tr>
+    <tr><td><code>.git/refs/heads/</code></td><td>локальные линии (branch) — каждая — файл с SHA одного commit</td></tr>
+    <tr><td><code>.git/refs/tags/</code></td><td>теги</td></tr>
+    <tr><td><code>.git/HEAD</code></td><td>на какой линии вы сейчас</td></tr>
+    <tr><td><code>.git/index</code></td><td>зона staging (бинарный файл)</td></tr>
+    <tr><td><code>.git/config</code></td><td>настройки этого репо (<code>--local</code>, раздел 1)</td></tr>
+    <tr><td><code>.git/hooks/</code></td><td>автоматические скрипты (<code>pre-commit</code> …)</td></tr>
+    <tr><td><code>.git/logs/</code></td><td>история перемещений HEAD — основа для «возврата назад» позже</td></tr>
+  </table></div>
+  <pre class="term">
+$ cat .git/refs/heads/main
+3f2a1c9e8d…</pre>
+  <div class="alert">Если удалить <code>.git/</code> — <b>вся история пропадёт</b>, а файлы станут обычной папкой. Наоборот, скопировав <code>.git/</code>, вы получите полную резервную копию истории.</div>
+
+  <h3><small>3.5</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>cp -r project/.git other/</code></td><td>Две папки делят одно внутреннее состояние — путаница.</td><td>Для копирования репозитория есть отдельная команда — в разделе 9</td></tr>
+    <tr><td>Удалять <code>.git/</code> ради «очистки»</td><td>Вся история пропадает.</td><td>Только если хотите полностью отбросить историю</td></tr>
+    <tr><td>Сокращать SHA так, что он неоднозначен</td><td><code>ambiguous argument</code> — подходит нескольким объектам.</td><td>Пишите больше символов (8–10)</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Посмотрите на объекты своими глазами (I1–I3, I5)</h3>
+    <pre class="term">
+$ ./git-part1-lab.sh --setup I
+✓ ~/git-lab/core
+  (3 commit, app.log, keep.log, build/, deploy.sh, logo.png)
+$ cd ~/git-lab/core
+$ git log --oneline
+$ ./git-part1-lab.sh --task I1</pre>
+    <p>Ответы записываются в <code>~/git-lab/javoblar.txt</code>: I1, I2, I3, I5 (SHA <b>полностью, 40 символов</b>). <code>--setup I</code> создаёт репозиторий <code>core</code> с нуля.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="I1"><p>Содержимое <code>.git/HEAD</code> в <code>core</code> → <code>I1:</code></p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I1</code></div><details><summary>Подсказка</summary><div class="hint"><code>cat .git/HEAD</code></div></details></div>
+      <div class="task" data-id="I2"><p>SHA blob для текста <code>hello</code> → <code>I2:</code></p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I2</code></div><details><summary>Подсказка</summary><div class="hint"><code>echo hello | git hash-object --stdin</code></div></details></div>
+      <div class="task" data-id="I3"><p>SHA tree текущего commit → <code>I3:</code></p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I3</code></div><details><summary>Подсказка</summary><div class="hint"><code>git cat-file -p HEAD</code> → строка <code>tree</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Git — хранилище <b>snapshot</b>: 4 объекта (blob, tree, commit, tag), каждый назван по <b>SHA</b>, вычисленному из содержимого. Commit включает parent в свой SHA — поэтому история прочна, как цепь. Всё лежит в папке <code>.git/</code>.</p></div>
+</section>
+
+<!-- ═════════════ 04 · Branch — указатель ═════════════ -->
+<section class="sec" id="branch" data-n="04" data-sum="Branch, HEAD, detached HEAD, plumbing">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>Branch — не копия, а указатель</h2>
+    <p class="lead">В других системах «branch» — копия папки. В Git это файл в 41 байт, указывающий на один commit. Поэтому создать линию в Git дёшево и быстро.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 3: commit, SHA, <code>.git/refs</code>, <code>.git/HEAD</code></span><span class="chip new"><b>Новое</b><code>branch</code> · <code>switch</code> · <code>switch -c</code> · <code>--detach</code> · plumbing (<code>write-tree</code>, <code>commit-tree</code>, <code>update-ref</code> …)</span></div>
+  </div>
+
+  <h3><small>4.1</small>Branch и HEAD</h3>
+  <p>Commit указывает на <b>родителя</b> (parent). Branch — это указатель на <b>последний</b> commit в такой цепочке. Когда вы делаете новый commit, указатель branch сдвигается вперёд — больше ничего не меняется. <b>HEAD</b> — отметка «на какой линии я сейчас».</p>
+  <div class="flow">
+    <div class="nd"><b>HEAD</b><i>ref: refs/heads/main</i></div>
+    <div class="ar">→</div>
+    <div class="nd or"><b>main</b><i>SHA последнего commit</i></div>
+    <div class="ar">→</div>
+    <div class="nd on"><b>c3</b><i>parent → b2 → a1</i></div>
+  </div>
+  <div class="cards">
+    <div class="card nonum"><h4>HEAD → branch</h4><p>Обычное состояние: в <code>.git/HEAD</code> записано <code>ref: refs/heads/main</code>. Делаете commit — <code>main</code> сдвигается вперёд.</p></div>
+    <div class="card nonum bad"><h4>detached HEAD</h4><p>HEAD указывает <b>прямо на SHA commit</b> — branch нет. Commit, сделанные здесь, не принадлежат ни одной ветке.</p></div>
+  </div>
+  <pre class="term">
+$ cat .git/HEAD
+ref: refs/heads/main
+$ git switch -c feature/login
+$ cat .git/HEAD
+ref: refs/heads/feature/login
+$ git switch --detach a1
+HEAD is now at a1 feat: v1
+$ cat .git/HEAD
+a1b2c3d4…                         # не branch — SHA</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что делает</th></tr>
+    <tr><td><code>git branch</code></td><td>список локальных линий (текущая — с <code>*</code>)</td></tr>
+    <tr><td><code>git switch имя</code></td><td>переход на существующую линию — файлы тоже приходят в состояние этой линии</td></tr>
+    <tr><td><code>git switch -c имя</code></td><td>создать новую линию и сразу перейти на неё</td></tr>
+    <tr><td><code>git switch --detach SHA</code></td><td>перейти без линии, прямо на commit (для просмотра)</td></tr>
+  </table></div>
+  <div class="alert">Если в detached HEAD сделать commit и затем выполнить <code>git switch main</code>, этот commit окажется вне любой ветки и может потеряться. Сохраните <b>до</b> ухода: <code>git switch -c rescue</code>.</div>
+
+  <h3><small>4.2</small>Plumbing: что происходит внутри <code>commit</code></h3>
+  <p>Команды Git двухслойные: повседневный <b>porcelain</b> (<code>add</code>, <code>commit</code>, <code>switch</code>) и лежащий под ним <b>plumbing</b> — низкоуровневые команды, каждая из которых делает одну мелкую работу. Ниже соберём <code>commit</code> вручную:</p>
+  <pre class="term">
+$ echo "hi" > f.txt
+$ git hash-object -w f.txt                  # записать blob
+45b983be36b73c0788dc9cbcb76cbb80fc7bb057
+$ git update-index --add f.txt              # в index
+$ T=$(git write-tree)                       # tree
+$ C=$(echo "msg" | git commit-tree $T -p HEAD)
+$ git update-ref refs/heads/main $C         # сдвигает branch
+$ git log --oneline -1
+5e6f7a8 msg</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Porcelain</th><th>На деле в plumbing</th></tr>
+    <tr><td><code>git add f</code></td><td><code>hash-object -w</code> + <code>update-index</code></td></tr>
+    <tr><td><code>git commit</code></td><td><code>write-tree</code> + <code>commit-tree</code> + <code>update-ref</code></td></tr>
+    <tr><td><code>git switch b</code></td><td><code>symbolic-ref HEAD</code> + обновление файлов</td></tr>
+    <tr><td><code>git cat-file -p X</code></td><td>показать содержимое объекта</td></tr>
+    <tr><td><code>git ls-files -s</code></td><td>файлы в индексе: права, <b>SHA blob</b>, имя</td></tr>
+  </table></div>
+  <p>Plumbing нужен для написания скриптов и для <b>понимания</b> Git. В повседневной работе используется только porcelain.</p>
+  <h4>Наведение порядка в объектах</h4>
+  <p>Со временем в <code>.git/objects/</code> накапливаются тысячи «свободных» (loose) файлов. Git время от времени сам сжимает их в плотные <b>pack</b>-файлы; можно вызвать и вручную:</p>
+  <pre class="term">
+$ git count-objects -v      # число loose-объектов
+count: 12
+$ git gc                    # сжатие (pack)
+$ git count-objects -v
+count: 0</pre>
+
+  <h3><small>4.3</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git switch --detach a1</code> → commit → <code>git switch main</code></td><td>Commit вне любой ветки — может потеряться.</td><td>До ухода: <code>git switch -c rescue</code></td></tr>
+    <tr><td>Считать branch копией папки</td><td>Избегать параллельной работы из-за «дорого создавать».</td><td>Branch дёшев: это один указатель. Отдельная линия под каждую задачу.</td></tr>
+    <tr><td><code>switch</code> с незавершёнными изменениями</td><td>Git может отказать (<code>would be overwritten</code>) — изменения конфликтуют.</td><td>Сначала сделайте commit (или способы из следующих разделов)</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Plumbing и detached HEAD (I5, I6–I7 ★, I10 ★)</h3>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="I5"><p>Измените <code>README.md</code> и сделайте <code>git add</code>; SHA blob в индексе → <code>I5:</code></p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git ls-files -s README.md</code></div></details></div>
+      </div>
+    <p class="tasks-h">★ Дополнительные</p>
+    <div class="tasks">
+      <div class="task" data-id="I6 ★"><p>Commit без <code>git commit</code>: <code>write-tree</code> → <code>commit-tree</code> (сообщение <code>plumbing commit</code>) → <code>update-ref</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I6</code></div><details><summary>Подсказка</summary><div class="hint"><code>C=$(echo 'plumbing commit' | git commit-tree $(git write-tree) -p HEAD)</code></div></details></div>
+      <div class="task" data-id="I7 ★"><p>Перейдите на первый commit через detached HEAD, сделайте commit, сохраните его в branch <code>rescue</code> и вернитесь на <code>main</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I7</code></div><details><summary>Подсказка</summary><div class="hint"><code>git switch --detach …</code>, <code>git switch -c rescue</code>, <code>git switch main</code></div></details></div>
+      <div class="task" data-id="I10 ★"><p>В <code>core</code> не должно остаться loose-объектов.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git count-objects -v</code>, <code>git gc</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p><b>Branch</b> — указатель на commit, <b>HEAD</b> — указатель на текущий branch. <code>switch -c</code> — новая линия, <code>switch --detach</code> — просмотр без линии. Если работаете в detached HEAD — перед уходом сохраните через <code>switch -c</code>.</p></div>
+</section>
+
+<!-- ═════════════ 05 · Ненужные файлы ═════════════ -->
+<section class="sec" id="ignor" data-n="05" data-sum=".gitignore, rm --cached, .gitattributes, LFS">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Ненужные файлы: <code>.gitignore</code>, концы строк, LFS</h2>
+    <p class="lead">То, что не должно попадать в репозиторий (секреты, логи, build, <code>node_modules</code>), и файлы, требующие особого обращения (скрипты, картинки, большие файлы).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 2–3: <code>status -s</code>, <code>add</code>, <code>commit</code>, папка <code>.git/</code></span><span class="chip new"><b>Новое</b><code>.gitignore</code> · <code>check-ignore</code> · <code>rm --cached</code> · <code>.gitattributes</code> · <code>git lfs</code></span></div>
+  </div>
+
+  <h3><small>5.1</small><code>.gitignore</code>: исключить из учёта</h3>
+  <p>Обычный текстовый файл: в каждой строке один шаблон. Подходящие под них <b>неотслеживаемые</b> файлы Git не показывает в <code>status</code> и не даёт добавить через <code>add</code>.</p>
+  <pre class="term" data-title=".gitignore">
+# логи и результаты сборки
+*.log
+build/
+dist/
+node_modules/
+__pycache__/
+# секреты
+.env
+*.pem
+# исключение: этот файл отслеживаем
+!keep.log</pre>
+  <ul class="dots">
+    <li><code>*.log</code> — по расширению; <code>build/</code> — вся папка (на это указывает <code>/</code> в конце).</li>
+    <li><code>!</code> — исключение: сначала <code>*.log</code> исключает всё, затем <code>!keep.log</code> возвращает один файл. <b>Порядок важен:</b> исключение пишется после общего правила.</li>
+    <li><code>#</code> — комментарий.</li>
+  </ul>
+  <p>Чтобы выяснить, почему правило не работает, есть <code>check-ignore -v</code>: какой файл, какая строка, какое правило:</p>
+  <pre class="term">
+$ git check-ignore -v app.log
+.gitignore:2:*.log	app.log
+$ git check-ignore -v keep.log          # ничего — он не исключён
+$ git status --ignored -s
+!! app.log
+!! build/</pre>
+
+  <h3><small>5.2</small>Где живут файлы игнорирования</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Файл</th><th>Для кого</th><th>Пример</th></tr>
+    <tr><td><code>.gitignore</code> (в репо)</td><td>вся команда — коммитится</td><td><code>node_modules/</code>, <code>.env</code></td></tr>
+    <tr><td><code>.git/info/exclude</code></td><td>только эта копия, только вы — не коммитится</td><td>личные файлы-заметки</td></tr>
+    <tr><td><code>~/.config/git/ignore</code></td><td>вы, во <b>всех</b> репозиториях</td><td><code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code></td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Правило</span>Общее для проекта (build, кэш, <code>.env</code>) → <code>.gitignore</code> в репо. Мусор от вашего редактора/ОС (<code>.DS_Store</code>, <code>.idea/</code>) → глобальный ignore, не засоряйте <code>.gitignore</code> проекта.</div>
+
+  <h3><small>5.3</small>Уже закоммиченный файл: <code>git rm --cached</code></h3>
+  <div class="alert"><code>.gitignore</code> действует только на <b>неотслеживаемые</b> файлы. Если файл уже попал в commit, запись в <code>.gitignore</code> ничего не меняет — Git продолжает его отслеживать.</div>
+  <pre class="term" data-title=".env случайно попал в commit">
+$ echo ".env" >> .gitignore
+$ git rm --cached .env                 # убрать из отслеживания, файл на диске остаётся
+rm '.env'
+$ git commit -m "chore: stop tracking .env"</pre>
+  <p><code>--cached</code> — только убрать из индекса, файл на диске остаётся на месте. Но <b>в старых commit <code>.env</code> всё ещё есть</b>: считайте, что пароль/ключ внутри уже раскрыт, и <b>замените его (rotate)</b>. Полная очистка истории — отдельная и намного более сложная задача; она рассматривается в разделе о командной работе.</p>
+
+  <h3><small>5.4</small><code>.gitattributes</code>: концы строк и бинарные файлы</h3>
+  <p>Windows записывает конец строки как <code>CRLF</code> (<code>\r\n</code>), Linux — как <code>LF</code> (<code>\n</code>). Если скрипт, написанный в Windows, попадает на Linux-сервер, в первой строке остаётся невидимый <code>^M</code>, и shell его не распознаёт.</p>
+  <pre class="term" data-title=".gitattributes">
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+package-lock.json -diff</pre>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Проблема CRLF</h4><p><code>/bin/bash^M: bad interpreter</code> — скрипт, написанный в Windows, не работает в Linux.</p></div>
+    <div class="card nonum good"><h4><code>*.sh text eol=lf</code></h4><p>Git хранит скрипты <b>всегда с LF</b> — независимо от того, кто и где их редактировал.</p></div>
+    <div class="card nonum"><h4><code>binary</code></h4><p>Картинки и архивы не сравниваются через <code>diff</code> как текст, и концы строк в них не меняются.</p></div>
+  </div>
+  <pre class="term">
+$ git check-attr -a deploy.sh logo.png
+deploy.sh: text: set
+deploy.sh: eol: lf
+logo.png: diff: unset
+logo.png: merge: unset
+logo.png: text: unset
+logo.png: binary: set</pre>
+
+  <h3><small>5.5</small>Git LFS: большие файлы (общее представление)</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Проблема</h4><p>Git хранит каждую версию <b>целиком</b>: если видео в 200 МБ изменить 10 раз — репозиторий вырастет до 2 ГБ, получение станет медленным.</p></div>
+    <div class="card nonum good"><h4>Решение</h4><p>Вместо файла LFS хранит <b>маленький текстовый указатель</b>; содержимое лежит на отдельном LFS-сервере.</p></div>
+    <div class="card nonum"><h4>Ограничения</h4><p>У GitHub / GitLab есть квоты на объём и трафик; в CI нужен <code>git lfs pull</code>.</p></div>
+  </div>
+  <pre class="term">
+$ sudo apt install -y git-lfs       # Rocky: dnf
+$ git lfs install
+$ git lfs track "*.psd"
+$ git add .gitattributes design.psd
+$ git commit -m "chore: track psd with LFS"
+$ git lfs ls-files</pre>
+  <div class="box"><span class="lbl">В DevOps</span>LFS нужен редко: обычно большие файлы (build, image, dump) вообще не кладут в Git — их хранят в <b>artifact registry</b> или <b>S3</b>.</div>
+
+  <h3><small>5.6</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>echo .env >> .gitignore</code> — а <code>.env</code> уже в commit</td><td>Секрет остался в истории.</td><td><code>git rm --cached .env</code>; commit; заменить ключ (rotate)</td></tr>
+    <tr><td><code>git rm .env &amp;&amp; git commit</code></td><td>В старом commit <code>.env</code> всё ещё есть — обновите пароль.</td><td><code>.gitignore</code> не действует на отслеживаемый файл</td></tr>
+    <tr><td><code>git add backup.sql</code> (2 ГБ)</td><td>Репозиторий раздувается навсегда, clone замедляется.</td><td>artifact / S3; или LFS</td></tr>
+    <tr><td><code>bash: ./deploy.sh: /bin/bash^M</code></td><td>Windows-концы строк не работают в Linux.</td><td><code>*.sh text eol=lf</code></td></tr>
+    <tr><td>Написать <code>!keep.log</code> <b>раньше</b> <code>*.log</code></td><td>Исключение не работает: следующее правило снова исключит файл.</td><td>Пишите исключение после общего правила</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Ignore и атрибуты (I4, I8, I9)</h3>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="I4"><p><code>.gitignore</code>: <code>*.log</code> и <code>build/</code> исключены, <code>keep.log</code> — нет.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I4</code></div><details><summary>Подсказка</summary><div class="hint"><code>!keep.log</code>; проверка <code>git check-ignore -v .</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Дополнительные</p>
+    <div class="tasks">
+      <div class="task" data-id="I8 ★"><p><code>.gitattributes</code>: <code>*.sh</code> — <code>eol=lf</code>, <code>*.png</code> — <code>binary</code>; сделайте commit.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I8</code></div><details><summary>Подсказка</summary><div class="hint"><code>git check-attr -a deploy.sh logo.png</code></div></details></div>
+      <div class="task" data-id="I9 ★"><p>Глобальный ignore: <code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code>. Эта настройка будет работать во всех ваших следующих репозиториях.</p><div class="chk">ПРОВЕРКА <code>./git-part1-lab.sh --check I9</code></div><details><summary>Подсказка</summary><div class="hint"><code>~/.config/git/ignore</code></div></details></div>
+    </div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Секреты и мусор — в <code>.gitignore</code>, <b>до первого commit</b>. Для уже попавшего файла — <code>git rm --cached</code> + замена ключа. Для скриптов — <code>eol=lf</code>, для картинок/архивов — <code>binary</code>. Большие файлы — не в Git, а в хранилище artifact.</p></div>
+</section>
+
+<!-- ═════════════ 06 · Чтение истории ═════════════ -->
+<section class="sec" id="tarix" data-n="06" data-sum="Revision, фильтры log, show, blame, diff, Conventional Commits, тег, patch">
+  <div class="sec-head">
+    <div class="kicker">Раздел 06</div>
+    <h2>Чтение истории и поиск в ней</h2>
+    <p class="lead">Хорошо ведущаяся история — готовая документация: у каждого изменения находятся автор, время и причина. В этом разделе учимся получать ответы из истории.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: <code>log --oneline</code>, <code>diff</code>, <code>diff --staged</code>; разделы 3–4: SHA, branch, HEAD</span><span class="chip new"><b>Новое</b><code>HEAD~N</code> · <code>rev-parse</code> · фильтры <code>log</code> · <code>-S</code>/<code>-G</code> · <code>--pretty</code> · <code>shortlog</code> · <code>diff A B</code> · <code>show</code> · <code>blame</code> · <code>tag</code> · <code>describe</code> · <code>format-patch</code></span></div>
+  </div>
+
+  <h3><small>6.1</small>Как ссылаться на commit</h3>
+  <div class="flow">
+    <div class="nd on"><b>HEAD</b><i>текущий commit</i></div>
+    <div class="ar">parent<br>→</div>
+    <div class="nd"><b>HEAD~1</b><i>= HEAD^ (parent)</i></div>
+    <div class="ar">parent<br>→</div>
+    <div class="nd"><b>HEAD~2</b><i>—</i></div>
+    <div class="ar">parent<br>→</div>
+    <div class="nd"><b>HEAD~3</b><i>на 3 поколения назад</i></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Запись</th><th>Значение</th></tr>
+    <tr><td><code>HEAD</code></td><td>текущий commit (<code>@</code> — короче)</td></tr>
+    <tr><td><code>HEAD~3</code> / <code>HEAD^</code></td><td>на 3 поколения назад / parent (<code>HEAD^</code> = <code>HEAD~1</code>)</td></tr>
+    <tr><td><code>main</code>, <code>v1.0</code></td><td>branch / тег — имя commit</td></tr>
+    <tr><td><code>3f2a1c9</code></td><td>короткий SHA (минимум 4, обычно 7 символов)</td></tr>
+    <tr><td><code>A..B</code></td><td>commit, которые <b>есть в B, но нет в A</b> (диапазон)</td></tr>
+  </table></div>
+  <pre class="term">
+$ git show HEAD~2 --stat
+$ git diff v1.0 main
+$ git log --oneline main~5..main
+$ git rev-parse HEAD~1             # полный SHA
+9b7e2d1c0a…</pre>
+  <p><code>A..B</code> — самая полезная запись: <code>v1.0..v1.1</code> означает «что добавлено после v1.0 до v1.1». Не путайте порядок: наоборот (<code>v1.1..v1.0</code>) даст пустой результат.</p>
+
+  <h3><small>6.2</small><code>git log</code>: вид</h3>
+  <pre class="term">
+$ git log --oneline --graph --decorate --all
+* 9c2e94e (HEAD -> main) fix(basket): negative qty
+* 9e20c4c feat(basket): save for later
+* 3075f74 (tag: v1.1) docs: changelog
+| * 41ab0c2 (feature/search) feat: search
+|/
+* 1ac6ec5 (tag: v1.0) chore: add Makefile
+$ git log -3 --stat</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Что делает</th></tr>
+    <tr><td><code>--oneline</code></td><td>в одну строку: короткий SHA + сообщение</td></tr>
+    <tr><td><code>--graph</code></td><td>дерево branch (ASCII)</td></tr>
+    <tr><td><code>--decorate</code></td><td>показывает имена branch / тегов</td></tr>
+    <tr><td><code>--all</code></td><td>все branch (а не только текущий)</td></tr>
+    <tr><td><code>--stat</code></td><td>какие файлы и сколько строк изменено</td></tr>
+    <tr><td><code>-p</code></td><td>полный patch (diff)</td></tr>
+  </table></div>
+
+  <h3><small>6.3</small>Фильтры: выбрать нужные commit</h3>
+  <pre class="term">
+$ git log --author="Dilnoza" --oneline
+$ git log --since="2 weeks ago" --until=yesterday
+$ git log --grep="^fix" -E --oneline
+$ git log --oneline -- config.env
+$ git log --follow --oneline -- basket.py
+$ git log --oneline v1.0..v1.1</pre>
+  <ul class="dots">
+    <li><code>--author</code>, <code>--since</code> — кто и когда. Дата: <code>2026-09-01</code>, <code>"3 days ago"</code>, <code>yesterday</code>.</li>
+    <li><code>-- путь</code> — только commit, затронувшие этот файл/папку. Если файл переименован — <code>--follow</code> (добавит и историю под прежним именем).</li>
+    <li><code>--grep</code> — поиск по сообщению commit; <code>-E</code> — расширенный regex, <code>-i</code> — без учёта регистра.</li>
+    <li><code>A..B</code> — «что добавилось после v1.0».</li>
+  </ul>
+  <div class="box info"><span class="lbl">Примечание</span><code>--</code> (два дефиса) — признак «дальше идёт путь, а не имя branch». Всегда пишите его, чтобы не было ошибки, когда имя файла похоже на имя branch.</div>
+
+  <h3><small>6.4</small>Pickaxe: «когда появилась эта строка?»</h3>
+  <pre class="term">
+$ git log -S 'DEBUG=true' --oneline
+7d1e0a4 chore: enable debug on staging
+$ git log -S 'DB_PASSWORD' --all --oneline
+$ git log -G 'timeout\s*=' --oneline</pre>
+  <div class="cards">
+    <div class="card nonum"><h4><code>-S текст</code></h4><p>Commit, в которых <b>изменилось количество</b> этого текста — место добавления или удаления.</p></div>
+    <div class="card nonum"><h4><code>-G regex</code></h4><p>Commit, в diff которых есть строка, подходящая под regex (включая изменённые строки).</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Ситуация в DevOps</span>«<b>Когда</b> prod перешёл на порт 8081 и <b>кто</b> это сделал?» — ответ за 2 секунды, без копания в истории Slack.</div>
+
+  <h3><small>6.5</small>Свой формат и alias</h3>
+  <pre class="term">
+$ git log --pretty=format:'%h|%an|%ad|%s' --date=short -3
+9c2e94e|Sardor Tursunov|2026-09-17|fix(basket): negative qty
+9e20c4c|Ali Valiyev|2026-09-16|feat(basket): save for later
+$ git config --global alias.lg "log --oneline --graph --decorate --all"
+$ git lg
+$ git shortlog -sn                  # у кого сколько commit
+     7  Ali Valiyev
+     5  Dilnoza Karimova</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Символ</th><th>Значение</th></tr>
+    <tr><td><code>%h</code> / <code>%H</code></td><td>короткий / полный SHA</td></tr>
+    <tr><td><code>%an</code> / <code>%ae</code></td><td>имя автора / email</td></tr>
+    <tr><td><code>%ad</code>, <code>%ar</code></td><td>дата / «2 days ago»</td></tr>
+    <tr><td><code>%s</code> / <code>%d</code></td><td>первая строка сообщения / branch, теги</td></tr>
+  </table></div>
+  <p>Для отчёта, release notes или обработки в скрипте удобен именно <code>--pretty=format</code>. А <code>alias</code> привязывает длинную команду к короткому имени: выше <code>git lg</code> теперь сам подставляет три flag.</p>
+
+  <h3><small>6.6</small><code>git diff</code>: четыре сравнения</h3>
+  <div class="flow">
+    <div class="nd"><b>Working tree</b><i>WD</i></div>
+    <div class="ar">git diff<br>→</div>
+    <div class="nd or"><b>Index</b><i>staged</i></div>
+    <div class="ar">git diff --staged<br>→</div>
+    <div class="nd on"><b>HEAD</b><i>последний commit</i></div>
+  </div>
+  <div class="box info"><span class="lbl">Примечание</span><code>git diff HEAD</code> — Working tree ↔ HEAD (минуя Index).</div>
+  <p>В разделе 2 мы видели два из них. Полная картина:</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что с чем сравнивает</th></tr>
+    <tr><td><code>git diff</code></td><td>working tree ↔ index</td></tr>
+    <tr><td><code>git diff --staged</code></td><td>index ↔ HEAD</td></tr>
+    <tr><td><code>git diff HEAD</code></td><td>working tree ↔ последний commit (staged + не staged вместе)</td></tr>
+    <tr><td><code>git diff A B</code></td><td>два commit / тега / branch</td></tr>
+  </table></div>
+  <pre class="term">
+$ git diff v1.0 v1.1 --stat          # между двумя commit
+$ git diff main -- config.env        # один файл</pre>
+  <ul class="dots">
+    <li><code>--stat</code> — файлы и количество строк.</li>
+    <li><code>--name-only</code> — только имена файлов (удобно для скриптов).</li>
+    <li><code>--word-diff</code> — разница по <b>словам</b> внутри строки (полезно в конфигах).</li>
+  </ul>
+
+  <h3><small>6.7</small><code>git show</code>: просмотр одного объекта</h3>
+  <pre class="term">
+$ git show --stat HEAD
+commit 9c2e94e…
+Author: Sardor Tursunov
+    fix(basket): negative qty
+ basket.py | 2 +-
+$ git show v1.0:config.env           # без checkout
+PORT=8080
+DB_HOST=localhost
+$ git show v1.0                      # тег + commit</pre>
+  <ul class="dots">
+    <li><code>show COMMIT</code> — сообщение, автор и patch: для code review.</li>
+    <li><code>show REV:путь</code> — старая версия файла. Сохранить: <code>git show v1.0:nginx.conf &gt; /tmp/old.conf</code>.</li>
+  </ul>
+  <div class="box good"><span class="lbl">Ситуация в DevOps</span>Инцидент: «каким был конфиг в последнем рабочем релизе?» — <code>git show v1.4.2:deploy/values.yaml</code>.</div>
+
+  <h3><small>6.8</small><code>git blame</code>: из какого commit каждая строка</h3>
+  <pre class="term">
+$ git blame -L 1,4 nginx.conf
+a41c9e02 (Ali    2026-08-01 1) worker_processes auto;
+a41c9e02 (Ali    2026-08-01 2) events {
+5be7f310 (Sardor 2026-08-20 3)   worker_connections 4096;
+a41c9e02 (Ali    2026-08-01 4) }
+$ git show 5be7f310                  # зачем?</pre>
+  <div class="box"><span class="lbl">Цель — «зачем»</span><code>blame</code> — не поиск виноватого: это способ найти <b>причину решения</b> по сообщению commit и последующему обсуждению в MR.</div>
+  <ul class="dots">
+    <li><code>-L</code> — только нужные строки: <code>-L 13,13</code> или <code>-L '/def health/,+3'</code>.</li>
+    <li>Commit, форматирующий весь файл, «ломает» <code>blame</code> (все строки переходят форматтеру) — поможет <code>--ignore-rev SHA</code>.</li>
+  </ul>
+
+  <h3><small>6.9</small>Conventional Commits: сообщение, читаемое машиной</h3>
+  <pre class="term raw">
+&lt;type&gt;(&lt;scope&gt;)!: &lt;краткое описание&gt;
+
+[тело — что и зачем]
+
+[footer: BREAKING CHANGE: …, Refs: #42]
+
+Примеры:
+  docs: add install guide
+  fix(cart): round total to 2 decimals
+  feat(api)!: drop v1 endpoints
+  BREAKING CHANGE: /v1/* removed, use /v2</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Type</th><th>SemVer</th><th>Когда</th></tr>
+    <tr><td><code>feat</code></td><td>MINOR</td><td>новая возможность</td></tr>
+    <tr><td><code>fix</code></td><td>PATCH</td><td>исправлена ошибка</td></tr>
+    <tr><td><code>!</code>, <code>BREAKING CHANGE</code></td><td>MAJOR</td><td>несовместимо со старой версией</td></tr>
+    <tr><td><code>docs</code>, <code>chore</code>, <code>test</code>, <code>ci</code></td><td>—</td><td>на релиз не влияет</td></tr>
+  </table></div>
+  <p><b>Польза:</b> CHANGELOG и номер следующей версии формируются автоматически (<code>semantic-release</code>, <code>release-please</code>); в CI <code>commitlint</code> проверяет формат.</p>
+
+  <h3><small>6.10</small>Теги: постоянное имя для релиза</h3>
+  <pre class="term">
+$ git tag v1.2.0                        # lightweight
+$ git tag -a v1.2.0 -m "release 1.2.0"  # annotated
+$ git tag -a v1.1.1 3075f74 -m "hotfix"
+$ git tag -l 'v1.*'
+$ git describe --tags
+v1.1-7-g9c2e94e
+$ git diff --stat v1.0 v1.1</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>lightweight</th><th>annotated (<code>-a</code>)</th></tr>
+    <tr><td>Что это</td><td>только ref (файл)</td><td>отдельный объект <code>tag</code></td></tr>
+    <tr><td>Автор, дата, сообщение</td><td>нет</td><td>есть</td></tr>
+    <tr><td>Подпись (GPG)</td><td>нет</td><td>возможна (<code>-s</code>)</td></tr>
+    <tr><td>Когда</td><td>личная отметка</td><td><b>релизы — всегда такой</b></td></tr>
+  </table></div>
+  <p>SemVer: <code>vMAJOR.MINOR.PATCH</code>. Результат <code>git describe</code> <code>v1.1-7-g9c2e94e</code> означает «на 7 commit после v1.1, SHA 9c2e94e»: удобно для версии сборки.</p>
+  <p class="later">Отправка тега на удалённый сервер — в разделе 9.</p>
+
+  <h3><small>6.11</small>Patch: передача изменения в виде файла</h3>
+  <pre class="term">
+$ git format-patch -1 HEAD
+0001-fix-basket-negative-qty.patch
+$ git diff > hotfix.diff                # без commit
+$ git apply --check hotfix.diff         # проверка
+$ git apply hotfix.diff
+$ git am 0001-fix-basket-negative-qty.patch</pre>
+  <ul class="dots">
+    <li><b>Когда нужен:</b> сервер в закрытой сети (общего репо нет), отправка исправления вендору, быстрый «временный» fix.</li>
+    <li><b><code>apply</code> vs <code>am</code>:</b> <code>apply</code> только меняет файлы; <code>am</code> делает commit из <code>format-patch</code> (с автором и сообщением).</li>
+  </ul>
+  <p class="muted">В повседневной работе обычно используют не patch, а branch + Merge Request. Это — для общего представления.</p>
+
+  <h3><small>6.12</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git log -- basket.py</code></td><td>Commit до переименования не видны.</td><td><code>git log --follow -- basket.py</code></td></tr>
+    <tr><td><code>git log v1.1..v1.0</code></td><td><code>A..B</code> — есть в B, нет в A. Наоборот — пусто.</td><td><code>git log v1.0..v1.1</code></td></tr>
+    <tr><td><code>git add .; git diff</code></td><td>Staged-изменения не видны.</td><td><code>git diff --staged</code></td></tr>
+    <tr><td><code>git tag v2.0</code></td><td>Lightweight-тег на релиз: кто и когда — не сохраняется.</td><td><code>git tag -a v2.0 -m …</code></td></tr>
+    <tr><td><code>git log --grep 'feat|fix'</code> (без <code>-E</code>)</td><td><code>|</code> — обычный символ; ничего не находится.</td><td><code>git log -E --grep 'feat|fix'</code></td></tr>
+    <tr><td><code>git commit -m update</code></td><td>Сообщения «update» — историю невозможно читать.</td><td><code>git commit -m 'fix(api): …'</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Расследование истории (H1–H10)</h3>
+    <pre class="term">
+$ ./git-part2-lab.sh --setup H
+✓ ~/git-lab/shop
+  (17 commit, 3 автора, v1.0, v1.1)
+✓ ~/git-lab/javoblar2.txt
+$ cd ~/git-lab/shop
+$ git log --oneline --graph --decorate --all
+$ ./git-part2-lab.sh --task H1</pre>
+    <p>Ответы — в <code>~/git-lab/javoblar2.txt</code>: H1–H5, H9, H10. SHA — минимум 7 символов. История у всех одинакова (авторы и даты зафиксированы), поэтому и SHA одинаковы: можно сверить ответ с соседом. <code>--setup H</code> создаёт <code>shop</code> с нуля.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="H1"><p>Сколько commit сделала Dilnoza Karimova? → <code>H1:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H1</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log --author=… --oneline | wc -l</code></div></details></div>
+      <div class="task" data-id="H2"><p>В каком commit добавлен <code>PORT=8081</code>? SHA → <code>H2:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H2</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log -S '…' --oneline</code></div></details></div>
+      <div class="task" data-id="H3"><p>Сколько commit между <code>v1.0</code> и <code>v1.1</code>? → <code>H3:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H3</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log --oneline v1.0..v1.1</code></div></details></div>
+      <div class="task" data-id="H4"><p>Чему равен <code>PORT</code> в <code>config.env</code> на <code>v1.0</code>? → <code>H4:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H4</code></div><details><summary>Подсказка</summary><div class="hint"><code>git show v1.0:config.env</code></div></details></div>
+      <div class="task" data-id="H5"><p>Commit, последним изменивший 13-ю строку <code>app.py</code> → <code>H5:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git blame -L 13,13 app.py</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="H6 ★"><p>Глобальный alias <code>lg</code> = <code>log --oneline --graph --decorate --all</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H6</code></div><details><summary>Подсказка</summary><div class="hint"><code>git config --global alias.lg "…"</code></div></details></div>
+      <div class="task" data-id="H7 ★"><p>Annotated-тег <code>v1.2.0</code> на <code>feat(api)!: drop v1 endpoints</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H7</code></div><details><summary>Подсказка</summary><div class="hint"><code>git tag -a v1.2.0 SHA -m …</code>; <code>git cat-file -t v1.2.0</code></div></details></div>
+      <div class="task" data-id="H8 ★"><p>Commit после <code>v1.1</code> → <code>~/git-lab/report.txt</code>: <code>%h|%an|%s</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H8</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log --pretty=format:'…' v1.1..main</code></div></details></div>
+      <div class="task" data-id="H9 ★"><p>Сколько <code>feat</code> после <code>v1.1</code> (в том числе со scope и <code>!</code>) → <code>H9:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H9</code></div><details><summary>Подсказка</summary><div class="hint"><code>--format=%s</code> + <code>grep -cE</code></div></details></div>
+      <div class="task" data-id="H10 ★"><p>Commit, в котором создан <code>basket.py</code> (под старым именем) → <code>H10:</code></p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check H10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git log --follow -- basket.py</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Домашнее задание</span>Пишите следующие сообщения commit в своём репо (например, dotfiles) по Conventional Commits. <b>★ Реальная жизнь:</b> <code>changelog.sh ТЕГ1 ТЕГ2</code> — создаёт Markdown из commit между двумя тегами (<code>### Features</code>, <code>### Fixes</code>, <code>### Breaking</code>; каждая строка <code>- описание (короткий_SHA, автор)</code>; <code>docs</code>/<code>chore</code>/<code>test</code> не выводятся). Проверьте на <code>shop</code>: <code>./changelog.sh v1.1 main &gt; CHANGELOGnext.md</code>.</div>
+  </div>
+
+  <h3><small>6.13</small>Шпаргалка: история</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Ссылки</h5><dl><dt><code>HEAD~3</code></dt><dd>на 3 назад</dd><dt><code>HEAD^</code></dt><dd>parent</dd><dt><code>v1.0..main</code></dt><dd>после v1.0</dd><dt><code>git rev-parse REV</code></dt><dd>полный SHA</dd><dt><code>git describe --tags</code></dt><dd>ближайший тег</dd></dl></div>
+    <div class="cs"><h5>Git log</h5><dl><dt><code>--oneline --graph --all</code></dt><dd>дерево</dd><dt><code>--author= --since=</code></dt><dd>кто, когда</dd><dt><code>--grep -E</code></dt><dd>по сообщению</dd><dt><code>-S 'текст'</code></dt><dd>pickaxe</dd></dl></div>
+    <div class="cs"><h5>Diff / show / blame</h5><dl><dt><code>git diff</code></dt><dd>WD ↔ index</dd><dt><code>git diff --staged</code></dt><dd>index ↔ HEAD</dd><dt><code>git show REV:файл</code></dt><dd>старая версия</dd><dt><code>git blame -L 5,9 f</code></dt><dd>автор строки</dd><dt><code>--follow -- f</code></dt><dd>история файла</dd></dl></div>
+    <div class="cs"><h5>Теги и patch</h5><dl><dt><code>git tag -a v1.2.0 -m</code></dt><dd>annotated</dd><dt><code>git tag -l 'v1.*'</code></dt><dd>список</dd><dt><code>git shortlog -sn</code></dt><dd>авторы</dd><dt><code>git format-patch -1</code></dt><dd>файл patch</dd><dt><code>git apply --check</code></dt><dd>проверка</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>С фильтрами log, pickaxe и <code>blame</code> находятся автор и причина любого изменения. Conventional Commits и annotated-теги превращают историю в CHANGELOG и релизы.</p>
+    <p><code>git log -S</code> — когда появилось · <code>git show REV:файл</code> — старая версия · <code>feat</code> / <code>fix</code> / <code>!</code> → SemVer</p></div>
+</section>
+
+<!-- ═════════════ 07 · Отмена ═════════════ -->
+<section class="sec" id="bekor" data-n="07" data-sum="reset, revert, reflog, restore --source, clean, управление branch">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07</div>
+    <h2>Отмена ошибок и управление branch</h2>
+    <p class="lead">В Git почти ничего не теряется — если знать, какой инструмент и когда применять. Этот раздел: на вопрос «Что я отменяю?» выбрать правильную команду.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: <code>restore</code>, <code>commit --amend</code>; раздел 4: <code>switch</code>, HEAD; раздел 6: <code>HEAD~N</code>, <code>log</code>, <code>show</code></span><span class="chip new"><b>Новое</b><code>reset</code> (soft/mixed/hard) · <code>revert</code> · <code>reflog</code> · <code>restore --source</code> · <code>clean</code> · <code>branch -d/-D/-m/--merged/-v</code></span></div>
+  </div>
+
+  <h3><small>7.1</small>Карта решений: что вы отменяете?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ситуация</th><th>Инструмент</th><th>Меняется ли история?</th></tr>
+    <tr><td>Несохранённое изменение в файле</td><td><code>git restore файл</code> ⚠</td><td>нет · изменение теряется</td></tr>
+    <tr><td>Сделан <code>git add</code>, но не нужен</td><td><code>git restore --staged f</code></td><td>нет</td></tr>
+    <tr><td>Сообщение / файл последнего commit неверны (не отправлен)</td><td><code>git commit --amend</code></td><td>да — только локально</td></tr>
+    <tr><td>Последние N commit не нужны или нужно объединить</td><td><code>git reset --soft HEAD~N</code></td><td>да — только локально</td></tr>
+    <tr><td>Commit отправлен (другие тоже получили)</td><td><code>git revert SHA</code></td><td>нет — новый commit</td></tr>
+    <tr><td>Нужна старая версия файла</td><td><code>git restore --source=REV файл</code></td><td>нет</td></tr>
+  </table></div>
+  <div class="box bad"><span class="lbl">Золотое правило</span><b>Историю, отправленную другим, не переписывают — только <code>revert</code>.</b> Локальную историю, которую ещё никто не видел, можно свободно приводить в порядок.</div>
+
+  <h3><small>7.2</small><code>git reset</code>: три режима — три глубины</h3>
+  <div class="flow">
+    <div class="nd"><b>a1b2c3d</b><i>feat: v1</i></div>
+    <div class="ar">→</div>
+    <div class="nd on"><b>b2c3d4e</b><i>после reset HEAD~1: main · HEAD</i></div>
+    <div class="ar">следующий<br>→</div>
+    <div class="nd"><b>d4e5f6a</b><i>раньше HEAD был здесь · в branch его нет · в reflog есть</i></div>
+  </div>
+  <p><code>git reset &lt;commit&gt;</code> <b>сдвигает</b> HEAD (и branch, на который он указывает) на указанный commit. «Следующие» commit не остаются ни в одном branch (но в reflog они пока есть — 7.6). Режимы определяют, <b>чего ещё касается</b> этот сдвиг:</p>
+  <div class="tw"><table class="tbl">
+    <tr><th>Режим</th><th>HEAD</th><th>Index</th><th>Working tree</th></tr>
+    <tr><td><code>--soft</code></td><td>меняется</td><td>сохраняется</td><td>сохраняется</td></tr>
+    <tr><td><code>--mixed</code> (по умолчанию)</td><td>меняется</td><td>меняется</td><td>сохраняется</td></tr>
+    <tr><td><code>--hard</code></td><td>меняется</td><td>меняется</td><td><b>теряется ⚠</b></td></tr>
+  </table></div>
+  <pre class="term">
+$ git reset --soft HEAD~1       # commit отменён, staged сохраняется
+$ git reset HEAD~1              # = --mixed: commit → working tree
+$ git reset --hard HEAD~1       # ⚠ работа тоже пропадает
+$ git reset файл.txt            # только unstage</pre>
+
+  <h3><small>7.3</small>Reset на практике: squash и «пересборка на части»</h3>
+  <pre class="term">
+$ git log --oneline
+d4 wip 3
+c3 wip 2
+b2 wip 1
+a1 feat: base
+$ git reset --soft HEAD~3
+$ git status -s
+A  search.py
+M  README.md
+$ git commit -m "feat: search"
+$ git log --oneline
+e5 feat: search
+a1 feat: base</pre>
+  <ul class="dots">
+    <li><b><code>--soft</code> — squash.</b> Собрать «wip», «fix typo», «asd» в один осмысленный commit.</li>
+    <li><b><code>--mixed</code> — пересборка на части.</b> Разделить один большой commit на несколько небольших логичных: <code>reset HEAD~1</code>, затем <code>add -p</code>.</li>
+    <li><b>Только локально:</b> эти commit не должны быть отправлены. Иначе — <code>revert</code>.</li>
+  </ul>
+
+  <h3><small>7.4</small><code>--hard</code>: самый опасный режим</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Что теряется</h4><p><b>Все</b> некоммиченные изменения в отслеживаемых файлах. В Git они никогда не сохранялись — <b>даже reflog их не вернёт</b>.</p></div>
+    <div class="card nonum good"><h4>Что остаётся</h4><p>Untracked-файлы (<code>??</code>). Их удаляет <code>git clean -fd</code> — сначала <code>git clean -n</code> (пробный запуск).</p></div>
+    <div class="card nonum"><h4>Когда можно</h4><p>«Эксперимент не удался — выбрасываю всё»; привести папку деплоя на сервере в чистое состояние.</p></div>
+  </div>
+  <pre class="term">
+$ git status -s                   # сначала посмотрите
+ M app.py
+ M config.env
+?? local.txt
+$ git diff > /tmp/backup.patch    # резервная копия
+$ git reset --hard HEAD
+$ git status -s
+?? local.txt</pre>
+  <div class="alert"><code>git reset --hard origin/main</code> на сервере деплоя молча сотрёт «быстрые исправления», сделанные вручную. Сначала посмотрите <code>git status</code>.</div>
+
+  <h3><small>7.5</small><code>git revert</code>: отмена новым commit</h3>
+  <p><code>reset --hard HEAD~1</code> — commit <code>c</code> <b>уходит из истории</b>. А <code>revert</code> добавляет <b>обратное</b> изменение <code>c</code> новым commit: история сохраняется, видно, кто и почему отменил.</p>
+  <pre class="term">
+$ git revert 3f2a1c9 --no-edit
+[main 7c1d…] Revert "fix: bad timeout"
+$ git revert --no-commit HEAD~1 HEAD~2     # несколько одним commit
+$ git commit -m "revert: parser (incident 42)"
+$ git revert --abort                       # при конфликте — прервать</pre>
+  <p><code>revert</code> может отменить и commit из середины — последующих commit он не трогает. Если он пересекается с более поздними изменениями, Git остановится и сообщит о <b>конфликте</b> (конфликты — в разделе 8).</p>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th><code>reset</code></th><th><code>revert</code></th></tr>
+    <tr><td>Что делает</td><td>сдвигает branch назад</td><td>добавляет новый commit с обратным изменением</td></tr>
+    <tr><td>История</td><td>переписывается (SHA исчезают)</td><td>сохраняется</td></tr>
+    <tr><td>Отправленный commit</td><td>❌ конфликт у коллег, следующие commit тоже уходят</td><td>✅ просто</td></tr>
+    <tr><td>Commit из середины</td><td>❌ нужна принудительная отправка</td><td>✅ только этот commit</td></tr>
+    <tr><td>Когда</td><td>локальная уборка, squash, «пересборка на части»</td><td>ошибка в <code>main</code> / prod, инцидент</td></tr>
+  </table></div>
+  <div class="box good"><span class="lbl">Инцидент на prod</span>Сначала <b>revert</b> (быстро, безопасно) → сервис восстановлен → потом спокойное исправление.</div>
+
+  <h3><small>7.6</small><code>git reflog</code>: «чёрный ящик» Git</h3>
+  <pre class="term">
+$ git reset --hard HEAD~2         # ой!
+$ git reflog
+3c4d5e6 HEAD@{0}: reset: moving to HEAD~2
+9f8e7d6 HEAD@{1}: commit: feat: payment webhook
+1a2b3c4 HEAD@{2}: commit: feat: refunds
+3c4d5e6 HEAD@{3}: commit: feat: payment
+$ git reset --hard HEAD@{1}       # вернулось
+$ git reflog show feature/pay     # журнал одного branch</pre>
+  <ul class="dots">
+    <li><b>Что записывается:</b> каждое движение HEAD — commit, reset, switch, rebase, merge. <b>Только локально</b> — на сервере его нет.</li>
+    <li><b>Сколько хранится:</b> обычно 90 дней (<code>gc.reflogExpire</code>); записи, недостижимые из branch, — 30 дней.</li>
+    <li><b>Удалённый branch:</b> после <code>git branch -D</code> найдите в reflog последний SHA → <code>git branch имя SHA</code>.</li>
+  </ul>
+  <div class="box"><span class="lbl">Правило</span>Если «commit пропал!» — сначала <code>git reflog</code>. Если commit был сделан хоть раз, в течение 90 дней он почти наверняка здесь.</div>
+
+  <h3><small>7.7</small>Достать один файл из прошлого: <code>restore --source</code></h3>
+  <pre class="term">
+$ git log --oneline -- nginx.conf
+$ git restore --source=HEAD~3 nginx.conf
+$ git diff --staged                  # пусто: restore пишет в working tree
+$ git diff nginx.conf
+$ git commit -am "fix: restore nginx.conf"</pre>
+  <ul class="dots">
+    <li><code>--source</code> — любая revision: <code>HEAD~3</code>, <code>v1.0</code>, SHA, другой branch.</li>
+    <li><code>--staged --worktree</code> — вернуть файл и в индексе, и в working tree одновременно.</li>
+    <li><b>Удалённый файл:</b> <code>git log --oneline -- старый.py</code> → commit, который его удалил; <code>git restore --source=SHA^ старый.py</code> (<code>SHA^</code> — commit <b>перед</b> удалением).</li>
+  </ul>
+
+  <h3><small>7.8</small>Повседневные действия с branch</h3>
+  <pre class="term">
+$ git branch -v
+  feature/search 41ab0c2 feat: search
+* main           9c2e94e fix: negative qty
+$ git branch -m Feature-Login feature/login
+$ git branch --merged main
+  fix/typo
+* main
+$ git branch -d feature/search
+error: the branch 'feature/search' is not fully merged.
+$ git branch -D feature/search            # ⚠ принудительно</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что</th></tr>
+    <tr><td><code>git branch</code> / <code>-v</code></td><td>список / с последним commit</td></tr>
+    <tr><td><code>git branch -m старое новое</code></td><td>переименование</td></tr>
+    <tr><td><code>--merged</code> / <code>--no-merged</code></td><td>влитые / не влитые branch</td></tr>
+    <tr><td><code>-d</code> / <code>-D</code></td><td>безопасное / принудительное удаление</td></tr>
+  </table></div>
+  <p><code>-d</code> удаляет только <b>влитый</b> branch — это защита «чтобы невлитая работа не пропала». <code>-D</code> эту защиту отключает: до commit из такого branch останется только путь через reflog.</p>
+
+  <h3><small>7.9</small>Имя branch — договорённость команды</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Префикс</th><th>Когда</th><th>Пример</th></tr>
+    <tr><td><code>feature/</code></td><td>новая возможность</td><td><code>feature/payment-webhook</code></td></tr>
+    <tr><td><code>fix/</code></td><td>обычная ошибка</td><td><code>fix/login-timeout</code></td></tr>
+    <tr><td><code>hotfix/</code></td><td>срочная ошибка на prod</td><td><code>hotfix/1.4.1-db-pool</code></td></tr>
+    <tr><td><code>chore/</code>, <code>docs/</code></td><td>инфраструктура, документация</td><td><code>chore/ci-cache</code></td></tr>
+    <tr><td><code>release/</code></td><td>подготовка релиза</td><td><code>release/2.0</code></td></tr>
+  </table></div>
+  <ul class="dots">
+    <li><b>Правила:</b> строчные буквы, через <code>-</code>; без пробелов, заглавных букв и кириллицы. Номер задачи: <code>feature/SHOP-42-cart</code>.</li>
+    <li><b>Короткая жизнь:</b> branch — 1–3 дня. Долгоживущий branch = большой конфликт.</li>
+    <li><b>Чистота:</b> удаляйте влитые branch: <code>git branch --merged main</code>.</li>
+  </ul>
+
+  <h3><small>7.10</small><code>switch</code> и <code>checkout</code>: одна команда — одна задача</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Задача</th><th>Современный способ (Git 2.23+)</th><th>Старый способ</th></tr>
+    <tr><td>Перейти на branch</td><td><code>git switch main</code></td><td><code>git checkout main</code></td></tr>
+    <tr><td>Создать и перейти</td><td><code>git switch -c fix/x</code></td><td><code>git checkout -b fix/x</code></td></tr>
+    <tr><td>На commit (detached)</td><td><code>git switch --detach a1b2</code></td><td><code>git checkout a1b2</code></td></tr>
+    <tr><td>Отбросить изменения файла</td><td><code>git restore f</code></td><td><code>git checkout -- f</code></td></tr>
+    <tr><td>Файл из другой revision</td><td><code>git restore --source=v1.0 f</code></td><td><code>git checkout v1.0 -- f</code></td></tr>
+  </table></div>
+  <p><code>checkout</code> всё ещё работает и часто встречается в старых руководствах — но поскольку одна команда работает и с branch, и с файлами, ошибиться легко. В этом курсе — <code>switch</code> / <code>restore</code>.</p>
+
+  <h3><small>7.11</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git reset --hard HEAD~1</code> + принудительная отправка</td><td>История коллег ломается.</td><td><code>git revert HEAD</code>; затем отправка</td></tr>
+    <tr><td><code>git reset --hard HEAD~3</code> (чтобы «поправить последний»)</td><td>Работа в 3 commit тоже пропадает.</td><td><code>git reset --soft HEAD~3</code></td></tr>
+    <tr><td><code>git reset --hard</code> (в расчёте, что <code>local.txt</code> уйдёт)</td><td>Невлитая работа теряется; <code>reset</code> не трогает untracked.</td><td><code>git clean -n</code>; затем <code>git clean -fd</code></td></tr>
+    <tr><td><code>git revert HEAD~2 HEAD~1</code> (конфликт)</td><td>Отменять от нового к старому безопаснее.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
+    <tr><td><code>git branch -D $(git branch)</code></td><td>Branch пропадают.</td><td><code>git branch --merged main</code> → <code>-d</code></td></tr>
+    <tr><td><code>rm -rf repo</code> и начать заново</td><td>«Потерянный» commit ещё 90 дней лежит в reflog.</td><td><code>git reflog</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Восстановление после ошибок (R1–R10)</h3>
+    <pre class="term">
+$ ./git-part2-lab.sh --setup R
+✓ ~/git-lab/unstage  (R1)     ✓ ~/git-lab/squash   (R2)
+✓ ~/git-lab/dirty    (R3)     ✓ ~/git-lab/revert   (R4)
+✓ ~/git-lab/oldver   (R5)     ✓ ~/git-lab/lost     (R6)
+✓ ~/git-lab/branches (R7–R9)  ✓ ~/git-lab/incident (R10)
+$ ./git-part2-lab.sh --task R1</pre>
+    <p>Каждое задание — <b>отдельный репо</b>: ошибка в одном не влияет на другие. Сломали? <code>--setup R</code> пересоздаст всё — но сначала попробуйте восстановить сами через <code>reflog</code>! <code>--check R</code> проверяет состояние истории, файлов и branch.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="R1"><p><code>unstage</code>: уберите <code>b.txt</code> из индекса через <code>git reset</code>, <code>a.txt</code> остаётся staged.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R1</code></div><details><summary>Подсказка</summary><div class="hint"><code>git reset b.txt</code></div></details></div>
+      <div class="task" data-id="R2"><p><code>squash</code>: 3 <code>wip</code> → один <code>feat: search</code>, содержимое не должно измениться.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R2</code></div><details><summary>Подсказка</summary><div class="hint"><code>git reset --soft HEAD~3</code></div></details></div>
+      <div class="task" data-id="R3"><p><code>dirty</code>: отбросьте все изменения, <code>local.txt</code> должен остаться.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R3</code></div><details><summary>Подсказка</summary><div class="hint"><code>git reset --hard HEAD</code></div></details></div>
+      <div class="task" data-id="R4"><p><code>revert</code>: отмените <code>fix: bad timeout</code> из середины.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R4</code></div><details><summary>Подсказка</summary><div class="hint"><code>git revert SHA --no-edit</code></div></details></div>
+      <div class="task" data-id="R5"><p><code>oldver</code>: <code>nginx.conf</code> ← <code>HEAD~3</code>, commit <code>fix: restore nginx.conf</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git restore --source=HEAD~3 …</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="R6 ★"><p><code>lost</code>: верните <code>main</code> на <code>feat: payment webhook</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R6</code></div><details><summary>Подсказка</summary><div class="hint"><code>git reflog</code>, <code>git reset --hard HEAD@{n}</code></div></details></div>
+      <div class="task" data-id="R7 ★"><p><code>branches</code>: восстановите удалённый <code>feature/pay</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R7</code></div><details><summary>Подсказка</summary><div class="hint">в <code>reflog</code> найдите <code>feat: refund</code> → <code>git branch feature/pay SHA</code></div></details></div>
+      <div class="task" data-id="R8 ★"><p><code>branches</code>: удалите branch, влитые в <code>main</code>, остальные оставьте.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R8</code></div><details><summary>Подсказка</summary><div class="hint"><code>git branch --merged main</code>, <code>-d</code></div></details></div>
+      <div class="task" data-id="R9 ★"><p><code>Feature-Login</code> → <code>feature/login</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R9</code></div><details><summary>Подсказка</summary><div class="hint"><code>git branch -m</code></div></details></div>
+      <div class="task" data-id="R10 ★"><p><code>incident</code>: отмените 2 commit парсера <b>одним</b> commit.</p><div class="chk">ПРОВЕРКА <code>./git-part2-lab.sh --check R10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git revert --no-commit …</code>, <code>git commit</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Домашнее задание</span>Проверьте себя: в dotfiles сделайте 3 commit → <code>reset --hard HEAD~3</code> → верните через <code>reflog</code>; сохраните команды и вывод <code>reflog</code>. <b>★ Реальная жизнь — runbook «инцидент»:</b> <code>feat: new cache</code>, отправленный в <code>main</code>, замедлил prod. Напишите <code>runbook-rollback.md</code>: какие команды и в каком порядке. Выполните на практике в репо <code>shop</code>: сделайте revert <code>feat(basket): save for later</code>, добавьте в сообщение причину; вывод <code>git log --oneline -5</code> и <code>git show --stat HEAD</code> добавьте в runbook.</div>
+  </div>
+
+  <h3><small>7.12</small>Шпаргалка: отмена и branch</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Reset</h5><dl><dt><code>git reset --soft HEAD~3</code></dt><dd>squash</dd><dt><code>git reset HEAD~1</code></dt><dd>commit → working tree</dd><dt><code>git reset --hard HEAD</code></dt><dd>отбросить working tree ⚠</dd><dt><code>git clean -n</code> / <code>-fd</code></dt><dd>untracked</dd></dl></div>
+    <div class="cs"><h5>Revert и reflog</h5><dl><dt><code>git revert SHA</code></dt><dd>безопасная отмена</dd><dt><code>git revert --abort</code></dt><dd>прервать</dd><dt><code>git reflog</code></dt><dd>журнал HEAD</dd></dl></div>
+    <div class="cs"><h5>Файлы</h5><dl><dt><code>git restore f</code></dt><dd>отбросить working tree ⚠</dd><dt><code>git restore --staged f</code></dt><dd>unstage</dd><dt><code>git restore --source=REV f</code></dt><dd>старая версия</dd><dt><code>git commit --amend</code></dt><dd>последний commit</dd></dl></div>
+    <div class="cs"><h5>Branch</h5><dl><dt><code>git branch -v</code></dt><dd>список</dd><dt><code>git switch -c имя</code></dt><dd>создать</dd><dt><code>git branch -m a b</code></dt><dd>переименовать</dd><dt><code>git branch --merged main</code></dt><dd>влитые</dd><dt><code>git branch -d</code> / <code>-D</code></dt><dd>удалить</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Локальную историю приводите в порядок через <code>reset</code>, отправленную отменяйте только через <code>revert</code>. <code>reflog</code> — первый шаг после любой ошибки. Branch дёшевы: пусть живут недолго, называются понятно и удаляются после влития.</p>
+    <p><b>локально → reset · отправлено → revert · ой! → reflog</b></p></div>
+</section>
+
+<!-- ═════════════ 08 · Объединение ═════════════ -->
+<section class="sec" id="birlash" data-n="08" data-sum="merge, конфликт, rebase, stash, cherry-pick, bisect">
+  <div class="sec-head">
+    <div class="kicker">Раздел 08</div>
+    <h2>Объединение: merge, rebase и спасательные инструменты</h2>
+    <p class="lead">Результат параллельной работы нужно собрать в одном месте. В этом разделе: как слить две линии, как решить конфликт и повседневные спасательные инструменты (stash, cherry-pick, bisect).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 4: branch, <code>switch</code>; раздел 6: <code>log --graph</code>; раздел 7: <code>revert</code>, <code>reset</code>, управление branch; раздел 1: <code>core.editor</code></span><span class="chip new"><b>Новое</b><code>merge</code> (ff / no-ff / squash) · конфликт · <code>rebase</code> / <code>-i</code> · <code>commit --fixup</code> · <code>stash</code> · <code>cherry-pick</code> · <code>bisect</code></span></div>
+  </div>
+
+  <h3><small>8.1</small>Виды merge: fast-forward и merge commit</h3>
+  <div class="flow">
+    <div class="nd"><b>B</b><i>вершина main</i></div>
+    <div class="ar">+</div>
+    <div class="nd"><b>C</b><i>вершина feature</i></div>
+    <div class="ar">merge<br>→</div>
+    <div class="nd on"><b>M</b><i>родители: B и C</i></div>
+  </div>
+  <div class="cards">
+    <div class="card nonum"><h4>Fast-forward</h4><p>Если в <code>main</code> нет новых commit, Git просто <b>сдвигает</b> указатель. История линейная, нового commit нет.</p></div>
+    <div class="card nonum big"><h4>Three-way (merge commit)</h4><p>Commit с двумя родителями: в истории видно, <b>«когда влили»</b>. Если изменились обе линии — возможен только этот способ.</p></div>
+  </div>
+  <pre class="term">
+$ git switch main
+$ git merge feature/a              # если возможно — fast-forward
+$ git merge --no-ff feature/b      # всегда merge commit
+$ git merge --ff-only feature/c    # если fast-forward невозможен — ошибка</pre>
+  <p><b>Запомните:</b> <code>git merge X</code> вливает <code>X</code> в <b>текущий</b> branch. Поэтому сначала перейдите на принимающий branch (<code>git switch main</code>).</p>
+  <pre class="term" data-title="Результат --no-ff">
+$ git switch main
+$ git merge --no-ff feature/cart
+$ git log --oneline --graph -5
+* 7a1c2d3 Merge branch 'feature/cart'
+|\
+| * 4b5e6f7 feat(cart): totals
+| * 1c2d3e4 feat(cart): add item
+|/
+* 9f8e7d6 docs: readme</pre>
+  <ul class="dots">
+    <li><code>--no-ff</code> — видно, когда влит feature; при необходимости целиком отменяется через <code>revert -m 1</code>.</li>
+    <li><code>--squash</code> — все изменения branch в <b>один обычный</b> commit: история чистая, но связь с branch теряется (<code>git merge --squash X</code>, затем <code>commit</code>).</li>
+  </ul>
+  <div class="box good"><span class="lbl">Ситуация в DevOps</span>В GitLab это кнопка, но внутри — именно это: fast-forward / merge commit / squash — настройка проекта.</div>
+  <p class="later">Обновление <code>main</code> с удалённого сервера перед merge — в разделе 9.</p>
+
+  <h3><small>8.2</small>Конфликт: когда возникает</h3>
+  <div class="cards">
+    <div class="card nonum bad"><h4>Причина</h4><p>Два branch по-разному изменили <b>одно и то же место</b> одного файла: <code>PORT=8081</code> (main) и <code>PORT=9090</code> (feature). Git выбрать не может.</p></div>
+    <div class="card nonum good"><h4>Это не ошибка</h4><p>Разные файлы или разные строки — Git объединит сам. Конфликт — нормальный процесс: Git <b>спрашивает</b> вас.</p></div>
+    <div class="card nonum"><h4>Как уменьшить</h4><p>Небольшие и короткоживущие branch, чаще подтягивать <code>main</code>, форматирование — <b>отдельным</b> commit.</p></div>
+  </div>
+
+  <h3><small>8.3</small>Решение конфликта: маркеры и шаги</h3>
+  <pre class="term raw">
+PORT=8081            ← здесь начинается маркер
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+PORT=8081
+=======
+PORT=9090
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature/port
+HOST=0.0.0.0</pre>
+  <p>От <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> до <code>=======</code> — <b>ваш</b> вариант (текущий branch); от <code>=======</code> до <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> — вариант <b>вливаемого</b> branch. Оставляете итоговый текст, который вам нужен, и удаляете <b>все три строки маркеров</b>.</p>
+  <pre class="term">
+$ git merge feature/port
+CONFLICT (content): Merge conflict in config.env
+$ nano config.env                 # удалите маркеры, оставьте нужное значение
+$ git add config.env
+$ git merge --continue            # или: git commit</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Когда</th></tr>
+    <tr><td><code>git merge --abort</code></td><td>отменить всё и вернуться в состояние до merge</td></tr>
+    <tr><td><code>git restore --ours f</code></td><td>взять файл целиком из <b>текущего</b> branch</td></tr>
+    <tr><td><code>git restore --theirs f</code></td><td>взять файл из <b>вливаемого</b> branch</td></tr>
+  </table></div>
+  <div class="alert">Перед commit проверьте, что маркеров не осталось: <code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code>. Иначе на prod сервис не запустится из-за <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code>.</div>
+
+  <h3><small>8.4</small>Как облегчить работу с конфликтами</h3>
+  <pre class="term raw">
+# ~/.gitconfig
+[merge]
+    conflictStyle = zdiff3     # виден и общий предок
+[rerere]
+    enabled = true             # запоминать одинаковый конфликт</pre>
+  <ul class="dots">
+    <li><b>zdiff3</b> — в маркерах появляется и строка <b>общего предка</b> (<code>|||||||</code>): понятнее, что изменила каждая сторона.</li>
+    <li><b>rerere</b> — если вы один раз решили конфликт, Git запомнит решение и в следующий раз применит его сам (очень удобно при rebase).</li>
+    <li><code>git mergetool</code> — графическое решение через <code>vimdiff</code> / <code>meld</code> / VS Code. «Accept Current / Incoming / Both» в VS Code тоже работает с этими же маркерами.</li>
+  </ul>
+
+  <h3><small>8.5</small>Rebase: перенос branch на новую основу</h3>
+  <div class="flow">
+    <div class="nd"><b>x → y</b><i>feature · на старой основе (A)</i></div>
+    <div class="ar">rebase main<br>→</div>
+    <div class="nd on"><b>x′ → y′</b><i>feature · на вершине main (C) · новые SHA</i></div>
+  </div>
+  <pre class="term">
+$ git switch feature/api
+$ git rebase main
+Successfully rebased and updated refs/heads/feature/api.
+# при конфликте: правка → git add → git rebase --continue
+$ git rebase --abort                # отменить всё</pre>
+  <p>Rebase <b>копирует</b> commit <code>feature/api</code> и ставит их заново на самую свежую вершину <code>main</code>. Результат: история линейная, «будто всё писалось последовательно». Но копии — <b>новые SHA</b> (x′, y′): commit созданы заново.</p>
+  <div class="box bad"><span class="lbl">Золотое правило</span>Не делайте <b>rebase</b> branch, которым пользуются и другие (отправленный, общий): SHA изменятся, и история коллег сломается.</div>
+
+  <h3><small>8.6</small><code>rebase -i</code>: навести порядок в истории перед MR</h3>
+  <pre class="term raw">
+$ git rebase -i main
+pick   1a2b3c4 feat: login form
+fixup  5d6e7f8 wip
+fixup  9a8b7c6 fixup! feat: login form
+pick   3c4d5e6 feat: login api
+fixup  7f8e9d0 typo
+
+# p, pick   = оставить
+# r, reword = изменить сообщение
+# s, squash = влить в предыдущий (сообщения объединяются)
+# f, fixup  = влить в предыдущий (сообщение отбрасывается)
+# d, drop   = удалить</pre>
+  <p>Открывается редактор (<code>core.editor</code>, раздел 1). Вы меняете слово в начале строки, сохраняете и выходите — Git пересоберёт историю по этому плану. Можно заранее пометить commit «для исправления»:</p>
+  <pre class="term">
+$ git commit --fixup=1a2b3c4         # исправление для 1a2b3c4
+$ git rebase -i --autosquash main    # fixup сам встаёт на место
+$ git log --oneline main..
+8e9f0a1 feat: login api
+2b3c4d5 feat: login form</pre>
+  <p>Итог: reviewer видит не «wip», «typo», а <b>два осмысленных</b> commit. Только в branch, которым пока никто не пользуется.</p>
+
+  <h3><small>8.7</small>Merge или rebase?</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th><code>merge</code></th><th><code>rebase</code></th></tr>
+    <tr><td>История</td><td>настоящая: видна параллельная работа</td><td>линейная</td></tr>
+    <tr><td>SHA</td><td>не меняются</td><td>commit branch получают новые SHA</td></tr>
+    <tr><td>Конфликт</td><td>один раз</td><td>может быть отдельно для каждого commit</td></tr>
+    <tr><td>Риск</td><td>низкий</td><td>в общем branch — высокий</td></tr>
+    <tr><td>Обычное применение</td><td>feature → main (через MR)</td><td>обновить свой branch до main</td></tr>
+  </table></div>
+  <div class="box good"><span class="lbl">Практическая договорённость</span>Свой feature branch обновляйте через <b>rebase</b>, а в <code>main</code> вливайте через MR как <b>merge</b> (или squash).</div>
+
+  <h3><small>8.8</small><code>git stash</code>: временно убрать работу «в карман»</h3>
+  <pre class="term">
+$ git status -s
+ M ui.py
+$ git stash push -m "ui: button wip"
+$ git switch main                   # hotfix … commit …
+$ git switch feature/ui
+$ git stash list
+stash@{0}: On feature/ui: ui: button wip
+$ git stash pop                     # вернуть</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Команда</th><th>Что</th></tr>
+    <tr><td><code>git stash -u</code></td><td>и untracked-файлы тоже</td></tr>
+    <tr><td><code>git stash show -p stash@{1}</code></td><td>посмотреть содержимое</td></tr>
+    <tr><td><code>git stash apply</code></td><td>вернуть, но оставить в stash</td></tr>
+    <tr><td><code>git stash drop</code> / <code>clear</code></td><td>удалить один / все</td></tr>
+  </table></div>
+  <p>Stash — <b>на короткий срок</b>. Если нужно дольше дня — WIP commit в своём branch.</p>
+
+  <h3><small>8.9</small><code>cherry-pick</code>: перенести один commit в другой branch</h3>
+  <pre class="term">
+$ git log --oneline main -3
+c3d4e5f feat: dark mode
+9f1a2b3 fix: sql injection in search
+7e6d5c4 feat: new search ui
+$ git switch release/1.x
+$ git cherry-pick -x 9f1a2b3
+$ git log -1 --format=%B
+fix: sql injection in search
+
+(cherry picked from commit 9f1a2b3…)</pre>
+  <ul class="dots">
+    <li><b>Когда:</b> hotfix попал в <code>main</code>, а на prod работает старый <code>release/1.x</code> — нужен только этот fix.</li>
+    <li><code>-x</code> — в сообщение добавляется ссылка на исходный commit: потом можно ответить на вопрос «откуда этот fix?».</li>
+    <li><b>Осторожно:</b> частый cherry-pick — признак неверной стратегии branch. Несколько commit: <code>git cherry-pick A^..B</code>.</li>
+  </ul>
+
+  <h3><small>8.10</small><code>git bisect</code>: найти ошибочный commit бинарным поиском</h3>
+  <pre class="term">
+$ git bisect start
+$ git bisect bad                   # сейчас сломано
+$ git bisect good v1.4.0           # здесь работало
+Bisecting: 15 revisions left to test (roughly 4 steps)
+$ git bisect run ./test.sh         # автоматически
+9a8b7c6… is the first bad commit
+$ git bisect reset</pre>
+  <ul class="dots">
+    <li><b>Скорость:</b> 1000 commit → ~10 шагов (log₂). Вручную — часы.</li>
+    <li><b>Коды скрипта:</b> <code>0</code> — good, <code>1–127</code> — bad, <code>125</code> — пропустить этот commit.</li>
+  </ul>
+  <div class="box good"><span class="lbl">Ситуация в DevOps</span>«Сборка Docker image медленная уже 3 дня» — <code>bisect run</code> + скрипт, проверяющий время сборки: виновный commit найдётся сам.</div>
+
+  <h3><small>8.11</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git merge main</code> (находясь в feature)</td><td><code>merge X</code> вливает X в <b>текущий</b> branch: обратное направление.</td><td><code>git switch main</code>; <code>git merge feature/x</code></td></tr>
+    <tr><td><code>git add .; git commit</code> (не заметив маркеры)</td><td>На prod <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> — сервис не работает.</td><td><code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code></td></tr>
+    <tr><td><code>git rebase main</code> + принудительная отправка (общий branch)</td><td>История коллег ломается.</td><td><code>git merge main</code></td></tr>
+    <tr><td><code>git stash apply</code> (5 раз)</td><td>Список stash разрастается, путаница.</td><td><code>git stash pop</code></td></tr>
+    <tr><td><code>git cherry-pick 9f1a2b3</code></td><td>Теряется информация, откуда fix.</td><td><code>git cherry-pick -x 9f1a2b3</code></td></tr>
+    <tr><td><code>git bisect run …</code> и ушли</td><td>Репозиторий остаётся в detached HEAD.</td><td><code>git bisect reset</code></td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Объединение и спасательные инструменты (M1–M10)</h3>
+    <pre class="term">
+$ ./git-part3-lab.sh --setup M
+✓ ~/git-lab/ff        (M1)    ✓ ~/git-lab/noff     (M2)
+✓ ~/git-lab/conflict  (M3)    ✓ ~/git-lab/abort    (M4: в состоянии конфликта)
+✓ ~/git-lab/stash     (M5)    ✓ ~/git-lab/squash … bisect (M6–M10)
+$ ./git-part3-lab.sh --task M1</pre>
+    <p>Ответ — в <code>~/git-lab/javoblar3.txt</code>: M10 (SHA, минимум 7 символов). Редактор для <code>rebase -i</code>: <code>git config --global core.editor nano</code> (раздел 1); вариант без редактора — в подсказке. <code>--setup M</code> пересоздаёт все репо M.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="M1"><p><code>ff</code>: <code>feature/a</code> → <code>main</code>, fast-forward.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M1</code></div><details><summary>Подсказка</summary><div class="hint"><code>git merge --ff-only feature/a</code></div></details></div>
+      <div class="task" data-id="M2"><p><code>noff</code>: <code>feature/b</code> → <code>main</code>, с merge commit.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M2</code></div><details><summary>Подсказка</summary><div class="hint"><code>git merge --no-ff</code></div></details></div>
+      <div class="task" data-id="M3"><p><code>conflict</code>: <code>PORT=9090</code> (feature), <code>LOG_LEVEL=warn</code> (main) — должны остаться оба.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M3</code></div><details><summary>Подсказка</summary><div class="hint">маркеры → <code>git add</code> → <code>git commit</code></div></details></div>
+      <div class="task" data-id="M4"><p><code>abort</code>: отмените merge с конфликтом.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M4</code></div><details><summary>Подсказка</summary><div class="hint"><code>git merge --abort</code></div></details></div>
+      <div class="task" data-id="M5"><p><code>stash</code>: сохраните работу, сделайте в <code>main</code> commit <code>fix: hotfix typo</code>, затем вернитесь.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git stash push</code> / <code>pop</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="M6 ★"><p><code>squash</code>: <code>feature/report</code> → один <code>feat: report</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M6</code></div><details><summary>Подсказка</summary><div class="hint"><code>git merge --squash</code></div></details></div>
+      <div class="task" data-id="M7 ★"><p><code>rebase</code>: <code>feature/api</code> → на новый <code>main</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M7</code></div><details><summary>Подсказка</summary><div class="hint"><code>git rebase main</code></div></details></div>
+      <div class="task" data-id="M8 ★"><p><code>tidy</code>: 5 commit → <code>feat: login form</code>, <code>feat: login api</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M8</code></div><details><summary>Подсказка</summary><div class="hint"><code>git rebase -i main</code>: <code>fixup</code></div></details></div>
+      <div class="task" data-id="M9 ★"><p><code>cherry</code>: SQL fix → <code>release/1.x</code>, со ссылкой на оригинал.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M9</code></div><details><summary>Подсказка</summary><div class="hint"><code>git cherry-pick -x</code></div></details></div>
+      <div class="task" data-id="M10 ★"><p><code>bisect</code>: первый сломанный commit → <code>M10:</code></p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check M10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git bisect run ./test.sh</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Домашнее задание</span><b>Упражнение на конфликт:</b> в dotfiles создайте два branch, по-разному измените одну строку <code>.bashrc</code>, сделайте merge и решите конфликт; повторите с включённым <code>zdiff3</code>. <b>★ Реальная жизнь — «какой commit сломал deploy?»:</b> ваш репо с <code>nginx.conf</code> и 20 commit; в одном commit ломается синтаксис (например, пропадает <code>;</code>). <code>smoke.sh</code> по результату <code>nginx -t -c "$PWD/nginx.conf"</code> возвращает <code>0</code> / <code>1</code>. Найдите сломанный commit через <code>git bisect run ./smoke.sh</code>, затем сделайте <code>git revert</code>. Отчёт: команды, вывод <code>bisect run</code>, SHA revert commit.</div>
+  </div>
+
+  <h3><small>8.12</small>Шпаргалка: объединение</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Merge</h5><dl><dt><code>git merge X</code></dt><dd>X → текущий</dd><dt><code>--no-ff</code> / <code>--ff-only</code></dt><dd>merge commit / только ff</dd><dt><code>--squash</code></dt><dd>один commit</dd></dl></div>
+    <div class="cs"><h5>Конфликт</h5><dl><dt><code>git merge --abort</code></dt><dd>отмена</dd><dt><code>git merge --continue</code></dt><dd>продолжить</dd><dt><code>git restore --ours f</code></dt><dd>наш</dd><dt><code>git restore --theirs f</code></dt><dd>их</dd></dl></div>
+    <div class="cs"><h5>Rebase</h5><dl><dt><code>git rebase main</code></dt><dd>перенос</dd><dt><code>git rebase -i main</code></dt><dd>навести порядок</dd><dt><code>--fixup=SHA</code></dt><dd>потом autosquash</dd></dl></div>
+    <div class="cs"><h5>Спасательные инструменты</h5><dl><dt><code>git stash push</code></dt><dd>сохранить</dd><dt><code>git stash pop</code></dt><dd>вернуть</dd><dt><code>git cherry-pick -x SHA</code></dt><dd>перенести</dd><dt><code>git bisect run</code></dt><dd>поиск ошибки</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p>Merge объединяет параллельную работу, rebase — сохраняет историю чистой (только в <b>своём</b> branch). Конфликт — разговор, а не катастрофа. Stash, cherry-pick и bisect — повседневные спасательные инструменты.</p>
+    <p><b>общий branch → merge · свой branch → rebase · где ошибка → bisect</b></p></div>
+</section>
+
+<!-- ═════════════ 09 · Remote и работа в команде ═════════════ -->
+<section class="sec" id="remote" data-n="09" data-sum="clone, remote, SSH, fetch/pull/push, MR и review">
+  <div class="sec-head">
+    <div class="kicker">Раздел 09</div>
+    <h2>Remote и командная работа</h2>
+    <p class="lead">Git — распределённая система: у каждого полная история. Сервер — согласованная «точка обмена». В этом разделе: отправка работы на сервер, получение работы коллеги и попадание кода в <code>main</code> через Merge Request.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 4: branch, идея upstream; раздел 6: tag; раздел 7: <code>reset</code>, переименование branch; раздел 8: <code>merge</code>, <code>rebase</code>, конфликт; модуль Linux: основы SSH</span><span class="chip new"><b>Новое</b><code>clone</code> · <code>remote</code> · SSH-ключ · <code>fetch</code> / <code>pull</code> · <code>push -u</code> · <code>--force-with-lease</code> · отправка тегов · GitLab Flow · MR · review</span></div>
+  </div>
+
+  <h3><small>9.1</small>Что такое remote</h3>
+  <div class="flow">
+    <div class="nd"><b>alice</b><i>полная копия · история есть</i></div>
+    <div class="ar">origin (у alice)<br>→</div>
+    <div class="nd on"><b>server</b><i>shop.git · точка обмена</i></div>
+    <div class="ar">origin (у bob)<br>→</div>
+    <div class="nd"><b>bob</b><i>полная копия · история есть</i></div>
+  </div>
+  <div class="cards">
+    <div class="card nonum"><h4>Remote</h4><p><b>Ссылка</b> на репозиторий в другом месте: имя + URL. Обычное имя — <code>origin</code>.</p></div>
+    <div class="card nonum"><h4>Сервер — не центр</h4><p>У каждого полная история. GitLab — согласованная «точка обмена» + MR, CI, права доступа.</p></div>
+    <div class="card nonum good"><h4>В лабе</h4><p><code>~/git-lab/server/shop.git</code> — обычная папка (bare repo). Работает так же, как GitLab, отличается только URL.</p></div>
+  </div>
+  <p>Вы (<code>alice</code>) и коллега (<code>bob</code>) — две отдельные копии и один «сервер».</p>
+
+  <h3><small>9.2</small><code>clone</code> и управление remote</h3>
+  <pre class="term">
+$ git clone git@gitlab.com:fido/shop.git
+$ cd shop
+$ git remote -v
+origin  git@gitlab.com:fido/shop.git (fetch)
+origin  git@gitlab.com:fido/shop.git (push)
+$ git remote add backup git@backup.local:shop.git
+$ git remote set-url origin https://gitlab.com/fido/shop.git
+$ git remote rename backup mirror
+$ git branch -a                    # и remotes/origin/…</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>URL</th><th>Аутентификация</th><th>Когда</th></tr>
+    <tr><td><code>git@gitlab.com:g/r.git</code></td><td>SSH-ключ</td><td>повседневная работа — рекомендуется</td></tr>
+    <tr><td><code>https://gitlab.com/g/r.git</code></td><td>токен (PAT)</td><td>CI, за proxy</td></tr>
+    <tr><td><code>/srv/repo.git</code>, <code>file://</code></td><td>права на файлы</td><td>лаба, локальная резервная копия</td></tr>
+  </table></div>
+  <p><code>clone</code> — загружает полную историю, сам настраивает <code>origin</code> и выводит основной branch. <code>origin/main</code> — <b>ваша копия</b> удалённого branch; она обновляется только при обращении к серверу.</p>
+
+  <h3><small>9.3</small>SSH-ключ: подключение без пароля и безопасно</h3>
+  <pre class="term">
+$ ssh-keygen -t ed25519 -C "ali@fido.uz"
+Enter passphrase (empty for no passphrase): ****
+$ cat ~/.ssh/id_ed25519.pub        # GitLab → Preferences → SSH Keys
+ssh-ed25519 AAAAC3Nz… ali@fido.uz
+$ ssh -T git@gitlab.com
+Welcome to GitLab, @ali!</pre>
+  <ul class="dots">
+    <li><b>Открытый и закрытый:</b> <code>.pub</code> — отдаётся GitLab. <code>id_ed25519</code> (закрытый) — <b>никогда и никому</b>.</li>
+    <li><b>Passphrase:</b> защита, даже если ключ украдут. Чтобы не вводить каждый раз — <code>ssh-add</code> (агент).</li>
+    <li><b>Для HTTPS:</b> не пароль, а Personal Access Token (<code>read_repository</code>, <code>write_repository</code>) со сроком действия.</li>
+  </ul>
+
+  <h3><small>9.4</small><code>fetch</code> и <code>pull</code>: получить и объединить — два шага</h3>
+  <div class="flow">
+    <div class="nd"><b>server: main</b><i>есть новые commit</i></div>
+    <div class="ar">fetch<br>→</div>
+    <div class="nd or"><b>origin/main</b><i>локальная копия · обновилась</i></div>
+    <div class="ar">merge / rebase<br>→</div>
+    <div class="nd on"><b>main</b><i>ваш branch</i></div>
+  </div>
+  <div class="box info"><span class="lbl">Примечание</span><code>pull</code> = оба шага вместе.</div>
+  <p><code>git pull</code> = <code>fetch</code> + <code>merge</code> (или <code>rebase</code>). <code>fetch</code> обновляет только <code>origin/main</code> — <b>ваш <code>main</code> остаётся на месте</b>. Сначала смотрите, потом решаете.</p>
+  <pre class="term">
+$ git fetch                           # только origin/*
+$ git status
+Your branch is behind 'origin/main' by 3 commits.
+$ git log --oneline main..origin/main # что пришло?
+$ git pull --ff-only                  # только fast-forward
+$ git pull --rebase                   # поверх ваших commit</pre>
+  <pre class="term raw">
+# ~/.gitconfig
+[pull]
+    rebase = true
+[fetch]
+    prune = true        # или для pull: ff = only</pre>
+  <p>Два способа объединения и их разница — в разделе 8; при работе с сервером они действуют точно так же.</p>
+
+  <h3><small>9.5</small><code>push</code>: отправка на сервер</h3>
+  <pre class="term">
+$ git switch -c feature/42-cart
+# …commit…
+$ git push -u origin feature/42-cart
+$ git branch -vv
+* feature/42-cart 4b5e6f7 [origin/feature/42-cart] …
+$ git push                            # в следующий раз — без аргументов
+! [rejected]  main -> main (fetch first)
+hint: Updates were rejected because the remote contains work
+hint: that you do not have locally.</pre>
+  <ul class="dots">
+    <li><b><code>-u</code> (upstream):</b> связывает локальный branch с branch на сервере; дальше <code>git push</code> / <code>git pull</code> без аргументов.</li>
+    <li><b>Rejected:</b> на сервере есть commit, которых вы не видели. Решение — <code>git pull --rebase</code>, затем <code>push</code>. <b>Не <code>--force</code>.</b></li>
+    <li><b>ahead / behind:</b> <code>ahead 2</code> — нужен push; <code>behind 3</code> — нужен pull; и то и другое — rebase.</li>
+  </ul>
+
+  <h3><small>9.6</small>Force push: <code>--force-with-lease</code></h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Когда нужен</h4><p>Вы сделали <code>rebase -i</code> / <code>amend</code> / <code>reset</code> своего feature branch, который <b>уже отправляли</b>.</p></div>
+    <div class="card nonum bad"><h4><code>--force</code></h4><p>Без вопросов заменяет то, что на сервере. Если коллега тем временем сделал push — <b>его работа пропадёт</b>.</p></div>
+    <div class="card nonum good"><h4><code>--force-with-lease</code></h4><p>«Если на сервере то состояние, которое я видел последним — замени». Если кто-то сделал push — <b>откажет</b>.</p></div>
+  </div>
+  <pre class="term">
+$ git rebase -i main
+$ git push --force-with-lease
++ 4b5e6f7...8c9d0e1 feature/42-cart -> feature/42-cart (forced update)
+# Если Bob тем временем сделал push:
+! [rejected]  feature/42-cart (stale info)</pre>
+  <div class="alert">Force push в <code>main</code> — <b>никогда</b>. В GitLab <code>main</code> protected: force push отключён.</div>
+
+  <h3><small>9.7</small>Branch и теги на сервере</h3>
+  <pre class="term">
+$ git push origin --delete feature/42-cart
+$ git fetch --prune                    # очистка
+$ git branch -r
+$ git push origin v1.2.0               # один тег
+$ git push --follow-tags               # + annotated-теги
+$ git ls-remote --tags origin</pre>
+  <ul class="dots">
+    <li><b>Теги сами не отправляются:</b> обычный <code>git push</code> теги не отправляет — отдельно или через <code>--follow-tags</code>.</li>
+    <li><b>Prune:</b> если коллега удалил branch на сервере, у вас <code>origin/…</code> остаётся. <code>fetch.prune = true</code> — автоматически.</li>
+    <li><b>Ситуация в DevOps:</b> push тега → GitLab CI запускает pipeline релиза (<code>rules: if: $CI_COMMIT_TAG</code>). Сам CI — в следующем модуле.</li>
+  </ul>
+
+  <h3><small>9.8</small>GitLab Flow: как код попадает в <code>main</code></h3>
+  <div class="flow">
+    <span class="nd">Issue <small>#42</small></span><span class="ar">→</span>
+    <span class="nd">Branch <small>feature/42-cart</small></span><span class="ar">→</span>
+    <span class="nd">Commit + push <small>-u origin</small></span><span class="ar">→</span>
+    <span class="nd on">Merge Request <small>review + CI</small></span><span class="ar">→</span>
+    <span class="nd">Merge <small>main</small></span><span class="ar">→</span>
+    <span class="nd or">Deploy <small>CI/CD</small></span>
+  </div>
+  <pre class="term">
+$ git switch main && git pull
+$ git switch -c feature/42-cart
+# …commit, commit…
+$ git rebase main                      # по желанию: обновить
+$ git push -u origin feature/42-cart -o merge_request.create -o merge_request.target=main</pre>
+  <ul class="dots">
+    <li><b>Protected <code>main</code>:</b> push — никому (или только Maintainer), merge — через MR, force push — отключён.</li>
+    <li><b>Один MR = одна задача:</b> номер issue в имени branch и в MR: <code>Closes #42</code> — при merge issue закрывается.</li>
+  </ul>
+
+  <h3><small>9.9</small>Merge Request: хороший MR — быстрый review</h3>
+  <pre class="term raw" data-title=".gitlab/merge_request_templates/default.md">
+## Что
+Подсчёт итоговой суммы корзины.
+## Зачем
+Closes #42 — клиенты не видят скидку.
+## Как проверить
+1. `make run`
+2. Добавить в корзину 2 товара + `SALE10`
+## Checklist
+- [x] тесты
+- [x] CHANGELOG
+- [ ] документация не нужна</pre>
+  <ul class="dots">
+    <li><b>Draft:</b> <code>Draft:</code> в заголовке — ещё не готово, merge невозможен. Для раннего feedback.</li>
+    <li><b>Squash commits:</b> настройка MR — при merge все commit в один. Альтернатива локальному <code>rebase -i</code>.</li>
+    <li><b>Approvals + CI:</b> условие merge — минимум 1 approve и зелёный pipeline (pipeline — в модуле GitLab CI/CD).</li>
+  </ul>
+
+  <h3><small>9.10</small>Культура code review</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Небольшой MR</h4><p>До ~400 строк. На MR в 2000 строк пишут «LGTM» — никто не читает.</p></div>
+    <div class="card nonum"><h4>На что смотреть</h4><p>Логика и граничные случаи, безопасность (секреты, SQL), тесты, имена. Форматирование — дело линтера, а не человека.</p></div>
+    <div class="card nonum good"><h4>Критикуйте код</h4><p>«Что будет, если здесь придёт <code>None</code>?» — а не «Ты ошибся».</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Префикс</th><th>Значение</th></tr>
+    <tr><td><code>blocking:</code></td><td>исправить обязательно до merge</td></tr>
+    <tr><td><code>suggestion:</code></td><td>предложение, решает автор</td></tr>
+    <tr><td><code>question:</code></td><td>не понял — объясните</td></tr>
+    <tr><td><code>nit:</code> / <code>praise:</code></td><td>мелочь, необязательно / хорошее решение — говорите об этом!</td></tr>
+  </table></div>
+  <p><b>Автор:</b> отвечайте на каждый комментарий или нажимайте «Resolve». <b>Reviewer:</b> ответ в течение 1 рабочего дня.</p>
+
+  <h3><small>9.11</small>Что ещё есть (общее представление)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Инструмент</th><th>Зачем</th><th>Пример</th></tr>
+    <tr><td><code>worktree</code></td><td>один репо — два branch одновременно</td><td><code>git worktree add ../hotfix hotfix/1.2</code></td></tr>
+    <tr><td>shallow clone</td><td>только последние N commit — скорость CI</td><td><code>git clone --depth 1 URL</code></td></tr>
+    <tr><td>partial clone</td><td>большой репо: blob подгружаются по мере надобности</td><td><code>git clone --filter=blob:none URL</code></td></tr>
+    <tr><td><code>sparse-checkout</code></td><td>из monorepo только нужная папка</td><td><code>git sparse-checkout set infra/</code></td></tr>
+    <tr><td><code>submodule</code> / <code>subtree</code></td><td>другой репо — конкретный commit / его код в свою историю</td><td><code>git submodule add URL libs/x</code></td></tr>
+    <tr><td>подпись commit</td><td>подлинность автора (Verified)</td><td><code>git config commit.gpgsign true</code></td></tr>
+  </table></div>
+
+  <h3><small>9.12</small>Типичные ошибки</h3>
+  <table class="tbl err">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git push -f</code> (после rejected)</td><td>Commit коллеги пропадают с сервера.</td><td><code>git pull --rebase</code>; <code>git push</code></td></tr>
+    <tr><td><code>git commit</code> (в <code>main</code>); <code>git push</code></td><td>Protected <code>main</code> — push отклоняется; код без MR.</td><td><code>git switch -c feature/…</code></td></tr>
+    <tr><td><code>git pull</code> каждый раз с merge commit</td><td>История забита «Merge branch 'main' of …».</td><td><code>git config pull.rebase true</code></td></tr>
+    <tr><td><code>cat ~/.ssh/id_ed25519</code> → в Telegram</td><td>Закрытый ключ в чате — немедленно отзовите.</td><td>только <code>.pub</code></td></tr>
+    <tr><td><code>git tag -a v1.2.0</code>; <code>git push</code></td><td>Тег не отправлен — pipeline релиза не запустится.</td><td><code>git push origin v1.2.0</code></td></tr>
+    <tr><td>1 MR = 3 недели работы</td><td>Review некачественный, конфликты большие.</td><td>небольшие MR, часто</td></tr>
+  </table>
+
+  <div class="lab">
+    <h3><small>LAB</small>Remote и командная работа (P1–P10)</h3>
+    <pre class="term">
+$ ./git-part3-lab.sh --setup P
+✓ ~/git-lab/server/shop.git     («сервер»)
+✓ ~/git-lab/server/backup.git   (пустой)
+✓ ~/git-lab/bob                 (коллега)
+$ ./git-part3-lab.sh --task P1
+$ ./git-part3-lab.sh --bob P4          # Bob делает push</pre>
+    <p><b>Интернет не нужен:</b> сервер — локальный bare repo, команды в точности как с GitLab. <b>Bob</b> — коллегу «будите» вы: <code>--bob P4 | P6 | P7 | P8</code> (когда именно — написано в тексте задания). Ответ: <code>~/git-lab/javoblar3.txt</code> — P4.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="P1"><p>Сделайте clone <code>server/shop.git</code> в <code>~/git-lab/alice</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P1</code></div><details><summary>Подсказка</summary><div class="hint"><code>git clone …</code></div></details></div>
+      <div class="task" data-id="P2"><p>Добавьте remote <code>backup</code> и сделайте в него push <code>main</code>.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P2</code></div><details><summary>Подсказка</summary><div class="hint"><code>git remote add</code>, <code>git push backup main</code></div></details></div>
+      <div class="task" data-id="P3"><p><code>feature/readme</code>: commit и push с upstream.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P3</code></div><details><summary>Подсказка</summary><div class="hint"><code>git push -u origin …</code></div></details></div>
+      <div class="task" data-id="P4"><p><code>--bob P4</code>, затем fetch: на сколько commit вы отстаёте? → <code>P4:</code></p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P4</code></div><details><summary>Подсказка</summary><div class="hint"><code>git status</code> / <code>rev-list --count</code></div></details></div>
+      <div class="task" data-id="P5"><p>Подтяните <code>main</code> до состояния сервера, без merge commit.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P5</code></div><details><summary>Подсказка</summary><div class="hint"><code>git pull --ff-only</code></div></details></div>
+    </div>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="P6 ★"><p><code>--bob P6</code>; push <code>docs: add contributing</code> → отказ → решите объединение сами.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P6</code></div><details><summary>Подсказка</summary><div class="hint"><code>git pull --rebase</code>, <code>git push</code></div></details></div>
+      <div class="task" data-id="P7 ★"><p><code>--bob P7</code>; <code>PORT=7070</code> + <code>fix: port 7070</code> — решите конфликт.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P7</code></div><details><summary>Подсказка</summary><div class="hint">конфликт rebase → <code>add</code> → <code>--continue</code></div></details></div>
+      <div class="task" data-id="P8 ★"><p>Удалите <code>old-feature</code> с сервера; после <code>--bob P8</code> сделайте prune.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P8</code></div><details><summary>Подсказка</summary><div class="hint"><code>push --delete</code>, <code>fetch --prune</code></div></details></div>
+      <div class="task" data-id="P9 ★"><p><code>feature/readme</code> → один <code>docs: readme v2</code> (только README).</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P9</code></div><details><summary>Подсказка</summary><div class="hint"><code>reset --soft</code> + <code>--force-with-lease</code></div></details></div>
+      <div class="task" data-id="P10 ★"><p>Отправьте annotated-тег <code>v1.0.0</code> на сервер.</p><div class="chk">ПРОВЕРКА <code>./git-part3-lab.sh --check P10</code></div><details><summary>Подсказка</summary><div class="hint"><code>git push origin v1.0.0</code></div></details></div>
+    </div>
+    <div class="box"><span class="lbl">Домашнее задание</span><b>SSH:</b> добавьте в GitLab SSH-ключ; сделайте скриншот вывода <code>ssh -T git@gitlab.com</code>. <b>★ Реальная жизнь — командный MR:</b> создайте в GitLab проект <code>dotfiles</code> (или <code>changelog.sh</code>) и сделайте push. Settings → Repository: <code>main</code> — protected, push: No one, merge: Maintainers. Добавьте <code>.gitlab/merge_request_templates/default.md</code> (Что / Зачем / Как проверить). Добавьте одногруппника как Developer; он создаёт branch → MR, вы делаете review (минимум 2 комментария: <code>suggestion:</code>, <code>question:</code>). Когда комментарии решены — merge со squash. Доказательство: ссылка на MR.</div>
+  </div>
+
+  <h3><small>9.13</small>Шпаргалка: remote</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Remote</h5><dl><dt><code>git clone URL</code></dt><dd>копия</dd><dt><code>git remote -v</code></dt><dd>список</dd><dt><code>git remote add n URL</code></dt><dd>добавить</dd><dt><code>git remote set-url</code></dt><dd>сменить URL</dd><dt><code>ssh -T git@gitlab.com</code></dt><dd>проверка SSH</dd></dl></div>
+    <div class="cs"><h5>Получение</h5><dl><dt><code>git fetch</code></dt><dd>только origin/*</dd><dt><code>git fetch --prune</code></dt><dd>+ очистка</dd><dt><code>git pull --ff-only</code></dt><dd>только ff</dd><dt><code>git pull --rebase</code></dt><dd>поверх</dd></dl></div>
+    <div class="cs"><h5>Отправка</h5><dl><dt><code>git push -u origin b</code></dt><dd>в первый раз</dd><dt><code>git push</code></dt><dd>дальше</dd><dt><code>--force-with-lease</code></dt><dd>безопасный force</dd><dt><code>git push origin --delete b</code></dt><dd>удалить на сервере</dd><dt><code>git push origin v1.0.0</code></dt><dd>тег</dd></dl></div>
+    <div class="cs"><h5>GitLab</h5><dl><dt><code>main</code> protected</dt><dd>только MR</dd><dt><code>Draft:</code></dt><dd>не готово</dd><dt><code>Closes #42</code></dt><dd>закрыть issue</dd><dt><code>-o merge_request.create</code></dt><dd>MR из push</dd><dt><code>blocking:</code> / <code>nit:</code></dt><dd>префиксы review</dd></dl></div>
+  </div>
+
+  <div class="sum"><div class="kicker">Итог</div>
+    <p><code>fetch</code> безопасен, <code>pull --rebase</code> сохраняет историю чистой, если push отклонён — не <code>--force</code>, а сначала получить. Код попадает в <code>main</code> только через MR и review — следующий шаг: CI в каждом MR.</p>
+    <p><b>branch → MR → review → merge</b></p></div>
+</section>
+
+<!-- ═════════════ 10 · Финальная лаба и шпаргалка ═════════════ -->
+<section class="sec" id="final" data-n="10" data-sum="финальная лаба (12 заданий) и шпаргалка по всему модулю">
+  <div class="sec-head">
+    <div class="kicker">Раздел 10</div>
+    <h2>Финальная лаба и полная шпаргалка</h2>
+    <p class="lead">Модуль завершён: теперь всё работает вместе. Финальная лаба — реальный сценарий команды: создание репо, спасение после ошибки, расследование, объединение, удаление секрета из истории и релиз.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>все разделы 1–9</span><span class="chip new"><b>Новое</b>новых команд нет — применяем все понятия вместе</span></div>
+  </div>
+
+  <h3><small>10.1</small>Финальная лаба: 12 заданий, 4 варианта</h3>
+  <div class="cards">
+    <div class="card nonum"><h4>Структура</h4><p>12 заданий: <b>01–07 базовые</b>, <b>08–12 ★</b>. Каждое — один из 4 вариантов; ответ каждого задания — в том числе <b>одно слово</b>.</p></div>
+    <div class="card nonum"><h4>Среда</h4><p>Локальные bare-repo «серверы» и hook <code>post-receive</code>: он выводит <code>remote: ✔ FBA-CI …</code> и слово. Интернет и sudo не нужны; WSL работает.</p></div>
+    <div class="card nonum good"><h4>Варианты</h4><p>У каждого студента свой вариант — ответы не спишешь друг у друга.</p></div>
+  </div>
+  <pre class="term">
+$ ./final-git.sh --setup 1          # вариант 1…4
+$ ./final-git.sh --check            # проверить всё
+$ ./final-git.sh --check 5          # одно задание
+$ ./final-git.sh --reset 5          # начать задание заново (или: all)
+$ ./final-git.sh --badge 7          # значок выполненного задания</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Тема</th><th>Из какого раздела</th></tr>
+    <tr><td>Создание репо, <code>.gitignore</code></td><td>1, 2, 5</td></tr>
+    <tr><td>Спасение через <code>reflog</code></td><td>7</td></tr>
+    <tr><td>Расследование истории: <code>log -S</code>, <code>blame</code>, <code>--follow</code></td><td>6</td></tr>
+    <tr><td><code>revert</code></td><td>7</td></tr>
+    <tr><td>Конфликты, <code>rebase -i</code></td><td>8</td></tr>
+    <tr><td>Командный push, <code>bisect</code>, <code>cherry-pick</code></td><td>8, 9</td></tr>
+    <tr><td>Удаление секрета из истории + <code>--force-with-lease</code></td><td>5, 7, 9</td></tr>
+    <tr><td>Теги релиза, <code>.gitattributes</code></td><td>5, 6, 9</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Примечание</span>Скрипт — финальный экзамен: он не требует ничего, что не изучено в этих разделах. Если застряли — вернитесь к таблице «Типичные ошибки» нужного раздела.</div>
+
+  <h3><small>10.2</small>Полная шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Основы <small>1–2</small></h5><dl><dt><code>git config --global user.name</code></dt><dd>настройка</dd><dt><code>git init</code> / <code>clone</code></dt><dd>репо</dd><dt><code>git status -s</code></dt><dd>состояние</dd><dt><code>git add -p</code></dt><dd>по частям</dd><dt><code>git commit -m</code> / <code>--amend</code></dt><dd>commit</dd><dt><code>git diff</code> / <code>--staged</code></dt><dd>разница</dd><dt><code>git log --oneline</code></dt><dd>история</dd></dl></div>
+    <div class="cs"><h5>Внутреннее устройство <small>3–5</small></h5><dl><dt><code>git cat-file -p SHA</code></dt><dd>смотреть объект</dd><dt><code>git ls-files -s</code></dt><dd>индекс</dd><dt><code>git switch -c b</code></dt><dd>branch</dd><dt><code>git check-ignore -v f</code></dt><dd>почему игнор?</dd><dt><code>git rm --cached f</code></dt><dd>убрать из отслеживания</dd></dl></div>
+    <div class="cs"><h5>История <small>6</small></h5><dl><dt><code>git log -S"x" -p</code></dt><dd>когда появилась строка</dd><dt><code>git log --grep / --author</code></dt><dd>фильтры</dd><dt><code>git show SHA</code></dt><dd>commit</dd><dt><code>git blame -L a,b f</code></dt><dd>кто написал</dd><dt><code>git log --follow f</code></dt><dd>история файла</dd><dt><code>git tag -a v1.0 -m</code></dt><dd>релиз</dd></dl></div>
+    <div class="cs"><h5>Отмена <small>7</small></h5><dl><dt><code>git restore f</code> ⚠</dt><dd>working tree</dd><dt><code>git restore --staged f</code></dt><dd>unstage</dd><dt><code>git reset --soft HEAD~N</code></dt><dd>локальный squash</dd><dt><code>git reset --hard</code> ⚠</dt><dd>отбросить всё</dd><dt><code>git revert SHA</code></dt><dd>для отправленного</dd><dt><code>git reflog</code></dt><dd>спасение</dd></dl></div>
+    <div class="cs"><h5>Объединение <small>8</small></h5><dl><dt><code>git merge --no-ff X</code></dt><dd>merge commit</dd><dt><code>git rebase main</code></dt><dd>свой branch</dd><dt><code>git rebase -i main</code></dt><dd>навести порядок</dd><dt><code>git stash push / pop</code></dt><dd>временно</dd><dt><code>git cherry-pick -x SHA</code></dt><dd>перенести</dd><dt><code>git bisect run ./t.sh</code></dt><dd>поиск ошибки</dd></dl></div>
+    <div class="cs"><h5>Команда <small>9</small></h5><dl><dt><code>git fetch --prune</code></dt><dd>получить</dd><dt><code>git pull --rebase</code></dt><dd>чистая история</dd><dt><code>git push -u origin b</code></dt><dd>отправить</dd><dt><code>--force-with-lease</code></dt><dd>безопасный force</dd><dt><code>git push origin v1.0.0</code></dt><dd>тег</dd></dl></div>
+  </div>
+
+  <h3><small>10.3</small>Какой инструмент когда: одна таблица</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ситуация</th><th>Решение</th></tr>
+    <tr><td>Работа в файле не нужна</td><td><code>git restore f</code> ⚠</td></tr>
+    <tr><td>Commit не отправлен, ошибка</td><td><code>commit --amend</code> или <code>reset --soft</code></td></tr>
+    <tr><td>Commit отправлен, ошибка</td><td><code>git revert</code></td></tr>
+    <tr><td>«Всё пропало!»</td><td><code>git reflog</code></td></tr>
+    <tr><td>Push отклонён</td><td><code>pull --rebase</code>, затем <code>push</code> — не <code>--force</code></td></tr>
+    <tr><td>Переписал историю, а раньше уже делал push</td><td><code>--force-with-lease</code> (только свой branch)</td></tr>
+    <tr><td>Какой commit сломал?</td><td><code>git bisect</code></td></tr>
+    <tr><td>Один fix нужен в другом branch</td><td><code>cherry-pick -x</code></td></tr>
+    <tr><td>Работа не закончена, нужно быстро перейти на другой branch</td><td><code>stash</code></td></tr>
+  </table></div>
+
+  <div class="sum"><div class="kicker">Итог модуля</div>
+    <p>Git — цепь snapshot и указатели на них. Поймёте это — и каждая команда логична: <code>reset</code> сдвигает указатель, <code>revert</code> добавляет новый snapshot, <code>rebase</code> пересобирает цепь, а <code>reflog</code> всё помнит.</p>
+    <p><b>небольшие commit · короткие branch · merge через MR · отправленное не переписывать</b></p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Git</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
