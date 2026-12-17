@@ -1,0 +1,8 @@
+# Boshlangʻich (minimal) konfiguratsiya: hamma narsa bitta receiver ga. A3, A6 da kengaytirasiz.
+route:
+  receiver: team
+
+receivers:
+  - name: team
+    webhook_configs:
+      - url: http://sink:5001/team

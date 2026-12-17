@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 5 — Alert va Alertmanager · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 3 — PromQL, rule_files, promtool check rules; Dars 1 — SLO, burn rate; Dars 2 — prometheus.yml; Docker · Dars 7 (docker compose); YAML
+     Yangi (shu darsda): alert qoidasi (alert, expr, for, labels, severity, annotations), holatlar (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call, amtool; telegram/slack receiver
+     Eslatma: loglar va treys keyingi darslarda. -->
+<body data-modul="Monitoring" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 5 · 2 soat</div>
+  <h1>Alert va Alertmanager</h1>
+  <div class="sub">Muammo oʻzi xabar beradi — kerakli odamga, kerakli vaqtda</div>
+  <div class="goal"><b>Bob maqsadi:</b> alert qoidasi yozish; Alertmanager da routing, silence va inhibit sozlash; shovqinsiz va amaliy (actionable) alert yaratish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>alert</span><span>for</span><span>severity</span><span>route</span><span>group_by</span><span>receiver</span><span>silence</span><span>inhibit</span><span>on-call</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega alert</div>
+  <h2>Dashboard ga qarab oʻtirib boʻlmaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Simptom boʻyicha</h4><p>Foydalanuvchi his qiladigan narsa: xato ulushi, kechikish. Bu — SLO (Dars 1) bilan bogʻliq.</p></div>
+    <div class="card bad" data-n="2"><h4>Sabab boʻyicha</h4><p>«CPU 80%». Koʻpincha hech narsa buzilmagan, lekin kechasi uygʻotadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Har alert <b>amaliy</b> boʻlsin: kimdir uygʻonib, aniq nimadir qilishi kerak. Qilinadigan ish yoʻq — alert ham yoʻq.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Alert qoidasi</div>
+  <h2>Prometheus da alert yozish</h2>
+  <pre class="term">groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m]))
+              / sum(rate(http_requests_total[1m])) > 0.01
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx ulushi 1% dan yuqori"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>expr</h4><p>PromQL; natija <b>boʻsh boʻlmasa</b> — shart bajarilgan.</p></div>
+    <div class="card" data-n="2"><h4>for</h4><p>Shart shuncha vaqt uzluksiz bajarilsagina alert yonadi.</p></div>
+    <div class="card" data-n="3"><h4>labels / annotations</h4><p>Label — routing uchun (<code>severity</code>). Annotation — odam uchun matn.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Holatlar</div>
+  <h2>inactive → pending → firing</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>inactive</h4><p>Shart bajarilmayapti.</p></div>
+    <div class="card" data-n="2"><h4>pending</h4><p>Shart bajarildi, lekin <code>for</code> vaqti hali oʻtmadi.</p></div>
+    <div class="card bad" data-n="3"><h4>firing</h4><p><code>for</code> oʻtdi — Alertmanager ga yuboriladi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qaerda</span>UI → <b>Alerts</b>. Qoidani <code>promtool check rules</code> bilan tekshiring (Dars 3 dan eslatma), keyin restart.</div>
+  <div class="box bad"><b>Xato:</b> <code>for</code> ni qoʻymaslik — bir soʻrovlik «tebranish» ham xabar yuboradi (flapping).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Alertmanager</div>
+  <h2>Prometheus aniqlaydi, Alertmanager yuboradi</h2>
+  <pre class="term">Prometheus (qoida firing) → Alertmanager → Telegram / Slack / email / pager
+
+# prometheus.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]</pre>
+  <div class="box"><span class="lbl">Vazifasi</span>Alertmanager <b>guruhlaydi</b> (100 ta bir xil alert — bitta xabar), <b>yoʻnaltiradi</b> (route), <b>takrorlamaydi</b>, <b>toʻxtatadi</b> (silence, inhibit).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Routing</div>
+  <h2>Route daraxti va receiver</h2>
+  <pre class="term">route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: oncall
+
+receivers:
+  - name: team
+    webhook_configs:
+      - url: http://sink:5001/team
+  - name: oncall
+    webhook_configs:
+      - url: http://sink:5001/oncall</pre>
+  <div class="box">Tepadan pastga: mos <code>routes</code> topilmasa — asosiy <code>receiver</code>. <b>critical</b> — <b>on-call</b> ga (kimdir uygʻonadi), qolgani — jamoa chatiga.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Vaqt sozlamalari</div>
+  <h2>Guruhlash va takrorlash</h2>
+  <table class="tbl">
+    <tr><th>Kalit</th><th>Maʼnosi</th></tr>
+    <tr><td><code>group_by</code></td><td>Qaysi label lar boʻyicha bitta xabarga yigʻiladi</td></tr>
+    <tr><td><code>group_wait</code></td><td>Birinchi alert dan keyin guruh toʻlishini kutish</td></tr>
+    <tr><td><code>group_interval</code></td><td>Guruhga yangi alert qoʻshilsa, qayta yuborish oraligʻi</td></tr>
+    <tr><td><code>repeat_interval</code></td><td>Hal boʻlmagan alert ni takror eslatish oraligʻi</td></tr>
+  </table>
+  <div class="box">Productionda odatda <code>group_wait: 30s</code>, <code>repeat_interval: 4h</code>. Labda tez koʻrish uchun qisqa.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Telegram va Slack</div>
+  <h2>Haqiqiy receiver lar</h2>
+  <pre class="term">receivers:
+  - name: oncall
+    telegram_configs:
+      - bot_token: "&lt;BOT_TOKEN&gt;"     # sirni faylga yozmang
+        chat_id: -1001234567890
+  - name: team
+    slack_configs:
+      - api_url: "&lt;SLACK_WEBHOOK_URL&gt;"
+        channel: "#alerts"</pre>
+  <div class="box bad"><b>Ehtiyot:</b> token va webhook URL — sir. Repoga yozmang; fayl yoki muhit orqali bering (DevSecOps blokida chuqur). Labda esa <code>webhook_configs</code> + <code>sink</code> ishlatamiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Silence va inhibit</div>
+  <h2>Xabarni vaqtincha va bogʻliq holda toʻxtatish</h2>
+  <pre class="term">$ amtool silence add alertname=LatencyHigh --duration=1h --comment="reja ish" \
+    --alertmanager.url=http://localhost:9093
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [service]</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Silence</h4><p>Qoʻlda, <b>muddatli</b>: rejali ish paytida. Izoh va muddat shart.</p></div>
+    <div class="card" data-n="2"><h4>Inhibit</h4><p>Avtomatik: <b>asosiy</b> muammo (critical) bor ekan, <b>oqibat</b> (warning) xabari kerak emas. <code>equal</code> — bir xil servis uchun.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Shovqin va SLO</div>
+  <h2>Yaxshi alert qoidalari</h2>
+  <div class="row">
+    <div class="col good"><h4>Yaxshi</h4><p>Simptomga (xato, kechikish). <code>for</code> bor. Annotation da nima qilish yozilgan. Critical kam, har biri uygʻotishga arziydi.</p></div>
+    <div class="col bad"><h4>Yomon</h4><p>Har metrikaga alert. <code>for</code> yoʻq. «Kerak emas» alertlar eʼtiborsiz qoladi — haqiqiyi oʻtib ketadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Dars 1 bilan aloqa</span>Eng yaxshi alert — <b>burn rate</b> boʻyicha: SLO byudjeti tez yonayotganda yoqiladi. Bunday alert foydalanuvchi taʼsiriga bogʻlangan va shovqinsiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Lab muhiti</div>
+  <h2>Alert → Alertmanager → sink</h2>
+  <pre class="term">$ unzip 5-alertmanager.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/5-alertmanager
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:5001/received</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>sink</code> — «soxta Telegram»: kelgan xabarlarni yozadi. Tartib: avval A2–A4, keyin A5–A6. Fayl oʻzgargach <code>docker compose restart prometheus alertmanager</code>; alert uchun ~2 daqiqa kuting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A1–A3</span></div>
+  <h2>Monitoring · Dars 5 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code> ochilsin.</p><div class="chk"><code>./lab.sh --check A1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — 5xx ulushi (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. <code>prometheus.yml</code> ga <code>rule_files</code> va <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk"><code>./lab.sh --check A2</code></div><div class="hint">Alert firing boʻlishi uchun ~1.5 daqiqa</div></div>
+    <div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), qolganlari → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk"><code>./lab.sh --check A3</code></div><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A4–A6</span></div>
+  <h2>Monitoring · Dars 5 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p>Ikkinchi alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. U sink ning <code>/team</code> iga kelsin.</p><div class="chk"><code>./lab.sh --check A4</code></div><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></div>
+    <div class="task" data-id="A5"><p><code>LatencyHigh</code> uchun 1 soatlik <b>silence</b> yarating.</p><div class="chk"><code>./lab.sh --check A5</code></div><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></div>
+    <div class="task" data-id="A6"><p><code>inhibit_rules</code>: critical firing boʻlsa, warning yuborilmasin (<code>equal: [service]</code>; ikkala alert ga <code>service: shop</code> label). <code>amtool check-config</code>, restart.</p><div class="chk"><code>./lab.sh --check A6</code></div><div class="hint">source: critical, target: warning</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — Dars 1 dagi burn rate formulasi bilan alert yozing: <code>(1 - SLI) / (1 - 0.999) &gt; 14.4</code> (1 soatlik oyna), <code>severity: critical</code>.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — silence va inhibit farqini ikki gapda yozing. Qaysi birini avtomatik deb atash mumkin?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — oʻz xizmatingiz uchun 3 ta alert yozing: qaysi biri critical (on-call), qaysi biri warning (chat), nega.</p></div>
+  </div>
+  <div class="box">Keyingi dars: loglar — Loki va LogQL: metrika «nima boʻldi» desa, log «aynan nima» ni aytadi.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 5 · Xulosa</div>
+  <h2>Faqat amaliy alert, faqat kerakli odamga</h2>
+  <div class="box">Qoida: <code>alert</code>, <code>expr</code>, <code>for</code>, <code>labels</code>, <code>annotations</code>. Holat: pending → firing. Alertmanager: <code>route</code> (severity boʻyicha), <code>group_by</code>, <code>receivers</code>; silence — qoʻlda muddatli; <code>inhibit_rules</code> — avtomatik. Simptomga alert, burn rate — eng yaxshisi.</div>
+</section>
+
+</body>
+</html>
