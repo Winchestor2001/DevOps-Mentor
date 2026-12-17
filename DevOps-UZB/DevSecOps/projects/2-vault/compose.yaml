@@ -1,0 +1,22 @@
+services:
+  vault:
+    image: hashicorp/vault:1.18.3
+    cap_add: [IPC_LOCK]
+    ports:
+      - "127.0.0.1:8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: lab-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_TOKEN: lab-root-token
+    volumes:
+      - ./policies:/policies:ro
+      - ./sql:/sql:ro
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: pg-admin-lab
+      POSTGRES_DB: shop
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro

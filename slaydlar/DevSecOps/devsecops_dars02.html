@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 2 — Sirlarni boshqarish: Vault va gitleaks · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 — shift-left, least privilege, STRIDE; Docker · Dars 7 (docker compose up/exec), Git · Dars 2 (commit, pre-commit), Git · Dars 15 (git log tarix), Linux · Dars 8 (curl)
+     Yangi (shu darsda): sir (secret) va uning hayot sikli, Vault (server, dev rejim, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (tushuncha), dinamik sirlar (database engine, lease, TTL), gitleaks, sir sizsa nima qilinadi (rotate)
+     Eslatma: SAST/SCA, image skaneri va boshqa asboblar keyingi darslarda. Bu darsda faqat sirlar. -->
+<body data-modul="DevSecOps" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 2 · 2 soat</div>
+  <h1>Sirlarni boshqarish: Vault va gitleaks</h1>
+  <div class="sub">Parol kodda emas — kerak bo‘lganda, qisqa muddatga beriladi</div>
+  <div class="goal"><b>Bob maqsadi:</b> sirlar nega sizadi va qanday oldini olinadi; Vault da KV, policy va dinamik sirlar bilan ishlash; gitleaks bilan repozitoriyni tekshirish; sir sizsa to‘g‘ri harakat qilish.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>Vault</span><span>KV</span><span>policy</span><span>token</span><span>dinamik sirlar</span><span>lease · TTL</span><span>gitleaks</span><span>rotate</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Muammo</div>
+  <h2>Sirlar qayerlarda sizadi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Kod va git</h4><p>Parol, kalit, token <code>config.py</code> da. Bir marta commit qilinsa — <b>tarixda abadiy</b>, repo klonlangan hamma joyda.</p></div>
+    <div class="card bad" data-n="2"><h4>Image va loglar</h4><p>Dockerfile ga yozilgan yoki log ga chiqqan sir image qatlamida va log omborida qoladi.</p></div>
+    <div class="card bad" data-n="3"><h4>Hamma uchun bitta</h4><p>Uzoq yashaydigan umumiy parol: kim ishlatganini bilmaysiz, almashtirish og‘ir.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Sir nima</span>Parol, API kalit, token, sertifikat kaliti, ulanish qatori — biladigan odam (yoki dastur) ruxsat oladi. <b>Sir kodga emas, runtime da beriladi.</b></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Tamoyillar</div>
+  <h2>Sirlar bilan ishlash qoidalari</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qoida</th><th>Nega</th></tr>
+    <tr><td>Markazlashgan joyda saqlash</td><td>kim, qachon, nimani oldi — audit</td></tr>
+    <tr><td>Least privilege</td><td>servis faqat o‘z sirini oladi (Dars 1 dagi g‘oya)</td></tr>
+    <tr><td>Qisqa muddatli (dinamik)</td><td>sizsa ham tez eskiradi</td></tr>
+    <tr><td>Rotate (almashtirish)</td><td>sizdi deb gumon — darrov yangisi</td></tr>
+    <tr><td>Kodda yo‘q</td><td>skaner bilan tekshiriladi (gitleaks)</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Vault</div>
+  <h2>HashiCorp Vault nima qiladi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Saqlaydi</h4><p>Sirlar shifrlangan holda saqlanadi (secrets engine lar: KV, database ...).</p></div>
+    <div class="card" data-n="2"><h4>Kimga ruxsat</h4><p>Token va <b>policy</b> orqali: kim qaysi yo‘lni o‘qiy oladi.</p></div>
+    <div class="card" data-n="3"><h4>Hisob yuritadi</h4><p>Har murojaat audit logda; sirlarning <b>lease</b> i va muddati bor.</p></div>
+  </div>
+  <div class="box bad"><span class="lbl">Seal</span>Ishga tushgan Vault <b>sealed</b> — hech narsani o‘qimaydi. <b>Unseal</b> kalitlari bilan ochiladi. Labdagi <b>dev rejim</b> avtomatik ochiq va xotirada ishlaydi — faqat o‘rganish uchun, productionda emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Dev server</div>
+  <h2>Vault ni ishga tushirish va ulanish</h2>
+  <pre class="term" data-title="compose">vault:
+  image: hashicorp/vault:1.18.3
+  environment:
+    VAULT_DEV_ROOT_TOKEN_ID: lab-root-token
+    VAULT_ADDR: http://127.0.0.1:8200
+    VAULT_TOKEN: lab-root-token</pre>
+  <pre class="term">$ docker compose exec vault vault status
+Sealed          false
+Version         1.18.3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>VAULT_ADDR</h4><p>Vault manzili — CLI shu yerga so‘rov yuboradi.</p></div>
+    <div class="card" data-n="2"><h4>VAULT_TOKEN</h4><p>Sizning shaxsingiz. Dev rejimdagi root token — hamma narsaga ruxsat: productionda ishlatilmaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · KV</div>
+  <h2>KV — oddiy sirlar ombori</h2>
+  <pre class="term">$ vault kv put secret/shop/db username=shop password=S3cure-pass-123
+$ vault kv get secret/shop/db
+$ vault kv get -field=password secret/shop/db</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Yo‘l</h4><p><code>secret/shop/db</code> — papka tuzilishi. Servis nomi bo‘yicha guruhlang: policy yozish oson.</p></div>
+    <div class="card" data-n="2"><h4>Versiya</h4><p>KV v2 har yozishda yangi versiya saqlaydi — eskisiga qaytish mumkin.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Ilova sirni <b>ishga tushganda</b> Vault dan oladi (HTTP API), kodda emas. IaC · Dars 6 dagi <code>ansible-vault</code> — boshqa narsa: fayl shifrlash; HashiCorp Vault esa server.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Policy va token</div>
+  <h2>Kim nimani o‘qiydi</h2>
+  <pre class="term" data-title="policies/shop-read.hcl">path "secret/data/shop/*" {
+  capabilities = ["read"]
+}</pre>
+  <pre class="term">$ vault policy write shop-read /policies/shop-read.hcl
+$ vault token create -policy=shop-read -field=token</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Policy</h4><p>HCL fayl: yo‘l + <b>capabilities</b> (read, create, update, delete, list). Aytilmagan narsa — <b>taqiqlangan</b> (default deny).</p></div>
+    <div class="card" data-n="2"><h4>Token</h4><p>Policy ga bog‘langan vaqtinchalik kalit. Servisga root emas, <b>o‘z policy si bor token</b> beriladi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">KV v2</span>API yo‘lida <code>secret/<b>data</b>/...</code> bo‘ladi — policy da shu yo‘l yoziladi, CLI esa <code>secret/shop/db</code> deydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · AppRole</div>
+  <h2>Ilova qanday kiradi: AppRole (tushuncha)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Muammo</h4><p>Ilova ham Vault ga kirishi kerak — lekin «birinchi sir» ni qayerdan oladi? (secret zero)</p></div>
+    <div class="card" data-n="2"><h4>AppRole</h4><p>Ilova <code>role_id</code> (ochiq, rolning nomi kabi) va <code>secret_id</code> (sir, CI/orkestrator beradi) bilan kiradi va qisqa muddatli token oladi.</p></div>
+    <div class="card" data-n="3"><h4>Boshqa usullar</h4><p>Kubernetes ServiceAccount, CI ning JWT tokeni, bulut identifikatori — «kimligini» platforma tasdiqlaydi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Platforma ilovani tasdiqlaydi (<i>kim ekanini</i> biladi) → Vault policy beradi → ilova faqat o‘z sirini oladi. Qo‘lda parol yozib qo‘yish yo‘q.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Dinamik sirlar</div>
+  <h2>Har so‘rovga yangi login — va u o‘zi o‘chadi</h2>
+  <pre class="term">$ vault secrets enable database
+$ vault write database/config/shop plugin_name=postgresql-database-plugin \
+    allowed_roles=shop-ro \
+    connection_url='postgresql://{{username}}:{{password}}@postgres:5432/shop?sslmode=disable' \
+    username=postgres password=...
+$ vault write database/roles/shop-ro db_name=shop \
+    creation_statements=@/sql/shop-ro.sql default_ttl=1m max_ttl=5m
+$ vault read database/creds/shop-ro</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima beradi</h4><p>Har o‘qishda Vault bazada <b>yangi foydalanuvchi</b> yaratadi: <code>v-token-shop-ro-…</code>, faqat kerakli huquq bilan.</p></div>
+    <div class="card" data-n="2"><h4>Lease va TTL</h4><p>Har sir <b>lease</b> bilan keladi: <code>TTL</code> tugagach Vault foydalanuvchini bazadan <b>o‘chiradi</b>. Sizsa ham tez eskiradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · K8s va CI</div>
+  <h2>Vault ni platformaga ulash (tushuncha)</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qayerda</th><th>Qanday</th></tr>
+    <tr><td>Kubernetes</td><td>pod ServiceAccount orqali kiradi; sir pod ga fayl yoki env sifatida yetkaziladi (Vault Agent / External Secrets). Secret manifestni gitga qo‘ymaymiz — K8s · Dars 5 dagi qoida.</td></tr>
+    <tr><td>CI (GitLab)</td><td>job qisqa muddatli JWT bilan Vault ga kiradi; parolni CI variable ga <b>qo‘lda</b> yozish o‘rniga job vaqtida oladi.</td></tr>
+    <tr><td>Ilova</td><td>HTTP API yoki agent; sirni xotirada ushlaydi, logga yozmaydi.</td></tr>
+  </table></div>
+  <div class="box bad"><b>Xato:</b> Vault ga kirish tokenini yana kodda saqlash. Maqsad — hech qanday uzoq yashovchi sir qolmasin.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · gitleaks</div>
+  <h2>gitleaks — repozitoriydan sirlarni qidirish</h2>
+  <pre class="term">$ docker run --rm -v "$PWD/leaky-repo:/repo" zricethezav/gitleaks:v8.21.2 \
+    detect --source /repo -v
+Finding:     AWS_ACCESS_KEY_ID = "AKIA..."
+RuleID:      aws-access-token
+Commit:      090a162...
+WRN leaks found: 3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Tarixni ham ko‘radi</h4><p>Oddiy rejimda <b>hamma commit lar</b> skanerlanadi: o‘chirilgan sir ham topiladi (<code>Commit:</code> qatori).</p></div>
+    <div class="card" data-n="2"><h4>Faqat joriy fayllar</h4><p><code>--no-git</code> — ish daraxtini skanerlaydi; tuzatishdan keyingi tekshiruv uchun.</p></div>
+    <div class="card" data-n="3"><h4>Qayerga qo‘yiladi</h4><p>Lokal pre-commit hook (Git · Dars 2 dagi g‘oya) va CI — ikkala joyda.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Sizdi — keyin nima</div>
+  <h2>Avval bekor qiling, keyin tozalang</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1. Revoke / rotate</h4><p>Sirni <b>darrov</b> bekor qiling va yangisini bering. Sizgan sirni «yaxshi» deb hisoblab bo‘lmaydi.</p></div>
+    <div class="card" data-n="2"><h4>2. Koddan oling</h4><p>Env yoki Vault dan o‘qing; commit qiling; gitleaks bilan tekshiring.</p></div>
+    <div class="card" data-n="3"><h4>3. Tarixni tozalash</h4><p>Ixtiyoriy va og‘ir (tarixni qayta yozish — hamma klonlar buziladi). Rotate qilingan sir uchun odatda shart emas.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «commit ni o‘chirdim» deb to‘xtash. Kimdir allaqachon klonlagan bo‘lishi mumkin — sir baribir <b>buzilgan</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Lab muhiti</div>
+  <h2>Vault + postgres + sizgan repo</h2>
+  <pre class="term">$ unzip 2-vault.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/2-vault
+$ docker compose up -d
+$ ./setup-leak.sh          # leaky-repo: 3 ta commit, ichida sir</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Vault dev rejimda (xotirada): <code>docker compose down</code> qilsangiz yozgan sirlaringiz yo‘qoladi. <code>docker compose exec vault vault …</code> — CLI konteyner ichida, <code>VAULT_TOKEN</code> tayyor.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">V1–V3</span></div>
+  <h2>DevSecOps · Dars 2 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p>Stackni ko‘taring (<code>docker compose up -d</code>); Vault unsealed, postgres tayyor; <code>./setup-leak.sh</code> ni ishga tushiring.</p><div class="chk"><code>./lab.sh --check V1</code></div><div class="hint"><code>docker compose exec vault vault status</code></div></div>
+    <div class="task" data-id="V2"><p><b>KV:</b> <code>secret/shop/db</code> ga <code>username</code> va <code>password</code> (≥ 12 belgi) yozing; qaytarib o‘qing.</p><div class="chk"><code>./lab.sh --check V2</code></div><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></div>
+    <div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — faqat <code>secret/shop/*</code> ni o‘qish; shu policy li token yarating va <code>shop-token.txt</code> ga yozing (root emas).</p><div class="chk"><code>./lab.sh --check V3</code></div><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">V4–V6</span></div>
+  <h2>DevSecOps · Dars 2 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V4"><p><b>Dinamik sirlar:</b> database engine, <code>shop</code> ulanishi va <code>shop-ro</code> roli (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> ishlasin.</p><div class="chk"><code>./lab.sh --check V4</code></div><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — tayyor SQL fayl</div></div>
+    <div class="task" data-id="V5"><p><b>gitleaks:</b> <code>leaky-repo</code> ni skanerlang; sir kiritilgan commit ning qisqa sha sini <code>leak-commit.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check V5</code></div><div class="hint">natijada <code>Commit:</code> qatori; <code>git log --oneline</code> bilan solishtiring</div></div>
+    <div class="task" data-id="V6"><p><b>Tuzatish:</b> <code>config.py</code> da sirlarni env dan o‘qing, commit qiling; <code>--no-git</code> skaneri toza; <code>api_key</code> ni <code>secret/shop/api</code> ga Vault da saqlang.</p><div class="chk"><code>./lab.sh --check V6</code></div><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>vault read database/creds/shop-ro</code> ni 2 marta bajaring va 90 soniya kuting. <code>psql</code> da <code>\du</code> bilan foydalanuvchilarning eskirganini ko‘ring. Nima kuzatdingiz?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega sizgan sirni faqat git tarixidan o‘chirish yetarli emas? Birinchi qadam nima?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — statik parol (KV) va dinamik sir (database engine) farqi, har birining qachon qulayligi.</p></div>
+  </div>
+  <p class="later">Keyingi dars: SAST va SCA — kodning o‘zidagi va kutubxonalardagi zaifliklarni avtomatik topish.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 2</div>
+  <h2>Sirlar — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Vault CLI</h5><dl>
+      <dt><code>vault status</code></dt><dd>sealed? versiya</dd>
+      <dt><code>vault kv put secret/a/b k=v</code></dt><dd>yozish</dd>
+      <dt><code>vault kv get [-field=k] secret/a/b</code></dt><dd>o‘qish</dd>
+      <dt><code>vault policy write NOM fayl.hcl</code></dt><dd>policy</dd>
+      <dt><code>vault token create -policy=NOM</code></dt><dd>policy li token</dd></dl></div>
+    <div class="cs"><h5>Dinamik sirlar</h5><dl>
+      <dt><code>vault secrets enable database</code></dt><dd>engine</dd>
+      <dt><code>vault write database/config/NOM …</code></dt><dd>bazaga ulanish</dd>
+      <dt><code>vault write database/roles/ROL …</code></dt><dd>rol, SQL, ttl</dd>
+      <dt><code>vault read database/creds/ROL</code></dt><dd>yangi login</dd></dl></div>
+    <div class="cs"><h5>gitleaks</h5><dl>
+      <dt><code>gitleaks detect --source DIR -v</code></dt><dd>tarix bilan</dd>
+      <dt><code>gitleaks detect --no-git --source DIR</code></dt><dd>faqat fayllar</dd></dl></div>
+    <div class="cs"><h5>Qoidalar</h5><dl>
+      <dt>sizdi</dt><dd>avval rotate, keyin tozalash</dd>
+      <dt>token</dt><dd>root emas — policy li, qisqa</dd>
+      <dt>sir</dt><dd>kodda emas, runtime da</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 2 · Xulosa</div>
+  <h2>Sirni saqlamang — bering va eskirtiring</h2>
+  <div class="box">Sir kodda emas: Vault da (KV), policy bilan cheklangan token orqali; eng yaxshisi — dinamik sir: har so‘rovga yangi login va TTL. gitleaks repo ni (tarix bilan) tekshiradi. Sir sizsa: <b>avval rotate</b>, keyin kodni tozalash.</div>
+</section>
+
+</body>
+</html>

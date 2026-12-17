@@ -17,6 +17,6 @@ gitleaks|secret scanning|detect-secrets|trufflehog|\.gitleaks	2	(secret scanning
 # Dars 5: IaC security + policy as code
 checkov|tfsec|trivy config|policy[- ]as[- ]code|\bOPA\b|Open Policy Agent|\bRego\b|conftest|\bdeny\[|skip-check	5	(IaC xavfsizligi, OPA)
 # Dars 6: Kubernetes security
-Pod Security|pod-security\.kubernetes\.io|securityContext|runAsNonRoot|readOnlyRootFilesystem|allowPrivilegeEscalation|capabilities|seccompProfile|NetworkPolicy|podSelector|policyTypes|\bKyverno\b|ClusterPolicy|admission|\bFalco\b|\bkube-bench\b	6	(K8s xavfsizligi)
+Pod Security|pod-security\.kubernetes\.io|securityContext|runAsNonRoot|readOnlyRootFilesystem|allowPrivilegeEscalation|capabilities:|seccompProfile|NetworkPolicy|podSelector|policyTypes|\bKyverno\b|ClusterPolicy|admission|\bFalco\b|\bkube-bench\b	6	(K8s xavfsizligi)
 # Dars 7: DAST + compliance
 \bDAST\b|\bZAP\b|zap-baseline|zaproxy|security headers?|Content-Security-Policy|X-Content-Type-Options|Strict-Transport-Security|\bcompliance\b|audit trail|\bCIS\b|SOC ?2|ISO 27001	7	(DAST, compliance)
