@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 3 — PromQL va recording rules · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 2 — /metrics, counter/gauge/histogram, label, scrape job, up, prometheus.yml, docker compose restart; Monitoring · Dars 1 — SLI (xato ulushi)
+     Yangi (shu darsda): PromQL — instant va range vector, label matcher (=, !=, =~, !~), rate / irate / increase, agregatsiya (sum, avg, max, topk; by), arifmetika (nisbat), histogram_quantile, recording rules (rule_files, groups, record, expr), promtool check rules
+     Eslatma: dashboard va alert keyingi darslarda; bu darsda soʻrov faqat Prometheus UI → Graph da. -->
+<body data-modul="Monitoring" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 3 · 2 soat</div>
+  <h1>PromQL va recording rules</h1>
+  <div class="sub">Metrikalardan savolga javob olish</div>
+  <div class="goal"><b>Bob maqsadi:</b> counter dan tezlik hisoblash; agregatsiya va nisbat; histogram dan persentil; murakkab soʻrovni recording rule ga aylantirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>selektor</span><span>rate</span><span>increase</span><span>sum by</span><span>nisbat</span><span>histogram_quantile</span><span>recording rule</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Selektor</div>
+  <h2>Metrikani tanlash: nom + label</h2>
+  <pre class="term">http_requests_total
+http_requests_total{route="/checkout"}
+http_requests_total{route="/checkout",status="500"}
+http_requests_total{status=~"5.."}
+http_requests_total{route!="/health"}</pre>
+  <table class="tbl">
+    <tr><th>Matcher</th><th>Maʼnosi</th></tr>
+    <tr><td><code>=</code> / <code>!=</code></td><td>teng / teng emas</td></tr>
+    <tr><td><code>=~</code> / <code>!~</code></td><td>regex ga mos / mos emas (<code>5..</code> — 500–599)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Vector turlari</div>
+  <h2>Instant va range vector</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Instant vector</h4><p>Har seriya uchun <b>bitta</b> (hozirgi) qiymat: <code>up</code>, <code>http_requests_total</code>.</p></div>
+    <div class="card" data-n="2"><h4>Range vector</h4><p>Har seriya uchun <b>oraliq</b> qiymatlari: <code>http_requests_total[5m]</code>. Grafikda toʻgʻridan-toʻgʻri koʻrsatilmaydi, funksiyaga beriladi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span><code>rate</code>, <code>increase</code> kabi funksiyalar <b>range vector</b> oladi va <b>instant vector</b> qaytaradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · rate va increase</div>
+  <h2>Counter dan tezlik: rate</h2>
+  <pre class="term">rate(http_requests_total[5m])
+sum(increase(http_requests_total{status=~"5.."}[2m]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>rate</h4><p>Soniyadagi oʻrtacha oʻsish (oyna ichida). Restartda counter 0 ga tushsa — hisobga oladi.</p></div>
+    <div class="card" data-n="2"><h4>increase</h4><p>Oyna ichida <b>jami</b> oʻsish (≈ <code>rate</code> × soniya).</p></div>
+    <div class="card" data-n="3"><h4>irate</h4><p>Oxirgi ikki nuqta boʻyicha lahzalik tezlik; sakragan grafik.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> counter ning oʻziga qarash — u faqat oshadi, foydasiz. Va oyna scrape oraligʻidan kamida 4 baravar katta boʻlsin (<code>5s</code> uchun <code>[30s]</code>+; odatda <code>[5m]</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Agregatsiya</div>
+  <h2>sum, avg, max, topk va by</h2>
+  <pre class="term">sum(rate(http_requests_total[5m]))
+sum by (route) (rate(http_requests_total[5m]))
+sum by (route, status) (rate(http_requests_total[5m]))
+topk(3, sum by (route) (rate(http_requests_total[5m])))
+avg(process_resident_memory_bytes)  /  max(up)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>sum</h4><p>Barcha seriyani bittaga qoʻshadi — label lar yoʻqoladi.</p></div>
+    <div class="card" data-n="2"><h4>by (...)</h4><p>Koʻrsatilgan label lar boʻyicha guruhlaydi, qolganini qoʻshadi.</p></div>
+    <div class="card" data-n="3"><h4>avg, max, topk</h4><p>Oʻrtacha, eng katta, eng katta N ta.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Nisbat</div>
+  <h2>Xato ulushi — SLI ni PromQL da yozish</h2>
+  <pre class="term">  sum(rate(http_requests_total{status=~"5.."}[5m]))
+/ sum(rate(http_requests_total[5m]))</pre>
+  <div class="box"><span class="lbl">Dars 1 dan eslatma</span>1-darsda SLI ni loglardan qoʻlda sanagan edik. Endi shu hisob avtomatik: <b>1 − xato ulushi</b> = SLI. Ikki <code>sum</code> ham bitta raqam beradi, shuning uchun boʻlish ishlaydi.</div>
+  <div class="box bad"><b>Xato:</b> surat va maxrajda label lar mos kelmasa, boʻlish boʻsh natija beradi. Ikkalasini ham <code>sum(...)</code> bilan bittaga keltiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Histogram</div>
+  <h2>Persentil: histogram_quantile</h2>
+  <pre class="term">histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket{route="/products"}[5m])))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>0.95</h4><p>Soʻrovlarning 95% i shu vaqtdan tez.</p></div>
+    <div class="card" data-n="2"><h4>sum by (le)</h4><p><code>le</code> label ini saqlash shart; boshqa label lar boʻyicha qoʻshiladi.</p></div>
+  </div>
+  <div class="box">Natija — <b>taxminiy</b>: bucket chegaralari ichida interpolyatsiya. Bucket lar kerakli chegarani qoplamasa, javob noaniq.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Recording rules</div>
+  <h2>Murakkab soʻrovni oldindan hisoblash</h2>
+  <pre class="term"># prometheus.yml
+rule_files:
+  - rules/*.yml
+
+# rules/shop.yml
+groups:
+  - name: shop
+    rules:
+      - record: shop:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nega</h4><p>Ogʻir soʻrov har safar qayta hisoblanmaydi; natija yangi metrika sifatida saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Nomlash</h4><p><code>daraja:metrika:amal</code> — masalan <code>shop:http_requests:rate5m</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tekshirish</div>
+  <h2>Qoida faylini yuklashdan oldin tekshiring</h2>
+  <pre class="term">$ docker compose exec prometheus promtool check rules /etc/prometheus/rules/shop.yml
+Checking /etc/prometheus/rules/shop.yml
+  SUCCESS: 1 rules found
+$ docker compose restart prometheus</pre>
+  <div class="box">Dars 2 dagi <code>promtool check config</code> bilan bir xil fikr: avval tekshirish, keyin restart. Natijani UI da koʻring: <code>shop:http_requests:rate5m</code> — oddiy metrika kabi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Lab muhiti</div>
+  <h2>Uzluksiz trafik bilan stack</h2>
+  <pre class="term">$ unzip 3-promql.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/3-promql
+$ docker compose up -d --build</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Stackda <code>loadgen</code> servisi trafikni oʻzi yaratadi. <b>~3 daqiqa kuting</b>, soʻng <code>http://127.0.0.1:9090</code> → Graph da soʻrovlarni sinang. Soʻrovni <code>qN.promql</code> fayliga yozing — <code>lab.sh</code> uni Prometheus da ishga tushiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">Q1–Q3</span></div>
+  <h2>Monitoring · Dars 3 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="Q1"><p><code>q1.promql</code>: barcha soʻrovlarning soniyadagi oʻrtacha tezligi (oxirgi 5 daqiqa), <b>bitta</b> raqam.</p><div class="chk"><code>./lab.sh --check Q1</code></div><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></div>
+    <div class="task" data-id="Q2"><p><code>q2.promql</code>: 5xx javoblar ulushi (5xx tezligi / barcha tezlik), 5 daqiqa, bitta raqam.</p><div class="chk"><code>./lab.sh --check Q2</code></div><div class="hint"><code>status=~"5.."</code> bilan suratni, maxraj — barcha soʻrovlar</div></div>
+    <div class="task" data-id="Q3"><p><code>q3.promql</code>: soʻrovlar tezligi <code>route</code> boʻyicha ajratilgan (har route uchun bitta natija).</p><div class="chk"><code>./lab.sh --check Q3</code></div><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">Q4–Q6</span></div>
+  <h2>Monitoring · Dars 3 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="Q4"><p><code>q4.promql</code>: <code>/products</code> uchun 95-persentil kechikish (sekundda), 5 daqiqa, <code>histogram_quantile</code> bilan.</p><div class="chk"><code>./lab.sh --check Q4</code></div><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></div>
+    <div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = Q1 dagi ifoda. <code>prometheus.yml</code> ga <code>rule_files</code> qoʻshing, <code>promtool check rules</code>, restart.</p><div class="chk"><code>./lab.sh --check Q5</code></div><div class="hint"><code>groups → name → rules → record / expr</code></div></div>
+    <div class="task" data-id="Q6"><p><code>q6.promql</code>: oxirgi 2 daqiqada 5xx javoblar <b>soni</b> (<code>increase</code>), bitta raqam.</p><div class="chk"><code>./lab.sh --check Q6</code></div><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — Q2 dagi xato ulushini recording rule <code>shop:http_errors:ratio5m</code> ga aylantiring, SLI ni <code>1 - shop:http_errors:ratio5m</code> sifatida UI da koʻring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega <code>rate(http_requests_total[5s])</code> (scrape oraligʻi 5 s) notoʻgʻri/beqaror natija beradi?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — <code>sum(rate(...))</code> va <code>sum by (route) (rate(...))</code> farqini bir gapda yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Grafana — soʻrovlarni dashboard ga aylantirish.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 3 · Xulosa</div>
+  <h2>Counter → rate → sum → nisbat</h2>
+  <div class="box">Selektor: nom + label (<code>=</code>, <code>=~</code>). Counter uchun <code>rate</code> / <code>increase</code> (range vector). <code>sum by</code> — guruhlash. Nisbat — SLI. <code>histogram_quantile</code> — persentil. Ogʻir soʻrov — recording rule: <code>rule_files</code>, <code>record</code>, <code>expr</code>, <code>promtool check rules</code>.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      FAIL_EVERY: "10"
+      LATENCY_MS: "120"
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+
+  # Uzluksiz trafik: har aylanishda 5 ta /products va 1 ta /checkout
+  loadgen:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          for i in 1 2 3 4 5; do curl -s -o /dev/null http://app:8000/products; sleep 0.2; done
+          curl -s -o /dev/null -X POST http://app:8000/checkout
+        done
+    depends_on:
+      - app
