@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoring · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script>try{var q=new URLSearchParams(location.search).get("yozuv");if(q==="cyrl"||(q!=="latn"&&localStorage.getItem("fba:yozuv")==="cyrl"))document.documentElement.classList.add("yz-wait")}catch(e){}</script>
+</head>
+<body data-modul="monitoring">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Mundarija">☰</button>
+  <a class="brand" href="../">Fido-Biznes Academy</a>
+  <span class="crumb">DevOps kursi · Monitoring</span>
+  <span class="sp"></span>
+  <button class="btn" id="mentorBtn" type="button">👤 <span class="lbl">Mentor rejimi</span></button>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="mentor-box">
+    <p id="mnote"></p>
+    <div class="row">
+      <button class="mbtn" id="onlyBtn" type="button">Faqat tanlanganlar</button>
+      <button class="mbtn" id="allBtn" type="button">Hammasi</button>
+      <button class="mbtn" id="clrBtn" type="button">Tozalash</button>
+    </div>
+  </div>
+  <h6>Monitoring · mundarija</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · to‘liq material</div>
+  <h1>Monitoring</h1>
+  <div class="sub">SLI/SLO, Prometheus va PromQL, Grafana, Alertmanager, Loki, treys va Kubernetes monitoringi, incident va chaos</div>
+  <div class="goal"><b>Modul maqsadi:</b> xizmat sog‘lig‘ini o‘lchash (metrika, log, treys), dashboard va alert qurish, incident da tartibli ishlash, postmortem yozish. Har bo‘limda amaliy loyiha (zip) va lab; modul oxirida buzilgan stack — insident.</div>
+  <div class="chips"><span>SLI · SLO</span><span>Prometheus · PromQL</span><span>Grafana</span><span>Alertmanager</span><span>Loki · Alloy</span><span>OpenTelemetry · Tempo</span><span>incident · postmortem</span><span>chaos</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Tartib bilan o‘qing</h4><p>Bo‘limlar bir-birining ustiga quriladi: har tushuncha va buyruq birinchi marta o‘z bo‘limida tushuntiriladi. 7-bo‘lim (treys, K8s) ixtiyoriy: keyingilar unga tayanmaydi.</p></div>
+  <div class="card" data-n="2"><h4>Loyiha va lab</h4><p>Har bo‘limda <code>.zip</code> loyiha va <code>monitoring-partN-lab.sh</code> skripti. Docker Compose da ishlaydi.</p></div>
+  <div class="card" data-n="3"><h4>Mentor — tanlab o‘tadi</h4><p>Yuqoridagi «Mentor rejimi»: bugun o‘tiladigan bo‘limlarni belgilang.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Modul xaritasi</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Docker moduli (compose, konteyner loglari), Linux moduli (terminal, grep), HTTP/curl asoslari. Kubernetes moduli — faqat 7-bo‘lim uchun.</div>
+<div class="box bad"><span class="lbl">Diqqat</span>Lab stacklari lokal Docker da ishlaydi va tugagach <code>docker compose down -v</code> bilan tozalanadi. Alert va xabarlar uchun ~1–2 daqiqa kutish kerak bo‘ladi.</div>
+
+<section class="sec first" id="kirish-slo" data-n="01" data-sum="observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 01</div>
+    <h2>Observability, SLI va SLO</h2>
+    <p class="lead">uch signalni (metrika, log, treys) ajratish; SLI va SLO ni hisoblash; error budget va burn rate ni tushunish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Docker · Dars 2 (docker logs), Docker · Dars 7 (docker compose up/logs), Linux · Dars 4 (grep, wc), curl (Networking)</span><span class="chip new"><b>Yangi</b>observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/1-shop-logs.zip"><code>1-shop-logs.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>1.1</small>«Ishlayapti» — yetarli emas</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Konteyner tirik</h4><p>Jarayon ishlab turibdi, lekin foydalanuvchi toʻlov qila olmayapti.</p></div>
+    <div class="card" data-n="2"><h4>Xato kech bilinadi</h4><p>Mijoz yozguncha hech kim bilmaydi. Monitoring — buni <b>oldin</b> bilish.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Savol</span>Tizim «yaxshi» boʻlishi nimani anglatadi? Javob raqamda boʻlishi kerak — SLI va SLO (shu darsning oxirgi qismi).</div>
+<h3><small>1.2</small>Ichkarini tashqaridan koʻrish</h3>
+<div class="box info"><span class="lbl">Taʼrif</span><b>Observability</b> — tizim chiqarayotgan signallarga qarab, ichida nima boʻlayotganini tushunish qobiliyati. <b>Monitoring</b> — shu signallarni yigʻish, koʻrsatish va ogohlantirish.</div>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Monitoring</h4><p>Oldindan maʼlum savollar: «xotira 90% dan oshdimi?»</p></div>
+    <div class="card" data-n="2"><h4>Observability</h4><p>Oldindan oʻylanmagan savollar: «nega aynan shu mijozda sekin?»</p></div>
+  </div>
+<h3><small>1.3</small>Metrika, log, treys</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Metrika</h4><p>Vaqt boʻyicha <b>raqamlar</b>: soʻrovlar soni, xatolar ulushi, xotira. Arzon, tez, trend koʻrsatadi. <i>«Nima sodir boʻldi?»</i></p></div>
+    <div class="card" data-n="2"><h4>Log</h4><p>Alohida <b>voqealar</b> matni: «buyurtma 4821 toʻlanmadi, shlyuz timeout». <i>«Aynan nima boʻldi?»</i></p></div>
+    <div class="card" data-n="3"><h4>Treys</h4><p>Bitta soʻrovning servislar boʻylab <b>yoʻli</b> va har qadam vaqti. <i>«Qayerda sekin?»</i></p></div>
+  </div>
+  <div class="box info">Birgalikda ishlaydi: metrika muammoni koʻrsatadi, treys joyini topadi, log sababini aytadi.</div>
+<h3><small>1.4</small>Savolga qarab tanlang</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Savol</th><th>Signal</th></tr>
+    <tr><td>Oxirgi 5 daqiqada xatolar ulushi oshdimi?</td><td>metrika</td></tr>
+    <tr><td>Buyurtma nega toʻlanmadi?</td><td>log</td></tr>
+    <tr><td>Soʻrov 240 ms — qaysi servis sekin?</td><td>treys</td></tr>
+  </table></div>
+  <div class="box bad"><b>Xato:</b> hamma narsani logdan qidirish. Trend va ulush uchun metrika tez va arzon; log faqat «nima boʻlgan» ni aniqlaydi.</div>
+<h3><small>1.5</small>SLI — nimani oʻlchaymiz</h3>
+<div class="box info"><span class="lbl">Taʼrif</span><b>SLI</b> (Service Level Indicator) — xizmat sifatining oʻlchanadigan koʻrsatkichi.</div>
+  <pre class="term">SLI = yaxshi soʻrovlar / barcha soʻrovlar × 100%
+
+shop-api: 400 soʻrov, 10 tasi 500 xato
+SLI = (400 − 10) / 400 × 100% = 97.5%</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Mavjudlik</h4><p>Muvaffaqiyatli javoblar ulushi.</p></div>
+    <div class="card" data-n="2"><h4>Kechikish</h4><p>Soʻrovlarning qancha ulushi 300 ms dan tez.</p></div>
+  </div>
+<h3><small>1.6</small>SLO — maqsad, SLA — vaʼda</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>SLO</h4><p>Ichki maqsad: «30 kunda soʻrovlarning <b>99.9%</b> i muvaffaqiyatli». Jamoa oʻzi belgilaydi.</p></div>
+    <div class="card" data-n="2"><h4>SLA</h4><p>Mijozga <b>shartnoma</b> vaʼdasi, buzilsa jarima/kompensatsiya. Odatda SLO dan yumshoqroq.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span>SLI <b>oʻlchaydi</b>, SLO <b>maqsad qoʻyadi</b>, SLA <b>vaʼda beradi</b>. 100% maqsad emas: u tezkor oʻzgarishni toʻxtatadi va juda qimmat.</div>
+<h3><small>1.7</small>Xato byudjeti — xavf qilish huquqi</h3>
+<pre class="term">error budget = 1 − SLO
+SLO 99.9%  →  byudjet 0.1%
+
+30 kun × 24 soat × 60 daqiqa × 0.001 ≈ 43 daqiqa</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Byudjet bor</h4><p>Yangi funksiyani chiqaramiz, tajriba qilamiz.</p></div>
+    <div class="card bad" data-n="2"><h4>Byudjet tugadi</h4><p>Yangi relizlar toʻxtaydi, barqarorlik ishlanadi.</p></div>
+  </div>
+<h3><small>1.8</small>Byudjet qanchalik tez yonyapti</h3>
+<pre class="term">burn rate = joriy xato ulushi / SLO ruxsat bergan xato ulushi
+
+joriy xato ulushi 2.5%, ruxsat 0.1%  →  burn rate = 25</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>1</h4><p>Byudjet 30 kunga <b>aniq</b> yetadi.</p></div>
+    <div class="card bad" data-n="2"><h4>25</h4><p>Shu tempda byudjet 30 kunda emas, taxminan <b>1 kun</b>dan oshiq vaqtda tugaydi.</p></div>
+  </div>
+  <div class="box info">Burn rate yuqori boʻlsa — darhol harakat. Past, lekin barqaror ortiqcha boʻlsa — rejali ish. (Alertga aylantirish — 5-dars.)</div>
+<h3><small>1.9</small>shop-api va loglar</h3>
+<pre class="term">$ unzip 1-shop-logs.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/1-shop-logs
+$ docker compose up -d --build
+$ ./load.sh
+$ docker compose logs --no-log-prefix app | tail</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>docker compose</code> — Docker · Dars 7, <code>grep</code> — Linux · Dars 4. Har 10-chi <code>/checkout</code> soʻrovi <code>500</code> qaytaradi — hisob aniq chiqadi.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="M1"><p>Loyiha papkasida stackni koʻtaring: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> javob bersin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="M2"><p><code>./load.sh</code> ni ishga tushiring. Loglardan <b>SLI</b> ni hisoblang (muvaffaqiyatli soʻrovlar foizi) va <code>sli.txt</code> ga yozing (masalan <code>97.5</code>).</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M2</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — xatolar; <code>grep -c 'HTTP/1.1"'</code> — hammasi</div></details></div>
+<div class="task" data-id="M3"><p><b>SLO 99.9% / 30 kun</b> uchun error budget ni daqiqada hisoblang va <code>budget.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M3</code></div><details><summary>Maslahat</summary><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="M4"><p><code>signals.txt</code> ga 4 stsenariyning signalini yozing (<code>metrika</code>, <code>log</code> yoki <code>treys</code>), har satrda bittadan: <code>1=...</code>. Stsenariylar: <b>1</b> oxirgi 5 daqiqada xatolar ulushi oshdimi · <b>2</b> buyurtma №4821 nega toʻlanmadi · <b>3</b> soʻrov 240 ms, qaysi servis sekin · <b>4</b> xotira sutkada qanday oʻsyapti.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M4</code></div><details><summary>Maslahat</summary><div class="hint">trend/ulush — metrika; bitta voqea tafsiloti — log; servislar boʻylab yoʻl — treys</div></details></div>
+<div class="task" data-id="M5"><p><b>Burn rate</b> ni hisoblang: joriy xato ulushi / SLO ruxsat bergan xato ulushi. <code>burn.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M5</code></div><details><summary>Maslahat</summary><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI ni 100 ga boʻlib oling</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>1.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>compose.yaml</code> dagi <code>FAIL_EVERY</code> ni <code>100</code> ga oʻzgartiring, stackni qayta koʻtaring, <code>./load.sh</code> dan keyin SLI ni qayta hisoblang. SLO 99.9% bajarildimi?</li><li><b>2. Tushuncha</b> — oʻz xizmatingiz uchun bitta SLI va bitta SLO yozing (nima oʻlchanadi, qancha vaqt oraligʻida, qaysi raqam).</li><li><b>3. Tushuncha</b> — nega SLO ni 100% qilib qoʻymaymiz? Ikki gapda yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Observability — signallarga qarab ichkarini tushunish. Uch signal: metrika (nima boʻldi), log (aynan nima), treys (qayerda). SLI oʻlchaydi, SLO maqsad qoʻyadi, SLA vaʼda beradi. Error budget = 1 − SLO. Burn rate — byudjet yonish tezligi.</p></div>
+</section>
+
+<section class="sec" id="prometheus" data-n="02" data-sum="Prometheus (pull-model, scrape), /metrics va exposition format, metrika turlari (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, exporterlar (node, bl">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 02</div>
+    <h2>Prometheus va exporterlar</h2>
+    <p class="lead">Prometheus metrikani qanday yigʻishini tushunish; <code>/metrics</code> ni oʻqish; scrape job yozish; exporter ulash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — metrika, SLI; Docker · Dars 7 (docker compose up/restart/stop); curl (Networking)</span><span class="chip new"><b>Yangi</b>Prometheus (pull-model, scrape), /metrics va exposition format, metrika turlari (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, exporterlar (node, blackbox), promtool check config</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/2-prometheus-stack.zip"><code>2-prometheus-stack.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>2.1</small>Prometheus oʻzi soʻrab oladi</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Pull-model</h4><p>Prometheus har bir <b>target</b> ga HTTP soʻrov yuboradi va metrikalarni oladi. Ilova hech kimga yubormaydi.</p></div>
+    <div class="card" data-n="2"><h4>Scrape</h4><p>Shu soʻrov — <b>scrape</b>. Oraliq <code>scrape_interval</code> (odatda 15 s). Natija vaqt qatori sifatida saqlanadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Afzallik</span>Target oʻchsa, Prometheus buni darhol biladi: scrape muvaffaqiyatsiz — <code>up</code> = 0. Ilova oʻzi «oʻchdim» deb yozolmaydi.</div>
+<h3><small>2.2</small>Ilova metrikani matn sifatida beradi</h3>
+<pre class="term">$ curl -s http://127.0.0.1:8000/metrics
+# HELP http_requests_total Jami HTTP soʻrovlar
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/products",status="200"} 300.0
+http_requests_total{method="POST",route="/checkout",status="500"} 10.0
+process_resident_memory_bytes 4.12e+07</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Satr</h4><p><code>nom{label="..."} qiymat</code></p></div>
+    <div class="card" data-n="2"><h4># TYPE</h4><p>Metrika turi (keyingi slayd).</p></div>
+    <div class="card" data-n="3"><h4>Label</h4><p>Bir metrikani kesimlarga boʻladi: metod, marshrut, status.</p></div>
+  </div>
+<h3><small>2.3</small>Counter, gauge, histogram</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Tur</th><th>Nima</th><th>Misol</th></tr>
+    <tr><td><b>counter</b></td><td>Faqat oshadi (restartda 0 dan)</td><td><code>http_requests_total</code></td></tr>
+    <tr><td><b>gauge</b></td><td>Oshadi ham, kamayadi ham — joriy qiymat</td><td><code>process_resident_memory_bytes</code></td></tr>
+    <tr><td><b>histogram</b></td><td>Qiymatlarni chelaklarga (bucket) yigʻadi</td><td><code>http_request_duration_seconds</code></td></tr>
+  </table></div>
+  <pre class="term">http_request_duration_seconds_bucket{route="/products",le="0.1"} 298
+http_request_duration_seconds_bucket{route="/products",le="+Inf"} 300
+http_request_duration_seconds_sum{route="/products"} 4.2
+http_request_duration_seconds_count{route="/products"} 300</pre>
+  <div class="box info">Counter nomi odatda <code>_total</code> bilan tugaydi. Histogram uchta qism beradi: <code>_bucket</code>, <code>_sum</code>, <code>_count</code>.</div>
+<h3><small>2.4</small>Konfiguratsiya: scrape job</h3>
+<pre class="term">global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: shop-api
+    static_configs:
+      - targets: ["app:8000"]</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>job_name</h4><p>Target lar guruhi nomi; har metrikaga <code>job</code> label sifatida qoʻshiladi.</p></div>
+    <div class="card" data-n="2"><h4>static_configs</h4><p>Target lar roʻyxati qoʻlda: <code>host:port</code>. Standart yoʻl — <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box info">Compose tarmogʻida target nomi — servis nomi (<code>app</code>), <code>localhost</code> emas (Docker · Dars 7 dan eslatma).</div>
+<h3><small>2.5</small>Target tirikmi? — up</h3>
+<pre class="term">up{job="shop-api",instance="app:8000"}  1
+up{job="node",instance="node-exporter:9100"}  1</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>up = 1</h4><p>Oxirgi scrape muvaffaqiyatli.</p></div>
+    <div class="card bad" data-n="2"><h4>up = 0</h4><p>Scrape xato: target oʻchgan, port/nom notoʻgʻri yoki <code>/metrics</code> yoʻq.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qayerda</span>UI: <b>Status → Targets</b> (holat va xato matni). Graph da <code>up</code> yoki <code>up{job="shop-api"}</code> deb yozing: metrika nomi + label bilan tanlash.</div>
+<h3><small>2.6</small>Oʻzi /metrics bermaydigan narsalar uchun</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>node-exporter</h4><p>Host: CPU, xotira, disk, tarmoq (<code>node_cpu_seconds_total</code> va boshqalar). Port 9100.</p></div>
+    <div class="card" data-n="2"><h4>blackbox-exporter</h4><p>Tashqaridan tekshiradi: HTTP javob beryaptimi? <code>probe_success</code> = 1 yoki 0. Port 9115.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Fikr</span><b>Ichkaridan</b> (ilova metrikasi) va <b>tashqaridan</b> (blackbox) oʻlchash birgalikda ishlaydi: ilova «sogʻman» desa ham, foydalanuvchi uni koʻra olmasligi mumkin.</div>
+<h3><small>2.7</small>Blackbox: target — tekshiriladigan URL</h3>
+<pre class="term">- job_name: blackbox
+  metrics_path: /probe
+  params:
+    module: [http_2xx]
+  static_configs:
+    - targets: ["http://app:8000/health"]
+  relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: blackbox:9115</pre>
+  <div class="box info">Bu tayyor shablon: <code>relabel_configs</code> URL ni <code>?target=</code> parametriga oʻtkazadi va soʻrovni blackbox ga yoʻnaltiradi. Lab da u <code>prometheus.yml</code> da tayyor — uni oʻzgartirmaysiz.</div>
+<h3><small>2.8</small>Konfiguratsiyani yuklashdan oldin tekshiring</h3>
+<pre class="term">$ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+$ docker compose restart prometheus</pre>
+  <div class="box bad"><b>Xato:</b> YAML ichida tab yoki notoʻgʻri chekinish — Prometheus ishga tushmaydi. <code>promtool check config</code> aynan shuni oldindan koʻrsatadi.</div>
+<h3><small>2.9</small>shop-api + Prometheus + exporterlar</h3>
+<pre class="term">$ unzip 2-prometheus-stack.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/2-prometheus-stack
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8000/metrics | head</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Prometheus: <code>http://127.0.0.1:9090</code>. Konfiguratsiya oʻzgargach — <code>docker compose restart prometheus</code>. Lab da <code>scrape_interval</code> 5 s.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="P1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. <code>http://127.0.0.1:9090</code> va <code>http://127.0.0.1:8000/metrics</code> ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="P2"><p><code>/metrics</code> dagi <code># TYPE</code> qatorlariga qarab <code>metrics.txt</code> ni toʻldiring: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P2</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></details></div>
+<div class="task" data-id="P3"><p><code>prometheus.yml</code> ga job <code>shop-api</code> qoʻshing (target <code>app:8000</code>), Prometheus ni qayta ishga tushiring. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P3</code></div><details><summary>Maslahat</summary><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="P4"><p><code>prometheus.yml</code> ga job <code>node</code> qoʻshing (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P4</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></details></div>
+<div class="task" data-id="P5"><p><code>docker compose stop app</code>, ~15 soniya kuting, Prometheus da <code>up{job="shop-api"}</code> = 0 ni koʻring; <code>up.txt</code> ga <code>0</code> yozing. Soʻng <code>docker compose start app</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P5</code></div><details><summary>Maslahat</summary><div class="hint">Status → Targets da <code>shop-api</code> qizil boʻladi</div></details></div>
+<div class="task" data-id="P6"><p>Tayyor <code>blackbox</code> job: <code>probe_success{job="blackbox"}</code> qiymatini koʻring va <code>probe.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P6</code></div><details><summary>Maslahat</summary><div class="hint">Graph da <code>probe_success{job="blackbox"}</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>2.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — blackbox job ga ikkinchi target qoʻshing: <code>http://app:8000/products</code>. Targets sahifasida ikkala instance ni koʻring.</li><li><b>2. Tushuncha</b> — nega <code>http_requests_total</code> counter, <code>process_resident_memory_bytes</code> esa gauge? Bittadan gap bilan yozing.</li><li><b>3. Tushuncha</b> — pull-modelda target oʻchganini Prometheus qanday biladi? Push-model bilan farqini yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Prometheus target larni <code>scrape_interval</code> da soʻraydi (pull). Ilova <code>/metrics</code> da matn beradi: nom, label, qiymat. Turlar: counter, gauge, histogram. <code>up</code> — target tirikligi. Exporter: node (host), blackbox (tashqaridan). Konfig: <code>promtool check config</code>, soʻng restart.</p></div>
+</section>
+
+<section class="sec" id="promql" data-n="03" data-sum="PromQL — instant va range vector, label matcher (=, !=, =~, !~), rate / irate / increase, agregatsiya (sum, avg, max, topk; by), arifmetika (nisbat), histogram_quantile, recording rules (rule_files, g">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 03</div>
+    <h2>PromQL va recording rules</h2>
+    <p class="lead">counter dan tezlik hisoblash; agregatsiya va nisbat; histogram dan persentil; murakkab soʻrovni recording rule ga aylantirish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 2 — /metrics, counter/gauge/histogram, label, scrape job, up, prometheus.yml, docker compose restart; Monitoring · Dars 1 — SLI (xato ulushi)</span><span class="chip new"><b>Yangi</b>PromQL — instant va range vector, label matcher (=, !=, =~, !~), rate / irate / increase, agregatsiya (sum, avg, max, topk; by), arifmetika (nisbat), histogram_quantile, recording rules (rule_files, groups, record, expr), promtool check rules</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/3-promql.zip"><code>3-promql.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>3.1</small>Metrikani tanlash: nom + label</h3>
+<pre class="term">http_requests_total
+http_requests_total{route="/checkout"}
+http_requests_total{route="/checkout",status="500"}
+http_requests_total{status=~"5.."}
+http_requests_total{route!="/health"}</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Matcher</th><th>Maʼnosi</th></tr>
+    <tr><td><code>=</code> / <code>!=</code></td><td>teng / teng emas</td></tr>
+    <tr><td><code>=~</code> / <code>!~</code></td><td>regex ga mos / mos emas (<code>5..</code> — 500–599)</td></tr>
+  </table></div>
+<h3><small>3.2</small>Instant va range vector</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Instant vector</h4><p>Har seriya uchun <b>bitta</b> (hozirgi) qiymat: <code>up</code>, <code>http_requests_total</code>.</p></div>
+    <div class="card" data-n="2"><h4>Range vector</h4><p>Har seriya uchun <b>oraliq</b> qiymatlari: <code>http_requests_total[5m]</code>. Grafikda toʻgʻridan-toʻgʻri koʻrsatilmaydi, funksiyaga beriladi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span><code>rate</code>, <code>increase</code> kabi funksiyalar <b>range vector</b> oladi va <b>instant vector</b> qaytaradi.</div>
+<h3><small>3.3</small>Counter dan tezlik: rate</h3>
+<pre class="term">rate(http_requests_total[5m])
+sum(increase(http_requests_total{status=~"5.."}[2m]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>rate</h4><p>Soniyadagi oʻrtacha oʻsish (oyna ichida). Restartda counter 0 ga tushsa — hisobga oladi.</p></div>
+    <div class="card" data-n="2"><h4>increase</h4><p>Oyna ichida <b>jami</b> oʻsish (≈ <code>rate</code> × soniya).</p></div>
+    <div class="card" data-n="3"><h4>irate</h4><p>Oxirgi ikki nuqta boʻyicha lahzalik tezlik; sakragan grafik.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> counter ning oʻziga qarash — u faqat oshadi, foydasiz. Va oyna scrape oraligʻidan kamida 4 baravar katta boʻlsin (<code>5s</code> uchun <code>[30s]</code>+; odatda <code>[5m]</code>).</div>
+<h3><small>3.4</small>sum, avg, max, topk va by</h3>
+<pre class="term">sum(rate(http_requests_total[5m]))
+sum by (route) (rate(http_requests_total[5m]))
+sum by (route, status) (rate(http_requests_total[5m]))
+topk(3, sum by (route) (rate(http_requests_total[5m])))
+avg(process_resident_memory_bytes)  /  max(up)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>sum</h4><p>Barcha seriyani bittaga qoʻshadi — label lar yoʻqoladi.</p></div>
+    <div class="card" data-n="2"><h4>by (...)</h4><p>Koʻrsatilgan label lar boʻyicha guruhlaydi, qolganini qoʻshadi.</p></div>
+    <div class="card" data-n="3"><h4>avg, max, topk</h4><p>Oʻrtacha, eng katta, eng katta N ta.</p></div>
+  </div>
+<h3><small>3.5</small>Xato ulushi — SLI ni PromQL da yozish</h3>
+<pre class="term">  sum(rate(http_requests_total{status=~"5.."}[5m]))
+/ sum(rate(http_requests_total[5m]))</pre>
+  <div class="box info"><span class="lbl">Dars 1 dan eslatma</span>1-darsda SLI ni loglardan qoʻlda sanagan edik. Endi shu hisob avtomatik: <b>1 − xato ulushi</b> = SLI. Ikki <code>sum</code> ham bitta raqam beradi, shuning uchun boʻlish ishlaydi.</div>
+  <div class="box bad"><b>Xato:</b> surat va maxrajda label lar mos kelmasa, boʻlish boʻsh natija beradi. Ikkalasini ham <code>sum(...)</code> bilan bittaga keltiring.</div>
+<h3><small>3.6</small>Persentil: histogram_quantile</h3>
+<pre class="term">histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket{route="/products"}[5m])))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>0.95</h4><p>Soʻrovlarning 95% i shu vaqtdan tez.</p></div>
+    <div class="card" data-n="2"><h4>sum by (le)</h4><p><code>le</code> label ini saqlash shart; boshqa label lar boʻyicha qoʻshiladi.</p></div>
+  </div>
+  <div class="box info">Natija — <b>taxminiy</b>: bucket chegaralari ichida interpolyatsiya. Bucket lar kerakli chegarani qoplamasa, javob noaniq.</div>
+<h3><small>3.7</small>Murakkab soʻrovni oldindan hisoblash</h3>
+<pre class="term"># prometheus.yml
+rule_files:
+  - rules/*.yml
+
+# rules/shop.yml
+groups:
+  - name: shop
+    rules:
+      - record: shop:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nega</h4><p>Ogʻir soʻrov har safar qayta hisoblanmaydi; natija yangi metrika sifatida saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Nomlash</h4><p><code>daraja:metrika:amal</code> — masalan <code>shop:http_requests:rate5m</code>.</p></div>
+  </div>
+<h3><small>3.8</small>Qoida faylini yuklashdan oldin tekshiring</h3>
+<pre class="term">$ docker compose exec prometheus promtool check rules /etc/prometheus/rules/shop.yml
+Checking /etc/prometheus/rules/shop.yml
+  SUCCESS: 1 rules found
+$ docker compose restart prometheus</pre>
+  <div class="box info">Dars 2 dagi <code>promtool check config</code> bilan bir xil fikr: avval tekshirish, keyin restart. Natijani UI da koʻring: <code>shop:http_requests:rate5m</code> — oddiy metrika kabi.</div>
+<h3><small>3.9</small>Uzluksiz trafik bilan stack</h3>
+<pre class="term">$ unzip 3-promql.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/3-promql
+$ docker compose up -d --build</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Stackda <code>loadgen</code> servisi trafikni oʻzi yaratadi. <b>~3 daqiqa kuting</b>, soʻng <code>http://127.0.0.1:9090</code> → Graph da soʻrovlarni sinang. Soʻrovni <code>qN.promql</code> fayliga yozing — <code>lab.sh</code> uni Prometheus da ishga tushiradi.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="Q1"><p><code>q1.promql</code>: barcha soʻrovlarning soniyadagi oʻrtacha tezligi (oxirgi 5 daqiqa), <b>bitta</b> raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q1</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></details></div>
+<div class="task" data-id="Q2"><p><code>q2.promql</code>: 5xx javoblar ulushi (5xx tezligi / barcha tezlik), 5 daqiqa, bitta raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q2</code></div><details><summary>Maslahat</summary><div class="hint"><code>status=~"5.."</code> bilan suratni, maxraj — barcha soʻrovlar</div></details></div>
+<div class="task" data-id="Q3"><p><code>q3.promql</code>: soʻrovlar tezligi <code>route</code> boʻyicha ajratilgan (har route uchun bitta natija).</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q3</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="Q4"><p><code>q4.promql</code>: <code>/products</code> uchun 95-persentil kechikish (sekundda), 5 daqiqa, <code>histogram_quantile</code> bilan.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q4</code></div><details><summary>Maslahat</summary><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></details></div>
+<div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = Q1 dagi ifoda. <code>prometheus.yml</code> ga <code>rule_files</code> qoʻshing, <code>promtool check rules</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q5</code></div><details><summary>Maslahat</summary><div class="hint"><code>groups → name → rules → record / expr</code></div></details></div>
+<div class="task" data-id="Q6"><p><code>q6.promql</code>: oxirgi 2 daqiqada 5xx javoblar <b>soni</b> (<code>increase</code>), bitta raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q6</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>3.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — Q2 dagi xato ulushini recording rule <code>shop:http_errors:ratio5m</code> ga aylantiring, SLI ni <code>1 - shop:http_errors:ratio5m</code> sifatida UI da koʻring.</li><li><b>2. Tushuncha</b> — nega <code>rate(http_requests_total[5s])</code> (scrape oraligʻi 5 s) notoʻgʻri/beqaror natija beradi?</li><li><b>3. Tushuncha</b> — <code>sum(rate(...))</code> va <code>sum by (route) (rate(...))</code> farqini bir gapda yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Selektor: nom + label (<code>=</code>, <code>=~</code>). Counter uchun <code>rate</code> / <code>increase</code> (range vector). <code>sum by</code> — guruhlash. Nisbat — SLI. <code>histogram_quantile</code> — persentil. Ogʻir soʻrov — recording rule: <code>rule_files</code>, <code>record</code>, <code>expr</code>, <code>promtool check rules</code>.</p></div>
+</section>
+
+<section class="sec" id="grafana" data-n="04" data-sum="Grafana, datasource, dashboard va panel, RED va USE, oʻzgaruvchi (label_values), $__rate_interval, provisioning (datasource va dashboard fayl sifatida), dashboard JSON export">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 04</div>
+    <h2>Grafana: dashboardlar</h2>
+    <p class="lead">Grafana ni Prometheus ga ulash; «yaxshi dashboard» qoidalari boʻyicha panel yigʻish; dashboard ni fayl (kod) sifatida saqlash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 3 — PromQL (rate, sum by, nisbat, histogram_quantile, label matcher); Dars 2 — Prometheus URL, target; Docker · Dars 7 (docker compose, volume); YAML (K8s · Dars 2)</span><span class="chip new"><b>Yangi</b>Grafana, datasource, dashboard va panel, RED va USE, oʻzgaruvchi (label_values), $__rate_interval, provisioning (datasource va dashboard fayl sifatida), dashboard JSON export</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/4-grafana.zip"><code>4-grafana.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>4.1</small>Grafana maʼlumot saqlamaydi — koʻrsatadi</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Prometheus</h4><p>Metrikani <b>saqlaydi</b> va PromQL bilan javob beradi.</p></div>
+    <div class="card" data-n="2"><h4>Grafana</h4><p>Soʻrovni Prometheus ga <b>yuboradi</b>, natijani grafik/raqam qilib koʻrsatadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Fikr</span>Grafana oʻzi metrikani yigʻmaydi. Datasource <b>oʻchsa</b>, panel lar boʻsh qoladi — «No data» koʻrsangiz, avval datasource va <code>up</code> ni tekshiring (Dars 2).</div>
+<h3><small>4.2</small>Prometheus ni Grafana ga ulash</h3>
+<pre class="term"># provisioning/datasources/prometheus.yml
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>url</h4><p>Compose tarmogʻida — servis nomi (<code>prometheus</code>), <code>localhost</code> emas.</p></div>
+    <div class="card" data-n="2"><h4>access: proxy</h4><p>Soʻrovni brauzer emas, Grafana serveri yuboradi.</p></div>
+    <div class="card" data-n="3"><h4>uid</h4><p>Barqaror identifikator: dashboard JSON shunga havola qiladi.</p></div>
+  </div>
+<h3><small>4.3</small>Dashboard — panel lar toʻplami</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Panel</h4><p>Bitta soʻrov + vizualizatsiya: <b>Time series</b> (vaqt boʻyicha), <b>Stat</b> (bitta raqam), <b>Gauge</b>, <b>Table</b>.</p></div>
+    <div class="card" data-n="2"><h4>Soʻrov</h4><p>Dars 3 dagi PromQL: <code>sum(rate(http_requests_total[5m]))</code>.</p></div>
+    <div class="card" data-n="3"><h4>Birlik</h4><p><code>req/s</code>, <code>percent (0.0-1.0)</code>, <code>seconds</code> — oʻqish oson boʻladi.</p></div>
+  </div>
+  <div class="box info">UI: <b>Dashboards → New → Add visualization</b> → datasource → soʻrov → sarlavha va birlik → <b>Save</b>.</div>
+<h3><small>4.4</small>Nimani koʻrsatish: RED va USE</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Metod</th><th>Nima uchun</th><th>Uch savol</th></tr>
+    <tr><td><b>RED</b></td><td>Servis (API, ilova)</td><td><b>R</b>ate — soʻrov/s · <b>E</b>rrors — xato ulushi · <b>D</b>uration — kechikish (p95)</td></tr>
+    <tr><td><b>USE</b></td><td>Resurs (CPU, disk, tarmoq)</td><td><b>U</b>tilization — bandlik · <b>S</b>aturation — navbat · <b>E</b>rrors — xato</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Aloqa</span>RED — foydalanuvchi nimani his qiladi; Dars 1 dagi SLI (xato ulushi, kechikish) aynan shu panel lardan olinadi. USE — sababni qidirish: node-exporter (Dars 2) metrikalari.</div>
+<h3><small>4.5</small>Dashboard bitta savolga javob beradi</h3>
+<div class="cards">
+    <div class="card"><h4>Yaxshi</h4><p>Eng muhimi tepada (SLI, xato ulushi). Har panelda sarlavha va birlik. Bitta dashboard — bitta servis/savol. Bir xil vaqt oraligʻi.</p></div>
+    <div class="card bad"><h4>Yomon</h4><p>40 ta panel «hammasi bir joyda». Birliksiz raqamlar. Izohsiz rang. Hech kim koʻrmaydigan panel lar.</p></div>
+  </div>
+  <div class="box info">Sinov: yangi odam dashboard ga qarab <b>10 soniyada</b> «hammasi joyidami?» ga javob bera oladimi?</div>
+<h3><small>4.6</small>Oʻzgaruvchi: bitta dashboard — koʻp kesim</h3>
+<pre class="term">Variable: route
+Query:    label_values(http_requests_total, route)
+
+Panel:    sum(rate(http_requests_total{route=~"$route"}[$__rate_interval]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>label_values</h4><p>Prometheus dagi label qiymatlaridan roʻyxat tuzadi.</p></div>
+    <div class="card" data-n="2"><h4>$route</h4><p>Tanlangan qiymat soʻrovga qoʻyiladi. Koʻp tanlov uchun <code>=~</code> (Dars 3).</p></div>
+  </div>
+<h3><small>4.7</small>Oyna Grafana tanlaydi</h3>
+<pre class="term">rate(http_requests_total[5m])               # qoʻlda, qatʼiy
+rate(http_requests_total[$__rate_interval]) # Grafana hisoblaydi</pre>
+  <div class="box info"><span class="lbl">Nega</span>Dars 3 da oyna scrape oraligʻidan kamida 4 baravar katta boʻlishi kerak, deb aytdik. <code>$__rate_interval</code> shuni oʻzi saqlaydi: yaqin grafik uchun qisqa, uzoq muddat uchun uzun oyna. Panel larda qoʻlda <code>[5m]</code> oʻrniga shuni ishlating.</div>
+<h3><small>4.8</small>Dashboard — kod: fayl va git</h3>
+<pre class="term"># provisioning/dashboards/dashboards.yml
+apiVersion: 1
+providers:
+  - name: shop
+    type: file
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Fayldan</h4><p><code>dashboards/*.json</code> Grafana ga avtomatik yuklanadi. Qoʻlda bosishsiz, qayta koʻtarilsa ham saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Export</h4><p>UI da yasab: <b>Export → Export as JSON → Save to file</b>; faylni <code>dashboards/</code> ga qoʻying.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> faqat UI da yasalgan dashboard — konteyner/volume yoʻqolsa, yoʻqoladi. Muhim dashboard — repoda.</div>
+<h3><small>4.9</small>shop-api + Prometheus + Grafana</h3>
+<pre class="term">$ unzip 4-grafana.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/4-grafana
+$ docker compose up -d --build</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Grafana: <code>http://127.0.0.1:3000</code>. Labda login talab qilinmaydi — <b>faqat lab uchun</b>. <code>loadgen</code> trafikni oʻzi yaratadi. Datasource faylini <b>siz yozasiz</b>; dashboard <code>shop.json</code> boshida boʻsh.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="G1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Grafana <code>http://127.0.0.1:3000</code> da ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: Prometheus datasource (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Soʻng <code>docker compose restart grafana</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></details></div>
+<div class="task" data-id="G3"><p>Dashboard «Shop API» (<code>uid shop-api</code>) da panel «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G3</code></div><details><summary>Maslahat</summary><div class="hint">«Export for sharing externally» ni yoqmang</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="G4"><p><b>RED</b>: <code>shop.json</code> da yana 2 panel — Errors (5xx ulushi, <code>status=~"5.."</code>) va Duration (<code>histogram_quantile</code>). Jami kamida 3 panel.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G4</code></div><details><summary>Maslahat</summary><div class="hint">Dars 3 dagi Q2 va Q4 soʻrovlari</div></details></div>
+<div class="task" data-id="G5"><p>Oʻzgaruvchi <code>route</code> (<code>label_values(http_requests_total, route)</code>) qoʻshing, kamida bitta panelda <code>$route</code> ishlating.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G5</code></div><details><summary>Maslahat</summary><div class="hint">Dashboard settings → Variables → Add variable</div></details></div>
+<div class="task" data-id="G6"><p>Barcha <code>rate(...)</code> larda qoʻlda <code>[5m]</code> oʻrniga <code>$__rate_interval</code> ishlating. JSON ni qayta saqlang.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G6</code></div><details><summary>Maslahat</summary><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>4.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — dashboard ga <b>Stat</b> panel qoʻshing: «Availability (SLI)» = <code>1 - (5xx ulushi)</code>, birligi percent, 99.9% dan pastda qizil.</li><li><b>2. Tushuncha</b> — dashboard da «No data» koʻrsangiz, qaysi ikki joyni tekshirasiz?</li><li><b>3. Tushuncha</b> — nega dashboard ni faqat UI da yasab qoldirish xavfli? Ikki gapda yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Datasource — Grafana ning Prometheus ga ulanishi (<code>uid</code>, <code>url</code>). Servis uchun RED, resurs uchun USE. Dashboard bitta savolga javob beradi. <code>$route</code> — oʻzgaruvchi; <code>$__rate_interval</code> — oyna. Datasource va dashboard — fayl: <code>provisioning</code> + <code>shop.json</code> repoda.</p></div>
+</section>
+
+<section class="sec" id="alertmanager" data-n="05" data-sum="alert qoidasi (alert, expr, for, labels, severity, annotations), holatlar (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 05</div>
+    <h2>Alert va Alertmanager</h2>
+    <p class="lead">alert qoidasi yozish; Alertmanager da routing, silence va inhibit sozlash; shovqinsiz va amaliy (actionable) alert yaratish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 3 — PromQL, rule_files, promtool check rules; Dars 1 — SLO, burn rate; Dars 2 — prometheus.yml; Docker · Dars 7 (docker compose); YAML</span><span class="chip new"><b>Yangi</b>alert qoidasi (alert, expr, for, labels, severity, annotations), holatlar (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call, amtool; telegram/slack receiver</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/5-alertmanager.zip"><code>5-alertmanager.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>5.1</small>Dashboard ga qarab oʻtirib boʻlmaydi</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Simptom boʻyicha</h4><p>Foydalanuvchi his qiladigan narsa: xato ulushi, kechikish. Bu — SLO (Dars 1) bilan bogʻliq.</p></div>
+    <div class="card bad" data-n="2"><h4>Sabab boʻyicha</h4><p>«CPU 80%». Koʻpincha hech narsa buzilmagan, lekin kechasi uygʻotadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qoida</span>Har alert <b>amaliy</b> boʻlsin: kimdir uygʻonib, aniq nimadir qilishi kerak. Qilinadigan ish yoʻq — alert ham yoʻq.</div>
+<h3><small>5.2</small>Prometheus da alert yozish</h3>
+<pre class="term">groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m]))
+              / sum(rate(http_requests_total[1m])) > 0.01
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx ulushi 1% dan yuqori"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>expr</h4><p>PromQL; natija <b>boʻsh boʻlmasa</b> — shart bajarilgan.</p></div>
+    <div class="card" data-n="2"><h4>for</h4><p>Shart shuncha vaqt uzluksiz bajarilsagina alert yonadi.</p></div>
+    <div class="card" data-n="3"><h4>labels / annotations</h4><p>Label — routing uchun (<code>severity</code>). Annotation — odam uchun matn.</p></div>
+  </div>
+<h3><small>5.3</small>inactive → pending → firing</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>inactive</h4><p>Shart bajarilmayapti.</p></div>
+    <div class="card" data-n="2"><h4>pending</h4><p>Shart bajarildi, lekin <code>for</code> vaqti hali oʻtmadi.</p></div>
+    <div class="card bad" data-n="3"><h4>firing</h4><p><code>for</code> oʻtdi — Alertmanager ga yuboriladi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Qaerda</span>UI → <b>Alerts</b>. Qoidani <code>promtool check rules</code> bilan tekshiring (Dars 3 dan eslatma), keyin restart.</div>
+  <div class="box bad"><b>Xato:</b> <code>for</code> ni qoʻymaslik — bir soʻrovlik «tebranish» ham xabar yuboradi (flapping).</div>
+<h3><small>5.4</small>Prometheus aniqlaydi, Alertmanager yuboradi</h3>
+<pre class="term">Prometheus (qoida firing) → Alertmanager → Telegram / Slack / email / pager
+
+# prometheus.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]</pre>
+  <div class="box info"><span class="lbl">Vazifasi</span>Alertmanager <b>guruhlaydi</b> (100 ta bir xil alert — bitta xabar), <b>yoʻnaltiradi</b> (route), <b>takrorlamaydi</b>, <b>toʻxtatadi</b> (silence, inhibit).</div>
+<h3><small>5.5</small>Route daraxti va receiver</h3>
+<pre class="term">route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: oncall
+
+receivers:
+  - name: team
+    webhook_configs:
+      - url: http://sink:5001/team
+  - name: oncall
+    webhook_configs:
+      - url: http://sink:5001/oncall</pre>
+  <div class="box info">Tepadan pastga: mos <code>routes</code> topilmasa — asosiy <code>receiver</code>. <b>critical</b> — <b>on-call</b> ga (kimdir uygʻonadi), qolgani — jamoa chatiga.</div>
+<h3><small>5.6</small>Guruhlash va takrorlash</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Kalit</th><th>Maʼnosi</th></tr>
+    <tr><td><code>group_by</code></td><td>Qaysi label lar boʻyicha bitta xabarga yigʻiladi</td></tr>
+    <tr><td><code>group_wait</code></td><td>Birinchi alert dan keyin guruh toʻlishini kutish</td></tr>
+    <tr><td><code>group_interval</code></td><td>Guruhga yangi alert qoʻshilsa, qayta yuborish oraligʻi</td></tr>
+    <tr><td><code>repeat_interval</code></td><td>Hal boʻlmagan alert ni takror eslatish oraligʻi</td></tr>
+  </table></div>
+  <div class="box info">Productionda odatda <code>group_wait: 30s</code>, <code>repeat_interval: 4h</code>. Labda tez koʻrish uchun qisqa.</div>
+<h3><small>5.7</small>Haqiqiy receiver lar</h3>
+<pre class="term">receivers:
+  - name: oncall
+    telegram_configs:
+      - bot_token: "&lt;BOT_TOKEN&gt;"     # sirni faylga yozmang
+        chat_id: -1001234567890
+  - name: team
+    slack_configs:
+      - api_url: "&lt;SLACK_WEBHOOK_URL&gt;"
+        channel: "#alerts"</pre>
+  <div class="box bad"><b>Ehtiyot:</b> token va webhook URL — sir. Repoga yozmang; fayl yoki muhit orqali bering (DevSecOps blokida chuqur). Labda esa <code>webhook_configs</code> + <code>sink</code> ishlatamiz.</div>
+<h3><small>5.8</small>Xabarni vaqtincha va bogʻliq holda toʻxtatish</h3>
+<pre class="term">$ amtool silence add alertname=LatencyHigh --duration=1h --comment="reja ish" \
+    --alertmanager.url=http://localhost:9093
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [service]</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Silence</h4><p>Qoʻlda, <b>muddatli</b>: rejali ish paytida. Izoh va muddat shart.</p></div>
+    <div class="card" data-n="2"><h4>Inhibit</h4><p>Avtomatik: <b>asosiy</b> muammo (critical) bor ekan, <b>oqibat</b> (warning) xabari kerak emas. <code>equal</code> — bir xil servis uchun.</p></div>
+  </div>
+<h3><small>5.9</small>Yaxshi alert qoidalari</h3>
+<div class="cards">
+    <div class="card"><h4>Yaxshi</h4><p>Simptomga (xato, kechikish). <code>for</code> bor. Annotation da nima qilish yozilgan. Critical kam, har biri uygʻotishga arziydi.</p></div>
+    <div class="card bad"><h4>Yomon</h4><p>Har metrikaga alert. <code>for</code> yoʻq. «Kerak emas» alertlar eʼtiborsiz qoladi — haqiqiyi oʻtib ketadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Dars 1 bilan aloqa</span>Eng yaxshi alert — <b>burn rate</b> boʻyicha: SLO byudjeti tez yonayotganda yoqiladi. Bunday alert foydalanuvchi taʼsiriga bogʻlangan va shovqinsiz.</div>
+<h3><small>5.10</small>Alert → Alertmanager → sink</h3>
+<pre class="term">$ unzip 5-alertmanager.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/5-alertmanager
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:5001/received</pre>
+  <div class="box info"><span class="lbl">Eslatma</span><code>sink</code> — «soxta Telegram»: kelgan xabarlarni yozadi. Tartib: avval A2–A4, keyin A5–A6. Fayl oʻzgargach <code>docker compose restart prometheus alertmanager</code>; alert uchun ~2 daqiqa kuting.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="A1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code> ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — 5xx ulushi (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. <code>prometheus.yml</code> ga <code>rule_files</code> va <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">Alert firing boʻlishi uchun ~1.5 daqiqa</div></details></div>
+<div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), qolganlari → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="A4"><p>Ikkinchi alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. U sink ning <code>/team</code> iga kelsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></details></div>
+<div class="task" data-id="A5"><p><code>LatencyHigh</code> uchun 1 soatlik <b>silence</b> yarating.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></details></div>
+<div class="task" data-id="A6"><p><code>inhibit_rules</code>: critical firing boʻlsa, warning yuborilmasin (<code>equal: [service]</code>; ikkala alert ga <code>service: shop</code> label). <code>amtool check-config</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint">source: critical, target: warning</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>5.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — Dars 1 dagi burn rate formulasi bilan alert yozing: <code>(1 - SLI) / (1 - 0.999) &gt; 14.4</code> (1 soatlik oyna), <code>severity: critical</code>.</li><li><b>2. Tushuncha</b> — silence va inhibit farqini ikki gapda yozing. Qaysi birini avtomatik deb atash mumkin?</li><li><b>3. Tushuncha</b> — oʻz xizmatingiz uchun 3 ta alert yozing: qaysi biri critical (on-call), qaysi biri warning (chat), nega.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Qoida: <code>alert</code>, <code>expr</code>, <code>for</code>, <code>labels</code>, <code>annotations</code>. Holat: pending → firing. Alertmanager: <code>route</code> (severity boʻyicha), <code>group_by</code>, <code>receivers</code>; silence — qoʻlda muddatli; <code>inhibit_rules</code> — avtomatik. Simptomga alert, burn rate — eng yaxshisi.</p></div>
+</section>
+
+<section class="sec" id="loki" data-n="06" data-sum="strukturali log, log darajalari, Loki (faqat label indekslanadi), Alloy (file_match, source, process, write), LogQL (selektor, |=, | json, label filtr, count_over_time), label kardinalligi, ELK umumiy">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 06</div>
+    <h2>Loglar: Loki, Alloy, LogQL</h2>
+    <p class="lead">strukturali log yozish; Alloy bilan Loki ga yetkazish; LogQL bilan qidirish va sanash; Loki va ELK farqini bilish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — log (nima boʻldi / aynan nima), 3 signal; Dars 3 — PromQL (rate, sum, label matcher); Dars 4 — Grafana datasource; Docker · Dars 2 (docker logs), Dars 7 (docker compose); JSON</span><span class="chip new"><b>Yangi</b>strukturali log, log darajalari, Loki (faqat label indekslanadi), Alloy (file_match, source, process, write), LogQL (selektor, |=, | json, label filtr, count_over_time), label kardinalligi, ELK umumiy qarash</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/6-loki.zip"><code>6-loki.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>6.1</small>Oddiy matn emas — maydonlar</h3>
+<pre class="term">oddiy:       2026-12-17 10:14 ERROR payment failed for order 10, gateway timeout
+strukturali: {"level":"error","msg":"payment failed","order_id":10,"reason":"gateway_timeout"}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Nega JSON</h4><p>Mashina maydonni aniq oladi: <code>order_id=10</code> ni regex siz topish, <code>level</code> boʻyicha filtrlash.</p></div>
+    <div class="card" data-n="2"><h4>Daraja</h4><p><code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code>: pastroq daraja productionda yozilmaydi — hajm va narx.</p></div>
+  </div>
+  <div class="box bad"><b>Logga yozmang:</b> parol, token, karta raqami, shaxsiy maʼlumot. Log koʻp joyda saqlanadi va koʻp odam koʻradi.</div>
+<h3><small>6.2</small>Loki faqat label larni indekslaydi</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Label</h4><p>Oqim (stream) belgisi: <code>job="shop-api"</code>, <code>level="error"</code>. Shu bilan tez topiladi.</p></div>
+    <div class="card" data-n="2"><h4>Matn</h4><p>Log satri siqilib saqlanadi, <b>indekslanmaydi</b>. Qidirishda oqim tanlanadi, satrlar skanerlanadi.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Natija</span>Loki arzon va oddiy, lekin label larni <b>puxta</b> tanlash kerak. Prometheus ga oʻxshash modeli bor: label + vaqt (Dars 2 dan tanish).</div>
+<h3><small>6.3</small>Ilova → Alloy → Loki</h3>
+<pre class="term">shop-api  →  /var/log/shop/app.log  →  Alloy  →  Loki  →  (Grafana, LogQL)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Ilova</h4><p>Stdout yoki faylga JSON yozadi. Yuborishni oʻzi bilmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Alloy</h4><p>Agent: logni oʻqiydi, qayta ishlaydi, Loki ga yuboradi. Konfiguratsiya — <code>config.alloy</code>.</p></div>
+    <div class="card" data-n="3"><h4>Loki</h4><p>Saqlaydi va <code>/loki/api/v1/...</code> orqali javob beradi. Grafana ga datasource (Dars 4 dagidek).</p></div>
+  </div>
+<h3><small>6.4</small>Komponentlar zanjiri</h3>
+<pre class="term">local.file_match "shop" {
+  path_targets = [{"__path__" = "/var/log/shop/app.log", "job" = "shop-api"}]
+}
+loki.source.file "shop" {
+  targets    = local.file_match.shop.targets
+  forward_to = [loki.process.shop.receiver]
+}
+loki.process "shop" {
+  stage.json   { expressions = { level = "level" } }
+  stage.labels { values = { level = "" } }
+  forward_to = [loki.write.default.receiver]
+}
+loki.write "default" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}</pre>
+  <div class="box info">Har komponent oʻz natijasini <code>forward_to</code> bilan keyingisiga uzatadi. <code>stage.json</code> maydonni oladi, <code>stage.labels</code> uni label qiladi.</div>
+<h3><small>6.5</small>Oqim tanlash va satr filtri</h3>
+<pre class="term">{job="shop-api"}
+{job="shop-api", level="error"}
+{job="shop-api"} |= "payment failed"
+{job="shop-api"} != "health"
+{job="shop-api"} |~ "timeout|refused"</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qism</th><th>Maʼnosi</th></tr>
+    <tr><td><code>{...}</code></td><td>Label selektor — majburiy; PromQL dagidek (<code>=</code>, <code>!=</code>, <code>=~</code>)</td></tr>
+    <tr><td><code>|=</code> / <code>!=</code> / <code>|~</code></td><td>Satr ichida matn bor / yoʻq / regex</td></tr>
+  </table></div>
+<h3><small>6.6</small>JSON ni ochish va maydon boʻyicha filtr</h3>
+<pre class="term">{job="shop-api"} | json | level="error"
+{job="shop-api"} |= "payment failed" | json | order_id="10"
+{job="shop-api"} | json | duration_ms &gt; 100</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>| json</h4><p>Satrni parse qiladi — maydonlar vaqtinchalik label ga aylanadi.</p></div>
+    <div class="card" data-n="2"><h4>Maydon filtri</h4><p><code>level="error"</code>, <code>order_id="10"</code>, son uchun <code>&gt;</code>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Tezlik</span>Avval <b>label</b> yoki <code>|=</code> bilan oqimni toraytiring, keyin <code>| json</code>: shunda kamroq satr parse qilinadi.</div>
+<h3><small>6.7</small>Loglardan metrika</h3>
+<pre class="term">sum(count_over_time({job="shop-api"} | json | level="error" [1m]))
+sum by (level) (count_over_time({job="shop-api"} | json [5m]))
+sum(rate({job="shop-api"} | json | level="error" [5m]))</pre>
+  <div class="box info">Dars 3 dagi <code>rate</code>, <code>sum by</code> shu yerda ham ishlaydi — faqat ichida log oqimi. Natija — raqam, uni dashboard va alert ga ham qoʻyish mumkin (Dars 4 va 5 dagidek).</div>
+  <div class="box bad"><b>Ehtiyot:</b> xato <b>ulushi</b> uchun metrika (Prometheus) aniqroq va arzonroq; log — sababni topish uchun.</div>
+<h3><small>6.8</small>Label qancha boʻlsin?</h3>
+<div class="cards">
+    <div class="card"><h4>Yaxshi label</h4><p>Kam qiymatli, barqaror: <code>job</code>, <code>level</code>, <code>env</code>, <code>app</code>.</p></div>
+    <div class="card bad"><h4>Yomon label</h4><p>Koʻp qiymatli: <code>order_id</code>, <code>user_id</code>, <code>ip</code>, vaqt. Har qiymat — yangi oqim; Loki sekinlashadi.</p></div>
+  </div>
+  <div class="box info">Koʻp qiymatli maydonlar log <b>ichida</b> qoladi va <code>| json</code> bilan qidiriladi (L5 da faqat <code>level</code> ni label qilamiz).</div>
+<h3><small>6.9</small>ELK Stack — umumiy qarash</h3>
+<div class="tw"><table class="tbl">
+    <tr><th></th><th>Loki</th><th>ELK</th></tr>
+    <tr><td><b>Tarkib</b></td><td>Loki + Alloy + Grafana</td><td>Elasticsearch + Logstash/Filebeat + Kibana</td></tr>
+    <tr><td><b>Indeks</b></td><td>faqat label lar</td><td>butun matn (full-text)</td></tr>
+    <tr><td><b>Resurs</b></td><td>kam, arzon</td><td>koʻp (RAM, disk)</td></tr>
+    <tr><td><b>Kuchli tomoni</b></td><td>metrika bilan birga, oddiy</td><td>murakkab qidiruv, analitika</td></tr>
+  </table></div>
+  <div class="box info">Bu kursda Loki: Grafana bilan bir joyda va yengil. ELK — yirik, qidiruvga ogʻir tizimlarda uchraydi; asosiy fikr bir xil: <b>yigʻish → saqlash → qidirish</b>.</div>
+<h3><small>6.10</small>shop-api → Alloy → Loki</h3>
+<pre class="term">$ unzip 6-loki.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/6-loki
+$ docker compose up -d --build
+$ docker compose logs app | tail</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Loki ~30 soniyada tayyor. <code>config.alloy</code> da faqat <code>loki.write</code> tayyor — qolganini siz yozasiz; oʻzgargach <code>docker compose restart alloy</code>. LogQL: <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code> fayllariga.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="L1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) va Alloy (<code>:12345</code>) ishlasin; ilova JSON log yozayotganini <code>docker compose logs app</code> da koʻring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose logs app | tail</code></div></details></div>
+<div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) va <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Alloy ni restart qiling.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L2</code></div><details><summary>Maslahat</summary><div class="hint">«04 · Alloy konfiguratsiyasi» slaydidagi zanjirning boshi: file_match → source → write</div></details></div>
+<div class="task" data-id="L3"><p><code>l3.logql</code>: faqat <code>level=error</code> qatorlari (<code>| json</code> va filtr), oxirgi 15 daqiqa.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L3</code></div><details><summary>Maslahat</summary><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="L4"><p><code>l4.logql</code>: oxirgi 1 daqiqadagi error qatorlari <b>soni</b> (<code>count_over_time</code>, <code>sum</code> bilan bitta raqam).</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L4</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></details></div>
+<div class="task" data-id="L5"><p><code>config.alloy</code> ga <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>) qoʻshing: <code>level</code> label boʻlsin; source ning <code>forward_to</code> ini unga yoʻnaltiring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L5</code></div><details><summary>Maslahat</summary><div class="hint">Restart dan keyin yangi qatorlarni kuting (~30 s)</div></details></div>
+<div class="task" data-id="L6"><p><code>l6.logql</code>: buyurtma №10 muvaffaqiyatsiz boʻlgan log satri (<code>order_id=10</code>, error). Sababini (<code>reason</code>) <code>reason.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L6</code></div><details><summary>Maslahat</summary><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>6.11</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>l7.logql</code>: eng sekin soʻrovlar — <code>duration_ms</code> &gt; 100 boʻlgan <code>/products</code> qatorlari soni (1 daqiqa).</li><li><b>2. Tushuncha</b> — nega <code>order_id</code> ni label qilish yomon, lekin log ichida qoldirish yaxshi?</li><li><b>3. Tushuncha</b> — xato ulushi uchun nega metrika, sababi uchun log? Dars 1 dagi uch signalga bogʻlab yozing.</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Log — JSON, daraja bilan, sirsiz. Loki faqat label larni indekslaydi; Alloy yetkazadi (<code>file_match</code> → <code>source</code> → <code>process</code> → <code>write</code>). LogQL: <code>{label}</code> + <code>|=</code> + <code>| json</code> + maydon filtri; <code>count_over_time</code> sanaydi. Label — kam qiymatli. ELK — butun matn indeksi, ogʻirroq.</p></div>
+</section>
+
+<section class="sec" id="treys-k8s" data-n="07" data-sum="treys, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 07</div>
+    <h2>Treyslar va Kubernetes monitoringi</h2>
+    <p class="lead">treys va span ni tushunish, OpenTelemetry + Tempo bilan sekin joyni topish; Kubernetes da kube-prometheus-stack va ServiceMonitor bilan servis ni monitoringga ulash.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — 3 signal (treys); Dars 2 — scrape, target, up; Dars 6 — strukturali log; Kubernetes · Dars 1 (kind, kubectl), Dars 3 (Deployment, Service, label), Dars 8 (probe), Dars 10 (Helm); Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>treys, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/7-tracing-k8s.zip"><code>7-tracing-k8s.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>7.1</small>Soʻrov servislar boʻylab yoʻli</h3>
+<pre class="term">trace 7d2f...  jami 218 ms
+  shop-api   POST /checkout        218 ms
+    payments   POST /charge        205 ms   ← vaqt shu yerda ketdi</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Trace</h4><p>Bitta soʻrovning butun yoʻli. Noyob <b>traceID</b> bor.</p></div>
+    <div class="card" data-n="2"><h4>Span</h4><p>Yoʻlning bitta qadami: nomi, boshlanishi, davomiyligi, holati. Spanlar ota–bola daraxti.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Dars 1 dan eslatma</span>Metrika «sekin» deydi, log «nima» deydi, treys — <b>qaysi servis</b> sekin ekanini koʻrsatadi.</div>
+<h3><small>7.2</small>OpenTelemetry — bitta standart</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>SDK / instrumentation</h4><p>Ilovaga ulanadi, soʻrov va chiqish chaqiruvlari uchun span larni <b>avtomatik</b> yaratadi.</p></div>
+    <div class="card" data-n="2"><h4>OTLP</h4><p>Maʼlumot yuborish protokoli (HTTP <code>:4318</code>, gRPC <code>:4317</code>). Backend ga bogʻliq emas.</p></div>
+    <div class="card" data-n="3"><h4>Context</h4><p>traceID HTTP sarlavhasi orqali keyingi servisga uzatiladi — shuning uchun ikki servis spanlari bitta trace ga tushadi.</p></div>
+  </div>
+  <div class="box info">Treys uchun: ilova → OTLP → <b>Tempo</b> (saqlaydi) → qidirish. Tempo treyslarni saqlaydi va <code>/api/search</code>, <code>/api/traces/&lt;id&gt;</code> beradi.</div>
+<h3><small>7.3</small>trace_id — signallarni bogʻlovchi</h3>
+<pre class="term">{"level":"error","msg":"payment failed","order_id":10,"trace_id":"c2ef4ce2...","reason":"gateway_timeout"}</pre>
+  <div class="box info"><span class="lbl">Oqim</span>Metrika → muammo vaqti. Treys → qaysi servis. Log (<code>trace_id</code> bilan) → aynan nima. Dars 6 dagi strukturali JSON log ga <code>trace_id</code> maydonini qoʻshish — uch signalni bitta zanjirga bogʻlaydi.</div>
+  <div class="box bad"><b>Eslatma:</b> productionda hamma soʻrov treysi saqlanmaydi (sampling): faqat bir qismi yoki xatolari — hajm uchun. Labda 100%.</div>
+<h3><small>7.4</small>Treysni topish va oʻqish</h3>
+<pre class="term">$ curl -s "http://127.0.0.1:3200/api/search?tags=service.name%3Dshop-api&amp;limit=20"
+# → traceID, rootTraceName ("POST /checkout"), durationMs
+$ curl -s -H "Accept: application/json" http://127.0.0.1:3200/api/traces/&lt;traceID&gt;</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Davomiylik</h4><p>Span: <code>endTimeUnixNano − startTimeUnixNano</code>. Eng uzun bola span — sekin joy.</p></div>
+    <div class="card bad" data-n="2"><h4>Xato</h4><p>Span holati <code>STATUS_CODE_ERROR</code> — xato shu qadamda boshlangan.</p></div>
+  </div>
+  <div class="box info">Amalda Grafana da Tempo datasource (Dars 4 dagidek) shu ishni vizual qiladi: «waterfall» koʻrinish.</div>
+<h3><small>7.5</small>kube-prometheus-stack</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Prometheus Operator</h4><p>Prometheus ni Kubernetes obyektlari (CRD) orqali boshqaradi.</p></div>
+    <div class="card" data-n="2"><h4>node-exporter</h4><p>Har node da host metrikasi (Dars 2 dagi exporter, endi DaemonSet).</p></div>
+    <div class="card" data-n="3"><h4>kube-state-metrics</h4><p>Klaster obyektlari holati: pod, deployment, replica soni.</p></div>
+  </div>
+  <pre class="term">$ helm install kps prometheus-community/kube-prometheus-stack \
+    -n monitoring --create-namespace -f k8s/values.yaml</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Helm — Kubernetes · Dars 10, kind va <code>kubectl</code> — Kubernetes · Dars 1. Bu yerda chart tayyor, <code>values.yaml</code> faqat yengillatadi.</div>
+<h3><small>7.6</small>Servisni monitoringga ulash</h3>
+<pre class="term">apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop-api
+spec:
+  selector:
+    matchLabels:
+      app: shop-api
+  endpoints:
+    - port: http
+      path: /metrics</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>selector</h4><p>Qaysi <b>Service</b> ni olish (label bilan). Pod emas, Service.</p></div>
+    <div class="card" data-n="2"><h4>endpoints</h4><p>Service portining <b>nomi</b> va metrika yoʻli. Dars 2 dagi <code>scrape</code> job ning K8s ekvivalenti.</p></div>
+  </div>
+  <div class="box info">Boshqa CRD lar: <code>PodMonitor</code> (Service siz pod), <code>PrometheusRule</code> (Dars 3 va 5 dagi qoidalar — YAML obyekti sifatida).</div>
+<h3><small>7.7</small>top — hozir; Prometheus — tarix</h3>
+<pre class="term">$ kubectl top pod
+$ kubectl top node</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>kubectl top</h4><p><b>metrics-server</b> dan lahzalik CPU/xotira. Tarix va alert yoʻq. HPA (Kubernetes · Dars 8) shu maʼlumotdan foydalanadi.</p></div>
+    <div class="card" data-n="2"><h4>Prometheus</h4><p>Tarix, grafik, alert, PromQL. Chuqur tahlil uchun shu.</p></div>
+  </div>
+  <div class="box info">Probe lar (Kubernetes · Dars 8) — klaster ning <b>oʻz</b> tekshiruvi; monitoring esa tashqaridan va tarix bilan koʻradi: ikkalasi ham kerak.</div>
+<h3><small>7.8</small>Ikki qism: compose va kind</h3>
+<pre class="term">$ unzip 7-tracing-k8s.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/7-tracing-k8s
+$ docker compose up -d --build          # A) treys
+$ kind create cluster --name mon         # B) Kubernetes</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Tempo ~30 soniyada tayyor (keyin <code>./load.sh</code>). Klaster uchun Docker ga ≥ 4 GB RAM. <code>helm install</code> 2–4 daqiqa oladi; ServiceMonitor ulanishi ~2 daqiqa. Tugagach: <code>docker compose down -v</code> va <code>kind delete cluster --name mon</code>.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="T1"><p>Treys stackini koʻtaring: <code>docker compose up -d --build</code>; Tempo (<code>:3200/ready</code>) tayyor boʻlgach <code>./load.sh</code>. Treyslar Tempo da paydo boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T1</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></details></div>
+<div class="task" data-id="T2"><p>Tempo dan <code>POST /checkout</code> trace ini toping (shop-api + payments); traceID ni <code>trace.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T2</code></div><details><summary>Maslahat</summary><div class="hint"><code>/api/search?tags=service.name%3Dshop-api</code> da <code>rootTraceName</code></div></details></div>
+<div class="task" data-id="T3"><p>Shu trace da qaysi servis eng koʻp vaqt oladi? Nomini <code>slow.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T3</code></div><details><summary>Maslahat</summary><div class="hint">span davomiyliklarini solishtiring</div></details></div>
+<div class="task" data-id="T4"><p>Xato bilan tugagan (<code>STATUS_CODE_ERROR</code>) <code>POST /checkout</code> trace ini toping; traceID ni <code>error-trace.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T4</code></div><details><summary>Maslahat</summary><div class="hint">har 10-chi toʻlov xato beradi</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="T5"><p><code>kind</code> klaster <code>mon</code>; <code>shop-api:7</code> image ni yigʻib klasterga yuklang; <code>k8s/shop.yaml</code> ni qoʻllang. Deployment <code>shop-api</code> tayyor boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T5</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></details></div>
+<div class="task" data-id="T6"><p><code>helm</code> bilan kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Prometheus pod <code>Running</code> boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T6</code></div><details><summary>Maslahat</summary><div class="hint"><code>helm repo add prometheus-community ...</code></div></details></div>
+<div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: <code>shop-api</code> Service ini (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) Prometheus ga taniting. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T7</code></div><details><summary>Maslahat</summary><div class="hint">selector → matchLabels; endpoints → port, path</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>.</div>
+
+<h3><small>7.9</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>PrometheusRule</code> obyekti yozing: Dars 5 dagi <code>HighErrorRate</code> qoidasi, <code>kubectl apply</code> qiling; Prometheus UI → Alerts da koʻring.</li><li><b>2. Tushuncha</b> — treys qaysi savolga javob beradi, metrika va log esa qaysilariga? Bittadan misol bilan.</li><li><b>3. Tushuncha</b> — nega ServiceMonitor Pod ga emas, Service ga qaraydi? Qachon PodMonitor kerak?</li></ul>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Treys = span lar daraxti, traceID servislar orasida uzatiladi. OpenTelemetry — SDK + OTLP; Tempo — saqlaydi. <code>trace_id</code> log ni treys bilan bogʻlaydi. Kubernetes da: kube-prometheus-stack (Operator, node-exporter, kube-state-metrics); <code>ServiceMonitor</code> — Service ni scrape ga ulaydi; <code>kubectl top</code> — lahzalik, Prometheus — tarix.</p></div>
+</section>
+
+<section class="sec" id="incident" data-n="08" data-sum="incident (bosqichlar, rollar, SEV darajalari), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (prognoz, headroom, N+1), chaos engineering (gipoteza, blast radius, toxiproxy, stress">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 08</div>
+    <h2>Incident, postmortem va chaos</h2>
+    <p class="lead">incident ni tartibli boshqarish; blameless postmortem va runbook yozish; capacity ni hisoblash; chaos tajribasi oʻtkazish.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>Monitoring · Dars 1 — SLO, error budget; Dars 5 — alert, on-call, annotations; Dars 6–7 — log va treys (sabab izlash); Kubernetes · Dars 8 (HPA, probe), Docker · Dars 7 (compose)</span><span class="chip new"><b>Yangi</b>incident (bosqichlar, rollar, SEV darajalari), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (prognoz, headroom, N+1), chaos engineering (gipoteza, blast radius, toxiproxy, stress-ng)</span></div>
+  </div>
+<div class="box info"><span class="lbl">Loyiha</span>Mavzu bo‘yicha amaliy loyiha: <a href="files/8-incident-chaos.zip"><code>8-incident-chaos.zip</code></a> — yuklab oling, oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Lab tekshiruvi: <code>./lab.sh --check all</code>.</div>
+<h3><small>8.1</small>Incident bosqichlari</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Aniqlash</h4><p>Alert yoki foydalanuvchi shikoyati (Dars 5).</p></div>
+    <div class="card" data-n="2"><h4>Baholash</h4><p>Qanchalik jiddiy? Kim ta'sirda? SEV darajasi.</p></div>
+    <div class="card" data-n="3"><h4>Yumshatish</h4><p><b>Avval taʼsirni toʻxtating</b> (rollback, restart, trafikni oʻtkazish), keyin sababni qidiring.</p></div>
+    <div class="card" data-n="4"><h4>Tiklash va tahlil</h4><p>Asosiy sababni tuzatish; postmortem.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> yumshatmasdan «sababni topaman» deb vaqt yoʻqotish. Foydalanuvchi uchun muhimi — tezroq tiklanish.</div>
+<h3><small>8.2</small>Kim nima qiladi</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Rol</th><th>Vazifa</th></tr>
+    <tr><td><b>Incident commander</b></td><td>Qaror qabul qiladi, ishni taqsimlaydi (oʻzi tuzatmaydi)</td></tr>
+    <tr><td><b>Tuzatuvchi (ops)</b></td><td>Diagnostika va tuzatish</td></tr>
+    <tr><td><b>Aloqa (comms)</b></td><td>Jamoa va mijozlarga yangilanish</td></tr>
+  </table></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Daraja</th><th>Misol</th></tr>
+    <tr><td><b>SEV1</b></td><td>Xizmat butunlay ishlamayapti; hamma uygʻonadi</td></tr>
+    <tr><td><b>SEV2</b></td><td>Katta qism buzilgan yoki SLO yonyapti</td></tr>
+    <tr><td><b>SEV3</b></td><td>Kichik taʼsir; ish vaqtida hal qilinadi</td></tr>
+  </table></div>
+<h3><small>8.3</small>MTTD, MTTA, MTTR</h3>
+<pre class="term">09:55  muammo boshlandi
+10:02  alert yondi          → MTTD = 7 daq
+10:05  on-call qabul qildi  → MTTA = 3 daq (alertdan)
+10:55  hodisa yopildi       → MTTR = 60 daq (boshlanishdan)</pre>
+  <div class="box info"><span class="lbl">Qoida</span>MTTD ni <b>monitoring</b> (Dars 2–5) kamaytiradi, MTTR ni <b>runbook</b>, treys/log (Dars 6–7) va mashq. Birini yaxshilash — boshqasini emas.</div>
+<h3><small>8.4</small>Runbook — alert bilan birga keladigan yoʻriqnoma</h3>
+<pre class="term">annotations:
+  summary: "5xx ulushi 5% dan yuqori"
+  runbook_url: "https://wiki.example/runbooks/higherrorrate"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Simptom</h4><p>Alert nimani anglatadi, foydalanuvchi nimani his qiladi.</p></div>
+    <div class="card" data-n="2"><h4>Tekshirish</h4><p>Aniq buyruq va panel lar.</p></div>
+    <div class="card" data-n="3"><h4>Tuzatish / Eskalatsiya</h4><p>Eng koʻp sabablar va amallar; hal boʻlmasa kimga.</p></div>
+  </div>
+  <div class="box info">Tun yarmida uygʻongan odam fikrlamaydi — <b>qadamlarni bajaradi</b>. Runbook shu uchun. Alert ni (Dars 5) runbook siz yozmang.</div>
+<h3><small>8.5</small>Blameless postmortem</h3>
+<div class="cards">
+    <div class="card"><h4>Yaxshi</h4><p>«Tizim nega buni oʻtkazib yubordi?» Faktlar, vaqt, taʼsir. Odamlar ochiq gapiradi.</p></div>
+    <div class="card bad"><h4>Yomon</h4><p>«Kim aybdor?» Odamlar yashiradi — keyingi safar ham xuddi shu xato.</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Boʻlim</th><th>Mazmun</th></tr>
+    <tr><td>Xulosa va Taʼsir</td><td>Nima boʻldi, qancha, kimga; SLO ga taʼsiri (Dars 1)</td></tr>
+    <tr><td>Xronologiya va Sabab</td><td>Vaqt bilan; «5 nega» → asosiy sabab</td></tr>
+    <tr><td>Yaxshi / yomon ketdi</td><td>Nima ishladi, nima yoʻq</td></tr>
+    <tr><td><b>Action items</b></td><td>Egasi + muddat; aks holda hech narsa oʻzgarmaydi</td></tr>
+  </table></div>
+<h3><small>8.6</small>Qancha quvvat kerak boʻladi</h3>
+<pre class="term">prognoz   = hozirgi cho‘qqi × (1 + o‘sish)
+pod uchun = limit × maqsadli bandlik      (40 × 0.7 = 28 req/s)
+pod soni  = ceil(prognoz / pod uchun)  + 1 (N+1)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Headroom</h4><p>Quvvatni 100% ga yuklamaymiz: tebranish va reliz uchun zaxira.</p></div>
+    <div class="card" data-n="2"><h4>N+1</h4><p>Bitta pod yiqilsa ham xizmat ishlaydi.</p></div>
+    <div class="card" data-n="3"><h4>Maʼlumot</h4><p>Cho‘qqi yuk — Prometheus dan (Dars 3: <code>rate</code>, tarix). Yuk sinovi limitni aniqlaydi.</p></div>
+  </div>
+  <div class="box info">Kubernetes · Dars 8 dagi <b>HPA</b> yukka qarab pod ni oʻzi qoʻshadi, lekin minimum/maksimum chegarasini capacity hisobi belgilaydi.</div>
+<h3><small>8.7</small>Buzilishni ataylab, nazorat ostida</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Barqaror holat</h4><p>«Normal» nima? (SLI, Dars 1.)</p></div>
+    <div class="card" data-n="2"><h4>Gipoteza</h4><p>«X buzilsa, Y yonadi va Z soniyada».</p></div>
+    <div class="card" data-n="3"><h4>Tajriba</h4><p>Kichik <b>blast radius</b>: bitta servis, qisqa vaqt.</p></div>
+    <div class="card" data-n="4"><h4>Oʻrganish</h4><p>Alert yondimi? Runbook yetarlimi? Tuzatish.</p></div>
+  </div>
+  <div class="box bad"><b>Qoida:</b> production da emas, avval staging/lab da; toʻxtatish tugmasi (rollback) tayyor boʻlsin; jamoaga oldindan xabar bering.</div>
+<h3><small>8.8</small>Toxiproxy va stress-ng</h3>
+<pre class="term">$ curl -s -X POST http://127.0.0.1:8474/proxies/payments/toxics \
+    -d '{"type":"latency","attributes":{"latency":800}}'
+$ curl -s -X DELETE http://127.0.0.1:8474/proxies/payments/toxics/latency_downstream</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Toxiproxy</h4><p>Servislar orasiga proxy qoʻyadi; <b>toxic</b> — kechikish, uzilish, sekin tarmoq. API orqali qoʻshiladi/olinadi.</p></div>
+    <div class="card" data-n="2"><h4>stress-ng</h4><p>Host da CPU/xotira/disk yuklaydi: «resurs tugasa nima boʻladi?» (Dars 4 dagi USE).</p></div>
+  </div>
+<h3><small>8.9</small>Sindirish, kuzatish, hujjatlash</h3>
+<pre class="term">$ unzip 8-incident-chaos.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/8-incident-chaos
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8474/proxies</pre>
+  <div class="box info"><span class="lbl">Eslatma</span>Alert qoidalari va Alertmanager (Dars 5) tayyor. Siz: chaos tajribasi (C2), hisobot va postmortem (C3–C4), runbook (C5), MTTD/MTTR va capacity (C6–C7). Hujjatlardagi <code>TODO:</code> ni oʻz matningiz bilan almashtiring.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (1/2)</h3>
+<p>Skript: <code>monitoring-part8-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="C1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus, ilova va toxiproxy (<code>:8474</code>) ishlasin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="C2"><p><b>Chaos:</b> toxiproxy orqali <code>payments</code> ga +800 ms <code>latency</code> toxic qoʻshing; <code>LatencyHigh</code> yonguncha kuting; keyin toxic ni olib tashlang.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C2</code></div><details><summary>Maslahat</summary><div class="hint">POST …/toxics → kuting (~1 daq) → DELETE …/toxics/latency_downstream</div></details></div>
+<div class="task" data-id="C3"><p><code>experiment.md</code>: Gipoteza, Tajriba, Natija, Xulosa boʻlimlarini toʻldiring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C3</code></div><details><summary>Maslahat</summary><div class="hint">TODO qolmasin</div></details></div>
+<div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): C2 ni hodisa deb oling; kamida 3 ta action item (egasi va muddati bilan).</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C4</code></div><details><summary>Maslahat</summary><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (2/2)</h3>
+<p>Skript: <code>monitoring-part8-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
+<div class="tasks">
+<div class="task" data-id="C5"><p><code>runbook.md</code> (Tekshirish da kamida 2 ta konkret buyruq) va <code>rules/alerts.yml</code> da <code>HighErrorRate</code> ga <code>runbook_url</code>; Prometheus ni restart qiling.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C5</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose restart prometheus</code></div></details></div>
+<div class="task" data-id="C6"><p><code>timeline.csv</code> dan <b>MTTD</b> va <b>MTTR</b> ni daqiqada hisoblang: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C6</code></div><details><summary>Maslahat</summary><div class="hint">MTTD — alertgacha; MTTR — yopilishgacha (ikkalasi ham boshlanishdan)</div></details></div>
+<div class="task" data-id="C7"><p><b>Capacity:</b> README dagi shartlar (120 req/s, +50%, 40 req/s pod ga, 70%, N+1) boʻyicha kerakli pod soni: <code>pods.txt</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C7</code></div><details><summary>Maslahat</summary><div class="hint">6-slayddagi formula; kasr chiqsa yuqoriga yaxlitlang</div></details></div>
+</div></div>
+<div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+
+<h3><small>8.10</small>Uy vazifasi</h3>
+<ul class="dots"><li><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — ikkinchi chaos tajribasi: <code>docker compose stop payments</code> bilan toʻlov servisini oʻchiring. Qaysi alert yonadi? Xatolar ulushi nechaga chiqadi? Hisobot yozing.</li><li><b>2. Tushuncha</b> — postmortem dagi eng muhim bo‘lim nega «Action items»? Ularsiz nima boʻladi?</li><li><b>3. Tushuncha</b> — chaos tajribasini productionda oʻtkazishdan oldin nimalar tayyor boʻlishi kerak? Uchta shart yozing.</li></ul>
+<div class="box bad"><span class="lbl">Modul insidenti</span>Modul yakuni: buzilgan monitoring stack, 10 ta topshiriq (I1–I10) — <a href="files/incident.zip"><code>incident.zip</code></a>. Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Incident: aniqlash → baholash (SEV) → <b>avval yumshatish</b> → tiklash → tahlil. MTTD/MTTR — monitoring va runbook ning ish koʻrsatkichi. Blameless postmortem: faktlar, sabab, <b>action items</b> (egasi + muddat). Capacity: prognoz, headroom, N+1. Chaos: gipoteza → kichik tajriba → oʻrganish.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · Monitoring</span><a href="../">← Modullar</a></footer>
+</main>
+</div>
+<script src="../assets/glossary.js"></script>
+<script src="../assets/site.js"></script>
+<script src="../assets/keep-latin.js"></script>
+<script src="../assets/yozuv.js"></script>
+</body>
+</html>
