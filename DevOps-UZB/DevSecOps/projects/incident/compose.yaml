@@ -1,0 +1,58 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      PAYMENT_API_KEY: ${PAYMENT_API_KEY:-dev-placeholder-not-a-secret}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      retries: 20
+
+  # --- asboblar: docker compose run --rm <nom> ... ---
+  gitleaks:
+    image: zricethezav/gitleaks:v8.21.2
+    profiles: ["tools"]
+    working_dir: /src
+    volumes:
+      - ./:/src
+
+  audit:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.audit
+    working_dir: /src
+    volumes:
+      - ./:/src
+
+  trivy:
+    image: aquasec/trivy:0.58.1
+    profiles: ["tools"]
+    working_dir: /src
+    volumes:
+      - ./:/src
+      - trivy-cache:/root/.cache
+    environment:
+      TRIVY_NO_PROGRESS: "true"
+
+  checkov:
+    image: bridgecrew/checkov:3.2.370
+    profiles: ["tools"]
+    entrypoint: ["checkov"]
+    working_dir: /src
+    volumes:
+      - ./:/src
+
+  conftest:
+    image: openpolicyagent/conftest:v0.56.0
+    profiles: ["tools"]
+    working_dir: /project
+    volumes:
+      - ./:/project
+
+volumes:
+  trivy-cache:
