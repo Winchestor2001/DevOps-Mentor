@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 5 — IaC xavfsizligi va policy as code · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 3 (gate, false positive), Dars 4 (trivy, tag/USER); IaC · Dars 1 (Terraform resurs), IaC · Dars 4 (CI da tekshiruv), Cloud · Dars 2 (xavfsizlik guruhi), Cloud · Dars 4 (S3); Kubernetes · Dars 3 (Deployment, label); Docker · Dars 7 (compose)
+     Yangi (shu darsda): IaC xavfsizligi, checkov (check ID, --check, #checkov:skip), trivy config, policy as code, OPA, Rego (deny, input), conftest (test, policy papkasi, good/bad namuna)
+     Eslatma: Kubernetes podlarini cheklash (PSS, NetworkPolicy, admission) keyingi darsda; bu darsda faqat fayllarni tekshirish. -->
+<body data-modul="DevSecOps" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 5 · 2 soat</div>
+  <h1>IaC xavfsizligi va policy as code</h1>
+  <div class="sub">Noto‘g‘ri sozlamani deploy dan oldin, MR da toping</div>
+  <div class="goal"><b>Bob maqsadi:</b> Terraform va Dockerfile dagi xavfli sozlamalarni checkov va trivy config bilan topish va tuzatish; asoslangan istisno; jamoa qoidalarini Rego da yozib conftest bilan majburlash.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>checkov</span><span>trivy config</span><span>check ID</span><span>skip + sabab</span><span>policy as code</span><span>OPA · Rego</span><span>conftest</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega</div>
+  <h2>Infratuzilma — ham kod, ham hujum yuzasi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Bitta qator — katta oqibat</h4><p><code>cidr_blocks = ["0.0.0.0/0"]</code> yoki <code>acl = "public-read"</code> — bazalar va fayllar internetga ochiladi.</p></div>
+    <div class="card" data-n="2"><h4>Kod sifatida tekshiriladi</h4><p>IaC (IaC · Dars 1) — matn fayl: <b>deploy qilmasdan</b>, MR da avtomatik tekshirish mumkin. Bu — shift-left (Dars 1).</p></div>
+  </div>
+  <div class="box"><span class="lbl">Ikki vosita</span><b>Skaner</b> tayyor qoidalar bilan keng tekshiradi (checkov, trivy config). <b>Policy as code</b> — sizning jamoangiz qoidalari («bizda :latest taqiqlangan»).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Tipik xatolar</div>
+  <h2>Nimani qidiramiz</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Sozlama</th><th>Nega xavfli</th></tr>
+    <tr><td>SG: SSH <code>0.0.0.0/0</code> (Cloud · Dars 2)</td><td>butun internet 22-portga urinadi</td></tr>
+    <tr><td>S3 <code>public-read</code> (Cloud · Dars 4)</td><td>fayllar hammaga ochiq</td></tr>
+    <tr><td>RDS shifrlanmagan / <code>publicly_accessible</code></td><td>ma’lumot va baza tashqariga ochiq</td></tr>
+    <tr><td>Dockerfile da <code>USER</code> yo‘q, <code>:latest</code> (Dars 4)</td><td>root va noaniq versiya</td></tr>
+    <tr><td>Kodda parol (Dars 2)</td><td>git tarixida qoladi</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · checkov</div>
+  <h2>checkov — IaC skaneri</h2>
+  <pre class="term">$ docker compose run --rm checkov -d terraform --compact --quiet
+Passed checks: 13, Failed checks: 23, Skipped checks: 0
+Check: CKV_AWS_24: "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22"
+	FAILED for resource: aws_security_group.ssh</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Terraform, Dockerfile, K8s, Ansible</h4><p>Bir vosita ko‘p formatni tushunadi. Fayllarni <b>ishga tushirmaydi</b> va bulutga ulanmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Check ID</h4><p><code>CKV_AWS_24</code> — har qoidaning raqami. Hisobotda, tuzatishda va istisnoda shu raqam ishlatiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Natijani boshqarish</div>
+  <h2>Qaysi tekshiruvlar muhim</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>-d papka</code></td><td>skanerlanadigan papka</td></tr>
+    <tr><td><code>--check ID,ID</code></td><td>faqat shu tekshiruvlar (gate uchun «yadro» ro‘yxati)</td></tr>
+    <tr><td><code>--skip-check ID</code></td><td>shu tekshiruvlarni butunlay o‘tkazib yuborish</td></tr>
+    <tr><td><code>-o json</code></td><td>mashina o‘qiydigan natija</td></tr>
+    <tr><td><code>--quiet</code> / <code>--compact</code></td><td>qisqa chiqish; chiqish kodi: topilma bo‘lsa 1</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Amaliyot</span>23 ta topilma — hammasi bir xil muhim emas. Avval <b>kritik yadro</b> (ochiq SSH, public S3, shifrlanmagan DB) — keyin qolganlari bosqichma-bosqich (Dars 3: gate ni asta qat’iylashtirish).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Tuzatish</div>
+  <h2>Terraform: oldin va keyin</h2>
+  <pre class="term" data-title="oldin">cidr_blocks         = ["0.0.0.0/0"]
+acl                 = "public-read"
+publicly_accessible = true</pre>
+  <pre class="term" data-title="keyin">cidr_blocks         = ["10.0.0.0/8"]
+acl                 = "private"
+publicly_accessible = false
+storage_encrypted   = true
+resource "aws_s3_bucket_public_access_block" "assets" { ... barcha 4 ta true ... }</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Hisobotdagi <b>check ID</b> — qaysi resurs va nima uchun yiqilgani: <code>FAILED for resource: aws_db_instance.shop</code>. Tuzatgach, shu ID bilan qayta tekshiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Istisno</div>
+  <h2>Inline skip — sabab bilan</h2>
+  <pre class="term">  #checkov:skip=CKV_AWS_382:servis tashqi paket repolariga chiqishi kerak
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Resurs yonida</h4><p>Istisno aynan shu resurs/blokda, kodning yonida — review da ko‘rinadi.</p></div>
+    <div class="card" data-n="2"><h4>Sabab majburiy</h4><p>ID dan keyin <b>nega</b> yoziladi. Sababsiz skip — Dars 3 dagi «jim o‘chirish» kabi xato.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · trivy config</div>
+  <h2>trivy config — Dockerfile va IaC uchun</h2>
+  <pre class="term">$ docker compose run --rm trivy config --severity MEDIUM,HIGH,CRITICAL docker
+AVD-DS-0001 (MEDIUM): Specify a tag in the 'FROM' statement for image 'python'
+AVD-DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Dars 4 ning davomi</h4><p>trivy <code>image</code> — tayyor image ni, <code>config</code> — Dockerfile va IaC <b>fayllarini</b> tekshiradi: image yig‘ilishidan oldin.</p></div>
+    <div class="card" data-n="2"><h4>Qaysi birini</h4><p>checkov — bulut/IaC ga kuchli, trivy — bitta asbob bilan image + fayl. Ko‘pchilik ikkalasini ham ishlatadi: qoplama kengayadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Policy as code</div>
+  <h2>Qoidalar — kod, hujjat emas</h2>
+  <div class="row">
+    <div class="col bad"><h4>Hujjat</h4><p>«Production da :latest ishlatmang» — Wiki da yozilgan. Kim o‘qiydi? Kim tekshiradi?</p></div>
+    <div class="col good"><h4>Policy as code</h4><p>Qoida — fayl (git da). Har MR da <b>mashina</b> tekshiradi; o‘zgarishi review qilinadi, versiyasi bor.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Skanerdan farqi</span>Skaner — <b>tayyor</b> umumiy qoidalar. Policy as code — <b>sizning</b> qoidalaringiz: nom, label, tag, region, narx chegarasi — nimani xohlasangiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · OPA va Rego</div>
+  <h2>OPA — Rego tilidagi qoidalar</h2>
+  <pre class="term" data-title="policy/k8s.rego">package main
+
+import rego.v1
+
+deny contains msg if {
+	input.kind == "Deployment"
+	some c in input.spec.template.spec.containers
+	endswith(c.image, ":latest")
+	msg := sprintf("konteyner %s: :latest tag taqiqlangan", [c.name])
+}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>input</h4><p>Tekshiriladigan fayl (YAML/JSON) — daraxt sifatida: <code>input.spec.…</code></p></div>
+    <div class="card" data-n="2"><h4>deny</h4><p>Shartlarning <b>hammasi</b> to‘g‘ri bo‘lsa — qoida buzilgan va <code>msg</code> xabar bo‘ladi. Ichidagi qatorlar «VA» bilan bog‘lanadi.</p></div>
+    <div class="card" data-n="3"><h4>OPA</h4><p>Open Policy Agent — qoidalarni bajaruvchi umumiy dvigatel (CI, K8s, API ...).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · conftest</div>
+  <h2>conftest — fayllarni policy bilan tekshirish</h2>
+  <pre class="term">$ docker compose run --rm conftest test --policy policy k8s/bad.yaml
+FAIL - k8s/bad.yaml - main - konteyner shop: :latest tag taqiqlangan
+FAIL - k8s/bad.yaml - main - konteyner shop: resources.limits yo'q
+FAIL - k8s/bad.yaml - main - Deployment da team label i yo'q
+3 tests, 0 passed, 0 warnings, 3 failures</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Chiqish kodi</h4><p>Xato bo‘lsa 0 emas — Dars 3 dagi gate bilan bir xil g‘oya: CI shuni o‘qiydi.</p></div>
+    <div class="card" data-n="2"><h4>Qoidani sinash</h4><p>Ikkita namuna: <b>bad.yaml</b> (qoida topishi shart) va <b>good.yaml</b> (jim turishi shart). Qoidani ham test qiling!</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Pipeline da</div>
+  <h2>Qayerda ishga tushiriladi</h2>
+  <pre class="term">MR ochildi
+  ├─ checkov  (terraform/)            → yadro tekshiruvlari, gate
+  ├─ trivy config (Dockerfile)        → MEDIUM+ gate
+  └─ conftest (k8s/)                  → jamoa qoidalari
+hammasi ✓  →  merge  →  apply / deploy</pre>
+  <div class="box"><span class="lbl">Qoida</span>IaC dagi o‘zgarish <b>apply dan oldin</b> tekshiriladi (IaC · Dars 4 dagi CI). Qizil bo‘lsa — MR birlashmaydi. Istisno — kodda, sabab bilan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Lab muhiti</div>
+  <h2>Zaif Terraform, Dockerfile va manifest</h2>
+  <pre class="term">$ unzip 5-iac-policy.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/5-iac-policy
+$ docker compose run --rm checkov -d terraform --compact --quiet</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>checkov</code>, <code>trivy</code>, <code>conftest</code> — compose dagi asbob konteynerlari. Hech narsa bulutga deploy qilinmaydi: faqat fayllar tekshiriladi. <code>samples/</code> — o‘zgarmas zaif nusxa (gate ni sinash uchun).</div>
+  <div class="box bad"><b>Diqqat:</b> <b>P1</b> ni <code>terraform/</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P1–P3</span></div>
+  <h2>DevSecOps · Dars 5 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p>checkov bilan <code>terraform/</code> ni skanerlang; JSON ni <code>checkov-before.json</code> ga yozing (≥ 15 failed).</p><div class="chk"><code>./lab.sh --check P1</code></div><div class="hint"><code>-o json &gt; checkov-before.json</code> (<code>-T</code> bilan)</div></div>
+    <div class="task" data-id="P2"><p>5 ta kritik topilmani tuzating: <code>CKV_AWS_24</code>, <code>_20</code>, <code>_16</code>, <code>_17</code>, <code>CKV2_AWS_6</code> (skip ishlatmang).</p><div class="chk"><code>./lab.sh --check P2</code></div><div class="hint">CIDR · <code>acl</code> · <code>storage_encrypted</code> · <code>publicly_accessible</code> · public access block</div></div>
+    <div class="task" data-id="P3"><p><code>trivy config</code> bilan <code>docker/</code> ni skanerlang (MEDIUM+) va Dockerfile ni tuzating.</p><div class="chk"><code>./lab.sh --check P3</code></div><div class="hint">image tag va <code>USER</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P4–P6</span></div>
+  <h2>DevSecOps · Dars 5 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P4"><p><b>Policy as code:</b> <code>policy/k8s.rego</code> — 3 ta qoida (<code>:latest</code>, <code>resources.limits</code>, <code>team</code> label). <code>bad.yaml</code> da ≥ 3 xato, <code>good.yaml</code> da 0.</p><div class="chk"><code>./lab.sh --check P4</code></div><div class="hint"><code>k8s.rego.template</code> dan nusxa oling</div></div>
+    <div class="task" data-id="P5"><p><b>Istisno:</b> SG egress (<code>CKV_AWS_382</code>) uchun <code>#checkov:skip=…:sabab</code> (sabab ≥ 15 belgi). Natija: failed 0, skipped 1.</p><div class="chk"><code>./lab.sh --check P5</code></div><div class="hint">izoh <code>egress</code> blokidan oldin</div></div>
+    <div class="task" data-id="P6"><p><b>IaC gate:</b> <code>iac-gate.sh</code> ni to‘ldiring: <code>./iac-gate.sh terraform</code> → 0; <code>./iac-gate.sh samples/terraform</code> → 0 emas.</p><div class="chk"><code>./lab.sh --check P6</code></div><div class="hint"><code>--check "$CHECKS"</code>; checkov chiqish kodini qaytaring</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir Rego qoidasi yozing: <code>replicas</code> 2 dan kam bo‘lmasin. <code>bad.yaml</code> (replicas: 1) da topilsin, <code>good.yaml</code> da jim bo‘lsin.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — skaner (checkov) va policy as code (conftest) farqi: qachon qaysi birini tanlaysiz?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — nega sababsiz <code>#checkov:skip</code> xavfli? Review da nimani talab qilasiz?</p></div>
+  </div>
+  <p class="later">Keyingi dars: Kubernetes xavfsizligi — podlarni cheklash, tarmoq siyosati va admission qoidalari.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 5</div>
+  <h2>IaC xavfsizligi — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>checkov</h5><dl>
+      <dt><code>checkov -d papka</code></dt><dd>skanerlash</dd>
+      <dt><code>--check ID,ID</code></dt><dd>faqat shular</dd>
+      <dt><code>--skip-check ID</code></dt><dd>butunlay o‘tkazish</dd>
+      <dt><code>-o json</code></dt><dd>JSON natija</dd>
+      <dt><code>#checkov:skip=ID:sabab</code></dt><dd>inline istisno</dd></dl></div>
+    <div class="cs"><h5>trivy config</h5><dl>
+      <dt><code>trivy config papka</code></dt><dd>Dockerfile / IaC</dd>
+      <dt><code>--severity MEDIUM,HIGH,CRITICAL</code></dt><dd>filtr</dd>
+      <dt><code>--exit-code 1</code></dt><dd>gate</dd></dl></div>
+    <div class="cs"><h5>conftest / Rego</h5><dl>
+      <dt><code>conftest test --policy policy fayl</code></dt><dd>tekshirish</dd>
+      <dt><code>deny contains msg if { … }</code></dt><dd>qoida</dd>
+      <dt><code>input.kind</code>, <code>input.spec…</code></dt><dd>fayl daraxti</dd>
+      <dt>bad.yaml + good.yaml</dt><dd>qoidani sinash</dd></dl></div>
+    <div class="cs"><h5>Tamoyillar</h5><dl>
+      <dt>skaner</dt><dd>umumiy tayyor qoidalar</dd>
+      <dt>policy as code</dt><dd>sizning qoidalaringiz</dd>
+      <dt>istisno</dt><dd>kodda, sabab bilan</dd>
+      <dt>joyi</dt><dd>MR da, apply dan oldin</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 5 · Xulosa</div>
+  <h2>Xavfli sozlamani deploy dan oldin to‘xtating</h2>
+  <div class="box">checkov va trivy config — IaC va Dockerfile ni skanerlaydi (check ID, <code>--check</code>, sabab bilan skip). Policy as code — jamoa qoidalari Rego da, conftest bilan majburlanadi va bad/good namuna bilan sinaladi. Hammasi MR da, gate sifatida.</div>
+</section>
+
+</body>
+</html>

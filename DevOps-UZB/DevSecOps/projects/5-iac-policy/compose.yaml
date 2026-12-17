@@ -1,0 +1,26 @@
+# Asboblar: docker compose run --rm checkov|conftest|trivy ...
+services:
+  checkov:
+    image: bridgecrew/checkov:3.2.370
+    entrypoint: ["checkov"]
+    working_dir: /src
+    volumes:
+      - ./:/src
+
+  conftest:
+    image: openpolicyagent/conftest:v0.56.0
+    working_dir: /project
+    volumes:
+      - ./:/project
+
+  trivy:
+    image: aquasec/trivy:0.58.1
+    working_dir: /src
+    volumes:
+      - ./:/src
+      - trivy-cache:/root/.cache
+    environment:
+      TRIVY_NO_PROGRESS: "true"
+
+volumes:
+  trivy-cache:

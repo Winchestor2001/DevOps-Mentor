@@ -1,0 +1,17 @@
+# P4: shu faylni policy/k8s.rego deb nusxalab to'ldiring (kamida 3 ta deny qoidasi).
+package main
+
+import rego.v1
+
+# 1) :latest tag li image taqiqlangan
+deny contains msg if {
+	input.kind == "Deployment"
+	# TODO: some c in input.spec.template.spec.containers; endswith(c.image, ":latest")
+	msg := "TODO"
+}
+
+# 2) har konteynerda resources.limits bo'lsin
+# TODO
+
+# 3) Deployment da metadata.labels.team bo'lsin
+# TODO
