@@ -14,6 +14,7 @@ Git modulida xato boʻlgan: `tag`, `branch` kabi buyruqlar oʻz darsiga yetmasda
 5. Lab topshiriqlari faqat shu va oldingi darslarda oʻtilgan buyruqlar bilan bajariladi. Shpargalka — faqat shu dars (va kerak boʻlsa oldingilar), keyingi darsdan hech narsa.
 6. Oldingi modullarga suyanish mumkin (Linux → Git → Docker → GitLab …), keyingi modulga — yoʻq. Masalan, Docker modulida CI/CD pipeline yozdirilmaydi — u GitLab modulida.
 7. Modul tugaganda: har bir asosiy tushuncha kamida bitta lab topshirigʻida va yakuniy labda bor — talabada mustahkam baza qoladi.
+   **Istisno — Cloud (AWS):** yangi darslar (masalan, arxitektura asoslari) lab siz, faqat deck + sayt bo‘limi sifatida tushuntiriladi; modulga yangi insident zip va yangi `lab/*.sh` qo‘shilmaydi. Mavjud Cloud lab lari (LocalStack) o‘zgarmaydi.
 
 ## 2. Ish tartibi (har yangi modul uchun)
 
