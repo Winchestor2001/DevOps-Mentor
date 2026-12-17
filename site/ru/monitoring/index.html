@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoring · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="monitoring-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · Monitoring</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../monitoring/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>Monitoring · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · полный материал</div>
+  <h1>Monitoring</h1>
+  <div class="sub">SLI/SLO, Prometheus и PromQL, Grafana, Alertmanager, Loki, трейсинг и мониторинг Kubernetes, инциденты и chaos</div>
+  <div class="goal"><b>Цель модуля:</b> измерять здоровье сервиса (метрики, логи, трейсы), строить дашборды и алерты, чётко действовать во время инцидента, писать postmortem. В каждом разделе — практический проект (zip) и лаба; в конце модуля — сломанный стек (инцидент).</div>
+  <div class="chips"><span>SLI · SLO</span><span>Prometheus · PromQL</span><span>Grafana</span><span>Alertmanager</span><span>Loki · Alloy</span><span>OpenTelemetry · Tempo</span><span>incident · postmortem</span><span>chaos</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждое понятие и команда впервые объясняются в своём разделе. Раздел 7 (трейсинг, K8s) необязателен: следующие на него не опираются.</p></div>
+  <div class="card" data-n="2"><h4>Проект и лаба</h4><p>В каждом разделе — <code>.zip</code>-проект и скрипт <code>monitoring-partN-lab.sh</code>. Работает в Docker Compose.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Docker (compose, логи контейнеров), модуль Linux (терминал, grep), основы HTTP/curl. Модуль Kubernetes — только для раздела 7.</div>
+<div class="box bad"><span class="lbl">Внимание</span>Лаб-стеки работают в локальном Docker и после завершения очищаются командой <code>docker compose down -v</code>. Для алертов и сообщений нужно подождать ~1–2 минуты.</div>
+
+<section class="sec first" id="kirish-slo" data-n="01" data-sum="observability, три сигнала (метрика / лог / трейс), SLI, SLO, SLA, error budget, burn rate">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>Observability, SLI и SLO</h2>
+    <p class="lead">различать три сигнала (метрика, лог, трейс); считать SLI и SLO; понимать error budget и burn rate.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Docker · Урок 2 (docker logs), Docker · Урок 7 (docker compose up/logs), Linux · Урок 4 (grep, wc), Linux · Урок 8 (curl)</span><span class="chip new"><b>Новое</b>observability, три сигнала (метрика / лог / трейс), SLI, SLO, SLA, error budget, burn rate</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shop-logs.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>5.8 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/1-shop-logs.zip" download>⬇ Скачать</a></div>
+<h3><small>1.1</small>«Работает» — недостаточно</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Контейнер жив</h4><p>Процесс работает, но пользователь не может оплатить.</p></div>
+    <div class="card" data-n="2"><h4>Об ошибке узнают поздно</h4><p>Пока клиент не напишет, никто не знает. Monitoring — это узнать <b>заранее</b>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Вопрос</span>Что значит, что система «в порядке»? Ответ должен быть числом — SLI и SLO (последняя часть этого урока).</div>
+<h3><small>1.2</small>Видеть внутреннее снаружи</h3>
+<div class="box info"><span class="lbl">Определение</span><b>Observability</b> — способность понять, что происходит внутри системы, по сигналам, которые она выдаёт. <b>Monitoring</b> — сбор, отображение этих сигналов и оповещение по ним.</div>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Monitoring</h4><p>Заранее известные вопросы: «память выше 90 %?»</p></div>
+    <div class="card" data-n="2"><h4>Observability</h4><p>Вопросы, которые заранее не продумали: «почему медленно именно у этого клиента?»</p></div>
+  </div>
+<h3><small>1.3</small>Метрика, лог, трейс</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Метрика</h4><p><b>Числа</b> во времени: число запросов, доля ошибок, память. Дёшево, быстро, показывает тренд. <i>«Что произошло?»</i></p></div>
+    <div class="card" data-n="2"><h4>Лог</h4><p>Текст отдельных <b>событий</b>: «заказ 4821 не оплачен, timeout шлюза». <i>«Что именно произошло?»</i></p></div>
+    <div class="card" data-n="3"><h4>Трейс</h4><p><b>Путь</b> одного запроса по сервисам и время каждого шага. <i>«Где медленно?»</i></p></div>
+  </div>
+  <div class="box info">Работают вместе: метрика показывает проблему, трейс находит место, лог называет причину.</div>
+<h3><small>1.4</small>Выбирайте по вопросу</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Вопрос</th><th>Сигнал</th></tr>
+    <tr><td>Выросла ли доля ошибок за последние 5 минут?</td><td>метрика</td></tr>
+    <tr><td>Почему заказ не оплачен?</td><td>лог</td></tr>
+    <tr><td>Запрос 240 мс — какой сервис медленный?</td><td>трейс</td></tr>
+  </table></div>
+  <div class="box bad"><b>Ошибка:</b> искать всё в логах. Для тренда и доли метрика быстрее и дешевле; лог лишь выясняет «что было».</div>
+<h3><small>1.5</small>SLI — что мы измеряем</h3>
+<div class="box info"><span class="lbl">Определение</span><b>SLI</b> (Service Level Indicator) — измеримый показатель качества сервиса.</div>
+  <pre class="term">SLI = хорошие запросы / все запросы × 100%
+
+shop-api: 400 запросов, 10 — ошибка 500
+SLI = (400 − 10) / 400 × 100% = 97.5%</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Доступность</h4><p>Доля успешных ответов.</p></div>
+    <div class="card" data-n="2"><h4>Задержка</h4><p>Какая доля запросов быстрее 300 мс.</p></div>
+  </div>
+<h3><small>1.6</small>SLO — цель, SLA — обещание</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>SLO</h4><p>Внутренняя цель: «за 30 дней <b>99.9%</b> запросов успешны». Команда определяет сама.</p></div>
+    <div class="card" data-n="2"><h4>SLA</h4><p><b>Договорное</b> обещание клиенту, при нарушении — штраф/компенсация. Обычно мягче, чем SLO.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>SLI <b>измеряет</b>, SLO <b>ставит цель</b>, SLA <b>обещает</b>. 100 % — не цель: она останавливает быстрые изменения и слишком дорога.</div>
+<h3><small>1.7</small>Бюджет ошибок — право рисковать</h3>
+<pre class="term">error budget = 1 − SLO
+SLO 99.9%  →  бюджет 0.1%
+
+30 дней × 24 часа × 60 минут × 0.001 ≈ 43 минуты</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Бюджет есть</h4><p>Выпускаем новую функцию, экспериментируем.</p></div>
+    <div class="card bad" data-n="2"><h4>Бюджет исчерпан</h4><p>Новые релизы останавливаются, занимаемся стабильностью.</p></div>
+  </div>
+<h3><small>1.8</small>Как быстро горит бюджет</h3>
+<pre class="term">burn rate = текущая доля ошибок / доля ошибок, допустимая SLO
+
+текущая доля ошибок 2.5%, допустимо 0.1%  →  burn rate = 25</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>1</h4><p>Бюджета хватит на 30 дней <b>ровно</b>.</p></div>
+    <div class="card bad" data-n="2"><h4>25</h4><p>В таком темпе бюджет закончится не за 30 дней, а примерно за <b>1 день</b> с небольшим.</p></div>
+  </div>
+  <div class="box info">Burn rate высокий — действовать немедленно. Низкий, но стабильно выше нормы — плановая работа. (Превращение в алерт — урок 5.)</div>
+<h3><small>1.9</small>shop-api и логи</h3>
+<pre class="term">$ unzip 1-shop-logs.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/1-shop-logs
+$ docker compose up -d --build
+$ ./load.sh
+$ docker compose logs --no-log-prefix app | tail</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>docker compose</code> — Docker · Урок 7, <code>grep</code> — Linux · Урок 4. Каждый 10-й запрос <code>/checkout</code> возвращает <code>500</code> — расчёт получается точным.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 1 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="M1"><p>В папке проекта поднимите стек: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> должен отвечать.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="M2"><p>Запустите <code>./load.sh</code>. По логам посчитайте <b>SLI</b> (процент успешных запросов) и запишите в <code>sli.txt</code> (например <code>97.5</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M2</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — ошибки; <code>grep -c 'HTTP/1.1"'</code> — все</div></details></div>
+<div class="task" data-id="M3"><p>Для <b>SLO 99.9% / 30 дней</b> посчитайте error budget в минутах и запишите в <code>budget.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M3</code></div><details><summary>Подсказка</summary><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 1 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="M4"><p>В <code>signals.txt</code> запишите сигнал для 4 сценариев (<code>metrika</code>, <code>log</code> или <code>treys</code>), по одному в строке: <code>1=...</code>. Сценарии: <b>1</b> выросла ли доля ошибок за последние 5 минут · <b>2</b> почему не оплачен заказ №4821 · <b>3</b> запрос 240 мс, какой сервис медленный · <b>4</b> как растёт память за сутки.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M4</code></div><details><summary>Подсказка</summary><div class="hint">тренд/доля — метрика; детали одного события — лог; путь по сервисам — трейс</div></details></div>
+<div class="task" data-id="M5"><p>Посчитайте <b>burn rate</b>: текущая доля ошибок / доля ошибок, допустимая SLO. Запишите в <code>burn.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M5</code></div><details><summary>Подсказка</summary><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI разделите на 100</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>1.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — измените <code>FAIL_EVERY</code> в <code>compose.yaml</code> на <code>100</code>, поднимите стек заново, после <code>./load.sh</code> пересчитайте SLI. Выполнилось ли SLO 99.9%?</li><li><b>2. Понятие</b> — напишите один SLI и одно SLO для своего сервиса (что измеряется, за какой период, какое число).</li><li><b>3. Понятие</b> — почему мы не ставим SLO в 100%? Напишите в двух предложениях.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Observability — понимать внутреннее состояние по сигналам. Три сигнала: метрика (что произошло), лог (что именно), трейс (где). SLI измеряет, SLO ставит цель, SLA обещает. Error budget = 1 − SLO. Burn rate — скорость сгорания бюджета.</p></div>
+</section>
+
+<section class="sec" id="prometheus" data-n="02" data-sum="Prometheus (pull-модель, scrape), /metrics и exposition format, типы метрик (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, экспортеры (node, blackbox)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>Prometheus и экспортеры</h2>
+    <p class="lead">понять, как Prometheus собирает метрики; читать <code>/metrics</code>; писать scrape job; подключать exporter.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 1 — метрика, SLI; Docker · Урок 7 (docker compose up/restart/stop); Linux · Урок 8 (curl)</span><span class="chip new"><b>Новое</b>Prometheus (pull-модель, scrape), /metrics и exposition format, типы метрик (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, экспортеры (node, blackbox), promtool check config</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-prometheus-stack.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.5 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/2-prometheus-stack.zip" download>⬇ Скачать</a></div>
+<h3><small>2.1</small>Prometheus сам опрашивает</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Pull-модель</h4><p>Prometheus отправляет HTTP-запрос каждому <b>target</b> и забирает метрики. Приложение никому ничего не отправляет.</p></div>
+    <div class="card" data-n="2"><h4>Scrape</h4><p>Этот запрос — <b>scrape</b>. Интервал <code>scrape_interval</code> (обычно 15 с). Результат хранится как временной ряд.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Преимущество</span>Если target отключился, Prometheus узнаёт об этом сразу: scrape неудачен — <code>up</code> = 0. Приложение само не может написать «я выключился».</div>
+<h3><small>2.2</small>Приложение отдаёт метрики текстом</h3>
+<pre class="term">$ curl -s http://127.0.0.1:8000/metrics
+# HELP http_requests_total Jami HTTP soʻrovlar
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/products",status="200"} 300.0
+http_requests_total{method="POST",route="/checkout",status="500"} 10.0
+process_resident_memory_bytes 4.12e+07</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Строка</h4><p><code>nom{label="..."} qiymat</code> (имя, label, значение)</p></div>
+    <div class="card" data-n="2"><h4># TYPE</h4><p>Тип метрики (следующий слайд).</p></div>
+    <div class="card" data-n="3"><h4>Label</h4><p>Делит одну метрику на срезы: метод, маршрут, статус.</p></div>
+  </div>
+<h3><small>2.3</small>Counter, gauge, histogram</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Тип</th><th>Что это</th><th>Пример</th></tr>
+    <tr><td><b>counter</b></td><td>Только растёт (при рестарте — с 0)</td><td><code>http_requests_total</code></td></tr>
+    <tr><td><b>gauge</b></td><td>Растёт и убывает — текущее значение</td><td><code>process_resident_memory_bytes</code></td></tr>
+    <tr><td><b>histogram</b></td><td>Раскладывает значения по корзинам (bucket)</td><td><code>http_request_duration_seconds</code></td></tr>
+  </table></div>
+  <pre class="term">http_request_duration_seconds_bucket{route="/products",le="0.1"} 298
+http_request_duration_seconds_bucket{route="/products",le="+Inf"} 300
+http_request_duration_seconds_sum{route="/products"} 4.2
+http_request_duration_seconds_count{route="/products"} 300</pre>
+  <div class="box info">Имя counter обычно заканчивается на <code>_total</code>. Histogram даёт три части: <code>_bucket</code>, <code>_sum</code>, <code>_count</code>.</div>
+<h3><small>2.4</small>Конфигурация: scrape job</h3>
+<pre class="term">global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: shop-api
+    static_configs:
+      - targets: ["app:8000"]</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>job_name</h4><p>Имя группы target; добавляется к каждой метрике как label <code>job</code>.</p></div>
+    <div class="card" data-n="2"><h4>static_configs</h4><p>Список target вручную: <code>host:port</code>. Путь по умолчанию — <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box info">В сети Compose имя target — имя сервиса (<code>app</code>), а не <code>localhost</code> (напоминание из Docker · Урок 7).</div>
+<h3><small>2.5</small>Жив ли target? — up</h3>
+<pre class="term">up{job="shop-api",instance="app:8000"}  1
+up{job="node",instance="node-exporter:9100"}  1</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>up = 1</h4><p>Последний scrape успешен.</p></div>
+    <div class="card bad" data-n="2"><h4>up = 0</h4><p>Ошибка scrape: target выключен, порт/имя неверны или нет <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Где смотреть</span>UI: <b>Status → Targets</b> (состояние и текст ошибки). В Graph напишите <code>up</code> или <code>up{job="shop-api"}</code>: выбор по имени метрики + label.</div>
+<h3><small>2.6</small>Для того, что само не отдаёт /metrics</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>node-exporter</h4><p>Хост: CPU, память, диск, сеть (<code>node_cpu_seconds_total</code> и другие). Порт 9100.</p></div>
+    <div class="card" data-n="2"><h4>blackbox-exporter</h4><p>Проверяет снаружи: отвечает ли HTTP? <code>probe_success</code> = 1 или 0. Порт 9115.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Мысль</span>Измерение <b>изнутри</b> (метрики приложения) и <b>снаружи</b> (blackbox) работает вместе: приложение может говорить «я здорово», а пользователь при этом его не видит.</div>
+<h3><small>2.7</small>Blackbox: target — проверяемый URL</h3>
+<pre class="term">- job_name: blackbox
+  metrics_path: /probe
+  params:
+    module: [http_2xx]
+  static_configs:
+    - targets: ["http://app:8000/health"]
+  relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: blackbox:9115</pre>
+  <div class="box info">Это готовый шаблон: <code>relabel_configs</code> переносит URL в параметр <code>?target=</code> и направляет запрос в blackbox. В лабе он уже есть в <code>prometheus.yml</code> — вы его не меняете.</div>
+<h3><small>2.8</small>Проверяйте конфигурацию перед загрузкой</h3>
+<pre class="term">$ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+$ docker compose restart prometheus</pre>
+  <div class="box bad"><b>Ошибка:</b> табуляция или неверный отступ в YAML — Prometheus не запустится. <code>promtool check config</code> показывает это заранее.</div>
+<h3><small>2.9</small>shop-api + Prometheus + экспортеры</h3>
+<pre class="term">$ unzip 2-prometheus-stack.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/2-prometheus-stack
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8000/metrics | head</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Prometheus: <code>http://127.0.0.1:9090</code>. После изменения конфигурации — <code>docker compose restart prometheus</code>. В лабе <code>scrape_interval</code> равен 5 с.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 2 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="P1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Должны открываться <code>http://127.0.0.1:9090</code> и <code>http://127.0.0.1:8000/metrics</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="P2"><p>По строкам <code># TYPE</code> в <code>/metrics</code> заполните <code>metrics.txt</code>: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P2</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></details></div>
+<div class="task" data-id="P3"><p>Добавьте в <code>prometheus.yml</code> job <code>shop-api</code> (target <code>app:8000</code>), перезапустите Prometheus. <code>up{job="shop-api"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P3</code></div><details><summary>Подсказка</summary><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 2 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="P4"><p>Добавьте в <code>prometheus.yml</code> job <code>node</code> (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P4</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></details></div>
+<div class="task" data-id="P5"><p><code>docker compose stop app</code>, подождите ~15 секунд, увидьте в Prometheus <code>up{job="shop-api"}</code> = 0; запишите <code>0</code> в <code>up.txt</code>. Затем <code>docker compose start app</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P5</code></div><details><summary>Подсказка</summary><div class="hint">В Status → Targets <code>shop-api</code> станет красным</div></details></div>
+<div class="task" data-id="P6"><p>Готовый job <code>blackbox</code>: посмотрите значение <code>probe_success{job="blackbox"}</code> и запишите в <code>probe.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P6</code></div><details><summary>Подсказка</summary><div class="hint">В Graph: <code>probe_success{job="blackbox"}</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>2.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — добавьте в job blackbox второй target: <code>http://app:8000/products</code>. На странице Targets увидьте оба instance.</li><li><b>2. Понятие</b> — почему <code>http_requests_total</code> — counter, а <code>process_resident_memory_bytes</code> — gauge? Напишите по одному предложению.</li><li><b>3. Понятие</b> — как Prometheus в pull-модели узнаёт, что target отключился? Напишите отличие от push-модели.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Prometheus опрашивает target с интервалом <code>scrape_interval</code> (pull). Приложение отдаёт текст на <code>/metrics</code>: имя, label, значение. Типы: counter, gauge, histogram. <code>up</code> — жив ли target. Exporter: node (хост), blackbox (снаружи). Конфиг: <code>promtool check config</code>, затем restart.</p></div>
+</section>
+
+<section class="sec" id="promql" data-n="03" data-sum="PromQL — instant и range vector, label matcher (=, !=, =~, !~), rate / irate / increase, агрегации (sum, avg, max, topk; by), арифметика (отношение), histogram_quantile, recording rules (rule_files, groups, record, expr)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>PromQL и recording rules</h2>
+    <p class="lead">считать скорость из counter; агрегации и отношения; перцентиль из histogram; превращать сложный запрос в recording rule.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 2 — /metrics, counter/gauge/histogram, label, scrape job, up, prometheus.yml, docker compose restart; Monitoring · Урок 1 — SLI (доля ошибок)</span><span class="chip new"><b>Новое</b>PromQL — instant и range vector, label matcher (=, !=, =~, !~), rate / irate / increase, агрегации (sum, avg, max, topk; by), арифметика (отношение), histogram_quantile, recording rules (rule_files, groups, record, expr), promtool check rules</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>3-promql.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>6.9 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/3-promql.zip" download>⬇ Скачать</a></div>
+<h3><small>3.1</small>Выбор метрики: имя + label</h3>
+<pre class="term">http_requests_total
+http_requests_total{route="/checkout"}
+http_requests_total{route="/checkout",status="500"}
+http_requests_total{status=~"5.."}
+http_requests_total{route!="/health"}</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Matcher</th><th>Значение</th></tr>
+    <tr><td><code>=</code> / <code>!=</code></td><td>равно / не равно</td></tr>
+    <tr><td><code>=~</code> / <code>!~</code></td><td>соответствует regex / не соответствует (<code>5..</code> — 500–599)</td></tr>
+  </table></div>
+<h3><small>3.2</small>Instant и range vector</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Instant vector</h4><p><b>Одно</b> (текущее) значение для каждой серии: <code>up</code>, <code>http_requests_total</code>.</p></div>
+    <div class="card" data-n="2"><h4>Range vector</h4><p>Значения за <b>интервал</b> для каждой серии: <code>http_requests_total[5m]</code>. На графике напрямую не показывается, передаётся в функцию.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>Функции вроде <code>rate</code>, <code>increase</code> принимают <b>range vector</b> и возвращают <b>instant vector</b>.</div>
+<h3><small>3.3</small>Скорость из counter: rate</h3>
+<pre class="term">rate(http_requests_total[5m])
+sum(increase(http_requests_total{status=~"5.."}[2m]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>rate</h4><p>Средний рост в секунду (в пределах окна). Если после рестарта counter упал до 0 — учитывает.</p></div>
+    <div class="card" data-n="2"><h4>increase</h4><p><b>Суммарный</b> рост за окно (≈ <code>rate</code> × секунды).</p></div>
+    <div class="card" data-n="3"><h4>irate</h4><p>Мгновенная скорость по двум последним точкам; «рваный» график.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> смотреть на сам counter — он только растёт, толку нет. И окно должно быть минимум в 4 раза больше интервала scrape (для <code>5s</code> — <code>[30s]</code>+; обычно <code>[5m]</code>).</div>
+<h3><small>3.4</small>sum, avg, max, topk и by</h3>
+<pre class="term">sum(rate(http_requests_total[5m]))
+sum by (route) (rate(http_requests_total[5m]))
+sum by (route, status) (rate(http_requests_total[5m]))
+topk(3, sum by (route) (rate(http_requests_total[5m])))
+avg(process_resident_memory_bytes)  /  max(up)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>sum</h4><p>Складывает все серии в одну — label пропадают.</p></div>
+    <div class="card" data-n="2"><h4>by (...)</h4><p>Группирует по указанным label, остальное складывает.</p></div>
+    <div class="card" data-n="3"><h4>avg, max, topk</h4><p>Среднее, наибольшее, N наибольших.</p></div>
+  </div>
+<h3><small>3.5</small>Доля ошибок — SLI на PromQL</h3>
+<pre class="term">  sum(rate(http_requests_total{status=~"5.."}[5m]))
+/ sum(rate(http_requests_total[5m]))</pre>
+  <div class="box info"><span class="lbl">Напоминание из Урока 1</span>В уроке 1 SLI мы считали по логам вручную. Теперь тот же расчёт автоматический: <b>1 − доля ошибок</b> = SLI. Оба <code>sum</code> дают по одному числу, поэтому деление работает.</div>
+  <div class="box bad"><b>Ошибка:</b> если label в числителе и знаменателе не совпадают, деление даст пустой результат. Приведите оба к одному значению через <code>sum(...)</code>.</div>
+<h3><small>3.6</small>Перцентиль: histogram_quantile</h3>
+<pre class="term">histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket{route="/products"}[5m])))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>0.95</h4><p>95 % запросов быстрее этого времени.</p></div>
+    <div class="card" data-n="2"><h4>sum by (le)</h4><p>Label <code>le</code> нужно сохранить; по остальным label суммируется.</p></div>
+  </div>
+  <div class="box info">Результат — <b>приблизительный</b>: интерполяция внутри границ bucket. Если bucket не покрывают нужную границу, ответ неточен.</div>
+<h3><small>3.7</small>Предвычисление сложного запроса</h3>
+<pre class="term"># prometheus.yml
+rule_files:
+  - rules/*.yml
+
+# rules/shop.yml
+groups:
+  - name: shop
+    rules:
+      - record: shop:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Зачем</h4><p>Тяжёлый запрос не пересчитывается каждый раз; результат сохраняется как новая метрика.</p></div>
+    <div class="card" data-n="2"><h4>Именование</h4><p><code>уровень:метрика:операция</code> — например <code>shop:http_requests:rate5m</code>.</p></div>
+  </div>
+<h3><small>3.8</small>Проверяйте файл правил перед загрузкой</h3>
+<pre class="term">$ docker compose exec prometheus promtool check rules /etc/prometheus/rules/shop.yml
+Checking /etc/prometheus/rules/shop.yml
+  SUCCESS: 1 rules found
+$ docker compose restart prometheus</pre>
+  <div class="box info">Та же идея, что у <code>promtool check config</code> из Урока 2: сначала проверка, потом restart. Результат смотрите в UI: <code>shop:http_requests:rate5m</code> — как обычная метрика.</div>
+<h3><small>3.9</small>Стек с постоянным трафиком</h3>
+<pre class="term">$ unzip 3-promql.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/3-promql
+$ docker compose up -d --build</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>В стеке сервис <code>loadgen</code> сам создаёт трафик. <b>Подождите ~3 минуты</b>, затем пробуйте запросы в <code>http://127.0.0.1:9090</code> → Graph. Запишите запрос в файл <code>qN.promql</code> — <code>lab.sh</code> выполнит его в Prometheus.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 3 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="Q1"><p><code>q1.promql</code>: средняя скорость всех запросов в секунду (последние 5 минут), <b>одно</b> число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q1</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></details></div>
+<div class="task" data-id="Q2"><p><code>q2.promql</code>: доля ответов 5xx (скорость 5xx / общая скорость), 5 минут, одно число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q2</code></div><details><summary>Подсказка</summary><div class="hint">числитель — через <code>status=~"5.."</code>, знаменатель — все запросы</div></details></div>
+<div class="task" data-id="Q3"><p><code>q3.promql</code>: скорость запросов в разрезе <code>route</code> (по одному результату на каждый route).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q3</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 3 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="Q4"><p><code>q4.promql</code>: задержка 95-го перцентиля для <code>/products</code> (в секундах), 5 минут, через <code>histogram_quantile</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q4</code></div><details><summary>Подсказка</summary><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></details></div>
+<div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = выражение из Q1. Добавьте в <code>prometheus.yml</code> <code>rule_files</code>, <code>promtool check rules</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q5</code></div><details><summary>Подсказка</summary><div class="hint"><code>groups → name → rules → record / expr</code></div></details></div>
+<div class="task" data-id="Q6"><p><code>q6.promql</code>: <b>количество</b> ответов 5xx за последние 2 минуты (<code>increase</code>), одно число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q6</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>3.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — превратите долю ошибок из Q2 в recording rule <code>shop:http_errors:ratio5m</code>, посмотрите SLI как <code>1 - shop:http_errors:ratio5m</code> в UI.</li><li><b>2. Понятие</b> — почему <code>rate(http_requests_total[5s])</code> (интервал scrape 5 с) даёт неверный/нестабильный результат?</li><li><b>3. Понятие</b> — разницу между <code>sum(rate(...))</code> и <code>sum by (route) (rate(...))</code> напишите одним предложением.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Селектор: имя + label (<code>=</code>, <code>=~</code>). Для counter — <code>rate</code> / <code>increase</code> (range vector). <code>sum by</code> — группировка. Отношение — SLI. <code>histogram_quantile</code> — перцентиль. Тяжёлый запрос — recording rule: <code>rule_files</code>, <code>record</code>, <code>expr</code>, <code>promtool check rules</code>.</p></div>
+</section>
+
+<section class="sec" id="grafana" data-n="04" data-sum="Grafana, datasource, dashboard и panel, RED и USE, переменная (label_values), $__rate_interval, provisioning (datasource и dashboard как файл), экспорт dashboard JSON">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>Grafana: дашборды</h2>
+    <p class="lead">Подключить Grafana к Prometheus; собрать панели по правилам «хорошего дашборда»; хранить dashboard как файл (код).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 3 — PromQL (rate, sum by, отношение, histogram_quantile, label matcher); Урок 2 — URL Prometheus, target; Docker · Урок 7 (docker compose, volume); YAML (K8s · Урок 2)</span><span class="chip new"><b>Новое</b>Grafana, datasource, dashboard и panel, RED и USE, переменная (label_values), $__rate_interval, provisioning (datasource и dashboard как файл), экспорт dashboard JSON</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>4-grafana.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>8.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/4-grafana.zip" download>⬇ Скачать</a></div>
+<h3><small>4.1</small>Grafana не хранит данные — показывает</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Prometheus</h4><p>Метрики <b>хранит</b> и отвечает на PromQL.</p></div>
+    <div class="card" data-n="2"><h4>Grafana</h4><p><b>Отправляет</b> запрос в Prometheus, результат показывает графиком/числом.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Мысль</span>Сама Grafana метрики не собирает. Если datasource <b>отключён</b>, панели пустые — увидели «No data», сначала проверьте datasource и <code>up</code> (Урок 2).</div>
+<h3><small>4.2</small>Подключение Prometheus к Grafana</h3>
+<pre class="term"># provisioning/datasources/prometheus.yml
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>url</h4><p>В сети Compose — имя сервиса (<code>prometheus</code>), а не <code>localhost</code>.</p></div>
+    <div class="card" data-n="2"><h4>access: proxy</h4><p>Запрос отправляет не браузер, а сервер Grafana.</p></div>
+    <div class="card" data-n="3"><h4>uid</h4><p>Стабильный идентификатор: JSON дашборда ссылается на него.</p></div>
+  </div>
+<h3><small>4.3</small>Dashboard — набор панелей</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Panel</h4><p>Один запрос + визуализация: <b>Time series</b> (по времени), <b>Stat</b> (одно число), <b>Gauge</b>, <b>Table</b>.</p></div>
+    <div class="card" data-n="2"><h4>Запрос</h4><p>PromQL из Урока 3: <code>sum(rate(http_requests_total[5m]))</code>.</p></div>
+    <div class="card" data-n="3"><h4>Единица</h4><p><code>req/s</code>, <code>percent (0.0-1.0)</code>, <code>seconds</code> — так проще читать.</p></div>
+  </div>
+  <div class="box info">UI: <b>Dashboards → New → Add visualization</b> → datasource → запрос → заголовок и единица → <b>Save</b>.</div>
+<h3><small>4.4</small>Что показывать: RED и USE</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Метод</th><th>Для чего</th><th>Три вопроса</th></tr>
+    <tr><td><b>RED</b></td><td>Сервис (API, приложение)</td><td><b>R</b>ate — запросов/с · <b>E</b>rrors — доля ошибок · <b>D</b>uration — задержка (p95)</td></tr>
+    <tr><td><b>USE</b></td><td>Ресурс (CPU, диск, сеть)</td><td><b>U</b>tilization — загрузка · <b>S</b>aturation — очередь · <b>E</b>rrors — ошибки</td></tr>
+  </table></div>
+  <div class="box info"><span class="lbl">Связь</span>RED — то, что чувствует пользователь; SLI из Урока 1 (доля ошибок, задержка) берётся именно из этих панелей. USE — поиск причины: метрики node-exporter (Урок 2).</div>
+<h3><small>4.5</small>Дашборд отвечает на один вопрос</h3>
+<div class="cards">
+    <div class="card"><h4>Хорошо</h4><p>Самое важное сверху (SLI, доля ошибок). У каждой панели заголовок и единица. Один дашборд — один сервис/вопрос. Одинаковый временной диапазон.</p></div>
+    <div class="card bad"><h4>Плохо</h4><p>40 панелей «всё в одном месте». Числа без единиц. Цвет без пояснения. Панели, на которые никто не смотрит.</p></div>
+  </div>
+  <div class="box info">Проверка: сможет ли новый человек, глядя на дашборд, за <b>10 секунд</b> ответить на «всё ли в порядке?»</div>
+<h3><small>4.6</small>Переменная: один дашборд — много срезов</h3>
+<pre class="term">Variable: route
+Query:    label_values(http_requests_total, route)
+
+Panel:    sum(rate(http_requests_total{route=~"$route"}[$__rate_interval]))</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>label_values</h4><p>Строит список из значений label в Prometheus.</p></div>
+    <div class="card" data-n="2"><h4>$route</h4><p>Выбранное значение подставляется в запрос. Для множественного выбора — <code>=~</code> (Урок 3).</p></div>
+  </div>
+<h3><small>4.7</small>Окно выбирает Grafana</h3>
+<pre class="term">rate(http_requests_total[5m])               # вручную, жёстко
+rate(http_requests_total[$__rate_interval]) # считает Grafana</pre>
+  <div class="box info"><span class="lbl">Почему</span>В Уроке 3 мы говорили, что окно должно быть минимум в 4 раза больше интервала scrape. <code>$__rate_interval</code> соблюдает это сам: короткое окно для близкого графика, длинное — для долгого периода. В панелях используйте его вместо ручного <code>[5m]</code>.</div>
+<h3><small>4.8</small>Dashboard — код: файл и git</h3>
+<pre class="term"># provisioning/dashboards/dashboards.yml
+apiVersion: 1
+providers:
+  - name: shop
+    type: file
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Из файла</h4><p><code>dashboards/*.json</code> загружается в Grafana автоматически. Без ручных кликов, сохраняется и при повторном запуске.</p></div>
+    <div class="card" data-n="2"><h4>Export</h4><p>Создайте в UI: <b>Export → Export as JSON → Save to file</b>; положите файл в <code>dashboards/</code>.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> дашборд, созданный только в UI, пропадёт при потере контейнера/volume. Важный дашборд — в репозитории.</div>
+<h3><small>4.9</small>shop-api + Prometheus + Grafana</h3>
+<pre class="term">$ unzip 4-grafana.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/4-grafana
+$ docker compose up -d --build</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Grafana: <code>http://127.0.0.1:3000</code>. В лабе логин не требуется — <b>только для лабы</b>. <code>loadgen</code> сам создаёт трафик. Файл datasource <b>пишете вы</b>; dashboard <code>shop.json</code> вначале пуст.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 4 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="G1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Grafana должна открываться на <code>http://127.0.0.1:3000</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: datasource Prometheus (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Затем <code>docker compose restart grafana</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G2</code></div><details><summary>Подсказка</summary><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></details></div>
+<div class="task" data-id="G3"><p>В дашборде «Shop API» (<code>uid shop-api</code>) панель «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G3</code></div><details><summary>Подсказка</summary><div class="hint">Не включайте «Export for sharing externally»</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 4 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="G4"><p><b>RED</b>: в <code>shop.json</code> ещё 2 панели — Errors (доля 5xx, <code>status=~"5.."</code>) и Duration (<code>histogram_quantile</code>). Всего не менее 3 панелей.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G4</code></div><details><summary>Подсказка</summary><div class="hint">Запросы Q2 и Q4 из Урока 3</div></details></div>
+<div class="task" data-id="G5"><p>Добавьте переменную <code>route</code> (<code>label_values(http_requests_total, route)</code>), используйте <code>$route</code> хотя бы в одной панели.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G5</code></div><details><summary>Подсказка</summary><div class="hint">Dashboard settings → Variables → Add variable</div></details></div>
+<div class="task" data-id="G6"><p>Во всех <code>rate(...)</code> вместо ручного <code>[5m]</code> используйте <code>$__rate_interval</code>. Сохраните JSON заново.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G6</code></div><details><summary>Подсказка</summary><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>4.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — добавьте в дашборд панель <b>Stat</b>: «Availability (SLI)» = <code>1 - (доля 5xx)</code>, единица percent, ниже 99.9% — красный.</li><li><b>2. Понятие</b> — если в дашборде «No data», какие два места вы проверите?</li><li><b>3. Понятие</b> — почему опасно оставлять дашборд, созданный только в UI? Напишите в двух предложениях.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Datasource — подключение Grafana к Prometheus (<code>uid</code>, <code>url</code>). RED — для сервиса, USE — для ресурса. Дашборд отвечает на один вопрос. <code>$route</code> — переменная; <code>$__rate_interval</code> — окно. Datasource и dashboard — файлы: <code>provisioning</code> + <code>shop.json</code> в репозитории.</p></div>
+</section>
+
+<section class="sec" id="alertmanager" data-n="05" data-sum="правило alert (alert, expr, for, labels, severity, annotations), состояния (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Alert и Alertmanager</h2>
+    <p class="lead">писать правила alert; настраивать в Alertmanager routing, silence и inhibit; создавать alert без шума и с понятным действием (actionable).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 3 — PromQL, rule_files, promtool check rules; Урок 1 — SLO, burn rate; Урок 2 — prometheus.yml; Docker · Урок 7 (docker compose); YAML</span><span class="chip new"><b>Новое</b>правило alert (alert, expr, for, labels, severity, annotations), состояния (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call, amtool; receiver telegram/slack</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>5-alertmanager.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>9.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/5-alertmanager.zip" download>⬇ Скачать</a></div>
+<h3><small>5.1</small>Сидеть и смотреть на дашборд нельзя</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>По симптому</h4><p>То, что чувствует пользователь: доля ошибок, задержка. Связано с SLO (Урок 1).</p></div>
+    <div class="card bad" data-n="2"><h4>По причине</h4><p>«CPU 80 %». Часто ничего не сломано, но будит по ночам.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Правило</span>Каждый alert должен быть <b>actionable</b>: кто-то просыпается и должен сделать что-то конкретное. Нечего делать — не должно быть и alert.</div>
+<h3><small>5.2</small>Написание alert в Prometheus</h3>
+<pre class="term">groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m]))
+              / sum(rate(http_requests_total[1m])) > 0.01
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Доля 5xx выше 1%"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>expr</h4><p>PromQL; если результат <b>не пуст</b> — условие выполнено.</p></div>
+    <div class="card" data-n="2"><h4>for</h4><p>Alert загорается, только если условие выполняется непрерывно столько времени.</p></div>
+    <div class="card" data-n="3"><h4>labels / annotations</h4><p>Label — для routing (<code>severity</code>). Annotation — текст для человека.</p></div>
+  </div>
+<h3><small>5.3</small>inactive → pending → firing</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>inactive</h4><p>Условие не выполняется.</p></div>
+    <div class="card" data-n="2"><h4>pending</h4><p>Условие выполнилось, но время <code>for</code> ещё не прошло.</p></div>
+    <div class="card bad" data-n="3"><h4>firing</h4><p><code>for</code> прошло — отправляется в Alertmanager.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Где смотреть</span>UI → <b>Alerts</b>. Проверяйте правило через <code>promtool check rules</code> (напоминание из Урока 3), затем restart.</div>
+  <div class="box bad"><b>Ошибка:</b> не ставить <code>for</code> — даже «дрожание» на один запрос отправит сообщение (flapping).</div>
+<h3><small>5.4</small>Prometheus определяет, Alertmanager отправляет</h3>
+<pre class="term">Prometheus (правило firing) → Alertmanager → Telegram / Slack / email / pager
+
+# prometheus.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]</pre>
+  <div class="box info"><span class="lbl">Задачи</span>Alertmanager <b>группирует</b> (100 одинаковых alert — одно сообщение), <b>направляет</b> (route), <b>не повторяет</b>, <b>останавливает</b> (silence, inhibit).</div>
+<h3><small>5.5</small>Дерево route и receiver</h3>
+<pre class="term">route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: oncall
+
+receivers:
+  - name: team
+    webhook_configs:
+      - url: http://sink:5001/team
+  - name: oncall
+    webhook_configs:
+      - url: http://sink:5001/oncall</pre>
+  <div class="box info">Сверху вниз: если подходящего <code>routes</code> нет — основной <code>receiver</code>. <b>critical</b> — на <b>on-call</b> (кто-то просыпается), остальное — в чат команды.</div>
+<h3><small>5.6</small>Группировка и повторы</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Ключ</th><th>Значение</th></tr>
+    <tr><td><code>group_by</code></td><td>По каким label собираются в одно сообщение</td></tr>
+    <tr><td><code>group_wait</code></td><td>Ожидание заполнения группы после первого alert</td></tr>
+    <tr><td><code>group_interval</code></td><td>Интервал повторной отправки, если в группу добавился новый alert</td></tr>
+    <tr><td><code>repeat_interval</code></td><td>Интервал повторного напоминания о нерешённом alert</td></tr>
+  </table></div>
+  <div class="box info">В production обычно <code>group_wait: 30s</code>, <code>repeat_interval: 4h</code>. В лабе — короткие значения, чтобы быстрее увидеть результат.</div>
+<h3><small>5.7</small>Настоящие receiver</h3>
+<pre class="term">receivers:
+  - name: oncall
+    telegram_configs:
+      - bot_token: "&lt;BOT_TOKEN&gt;"     # sirni faylga yozmang
+        chat_id: -1001234567890
+  - name: team
+    slack_configs:
+      - api_url: "&lt;SLACK_WEBHOOK_URL&gt;"
+        channel: "#alerts"</pre>
+  <div class="box bad"><b>Осторожно:</b> токен и webhook URL — секреты. Не записывайте в репозиторий; передавайте через файл или окружение (подробно — в блоке DevSecOps). В лабе же используем <code>webhook_configs</code> + <code>sink</code>.</div>
+<h3><small>5.8</small>Приостановка сообщений: временная и по связи</h3>
+<pre class="term">$ amtool silence add alertname=LatencyHigh --duration=1h --comment="reja ish" \
+    --alertmanager.url=http://localhost:9093
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [service]</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Silence</h4><p>Вручную, <b>на срок</b>: во время плановых работ. Комментарий и срок обязательны.</p></div>
+    <div class="card" data-n="2"><h4>Inhibit</h4><p>Автоматически: пока есть <b>основная</b> проблема (critical), сообщение о <b>следствии</b> (warning) не нужно. <code>equal</code> — для одного и того же сервиса.</p></div>
+  </div>
+<h3><small>5.9</small>Правила хорошего alert</h3>
+<div class="cards">
+    <div class="card"><h4>Хорошо</h4><p>По симптому (ошибка, задержка). <code>for</code> есть. В annotation написано, что делать. Critical мало, каждый стоит того, чтобы разбудить.</p></div>
+    <div class="card bad"><h4>Плохо</h4><p>Alert на каждую метрику. <code>for</code> нет. «Ненужные» alert игнорируют — настоящий проскакивает.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Связь с Уроком 1</span>Лучший alert — по <b>burn rate</b>: загорается, когда бюджет SLO сгорает быстро. Такой alert привязан к влиянию на пользователя и без шума.</div>
+<h3><small>5.10</small>Alert → Alertmanager → sink</h3>
+<pre class="term">$ unzip 5-alertmanager.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/5-alertmanager
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:5001/received</pre>
+  <div class="box info"><span class="lbl">Напоминание</span><code>sink</code> — «поддельный Telegram»: записывает пришедшие сообщения. Порядок: сначала A2–A4, затем A5–A6. После изменения файла — <code>docker compose restart prometheus alertmanager</code>; для alert подождите ~2 минуты.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 5 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="A1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Должны открываться Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — доля 5xx (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. В <code>prometheus.yml</code> добавьте <code>rule_files</code> и <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint">Чтобы alert перешёл в firing, нужно ~1.5 минуты</div></details></div>
+<div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), остальные → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A3</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 5 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="A4"><p>Второй alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. Он должен приходить на <code>/team</code> у sink.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></details></div>
+<div class="task" data-id="A5"><p>Создайте <b>silence</b> на 1 час для <code>LatencyHigh</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></details></div>
+<div class="task" data-id="A6"><p><code>inhibit_rules</code>: пока critical в firing, warning не отправляется (<code>equal: [service]</code>; у обоих alert label <code>service: shop</code>). <code>amtool check-config</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint">source: critical, target: warning</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>5.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — напишите alert по формуле burn rate из Урока 1: <code>(1 - SLI) / (1 - 0.999) &gt; 14.4</code> (окно 1 час), <code>severity: critical</code>.</li><li><b>2. Понятие</b> — разницу между silence и inhibit напишите в двух предложениях. Какой из них можно назвать автоматическим?</li><li><b>3. Понятие</b> — напишите 3 alert для своего сервиса: какой critical (on-call), какой warning (чат) и почему.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Правило: <code>alert</code>, <code>expr</code>, <code>for</code>, <code>labels</code>, <code>annotations</code>. Состояние: pending → firing. Alertmanager: <code>route</code> (по severity), <code>group_by</code>, <code>receivers</code>; silence — вручную на срок; <code>inhibit_rules</code> — автоматически. Alert на симптом; burn rate — лучший вариант.</p></div>
+</section>
+
+<section class="sec" id="loki" data-n="06" data-sum="структурированный лог, уровни логов, Loki (индексируются только label), Alloy (file_match, source, process, write), LogQL (селектор, |=, | json, фильтр по label, count_over_time), кардинальность label, ELK в общих чертах">
+  <div class="sec-head">
+    <div class="kicker">Раздел 06</div>
+    <h2>Логи: Loki, Alloy, LogQL</h2>
+    <p class="lead">писать структурированный лог; доставлять в Loki через Alloy; искать и считать через LogQL; знать разницу между Loki и ELK.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 1 — лог (что произошло / что именно), 3 сигнала; Урок 3 — PromQL (rate, sum, label matcher); Урок 4 — datasource Grafana; Docker · Урок 2 (docker logs), Урок 7 (docker compose); JSON</span><span class="chip new"><b>Новое</b>структурированный лог, уровни логов, Loki (индексируются только label), Alloy (file_match, source, process, write), LogQL (селектор, |=, | json, фильтр по label, count_over_time), кардинальность label, ELK в общих чертах</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-loki.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>8.1 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/6-loki.zip" download>⬇ Скачать</a></div>
+<h3><small>6.1</small>Не простой текст — поля</h3>
+<pre class="term">обычный:         2026-12-17 10:14 ERROR payment failed for order 10, gateway timeout
+структурированный: {"level":"error","msg":"payment failed","order_id":10,"reason":"gateway_timeout"}</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Почему JSON</h4><p>Машина точно получает поле: найти <code>order_id=10</code> без regex, фильтровать по <code>level</code>.</p></div>
+    <div class="card" data-n="2"><h4>Уровень</h4><p><code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code>: нижние уровни в production не пишут — объём и стоимость.</p></div>
+  </div>
+  <div class="box bad"><b>Не пишите в лог:</b> пароль, токен, номер карты, персональные данные. Лог хранится во многих местах и его видят многие.</div>
+<h3><small>6.2</small>Loki индексирует только label</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Label</h4><p>Признак потока (stream): <code>job="shop-api"</code>, <code>level="error"</code>. По нему быстро находится.</p></div>
+    <div class="card" data-n="2"><h4>Текст</h4><p>Строка лога хранится сжатой, <b>не индексируется</b>. При поиске выбирается поток, строки сканируются.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Итог</span>Loki дёшев и прост, но label нужно выбирать <b>тщательно</b>. Модель похожа на Prometheus: label + время (знакомо из Урока 2).</div>
+<h3><small>6.3</small>Приложение → Alloy → Loki</h3>
+<pre class="term">shop-api  →  /var/log/shop/app.log  →  Alloy  →  Loki  →  (Grafana, LogQL)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Приложение</h4><p>Пишет JSON в stdout или файл. О доставке не знает.</p></div>
+    <div class="card" data-n="2"><h4>Alloy</h4><p>Агент: читает лог, обрабатывает, отправляет в Loki. Конфигурация — <code>config.alloy</code>.</p></div>
+    <div class="card" data-n="3"><h4>Loki</h4><p>Хранит и отвечает через <code>/loki/api/v1/...</code>. Datasource для Grafana (как в Уроке 4).</p></div>
+  </div>
+<h3><small>6.4</small>Цепочка компонентов</h3>
+<pre class="term">local.file_match "shop" {
+  path_targets = [{"__path__" = "/var/log/shop/app.log", "job" = "shop-api"}]
+}
+loki.source.file "shop" {
+  targets    = local.file_match.shop.targets
+  forward_to = [loki.process.shop.receiver]
+}
+loki.process "shop" {
+  stage.json   { expressions = { level = "level" } }
+  stage.labels { values = { level = "" } }
+  forward_to = [loki.write.default.receiver]
+}
+loki.write "default" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}</pre>
+  <div class="box info">Каждый компонент передаёт результат следующему через <code>forward_to</code>. <code>stage.json</code> достаёт поле, <code>stage.labels</code> делает его label.</div>
+<h3><small>6.5</small>Выбор потока и фильтр строк</h3>
+<pre class="term">{job="shop-api"}
+{job="shop-api", level="error"}
+{job="shop-api"} |= "payment failed"
+{job="shop-api"} != "health"
+{job="shop-api"} |~ "timeout|refused"</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Часть</th><th>Значение</th></tr>
+    <tr><td><code>{...}</code></td><td>Label-селектор — обязателен; как в PromQL (<code>=</code>, <code>!=</code>, <code>=~</code>)</td></tr>
+    <tr><td><code>|=</code> / <code>!=</code> / <code>|~</code></td><td>В строке есть текст / нет / regex</td></tr>
+  </table></div>
+<h3><small>6.6</small>Разбор JSON и фильтр по полю</h3>
+<pre class="term">{job="shop-api"} | json | level="error"
+{job="shop-api"} |= "payment failed" | json | order_id="10"
+{job="shop-api"} | json | duration_ms &gt; 100</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>| json</h4><p>Парсит строку — поля становятся временными label.</p></div>
+    <div class="card" data-n="2"><h4>Фильтр по полю</h4><p><code>level="error"</code>, <code>order_id="10"</code>, для чисел — <code>&gt;</code>.</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Скорость</span>Сначала сузьте поток через <b>label</b> или <code>|=</code>, потом <code>| json</code>: так парсится меньше строк.</div>
+<h3><small>6.7</small>Метрики из логов</h3>
+<pre class="term">sum(count_over_time({job="shop-api"} | json | level="error" [1m]))
+sum by (level) (count_over_time({job="shop-api"} | json [5m]))
+sum(rate({job="shop-api"} | json | level="error" [5m]))</pre>
+  <div class="box info"><code>rate</code>, <code>sum by</code> из Урока 3 работают и здесь — только внутри поток логов. Результат — число, его можно поставить и в дашборд, и в alert (как в Уроках 4 и 5).</div>
+  <div class="box bad"><b>Осторожно:</b> для <b>доли</b> ошибок метрика (Prometheus) точнее и дешевле; лог — для поиска причины.</div>
+<h3><small>6.8</small>Сколько должно быть label?</h3>
+<div class="cards">
+    <div class="card"><h4>Хороший label</h4><p>С малым числом значений, стабильный: <code>job</code>, <code>level</code>, <code>env</code>, <code>app</code>.</p></div>
+    <div class="card bad"><h4>Плохой label</h4><p>С множеством значений: <code>order_id</code>, <code>user_id</code>, <code>ip</code>, время. Каждое значение — новый поток; Loki замедляется.</p></div>
+  </div>
+  <div class="box info">Поля с множеством значений остаются <b>внутри</b> лога и ищутся через <code>| json</code> (в L5 label делаем только из <code>level</code>).</div>
+<h3><small>6.9</small>ELK Stack — общий взгляд</h3>
+<div class="tw"><table class="tbl">
+    <tr><th></th><th>Loki</th><th>ELK</th></tr>
+    <tr><td><b>Состав</b></td><td>Loki + Alloy + Grafana</td><td>Elasticsearch + Logstash/Filebeat + Kibana</td></tr>
+    <tr><td><b>Индекс</b></td><td>только label</td><td>весь текст (full-text)</td></tr>
+    <tr><td><b>Ресурсы</b></td><td>мало, дёшево</td><td>много (RAM, диск)</td></tr>
+    <tr><td><b>Сильная сторона</b></td><td>вместе с метриками, просто</td><td>сложный поиск, аналитика</td></tr>
+  </table></div>
+  <div class="box info">В этом курсе — Loki: в одном месте с Grafana и лёгкий. ELK встречается в крупных системах с тяжёлым поиском; основная идея та же: <b>собрать → сохранить → найти</b>.</div>
+<h3><small>6.10</small>shop-api → Alloy → Loki</h3>
+<pre class="term">$ unzip 6-loki.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/6-loki
+$ docker compose up -d --build
+$ docker compose logs app | tail</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Loki готов через ~30 секунд. В <code>config.alloy</code> готов только <code>loki.write</code> — остальное пишете вы; после изменения <code>docker compose restart alloy</code>. LogQL — в файлы <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code>.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 6 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="L1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) и Alloy (<code>:12345</code>) должны работать; убедитесь в <code>docker compose logs app</code>, что приложение пишет JSON-лог.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose logs app | tail</code></div></details></div>
+<div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) и <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Перезапустите Alloy.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L2</code></div><details><summary>Подсказка</summary><div class="hint">Начало цепочки со слайда «04 · Конфигурация Alloy»: file_match → source → write</div></details></div>
+<div class="task" data-id="L3"><p><code>l3.logql</code>: только строки с <code>level=error</code> (<code>| json</code> и фильтр), последние 15 минут.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L3</code></div><details><summary>Подсказка</summary><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 6 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="L4"><p><code>l4.logql</code>: <b>количество</b> error-строк за последнюю 1 минуту (<code>count_over_time</code>, одно число через <code>sum</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L4</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></details></div>
+<div class="task" data-id="L5"><p>Добавьте в <code>config.alloy</code> <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>): <code>level</code> должен стать label; направьте <code>forward_to</code> у source на него.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L5</code></div><details><summary>Подсказка</summary><div class="hint">После restart подождите новые строки (~30 с)</div></details></div>
+<div class="task" data-id="L6"><p><code>l6.logql</code>: строка лога, где заказ №10 не прошёл (<code>order_id=10</code>, error). Причину (<code>reason</code>) запишите в <code>reason.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L6</code></div><details><summary>Подсказка</summary><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>6.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — <code>l7.logql</code>: самые медленные запросы — количество строк <code>/products</code> с <code>duration_ms</code> &gt; 100 (1 минута).</li><li><b>2. Понятие</b> — почему делать <code>order_id</code> label плохо, а оставить внутри лога — хорошо?</li><li><b>3. Понятие</b> — почему для доли ошибок метрика, а для причины лог? Свяжите с тремя сигналами из Урока 1.</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Лог — JSON, с уровнем, без секретов. Loki индексирует только label; Alloy доставляет (<code>file_match</code> → <code>source</code> → <code>process</code> → <code>write</code>). LogQL: <code>{label}</code> + <code>|=</code> + <code>| json</code> + фильтр по полю; <code>count_over_time</code> считает. Label — с малым числом значений. ELK — индекс всего текста, тяжелее.</p></div>
+</section>
+
+<section class="sec" id="treys-k8s" data-n="07" data-sum="трейс, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07</div>
+    <h2>Трейсинг и мониторинг Kubernetes</h2>
+    <p class="lead">понять трейс и span, находить медленное место через OpenTelemetry + Tempo; подключать сервис к мониторингу в Kubernetes через kube-prometheus-stack и ServiceMonitor.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 1 — 3 сигнала (трейс); Урок 2 — scrape, target, up; Урок 6 — структурированный лог; Kubernetes · Урок 1 (kind, kubectl), Урок 3 (Deployment, Service, label), Урок 8 (probe), Урок 10 (Helm); Docker · Урок 7 (compose)</span><span class="chip new"><b>Новое</b>трейс, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-tracing-k8s.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>11.5 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/7-tracing-k8s.zip" download>⬇ Скачать</a></div>
+<h3><small>7.1</small>Путь запроса по сервисам</h3>
+<pre class="term">trace 7d2f...  итого 218 ms
+  shop-api   POST /checkout        218 ms
+    payments   POST /charge        205 ms   ← время ушло здесь</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Trace</h4><p>Весь путь одного запроса. Имеет уникальный <b>traceID</b>.</p></div>
+    <div class="card" data-n="2"><h4>Span</h4><p>Один шаг пути: имя, начало, длительность, статус. Span образуют дерево «родитель–потомок».</p></div>
+  </div>
+  <div class="box info"><span class="lbl">Напоминание из Урока 1</span>Метрика говорит «медленно», лог — «что», трейс показывает, <b>какой сервис</b> медленный.</div>
+<h3><small>7.2</small>OpenTelemetry — один стандарт</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>SDK / instrumentation</h4><p>Подключается к приложению, <b>автоматически</b> создаёт span для запросов и исходящих вызовов.</p></div>
+    <div class="card" data-n="2"><h4>OTLP</h4><p>Протокол передачи данных (HTTP <code>:4318</code>, gRPC <code>:4317</code>). Не зависит от backend.</p></div>
+    <div class="card" data-n="3"><h4>Context</h4><p>traceID передаётся следующему сервису через HTTP-заголовок — поэтому span двух сервисов попадают в один trace.</p></div>
+  </div>
+  <div class="box info">Для трейсов: приложение → OTLP → <b>Tempo</b> (хранит) → поиск. Tempo хранит трейсы и отдаёт <code>/api/search</code>, <code>/api/traces/&lt;id&gt;</code>.</div>
+<h3><small>7.3</small>trace_id — связка сигналов</h3>
+<pre class="term">{"level":"error","msg":"payment failed","order_id":10,"trace_id":"c2ef4ce2...","reason":"gateway_timeout"}</pre>
+  <div class="box info"><span class="lbl">Поток</span>Метрика → время проблемы. Трейс → какой сервис. Лог (с <code>trace_id</code>) → что именно. Добавление поля <code>trace_id</code> в структурированный JSON-лог из Урока 6 связывает три сигнала в одну цепочку.</div>
+  <div class="box bad"><b>Примечание:</b> в production трейсы всех запросов не хранят (sampling): только часть или ошибки — из-за объёма. В лабе — 100 %.</div>
+<h3><small>7.4</small>Поиск и чтение трейса</h3>
+<pre class="term">$ curl -s "http://127.0.0.1:3200/api/search?tags=service.name%3Dshop-api&amp;limit=20"
+# → traceID, rootTraceName ("POST /checkout"), durationMs
+$ curl -s -H "Accept: application/json" http://127.0.0.1:3200/api/traces/&lt;traceID&gt;</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Длительность</h4><p>Span: <code>endTimeUnixNano − startTimeUnixNano</code>. Самый долгий дочерний span — медленное место.</p></div>
+    <div class="card bad" data-n="2"><h4>Ошибка</h4><p>Статус span <code>STATUS_CODE_ERROR</code> — ошибка началась на этом шаге.</p></div>
+  </div>
+  <div class="box info">На практике datasource Tempo в Grafana (как в Уроке 4) делает то же визуально: вид «waterfall».</div>
+<h3><small>7.5</small>kube-prometheus-stack</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Prometheus Operator</h4><p>Управляет Prometheus через объекты Kubernetes (CRD).</p></div>
+    <div class="card" data-n="2"><h4>node-exporter</h4><p>Метрики хоста на каждой node (exporter из Урока 2, теперь как DaemonSet).</p></div>
+    <div class="card" data-n="3"><h4>kube-state-metrics</h4><p>Состояние объектов кластера: pod, deployment, число реплик.</p></div>
+  </div>
+  <pre class="term">$ helm install kps prometheus-community/kube-prometheus-stack \
+    -n monitoring --create-namespace -f k8s/values.yaml</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Helm — Kubernetes · Урок 10, kind и <code>kubectl</code> — Kubernetes · Урок 1. Здесь chart готов, <code>values.yaml</code> только облегчает.</div>
+<h3><small>7.6</small>Подключение сервиса к мониторингу</h3>
+<pre class="term">apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop-api
+spec:
+  selector:
+    matchLabels:
+      app: shop-api
+  endpoints:
+    - port: http
+      path: /metrics</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>selector</h4><p>Какой <b>Service</b> брать (по label). Не pod, а Service.</p></div>
+    <div class="card" data-n="2"><h4>endpoints</h4><p><b>Имя</b> порта Service и путь метрик. Аналог scrape job из Урока 2 в K8s.</p></div>
+  </div>
+  <div class="box info">Другие CRD: <code>PodMonitor</code> (pod без Service), <code>PrometheusRule</code> (правила из Уроков 3 и 5 — как YAML-объект).</div>
+<h3><small>7.7</small>top — сейчас; Prometheus — история</h3>
+<pre class="term">$ kubectl top pod
+$ kubectl top node</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>kubectl top</h4><p>Мгновенные CPU/память из <b>metrics-server</b>. Истории и alert нет. HPA (Kubernetes · Урок 8) использует эти данные.</p></div>
+    <div class="card" data-n="2"><h4>Prometheus</h4><p>История, графики, alert, PromQL. Для глубокого анализа — он.</p></div>
+  </div>
+  <div class="box info">Probe (Kubernetes · Урок 8) — <b>собственная</b> проверка кластера; monitoring смотрит снаружи и с историей: нужны оба.</div>
+<h3><small>7.8</small>Две части: compose и kind</h3>
+<pre class="term">$ unzip 7-tracing-k8s.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/7-tracing-k8s
+$ docker compose up -d --build          # A) treys
+$ kind create cluster --name mon         # B) Kubernetes</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Tempo готов через ~30 секунд (затем <code>./load.sh</code>). Для кластера Docker нужно ≥ 4 ГБ RAM. <code>helm install</code> занимает 2–4 минуты; подключение ServiceMonitor — ~2 минуты. После завершения: <code>docker compose down -v</code> и <code>kind delete cluster --name mon</code>.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 7 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="T1"><p>Поднимите стек трейсинга: <code>docker compose up -d --build</code>; когда Tempo (<code>:3200/ready</code>) готов, запустите <code>./load.sh</code>. Трейсы должны появиться в Tempo.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T1</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></details></div>
+<div class="task" data-id="T2"><p>Найдите в Tempo trace <code>POST /checkout</code> (shop-api + payments); запишите traceID в <code>trace.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T2</code></div><details><summary>Подсказка</summary><div class="hint"><code>/api/search?tags=service.name%3Dshop-api</code>, поле <code>rootTraceName</code></div></details></div>
+<div class="task" data-id="T3"><p>Какой сервис в этом trace занимает больше всего времени? Запишите имя в <code>slow.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T3</code></div><details><summary>Подсказка</summary><div class="hint">сравните длительности span</div></details></div>
+<div class="task" data-id="T4"><p>Найдите trace <code>POST /checkout</code>, завершившийся ошибкой (<code>STATUS_CODE_ERROR</code>); запишите traceID в <code>error-trace.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint">каждый 10-й платёж даёт ошибку</div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 7 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="T5"><p>Кластер <code>kind</code> <code>mon</code>; соберите image <code>shop-api:7</code> и загрузите в кластер; примените <code>k8s/shop.yaml</code>. Deployment <code>shop-api</code> должен быть готов.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></details></div>
+<div class="task" data-id="T6"><p>Установите через <code>helm</code> kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Pod Prometheus должен быть <code>Running</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T6</code></div><details><summary>Подсказка</summary><div class="hint"><code>helm repo add prometheus-community ...</code></div></details></div>
+<div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: подключите Service <code>shop-api</code> (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) к Prometheus. <code>up{job="shop-api"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T7</code></div><details><summary>Подсказка</summary><div class="hint">selector → matchLabels; endpoints → port, path</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>.</div>
+
+<h3><small>7.9</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — напишите объект <code>PrometheusRule</code>: правило <code>HighErrorRate</code> из Урока 5, выполните <code>kubectl apply</code>; посмотрите в Prometheus UI → Alerts.</li><li><b>2. Понятие</b> — на какой вопрос отвечает трейс, а на какие — метрика и лог? По одному примеру.</li><li><b>3. Понятие</b> — почему ServiceMonitor смотрит на Service, а не на Pod? Когда нужен PodMonitor?</li></ul>
+<div class="sum"><div class="kicker">Итог</div><p>Трейс = дерево span, traceID передаётся между сервисами. OpenTelemetry — SDK + OTLP; Tempo — хранит. <code>trace_id</code> связывает лог с трейсом. В Kubernetes: kube-prometheus-stack (Operator, node-exporter, kube-state-metrics); <code>ServiceMonitor</code> подключает Service к scrape; <code>kubectl top</code> — мгновенно, Prometheus — история.</p></div>
+</section>
+
+<section class="sec" id="incident" data-n="08" data-sum="инцидент (этапы, роли, уровни SEV), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (прогноз, headroom, N+1), chaos engineering (гипотеза, blast radius, toxiproxy, stress-ng)">
+  <div class="sec-head">
+    <div class="kicker">Раздел 08</div>
+    <h2>Инцидент, postmortem и chaos</h2>
+    <p class="lead">чётко управлять инцидентом; писать blameless postmortem и runbook; рассчитывать capacity; проводить chaos-эксперимент.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Monitoring · Урок 1 — SLO, error budget; Урок 5 — alert, on-call, annotations; Уроки 6–7 — лог и трейс (поиск причины); Kubernetes · Урок 8 (HPA, probe), Docker · Урок 7 (compose)</span><span class="chip new"><b>Новое</b>инцидент (этапы, роли, уровни SEV), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (прогноз, headroom, N+1), chaos engineering (гипотеза, blast radius, toxiproxy, stress-ng)</span></div>
+  </div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>8-incident-chaos.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>14.9 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/8-incident-chaos.zip" download>⬇ Скачать</a></div>
+<h3><small>8.1</small>Этапы инцидента</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Обнаружение</h4><p>Alert или жалоба пользователя (Урок 5).</p></div>
+    <div class="card" data-n="2"><h4>Оценка</h4><p>Насколько серьёзно? Кого затронуло? Уровень SEV.</p></div>
+    <div class="card" data-n="3"><h4>Смягчение</h4><p><b>Сначала остановите влияние</b> (rollback, restart, перенаправление трафика), потом ищите причину.</p></div>
+    <div class="card" data-n="4"><h4>Восстановление и разбор</h4><p>Исправление первопричины; postmortem.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> терять время на «найду причину», не смягчив проблему. Для пользователя главное — быстрее восстановиться.</div>
+<h3><small>8.2</small>Кто что делает</h3>
+<div class="tw"><table class="tbl">
+    <tr><th>Роль</th><th>Задача</th></tr>
+    <tr><td><b>Incident commander</b></td><td>Принимает решения, распределяет работу (сам не чинит)</td></tr>
+    <tr><td><b>Исполнитель (ops)</b></td><td>Диагностика и исправление</td></tr>
+    <tr><td><b>Коммуникация (comms)</b></td><td>Обновления для команды и клиентов</td></tr>
+  </table></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Уровень</th><th>Пример</th></tr>
+    <tr><td><b>SEV1</b></td><td>Сервис полностью не работает; будят всех</td></tr>
+    <tr><td><b>SEV2</b></td><td>Сломана большая часть или горит SLO</td></tr>
+    <tr><td><b>SEV3</b></td><td>Небольшое влияние; решается в рабочее время</td></tr>
+  </table></div>
+<h3><small>8.3</small>MTTD, MTTA, MTTR</h3>
+<pre class="term">09:55  проблема началась
+10:02  alert загорелся      → MTTD = 7 мин
+10:05  on-call принял       → MTTA = 3 мин (от alert)
+10:55  инцидент закрыт      → MTTR = 60 мин (от начала)</pre>
+  <div class="box info"><span class="lbl">Правило</span>MTTD снижает <b>monitoring</b> (Уроки 2–5), MTTR — <b>runbook</b>, трейс/лог (Уроки 6–7) и тренировки. Улучшение одного не улучшает другое.</div>
+<h3><small>8.4</small>Runbook — инструкция, идущая вместе с alert</h3>
+<pre class="term">annotations:
+  summary: "5xx ulushi 5% dan yuqori"
+  runbook_url: "https://wiki.example/runbooks/higherrorrate"</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Симптом</h4><p>Что означает alert, что чувствует пользователь.</p></div>
+    <div class="card" data-n="2"><h4>Проверка</h4><p>Конкретные команды и панели.</p></div>
+    <div class="card" data-n="3"><h4>Исправление / Эскалация</h4><p>Самые частые причины и действия; если не решается — к кому.</p></div>
+  </div>
+  <div class="box info">Человек, проснувшийся посреди ночи, не думает — он <b>выполняет шаги</b>. Для этого и нужен runbook. Не пишите alert (Урок 5) без runbook.</div>
+<h3><small>8.5</small>Blameless postmortem</h3>
+<div class="cards">
+    <div class="card"><h4>Хорошо</h4><p>«Почему система это пропустила?» Факты, время, влияние. Люди говорят открыто.</p></div>
+    <div class="card bad"><h4>Плохо</h4><p>«Кто виноват?» Люди скрывают — в следующий раз та же ошибка.</p></div>
+  </div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Раздел</th><th>Содержание</th></tr>
+    <tr><td>Резюме и влияние</td><td>Что произошло, сколько, кого затронуло; влияние на SLO (Урок 1)</td></tr>
+    <tr><td>Хронология и причина</td><td>По времени; «5 почему» → первопричина</td></tr>
+    <tr><td>Что прошло хорошо / плохо</td><td>Что сработало, что нет</td></tr>
+    <tr><td><b>Action items</b></td><td>Владелец + срок; иначе ничего не изменится</td></tr>
+  </table></div>
+<h3><small>8.6</small>Сколько мощности понадобится</h3>
+<pre class="term">прогноз   = текущий пик × (1 + рост)
+на pod    = limit × целевая загрузка      (40 × 0.7 = 28 req/s)
+число pod = ceil(прогноз / на pod)  + 1 (N+1)</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Headroom</h4><p>Мощность не грузим на 100 %: запас на колебания и релиз.</p></div>
+    <div class="card" data-n="2"><h4>N+1</h4><p>Даже если упадёт один pod, сервис работает.</p></div>
+    <div class="card" data-n="3"><h4>Данные</h4><p>Пиковая нагрузка — из Prometheus (Урок 3: <code>rate</code>, история). Нагрузочный тест определяет limit.</p></div>
+  </div>
+  <div class="box info"><b>HPA</b> из Kubernetes · Урока 8 сам добавляет pod по нагрузке, но минимум/максимум задаёт расчёт capacity.</div>
+<h3><small>8.7</small>Ломать намеренно, под контролем</h3>
+<div class="cards">
+    <div class="card" data-n="1"><h4>Устойчивое состояние</h4><p>Что такое «норма»? (SLI, Урок 1.)</p></div>
+    <div class="card" data-n="2"><h4>Гипотеза</h4><p>«Если сломается X, загорится Y и через Z секунд».</p></div>
+    <div class="card" data-n="3"><h4>Эксперимент</h4><p>Малый <b>blast radius</b>: один сервис, короткое время.</p></div>
+    <div class="card" data-n="4"><h4>Вывод</h4><p>Загорелся ли alert? Достаточно ли runbook? Исправить.</p></div>
+  </div>
+  <div class="box bad"><b>Правило:</b> не в production, а сначала в staging/лабе; кнопка остановки (rollback) должна быть готова; предупредите команду заранее.</div>
+<h3><small>8.8</small>Toxiproxy и stress-ng</h3>
+<pre class="term">$ curl -s -X POST http://127.0.0.1:8474/proxies/payments/toxics \
+    -d '{"type":"latency","attributes":{"latency":800}}'
+$ curl -s -X DELETE http://127.0.0.1:8474/proxies/payments/toxics/latency_downstream</pre>
+  <div class="cards">
+    <div class="card" data-n="1"><h4>Toxiproxy</h4><p>Ставит proxy между сервисами; <b>toxic</b> — задержка, обрыв, медленная сеть. Добавляется/убирается через API.</p></div>
+    <div class="card" data-n="2"><h4>stress-ng</h4><p>Нагружает CPU/память/диск хоста: «что будет, если ресурсы кончатся?» (USE из Урока 4).</p></div>
+  </div>
+<h3><small>8.9</small>Сломать, понаблюдать, задокументировать</h3>
+<pre class="term">$ unzip 8-incident-chaos.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/8-incident-chaos
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8474/proxies</pre>
+  <div class="box info"><span class="lbl">Напоминание</span>Правила alert и Alertmanager (Урок 5) готовы. Вы делаете: chaos-эксперимент (C2), отчёт и postmortem (C3–C4), runbook (C5), MTTD/MTTR и capacity (C6–C7). Замените <code>TODO:</code> в документах своим текстом.</div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 8 — задания (1/2)</h3>
+<p>Скрипт: <code>monitoring-part8-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="C1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Prometheus, приложение и toxiproxy (<code>:8474</code>) должны работать.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
+<div class="task" data-id="C2"><p><b>Chaos:</b> через toxiproxy добавьте к <code>payments</code> toxic <code>latency</code> +800 ms; дождитесь, пока загорится <code>LatencyHigh</code>; затем уберите toxic.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C2</code></div><details><summary>Подсказка</summary><div class="hint">POST …/toxics → подождите (~1 мин) → DELETE …/toxics/latency_downstream</div></details></div>
+<div class="task" data-id="C3"><p><code>experiment.md</code>: заполните разделы Гипотеза, Эксперимент, Результат, Вывод.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C3</code></div><details><summary>Подсказка</summary><div class="hint">TODO не должно остаться</div></details></div>
+<div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): примите C2 за инцидент; не менее 3 action item (с владельцем и сроком).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C4</code></div><details><summary>Подсказка</summary><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></details></div>
+</div></div>
+<div class="lab">
+<h3><small>LAB</small>Monitoring · Урок 8 — задания (2/2)</h3>
+<p>Скрипт: <code>monitoring-part8-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
+<div class="tasks">
+<div class="task" data-id="C5"><p><code>runbook.md</code> (в разделе «Проверка» не менее 2 конкретных команд) и <code>runbook_url</code> у <code>HighErrorRate</code> в <code>rules/alerts.yml</code>; перезапустите Prometheus.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C5</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose restart prometheus</code></div></details></div>
+<div class="task" data-id="C6"><p>По <code>timeline.csv</code> посчитайте <b>MTTD</b> и <b>MTTR</b> в минутах: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C6</code></div><details><summary>Подсказка</summary><div class="hint">MTTD — до alert; MTTR — до закрытия (оба от начала)</div></details></div>
+<div class="task" data-id="C7"><p><b>Capacity:</b> по условиям из README (120 req/s, +50 %, 40 req/s на pod, 70 %, N+1) посчитайте нужное число pod: <code>pods.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C7</code></div><details><summary>Подсказка</summary><div class="hint">формула со слайда 6; если получится дробь — округлите вверх</div></details></div>
+</div></div>
+<div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
+
+<h3><small>8.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — второй chaos-эксперимент: выключите сервис платежей командой <code>docker compose stop payments</code>. Какой alert загорится? До какого значения вырастет доля ошибок? Напишите отчёт.</li><li><b>2. Понятие</b> — почему самый важный раздел postmortem — «Action items»? Что будет без них?</li><li><b>3. Понятие</b> — что должно быть готово, прежде чем проводить chaos-эксперимент в production? Напишите три условия.</li></ul>
+<div class="box bad"><span class="lbl">Инцидент модуля</span><div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>сломанный стек monitoring, 10 заданий (I1–I10). После исправления <code>./incident.sh --check all</code> должен показать ✓ у всех.</span><small>13.3 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/incident.zip" download>⬇ Скачать</a></div></div>
+<div class="sum"><div class="kicker">Итог</div><p>Инцидент: обнаружение → оценка (SEV) → <b>сначала смягчение</b> → восстановление → разбор. MTTD/MTTR — показатели работы monitoring и runbook. Blameless postmortem: факты, причина, <b>action items</b> (владелец + срок). Capacity: прогноз, headroom, N+1. Chaos: гипотеза → малый эксперимент → вывод.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Monitoring</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
