@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 1 — Shift-left, threat model, OWASP · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Docker · Dars 7 (docker compose up/exec), Linux · Dars 8 (curl), GitLab (pipeline — shift-left qayerda turishini koʻrsatish uchun, buyruqsiz)
+     Yangi (shu darsda): DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan soʻrov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish, input validation
+     Eslatma: bu darsda skaner yoʻq, sir boshqaruvi yoʻq — faqat tushuncha va zaif kodni qoʻlda tuzatish. Vault, SAST va boshqa asboblar keyingi darslarda. -->
+<body data-modul="DevSecOps" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 1 · 2 soat</div>
+  <h1>Shift-left va xavfsizlik asoslari</h1>
+  <div class="sub">Xavfsizlik oxirgi tekshiruv emas — har bosqichning bir qismi</div>
+  <div class="goal"><b>Bob maqsadi:</b> xavfsizlikni dasturlash boshida o‘ylash; threat model va STRIDE; OWASP Top 10 dagi eng keng tarqalgan zaifliklarni topish va kodda tuzatish.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>shift-left</span><span>threat model</span><span>STRIDE</span><span>OWASP Top 10</span><span>SQL injection</span><span>IDOR</span><span>parol xeshlash</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega kerak</div>
+  <h2>Xavfsizlik oxirida emas — boshidan</h2>
+  <div class="row">
+    <div class="col bad"><h4>Eski usul</h4><p>Kod yoziladi → relizdan oldin xavfsizlik jamoasi tekshiradi → topilmalar → ortga qaytish. Kech va qimmat.</p></div>
+    <div class="col good"><h4>Shift-left</h4><p>Tekshiruv <b>chapga</b> (jarayonning boshiga) suriladi: dizayn, kod, commit, CI. Xato qancha erta topilsa, shuncha arzon.</p></div>
+  </div>
+  <pre class="term">reja → kod → build → test → deploy → ishlatish
+ ◄── xavfsizlik shu yerdan boshlanadi        (shift-left)</pre>
+  <div class="box"><span class="lbl">DevSecOps</span>DevOps ning har bosqichiga xavfsizlikni qo‘shish va uni <b>avtomatlashtirish</b> — xavfsizlik jamoaning umumiy ishi, alohida to‘siq emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Asosiy tushunchalar</div>
+  <h2>Nimani himoya qilamiz va qanday</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>CIA</h4><p><b>Confidentiality</b> — faqat ruxsatli ko‘radi; <b>Integrity</b> — ma’lumot o‘zgartirilmagan; <b>Availability</b> — kerak paytda ishlaydi.</p></div>
+    <div class="card" data-n="2"><h4>Attack surface</h4><p>Tashqaridan kirish mumkin bo‘lgan hamma joy: endpoint, port, kiritish maydoni. Kam bo‘lsa — xavf kam.</p></div>
+    <div class="card" data-n="3"><h4>Defense in depth</h4><p>Bitta himoyaga ishonmang: bir necha qatlam (tarmoq, autentifikatsiya, kod, monitoring). Biri o‘tsa, keyingisi to‘xtatadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Eslatma</span>Least privilege (kamida kerakli huquq) — Linux · Dars 5 dagi huquqlar g‘oyasining davomi: har kim va har dastur faqat o‘z ishiga yetadigan huquqqa ega.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Threat modeling</div>
+  <h2>Hujumchi kabi o‘ylang — kod yozishdan oldin</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima quryapmiz?</h4><p>Diagramma: komponentlar, ma’lumot oqimi, <b>ishonch chegaralari</b> (internet → API → baza).</p></div>
+    <div class="card" data-n="2"><h4>Nima noto‘g‘ri ketishi mumkin?</h4><p>Har chegara va oqim uchun tahdidlar (STRIDE — keyingi slayd).</p></div>
+    <div class="card" data-n="3"><h4>Nima qilamiz?</h4><p>Har tahdid uchun himoya yoki xavfni qabul qilish.</p></div>
+    <div class="card" data-n="4"><h4>Yaxshi chiqdimi?</h4><p>Tekshirish: kod, test, review.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Threat model — katta hujjat emas: bir sahifa, jamoa bilan 30 daqiqa. Muhimi — <b>aktivlarni</b> (nimani himoya qilamiz) va chegaralarni yozib qo‘yish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · STRIDE</div>
+  <h2>Oltita tahdid turi</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tur</th><th>Ma’nosi</th><th>Misol (shop-api)</th></tr>
+    <tr><td><b>S</b>poofing</td><td>boshqa birovning nomidan chiqish</td><td>tokenni o‘g‘irlash / taxmin qilish</td></tr>
+    <tr><td><b>T</b>ampering</td><td>ma’lumotni o‘zgartirish</td><td>buyurtma narxini o‘zgartirish</td></tr>
+    <tr><td><b>R</b>epudiation</td><td>«men qilmadim» deb inkor</td><td>log yo‘q — kim o‘chirganini bilmaymiz</td></tr>
+    <tr><td><b>I</b>nformation disclosure</td><td>ma’lumot sizib chiqishi</td><td>xato javobida ichki yo‘llar</td></tr>
+    <tr><td><b>D</b>enial of service</td><td>xizmatni ishdan chiqarish</td><td>cheksiz so‘rov bilan to‘ldirish</td></tr>
+    <tr><td><b>E</b>levation of privilege</td><td>kerakdan ko‘p huquq olish</td><td>oddiy user admin sahifaga kiradi</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · OWASP</div>
+  <h2>OWASP Top 10 — eng ko‘p uchraydigan zaifliklar</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Toifa</th><th>Qisqacha</th><th>Bugun</th></tr>
+    <tr><td>A01 Broken Access Control</td><td>boshqaning ma’lumotiga / funksiyasiga kirish</td><td>✔ lab</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>zaif shifrlash, zaif parol xeshi</td><td>✔ lab</td></tr>
+    <tr><td>A03 Injection</td><td>kiritilgan matn buyruq sifatida bajariladi</td><td>✔ lab</td></tr>
+    <tr><td>A04 Insecure Design</td><td>xavfsizlik dizaynda unutilgan</td><td>threat model</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>debug yoqilgan, ortiqcha ma’lumot</td><td>✔ lab</td></tr>
+    <tr><td>A06–A10</td><td>eskirgan komponent, autentifikatsiya, yaxlitlik, log, SSRF</td><td>keyingi darslar</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Eslatma</span>OWASP — notijorat tashkilot; Top 10 ro‘yxati yangilanib turadi. Ro‘yxat — <b>til</b>: «bizda A01 bor» deyish hammaga tushunarli.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · A03 Injection</div>
+  <h2>SQL injection — va parametrlangan so‘rov</h2>
+  <pre class="term" data-title="zaif">db.execute(f"SELECT * FROM products WHERE name = '{name}'")
+# name = ' OR '1'='1   →   WHERE name = '' OR '1'='1'   →   hamma qator</pre>
+  <pre class="term" data-title="to‘g‘ri">db.execute("SELECT * FROM products WHERE name = ?", (name,))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nega ishlaydi</h4><p>Matn va buyruq bitta qatorda aralashadi: kiritilgan qiymat SQL ning bir qismiga aylanadi.</p></div>
+    <div class="card" data-n="2"><h4>Yechim</h4><p><b>Parametrlangan so‘rov</b> (prepared statement): qiymat alohida uzatiladi, hech qachon kod bo‘lmaydi. Qo‘lda «tozalash» ishonchsiz.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · A01 Access Control</div>
+  <h2>IDOR va funksiya darajasidagi ruxsat</h2>
+  <pre class="term">GET /orders/2   (alice tokeni bilan)   → bob ning buyurtmasi!   ← IDOR
+GET /admin/users (alice tokeni bilan)  → hamma foydalanuvchi!   ← ruxsat tekshirilmagan</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Autentifikatsiya ≠ avtorizatsiya</h4><p>Login — «sen kimsan». Avtorizatsiya — «bu amalga ruxsating bormi». Ikkinchisi <b>har so‘rovda</b>, <b>serverda</b> tekshiriladi.</p></div>
+    <div class="card" data-n="2"><h4>IDOR</h4><p>Insecure Direct Object Reference: ID ni o‘zgartirib, boshqaning obyektiga kirish. Yechim: obyekt egasini tekshirish.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «tugmani yashirdik» — himoya emas. Tekshiruv UI da emas, API da bo‘lishi shart.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · A02 Parollar</div>
+  <h2>Parolni qanday saqlash</h2>
+  <pre class="term" data-title="zaif">md5("alice-pass-1")  →  har doim bir xil xesh; tayyor jadvallar bilan soniyalarda ochiladi</pre>
+  <pre class="term" data-title="to‘g‘ri">salt = secrets.token_hex(16)
+h = hashlib.pbkdf2_hmac("sha256", parol.encode(), salt.encode(), 200_000)
+saqlash:  salt$h</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Salt</h4><p>Har parolga tasodifiy qo‘shimcha: bir xil parol — turli xesh. Tayyor jadvallar ishlamaydi.</p></div>
+    <div class="card" data-n="2"><h4>Sekin xesh</h4><p>Ataylab sekin algoritm (pbkdf2, scrypt, argon2, bcrypt): bosqichma-bosqich tanlab topishni qimmatlashtiradi.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> oddiy md5/sha256, o‘z «shifrlash» algoritmini yozish. Tayyor, sinalgan kutubxona ishlating.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · A05 va kiritish</div>
+  <h2>Xato orqali sizish va kiritishni tekshirish</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Xato javobi</h4><p>Traceback, fayl yo‘li, kutubxona versiyasi hujumchiga xarita beradi. Mijozga: «internal error»; tafsilot — <b>faqat logga</b>.</p></div>
+    <div class="card" data-n="2"><h4>Input validation</h4><p>Hamma kiritishga ishonmang: tur, diapazon, uzunlik. «Manfiy miqdor = pul qaytarish» kabi mantiq xatolarini ham shu yopadi.</p></div>
+  </div>
+  <pre class="term" data-title="pydantic">quantity: int = Field(ge=1)    # 1 va undan katta — qolgani 422</pre>
+  <div class="box"><span class="lbl">Qoida</span>Whitelist (nimaga ruxsat) — blacklist (nima taqiqlangan) dan yaxshi: yangi hujum turlarini oldindan taqiqlab bo‘lmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Lab muhiti</div>
+  <h2>Ataylab zaif ilova</h2>
+  <pre class="term">$ unzip 1-shift-left.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/1-shift-left
+$ docker compose up -d --build
+$ ./exploit.sh                  # 5 ta hujum — hammasi ishlaydi</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>app/main.py</code> da 7 ta zaiflik bor. Siz: hujumni ko‘rasiz, so‘ng kodni tuzatib, qayta yig‘asiz (<code>docker compose up -d --build</code>) va <code>./lab.sh --check</code> bilan tekshirasiz. Ilova faqat <code>127.0.0.1</code> da ochiladi.</div>
+  <div class="box bad"><b>Diqqat:</b> bu kod ataylab zaif — productionga qo‘ymang. Hujum qilish faqat o‘z lab ingizda.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">S1–S4</span></div>
+  <h2>DevSecOps · Dars 1 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S1"><p>Ilovani ko‘taring va <code>./exploit.sh</code> bilan 5 ta hujum ishlashini ko‘ring.</p><div class="chk"><code>./lab.sh --check S1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="S2"><p><b>SQL injection:</b> <code>/products</code> so‘rovini parametrlangan qiling; <code>name=Laptop</code> ishlashda qolsin.</p><div class="chk"><code>./lab.sh --check S2</code></div><div class="hint">f-string o‘rniga <code>?</code> va <code>(name,)</code></div></div>
+    <div class="task" data-id="S3"><p><b>IDOR:</b> foydalanuvchi faqat o‘z buyurtmasini ko‘rsin (boshqasiniki — 403 yoki 404).</p><div class="chk"><code>./lab.sh --check S3</code></div><div class="hint">buyurtma <code>user_id</code> si joriy foydalanuvchi id siga teng bo‘lsin</div></div>
+    <div class="task" data-id="S4"><p><code>/admin/users</code> faqat <code>role=admin</code> uchun; oddiy foydalanuvchiga 403.</p><div class="chk"><code>./lab.sh --check S4</code></div><div class="hint"><code>current_user(...)["role"]</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">S5–S8</span></div>
+  <h2>DevSecOps · Dars 1 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S5"><p><b>Parol:</b> md5 o‘rniga tuzli sekin xesh (<code>pbkdf2_hmac</code>). Bir xil parolli ikki foydalanuvchida xesh turlicha; login ishlasin.</p><div class="chk"><code>./lab.sh --check S5</code></div><div class="hint"><code>hash_password</code> va <code>verify_password</code> ni o‘zgartiring; saqlash: <code>salt$xesh</code></div></div>
+    <div class="task" data-id="S6"><p><b>Xato sizishi:</b> kutilmagan xatoda javobda traceback va yo‘llar bo‘lmasin; tafsilot logga.</p><div class="chk"><code>./lab.sh --check S6</code></div><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + umumiy javob</div></div>
+    <div class="task" data-id="S7"><p><b>Validation:</b> buyurtmada <code>quantity ≥ 1</code>; manfiy yoki 0 — 4xx; to‘g‘ri buyurtma ishlasin.</p><div class="chk"><code>./lab.sh --check S7</code></div><div class="hint"><code>Field(ge=1)</code></div></div>
+    <div class="task" data-id="S8"><p><code>threat-model.md</code>: aktivlar, chegaralar va STRIDE jadvali (kamida 4 kategoriya), TODO qolmasin.</p><div class="chk"><code>./lab.sh --check S8</code></div><div class="hint">har qatorda shu ilovaga xos tahdid va himoya</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 1 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>/login</code> da cheksiz urinish mumkin (brute force). STRIDE ning qaysi turi? Qanday himoya qo‘shasiz (kamida ikkita yo‘l)?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega «tugmani yashirish» yoki «frontend da tekshirish» avtorizatsiya o‘rnini bosmaydi? Ikki gapda.</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — o‘z loyihangiz (yoki ishdagi servis) uchun 3 ta aktiv va 3 ta ishonch chegarasini yozing.</p></div>
+  </div>
+  <p class="later">Keyingi dars: sirlarni boshqarish — kodda parol saqlamaslik.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 1</div>
+  <h2>Dars 1 — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Tushunchalar</h5><dl>
+      <dt>shift-left</dt><dd>tekshiruv jarayon boshida</dd>
+      <dt>CIA</dt><dd>maxfiylik · yaxlitlik · mavjudlik</dd>
+      <dt>attack surface</dt><dd>hujum yuzasi — kam bo‘lsin</dd>
+      <dt>defense in depth</dt><dd>ko‘p qatlamli himoya</dd></dl></div>
+    <div class="cs"><h5>STRIDE</h5><dl>
+      <dt>Spoofing</dt><dd>soxta shaxs</dd>
+      <dt>Tampering</dt><dd>o‘zgartirish</dd>
+      <dt>Repudiation</dt><dd>inkor</dd>
+      <dt>Information disclosure</dt><dd>sizish</dd>
+      <dt>Denial of service</dt><dd>ishdan chiqarish</dd>
+      <dt>Elevation of privilege</dt><dd>ortiqcha huquq</dd></dl></div>
+    <div class="cs"><h5>Tuzatish</h5><dl>
+      <dt>SQL injection</dt><dd><code>?</code> + parametr</dd>
+      <dt>IDOR / admin</dt><dd>egasi va rolni serverda tekshirish</dd>
+      <dt>parol</dt><dd>salt + <code>pbkdf2_hmac</code></dd>
+      <dt>xato javobi</dt><dd>umumiy xabar, tafsilot logga</dd>
+      <dt>kiritish</dt><dd><code>Field(ge=1)</code>, whitelist</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 1 · Xulosa</div>
+  <h2>Xavfsizlik — dizayndan boshlanadi</h2>
+  <div class="box">Shift-left: xatoni erta topish arzon. Threat model (aktivlar, chegaralar, STRIDE) kod oldidan. OWASP Top 10 — umumiy til. Injection — parametrlangan so‘rov bilan; access control — har so‘rovda serverda; parol — salt + sekin xesh; xato javobi — umumiy, kirish — tekshirilgan.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,22 @@
+# DevSecOps moduli: <regex> TAB <qaysi darsda o'rgatiladi> TAB <izoh>
+# Manba: KURS-REJASI.md, "11 · DevSecOps — 7 dars". Qoida: har tushuncha/buyruq bitta "uy" darsda; keyingi darsda "Keyingi dars: ..." havolasi.
+# Oldingi modullarda tilga olingan (qayta o'rgatilmaydi, "eslatma" bilan): Docker·9 (trivy image, cosign sign/verify, SBOM — qisqa), K8s·9 (RBAC, Role, auth can-i), IaC·6 (ansible-vault), Git·2 (pre-commit)
+# Dars 1: DevSecOps, shift-left, threat model, STRIDE, OWASP, zaiflik turlari, parol xeshlash
+shift[- ]left|DevSecOps|threat model|attack surface|defense in depth|\bCIA\b	1	(asos tushunchalar)
+\bSTRIDE\b|Spoofing|Tampering|Repudiation|Information disclosure|Elevation of privilege	1	(STRIDE)
+OWASP|Top 10	1	(OWASP Top 10)
+SQL[- ]?injection|parametrlangan|parameterized|prepared statement|\bIDOR\b|Broken Access Control|input validation	1	(zaiflik turlari)
+pbkdf2|scrypt|argon2|bcrypt|\bsalt\b|hashlib	1	(parol xeshlash)
+# Dars 2: sirlar
+\bVault\b|vault (server|kv|read|write|login|token|policy|secrets|status|lease|operator|auth)|VAULT_ADDR|VAULT_TOKEN|AppRole|secret engine|dynamic secret|\blease\b|unseal|seal status	2	(Vault)
+gitleaks|secret scanning|detect-secrets|trufflehog|\.gitleaks	2	(secret scanning)
+# Dars 3: SAST/SCA
+\bSAST\b|\bSCA\b|semgrep|SonarQube|pip-audit|quality gate|false positive|\bSARIF\b|\bCVE\b|\bCVSS\b|dependabot|renovate	3	(SAST/SCA)
+# Dars 4: supply chain
+(trivy|syft|grype) (image|fs|sbom|config)|trivy|\bSBOM\b|CycloneDX|\bSPDX\b|cosign (sign|verify|generate-key-pair)|\bSLSA\b|provenance|\.trivyignore|digest pin|distroless|@sha256	4	(trivy, SBOM, cosign — Docker·9 da tanishtirilgan, bu yerda chuqurlashtirish)
+# Dars 5: IaC security + policy as code
+checkov|tfsec|trivy config|policy[- ]as[- ]code|\bOPA\b|Open Policy Agent|\bRego\b|conftest|\bdeny\[|skip-check	5	(IaC xavfsizligi, OPA)
+# Dars 6: Kubernetes security
+Pod Security|pod-security\.kubernetes\.io|securityContext|runAsNonRoot|readOnlyRootFilesystem|allowPrivilegeEscalation|capabilities|seccompProfile|NetworkPolicy|podSelector|policyTypes|\bKyverno\b|ClusterPolicy|admission|\bFalco\b|\bkube-bench\b	6	(K8s xavfsizligi)
+# Dars 7: DAST + compliance
+\bDAST\b|\bZAP\b|zap-baseline|zaproxy|security headers?|Content-Security-Policy|X-Content-Type-Options|Strict-Transport-Security|\bcompliance\b|audit trail|\bCIS\b|SOC ?2|ISO 27001	7	(DAST, compliance)
