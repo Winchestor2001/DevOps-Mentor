@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 4 — Container va ta’minot zanjiri: trivy, SBOM, cosign · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 3 — CVE, CVSS, quality gate, pin qilish; Docker · Dars 4–5 (Dockerfile, USER, build), Docker · Dars 3 (registry, digest, tag), Docker · Dars 9 (trivy / cosign / SBOM bilan tanishuv — bu darsda chuqurlashtiramiz); Docker · Dars 7 (compose)
+     Yangi (shu darsda): ta’minot zanjiri hujumi, image zaifliklari qatlamlari (base, paketlar, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), registry siyosatlari, cosign (generate-key-pair, sign, verify), SLSA, provenance
+     Eslatma: IaC skaneri va policy keyingi darsda; Kubernetes da imzoni majburlash ham keyin. -->
+<body data-modul="DevSecOps" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 4 · 2 soat</div>
+  <h1>Container va ta’minot zanjiri</h1>
+  <div class="sub">Siz yig‘gan image — hammasi ham sizniki emas</div>
+  <div class="goal"><b>Bob maqsadi:</b> image dagi zaifliklarni trivy bilan topish va kamaytirish; SBOM yaratish; image ni digest bo‘yicha pin qilish; cosign bilan imzolash va tekshirish.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>supply chain</span><span>trivy</span><span>non-root</span><span>SBOM</span><span>digest pin</span><span>registry siyosati</span><span>cosign</span><span>SLSA</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Supply chain</div>
+  <h2>Ta’minot zanjiri hujumi</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Zaif bog‘liqlik</h4><p>Siz ishlatgan kutubxona yoki base image da zaiflik (Dars 3 SCA g‘oyasi, endi image darajasida).</p></div>
+    <div class="card bad" data-n="2"><h4>Buzilgan manba</h4><p>Paket yoki image nomi o‘xshash (typosquatting) yoki muallifning hisobi buzilgan: sizga zararli kod keladi.</p></div>
+    <div class="card bad" data-n="3"><h4>O‘zgaruvchan tag</h4><p><code>python:3.12</code> bugun bitta, ertaga boshqa image. Nima ishlayotganini bilmaysiz.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Javob</span><b>Ko‘rish</b> (skaner, SBOM) · <b>qotirish</b> (digest pin) · <b>ishonish</b> (imzo, verify). Shu dars shu uch narsa haqida.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Image qatlamlari</div>
+  <h2>Image da zaiflik qayerdan keladi</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Qatlam</th><th>Xavf</th><th>Chora</th></tr>
+    <tr><td>Base image (OS)</td><td>eski Debian paketlari, ortiqcha utilitlar</td><td>yangi va kichik base (<code>slim</code>), muntazam qayta yig‘ish</td></tr>
+    <tr><td>Til paketlari</td><td>eski kutubxonalar (Dars 3)</td><td>yangilash, pin</td></tr>
+    <tr><td>Ilova sozlamasi</td><td>root bilan ishlash</td><td><code>USER</code> — oddiy foydalanuvchi (Docker · Dars 5 dan eslatma)</td></tr>
+  </table></div>
+  <div class="box bad"><b>Xato:</b> «image ni bir marta yig‘dik — tayyor». Base image dagi yangi zaifliklar har kuni chiqadi; qayta yig‘ilmagan image eskiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · trivy image</div>
+  <h2>trivy — image ni skanerlash</h2>
+  <pre class="term">$ docker compose run --rm trivy image --severity HIGH,CRITICAL --ignore-unfixed shop:1.0
+shop:1.0 (debian 10.13)
+Total: 14 (HIGH: 14, CRITICAL: 0)
+Python (python-pkg)
+Total: 15 (HIGH: 15, CRITICAL: 0)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nimani ko‘radi</h4><p>OS paketlari (apt) va til paketlari (pip). Docker · Dars 9 dagi tanishuvning davomi: endi natijani boshqaramiz.</p></div>
+    <div class="card" data-n="2"><h4>Ma’lumotlar bazasi</h4><p>Birinchi ishga tushirishda zaifliklar bazasi yuklanadi va keshlanadi. Baza yangilanib turadi — natija vaqt o‘tishi bilan o‘zgaradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Flaglar</div>
+  <h2>Natijani boshqarish</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>--severity HIGH,CRITICAL</code></td><td>faqat jiddiylari (Dars 3: CVSS)</td></tr>
+    <tr><td><code>--ignore-unfixed</code></td><td>hali tuzatilmagan zaifliklarni yashirish — qiladigan ish yo‘q</td></tr>
+    <tr><td><code>--exit-code 1</code></td><td>topilmada chiqish kodi 1 — gate uchun</td></tr>
+    <tr><td><code>--format json -o fayl</code></td><td>mashina o‘qiydigan hisobot</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Qoida</span>Gate ni <b>foydali</b> qiling: tuzatish mumkin bo‘lgan HIGH/CRITICAL — pipeline ni to‘xtatadi; hozircha tuzatilmaganlari — hisobotda, lekin to‘siq emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Tuzatish</div>
+  <h2>Dockerfile: oldin va keyin</h2>
+  <pre class="term" data-title="oldin (shop:1.0)">FROM python:3.8-slim-buster          # eskirgan base
+RUN pip install -r requirements.txt   # flask==0.12.2 ...
+CMD ["python", "main.py"]             # root</pre>
+  <pre class="term" data-title="keyin (shop:2.0)">FROM python:3.12-slim
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 app
+...
+USER app</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>apt-get upgrade</code> — base image da allaqachon tuzatilgan paketlarni yangilaydi. <code>rm -rf /var/lib/apt/lists/*</code> — image ni kichik saqlaydi (Docker · Dars 4 dagi qatlam g‘oyasi).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Istisno</div>
+  <h2>.trivyignore — asoslangan istisno</h2>
+  <pre class="term" data-title=".trivyignore"># CVE-2026-XXXXX  — ishlatilmaydigan funksiya, 2027-03-01 gacha qayta ko‘rish
+CVE-2026-XXXXX</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Qachon</h4><p>Zaiflik sizning holatda ta’sir qilmaydi (false positive, Dars 3) yoki hozircha tuzatish yo‘q.</p></div>
+    <div class="card" data-n="2"><h4>Qanday</h4><p>Izoh: <b>nega</b> va <b>qachongacha</b>. Muddatsiz va sababsiz istisno — xavfsizlikni o‘chirib qo‘yish.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · SBOM</div>
+  <h2>SBOM — image ichidagi hamma narsaning ro‘yxati</h2>
+  <pre class="term">$ docker compose run --rm trivy image --format cyclonedx -o sbom.json shop:2.0
+$ grep -c '"type"' sbom.json</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima</h4><p><b>Software Bill of Materials</b> — komponentlar va versiyalar ro‘yxati. Formatlar: <b>CycloneDX</b>, <b>SPDX</b>.</p></div>
+    <div class="card" data-n="2"><h4>Nega</h4><p>Yangi zaiflik chiqqanda («biz shu kutubxonani ishlatamizmi?») image ni qayta skanerlamasdan, SBOM dan <b>soniyalarda</b> javob.</p></div>
+    <div class="card" data-n="3"><h4>Qachon</h4><p>Har reliz da build ning bir qismi sifatida yaratiladi va image bilan birga saqlanadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Digest</div>
+  <h2>Tag emas — digest</h2>
+  <pre class="term">$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json, …' http://127.0.0.1:5000/v2/shop/manifests/2.0
+Docker-Content-Digest: sha256:ad695a135149…
+image: localhost:5000/shop@sha256:ad695a135149…</pre>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Tag</h4><p><code>shop:2.0</code> — ko‘rsatkich; boshqa image ga ko‘chirilishi mumkin (Docker · Dars 3 dagi tag/digest).</p></div>
+    <div class="card" data-n="2"><h4>Digest</h4><p><code>@sha256:…</code> — tarkibning xeshi. O‘zgarmaydi: deploy aynan <b>skanerlangan va imzolangan</b> image ni ishga tushiradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Registry siyosati</div>
+  <h2>Registry — ishonch nuqtasi</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Siyosat</th><th>Maqsad</th></tr>
+    <tr><td>Faqat o‘zingizning (private) registry dan deploy</td><td>noma’lum tashqi image yo‘q</td></tr>
+    <tr><td>Tag o‘zgarmas (immutable)</td><td>bir marta push qilingan tag qayta yozilmaydi</td></tr>
+    <tr><td>Push da skanerlash</td><td>zaif image registry ga kirmaydi yoki belgilanadi</td></tr>
+    <tr><td>Faqat imzolangan image</td><td>deploy oldidan verify — keyingi slaydlar</td></tr>
+    <tr><td>Kimlar push qila oladi</td><td>least privilege: faqat CI hisobi</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · cosign</div>
+  <h2>cosign — image ni imzolash va tekshirish</h2>
+  <pre class="term">$ docker compose run --rm cosign generate-key-pair      # cosign.key (sir!) + cosign.pub
+$ docker compose run --rm cosign sign --key cosign.key --tlog-upload=false -y \
+    localhost:5000/shop@sha256:ad695a…
+$ docker compose run --rm cosign verify --key cosign.pub --insecure-ignore-tlog \
+    localhost:5000/shop@sha256:ad695a…
+  - The signatures were verified against the specified public key</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Imzo — digest ga</h4><p>Tag ga emas: tag o‘zgarsa imzo boshqa image ga o‘tmaydi. Imzo registry da alohida saqlanadi.</p></div>
+    <div class="card" data-n="2"><h4>Kalit</h4><p><code>cosign.key</code> — <b>sir</b> (Dars 2: Vault da saqlang, gitga qo‘ymang). <code>cosign.pub</code> — ochiq, tekshiruvchilarga beriladi.</p></div>
+    <div class="card" data-n="3"><h4>Keyless</h4><p>Uzoq yashaydigan kalit o‘rniga CI identifikatori orqali qisqa muddatli imzo (OIDC, shaffoflik jurnali). Labda ochiq registry va lokal kalit — soddalik uchun, tlog o‘chirilgan.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · SLSA</div>
+  <h2>SLSA va provenance</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SLSA</h4><p>Supply-chain Levels for Software Artifacts: build ning qanchalik ishonchli ekanligi darajalari (build skriptlashtirilgan → build xizmati → qattiq izolyatsiya).</p></div>
+    <div class="card" data-n="2"><h4>Provenance</h4><p>«Bu image qayerdan, qaysi commit dan, qaysi CI da yig‘ilgan» — imzolangan guvohnoma. SBOM «ichida nima», provenance «qanday yasalgan».</p></div>
+  </div>
+  <div class="box"><span class="lbl">Yig‘indi</span>Zanjir: kod (SAST/SCA, Dars 3) → build (skaner, SBOM) → registry (digest, siyosat) → imzo → deploy oldidan verify.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Lab muhiti</div>
+  <h2>Zaif image dan imzolangan image gacha</h2>
+  <pre class="term">$ unzip 4-supply-chain.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/4-supply-chain
+$ docker compose up -d registry
+$ docker build -t shop:1.0 .          # zaif image — T1</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>trivy</code> va <code>cosign</code> — compose dagi asbob konteynerlari (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. Birinchi trivy ishga tushirishida baza yuklanadi — kuting.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>T1</b> ni Dockerfile ni o‘zgartirishdan <b>oldin</b> bajaring. <code>cosign.key</code> — lab uchun; gitga qo‘ymang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T1–T3</span></div>
+  <h2>DevSecOps · Dars 4 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p><code>shop:1.0</code> ni yig‘ing (zaif Dockerfile); trivy hisobotini <code>trivy-before.json</code> ga yozing (HIGH/CRITICAL).</p><div class="chk"><code>./lab.sh --check T1</code></div><div class="hint"><code>--format json -o trivy-before.json</code></div></div>
+    <div class="task" data-id="T2"><p>Dockerfile va <code>requirements.txt</code> ni tuzatib <code>shop:2.0</code> yig‘ing: yangi base, yangi paketlar, <code>apt upgrade</code>, non-root <code>USER</code>. trivy topilma bermasin.</p><div class="chk"><code>./lab.sh --check T2</code></div><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></div>
+    <div class="task" data-id="T3"><p><b>SBOM:</b> <code>shop:2.0</code> uchun CycloneDX <code>sbom.json</code> yarating.</p><div class="chk"><code>./lab.sh --check T3</code></div><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T4–T6</span></div>
+  <h2>DevSecOps · Dars 4 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T4"><p><b>Gate:</b> <code>scan-gate.sh</code> ni to‘ldiring: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → 0 emas.</p><div class="chk"><code>./lab.sh --check T4</code></div><div class="hint"><code>--exit-code 1</code>; chiqish kodini qaytaring</div></div>
+    <div class="task" data-id="T5"><p><code>shop:2.0</code> ni <code>localhost:5000/shop:2.0</code> ga push qiling; digest li to‘liq havolani <code>pinned-image.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check T5</code></div><div class="hint"><code>Docker-Content-Digest</code> — registry javobida</div></div>
+    <div class="task" data-id="T6"><p><b>cosign:</b> kalit juftligi; <code>shop:2.0</code> ni digest bo‘yicha imzolang; imzosiz <code>shop:1.0</code> ham registry da bo‘lsin — verify faqat 2.0 da o‘tsin.</p><div class="chk"><code>./lab.sh --check T6</code></div><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 4 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>python:3.12-alpine</code> va <code>python:3.12-slim</code> ni trivy bilan solishtiring: zaiflik soni va image hajmi (<code>docker image ls</code>). Qaysi birini tanlaysiz va nega?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — SBOM va trivy skaneri farqi nima? Yangi zaiflik e’lon qilingan kuni qaysi biri tezroq javob beradi?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — nega imzo tag ga emas digest ga qo‘yiladi? Tag o‘zgarsa nima bo‘ladi?</p></div>
+  </div>
+  <p class="later">Keyingi dars: infratuzilma kodi (IaC) xavfsizligi va policy as code.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 4</div>
+  <h2>Image xavfsizligi — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>trivy</h5><dl>
+      <dt><code>trivy image IMG</code></dt><dd>zaifliklar</dd>
+      <dt><code>--severity HIGH,CRITICAL</code></dt><dd>filtr</dd>
+      <dt><code>--ignore-unfixed</code></dt><dd>tuzatilmaganlarsiz</dd>
+      <dt><code>--exit-code 1</code></dt><dd>gate</dd>
+      <dt><code>--format cyclonedx -o sbom.json</code></dt><dd>SBOM</dd></dl></div>
+    <div class="cs"><h5>cosign</h5><dl>
+      <dt><code>cosign generate-key-pair</code></dt><dd>cosign.key / .pub</dd>
+      <dt><code>cosign sign --key cosign.key REF@DIGEST</code></dt><dd>imzolash</dd>
+      <dt><code>cosign verify --key cosign.pub REF@DIGEST</code></dt><dd>tekshirish</dd></dl></div>
+    <div class="cs"><h5>Qotirish</h5><dl>
+      <dt><code>repo@sha256:…</code></dt><dd>digest bilan havola</dd>
+      <dt><code>Docker-Content-Digest</code></dt><dd>registrydagi digest</dd>
+      <dt><code>USER app</code></dt><dd>non-root</dd></dl></div>
+    <div class="cs"><h5>Tamoyillar</h5><dl>
+      <dt>ko‘rish</dt><dd>skaner + SBOM</dd>
+      <dt>qotirish</dt><dd>digest pin</dd>
+      <dt>ishonish</dt><dd>imzo + verify</dd>
+      <dt>istisno</dt><dd>sabab va muddat bilan</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 4 · Xulosa</div>
+  <h2>Ko‘ring, qotiring, ishoning</h2>
+  <div class="box">Image da zaiflik base, paketlar va root dan keladi: trivy bilan toping (<code>--exit-code</code> — gate), yangi base + upgrade + non-root bilan kamaytiring. SBOM — tarkib ro‘yxati. Deploy — digest bo‘yicha; cosign bilan imzolab, verify dan o‘tganini ishlating.</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Asboblar: docker compose run --rm trivy ... / docker compose run --rm cosign ...
+services:
+  registry:
+    image: registry:2
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  trivy:
+    image: aquasec/trivy:0.58.1
+    working_dir: /work
+    volumes:
+      - ./:/work
+      - /var/run/docker.sock:/var/run/docker.sock
+      - trivy-cache:/root/.cache
+    environment:
+      TRIVY_NO_PROGRESS: "true"
+
+  cosign:
+    image: ghcr.io/sigstore/cosign/cosign:v2.4.1
+    working_dir: /work
+    entrypoint: ["cosign"]
+    volumes:
+      - ./:/work
+    environment:
+      COSIGN_PASSWORD: ""
+    network_mode: "service:registry"   # cosign ham registryni localhost:5000 deb ko'radi
+
+volumes:
+  trivy-cache:
