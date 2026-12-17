@@ -108,6 +108,17 @@ $ sudo cat /etc/gitlab/initial_root_password | grep Password</pre>
 <section class="slide">
   <div class="kicker">04 · Papkalar</div>
   <h2>Paket qayerga nima qoʻyadi</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>/etc/gitlab</b><i>sozlamalar</i></div>
+      <div class="ar w" data-l="sozlama beradi"></div>
+      <div class="nd on"><b>/opt/gitlab</b><i>dastur</i></div>
+      <div class="ar w" data-l="yozadi"></div>
+      <div class="nd or"><b>/var/opt/gitlab</b><i>maʼlumot</i></div>
+      <div class="ar w" data-l="yozadi"></div>
+      <div class="nd dash"><b>/var/log/gitlab</b><i>loglar</i></div>
+    </div>
+  </div>
   <div class="row">
     <div class="col">
       <table class="tbl">

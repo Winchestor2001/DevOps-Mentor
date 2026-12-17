@@ -294,6 +294,15 @@ $ systemctl status hello --no-pager | head -3
 <section class="slide dense roomy">
   <div class="kicker">10 · Rollback</div>
   <h2>Orqaga qaytish: eski versiyani qayta chiqarish</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd dash"><b>releases/1.1.0</b><i>current → xato versiya</i></div>
+      <div class="ar w" data-l="ln -sfn"></div>
+      <div class="nd on"><b>releases/1.0.0</b><i>current → yaxshi versiya</i></div>
+      <div class="ar w" data-l="restart"></div>
+      <div class="nd or"><b>hello.service</b><i>eski versiya ishlayapti</i></div>
+    </div>
+  </div>
   <div class="row">
     <div class="col">
       <pre class="term" style="font-size:9.5px">

@@ -242,6 +242,17 @@ CONTAINER ID   IMAGE   …</pre>
 <section class="slide">
   <div class="kicker">10 · Birinchi konteynerlar</div>
   <h2>docker run da nima boʻladi</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>image</b><i>lokalda yoʻq</i></div>
+      <div class="ar" style="flex-basis:130px" data-l="tarmoqdan yuklanadi"></div>
+      <div class="nd or"><b>image</b><i>lokal nusxa</i></div>
+      <div class="ar w" data-l="ishga tushadi"></div>
+      <div class="nd on"><b>konteyner</b><i>jarayon</i></div>
+      <div class="ar w" data-l="tugaydi"></div>
+      <div class="nd dash"><b>Exited</b><i>chiqish kodi 0</i></div>
+    </div>
+  </div>
   <div class="row">
     <pre class="term">
 $ docker run hello-world

@@ -2,8 +2,8 @@
 ## Active
 ### Sayt/deck tuzatishlari (8 band) — in progress
 - Goal: badge/namuna/mentor olib tashlash; "Lab muhitini tayyorlash" -> zip+README; diagrammalar; RU (avval faqat sayt); "Fayllar" bloki
-- Steps: [x] 1 tozalash (badge, namuna, Mentor rejimi) / [x] 2 Fayllar bloki (.dl karta; Monitoring/DevSecOps ga qo'llandi) / [x] 3 lab slayd -> zip: zip lar (tools/make_lab_zips.py: Git6 Docker9 GitLab2 Linux12), slayd almashtirildi, sayt Fayllar bloki TAYYOR; decklar qayta build, checker ✓ (Git/Docker/GitLab latn+cyrl) / [ ] 4 diagrammalar / [ ] 5 RU sayt / [ ] 6 tekshiruv+reviewer
-- Next: 4-qadam diagrammalar (deck .flow + sayt). (eski:) Docker da faqat 2/9 dars zip i bor, Git/GitLab da yo'q -> zip yaratish kerak; .dl kartani shu sahifalarga ham qo'yish
+- Steps: [x] 1 tozalash (badge, namuna, Mentor rejimi) / [x] 2 Fayllar bloki (.dl karta; Monitoring/DevSecOps ga qo'llandi) / [x] 3 lab slayd -> zip: zip lar (tools/make_lab_zips.py: Git6 Docker9 GitLab2 Linux12), slayd almashtirildi, sayt Fayllar bloki TAYYOR; decklar qayta build, checker ✓ (Git/Docker/GitLab latn+cyrl) / [x] 4 diagrammalar (deck: Git 1–6 ×1–2, Docker 1, GitLab 2/5/6; sayt: Git +7, Docker +4, GitLab +5; Docker 7/9 va GitLab 6·08 slaydlari juda zich — deck da diagramma yo‘q, faqat saytda; reviewer tuzatildi, commit qilindi) / [ ] 5 RU sayt / [ ] 6 tekshiruv+reviewer
+- Next: 5-qadam RU sayt (avval aniqlash: qaysi sahifalar). (eski:) Docker da faqat 2/9 dars zip i bor, Git/GitLab da yo'q -> zip yaratish kerak; .dl kartani shu sahifalarga ham qo'yish
 - Files: site/index.html, site/*/index.html, site/assets/*, slaydlar/{Git,Docker,GitLab}/*lab slaydlar, DevOps-UZB/{Git,GitLab}/projects
 - Notes: tools/{make_lab_zips,replace_lab_slide,site_lab_files,site_lab_inline}.py; zip lar DevOps-UZB/<M>/lab-zips/, sayt files/; zip README faqat latn; build.mjs ni ikki marta parallel ishga tushirmang (Docker ~2 daqiqa); rg yo'q -> grep ishlatiladi; lab *.sh mazmuniga tegilmaydi; RU PDF keyingi bosqich
 ### Monitoring moduli (8 dars) + DevSecOps (7 dars) — in progress

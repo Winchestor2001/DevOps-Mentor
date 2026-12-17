@@ -665,6 +665,15 @@ $ git lfs ls-files</pre>
   </div>
 
   <h3><small>6.1</small>Commit ga qanday murojaat qilinadi</h3>
+  <div class="flow">
+    <div class="nd on"><b>HEAD</b><i>hozirgi commit</i></div>
+    <div class="ar">ota<br>→</div>
+    <div class="nd"><b>HEAD~1</b><i>= HEAD^ (ota)</i></div>
+    <div class="ar">ota<br>→</div>
+    <div class="nd"><b>HEAD~2</b><i>—</i></div>
+    <div class="ar">ota<br>→</div>
+    <div class="nd"><b>HEAD~3</b><i>3 avlod orqaga</i></div>
+  </div>
   <div class="tw"><table class="tbl">
     <tr><th>Yozuv</th><th>Ma’nosi</th></tr>
     <tr><td><code>HEAD</code></td><td>hozirgi commit (<code>@</code> — qisqasi)</td></tr>
@@ -749,6 +758,14 @@ $ git shortlog -sn                  # kim nechta commit
   <p>Hisobot, release notes yoki skriptda qayta ishlash uchun aynan <code>--pretty=format</code> qulay. <code>alias</code> esa uzun buyruqni qisqa nomga bog‘laydi: yuqorida <code>git lg</code> endi uchta flagni o‘zi yozadi.</p>
 
   <h3><small>6.6</small><code>git diff</code>: to‘rtta taqqoslash</h3>
+  <div class="flow">
+    <div class="nd"><b>Working tree</b><i>WD</i></div>
+    <div class="ar">git diff<br>→</div>
+    <div class="nd or"><b>Index</b><i>staged</i></div>
+    <div class="ar">git diff --staged<br>→</div>
+    <div class="nd on"><b>HEAD</b><i>oxirgi commit</i></div>
+  </div>
+  <div class="box info"><span class="lbl">Eslatma</span><code>git diff HEAD</code> — Working tree ↔ HEAD (Index ni o‘tkazib).</div>
   <p>2-bo‘limda ikkitasini ko‘rgan edik. To‘liq rasm:</p>
   <div class="tw"><table class="tbl">
     <tr><th>Buyruq</th><th>Nimani nima bilan solishtiradi</th></tr>
@@ -928,6 +945,13 @@ $ ./git-part2-lab.sh --task H1</pre>
   <div class="box bad"><span class="lbl">Oltin qoida</span><b>Boshqalarga yuborilgan tarix qayta yozilmaydi — faqat <code>revert</code>.</b> Lokal, hali hech kim ko‘rmagan tarixni esa erkin tartibga keltirish mumkin.</div>
 
   <h3><small>7.2</small><code>git reset</code>: uch rejim — uch xil chuqurlik</h3>
+  <div class="flow">
+    <div class="nd"><b>a1b2c3d</b><i>feat: v1</i></div>
+    <div class="ar">→</div>
+    <div class="nd on"><b>b2c3d4e</b><i>reset HEAD~1 dan keyin: main · HEAD</i></div>
+    <div class="ar">keyingi<br>→</div>
+    <div class="nd"><b>d4e5f6a</b><i>oldin HEAD shu yerda edi · branch da yo‘q · reflog da bor</i></div>
+  </div>
   <p><code>git reset &lt;commit&gt;</code> HEAD ni (va u ko‘rsatgan branch ni) ko‘rsatilgan commit ga <b>siljitadi</b>. «Keyingi» commitlar hech qaysi branch da qolmaydi (lekin reflog da hali bor — 7.6). Rejimlar shu siljishdan keyin <b>yana nimaga tegilishini</b> belgilaydi:</p>
   <div class="tw"><table class="tbl">
     <tr><th>Rejim</th><th>HEAD</th><th>Index</th><th>Working tree</th></tr>
@@ -1138,6 +1162,13 @@ $ ./git-part2-lab.sh --task R1</pre>
   </div>
 
   <h3><small>8.1</small>Merge turlari: fast-forward va merge commit</h3>
+  <div class="flow">
+    <div class="nd"><b>B</b><i>main uchi</i></div>
+    <div class="ar">+</div>
+    <div class="nd"><b>C</b><i>feature uchi</i></div>
+    <div class="ar">merge<br>→</div>
+    <div class="nd on"><b>M</b><i>ota-onalar: B va C</i></div>
+  </div>
   <div class="cards">
     <div class="card nonum"><h4>Fast-forward</h4><p><code>main</code> da yangi commit bo‘lmasa, Git ko‘rsatkichni shunchaki <b>suradi</b>. Tarix chiziqli, yangi commit yo‘q.</p></div>
     <div class="card nonum big"><h4>Three-way (merge commit)</h4><p>Ikki ota-onali commit: tarixda <b>«qachon qo‘shilgan»</b> ko‘rinadi. Ikkala chiziq ham o‘zgargan bo‘lsa — faqat shu usul mumkin.</p></div>
@@ -1210,6 +1241,11 @@ $ git merge --continue            # yoki: git commit</pre>
   </ul>
 
   <h3><small>8.5</small>Rebase: branch ni yangi asos ustiga ko‘chirish</h3>
+  <div class="flow">
+    <div class="nd"><b>x → y</b><i>feature · eski asos (A) ustida</i></div>
+    <div class="ar">rebase main<br>→</div>
+    <div class="nd on"><b>x′ → y′</b><i>feature · main uchi (C) ustida · yangi SHA</i></div>
+  </div>
   <pre class="term">
 $ git switch feature/api
 $ git rebase main
@@ -1367,6 +1403,13 @@ $ ./git-part3-lab.sh --task M1</pre>
   </div>
 
   <h3><small>9.1</small>Remote nima</h3>
+  <div class="flow">
+    <div class="nd"><b>alice</b><i>to‘liq nusxa · tarix bor</i></div>
+    <div class="ar">origin (alice da)<br>→</div>
+    <div class="nd on"><b>server</b><i>shop.git · almashish nuqtasi</i></div>
+    <div class="ar">origin (bob da)<br>→</div>
+    <div class="nd"><b>bob</b><i>to‘liq nusxa · tarix bor</i></div>
+  </div>
   <div class="cards">
     <div class="card nonum"><h4>Remote</h4><p>Boshqa joydagi repozitoriyga <b>havola</b>: nom + URL. Odatiy nom — <code>origin</code>.</p></div>
     <div class="card nonum"><h4>Server — markaz emas</h4><p>Har kimda to‘liq tarix. GitLab — kelishilgan «almashish nuqtasi» + MR, CI, huquqlar.</p></div>
@@ -1408,6 +1451,14 @@ Welcome to GitLab, @ali!</pre>
   </ul>
 
   <h3><small>9.4</small><code>fetch</code> va <code>pull</code>: olish va birlashtirish — ikki qadam</h3>
+  <div class="flow">
+    <div class="nd"><b>server: main</b><i>yangi commitlar bor</i></div>
+    <div class="ar">fetch<br>→</div>
+    <div class="nd or"><b>origin/main</b><i>lokal nusxa · yangilandi</i></div>
+    <div class="ar">merge / rebase<br>→</div>
+    <div class="nd on"><b>main</b><i>sizning branch</i></div>
+  </div>
+  <div class="box info"><span class="lbl">Eslatma</span><code>pull</code> = ikkala qadam birga.</div>
   <p><code>git pull</code> = <code>fetch</code> + <code>merge</code> (yoki <code>rebase</code>). <code>fetch</code> faqat <code>origin/main</code> ni yangilaydi — <b>sizning <code>main</code> ingiz joyida qoladi</b>. Avval qarab, keyin qaror qilasiz.</p>
   <pre class="term">
 $ git fetch                           # faqat origin/*

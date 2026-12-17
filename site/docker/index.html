@@ -170,6 +170,15 @@ CONTAINER ID   IMAGE   …</pre>
 <div class="alert"><code>docker</code> guruhi = root huquqi: guruh a’zosi hostning butun diskini konteynerga ulab, istalgan faylni o‘zgartira oladi. Bu guruhga faqat ishonchli foydalanuvchilar.</div>
 <div class="cards"><div class="card" data-n="1"><h4>Nega shunday</h4><p><code>dockerd</code> root sifatida ishlaydi; soketga yoza olgan — unga istalgan buyruq bera oladi.</p></div><div class="card" data-n="2"><h4>Muqobil</h4><p>Rootless Docker (<code>dockerd-rootless-setuptool.sh</code>) yoki Podman — oddiy foydalanuvchi nomidan.</p></div></div>
 <h3><small>1.10</small>Birinchi konteynerlar: <code>docker run</code> da nima bo‘ladi</h3>
+  <div class="flow">
+    <div class="nd"><b>image</b><i>lokalda yo‘q</i></div>
+    <div class="ar">tarmoqdan yuklanadi<br>→</div>
+    <div class="nd or"><b>image</b><i>lokal nusxa</i></div>
+    <div class="ar">ishga tushadi<br>→</div>
+    <div class="nd on"><b>konteyner</b><i>jarayon</i></div>
+    <div class="ar">tugaydi<br>→</div>
+    <div class="nd"><b><code>Exited</code></b><i>chiqish kodi 0</i></div>
+  </div>
   <pre class="term" data-title="">
 $ docker run hello-world
 Unable to find image 'hello-world:latest' locally
@@ -1652,6 +1661,11 @@ $ curl -s 127.0.0.1:8091/secret
 <div class="cards"><div class="card nonum"><h4>Qanday ishlaydi</h4><p>Compose (Swarm siz) secret faylni konteynerga <code>/run/secrets/&lt;nom&gt;</code> sifatida bind mount qiladi. Ilova uni fayl sifatida o‘qiydi.</p></div><div class="card nonum bad"><h4>Ruxsatlar ham o‘tadi</h4><p>Fayl egasi xost dagi 1000, ilova 10001 sifatida ishlaydi. <code>600</code> qo‘ysangiz — <code>Permission denied</code>. Yechim: <code>644</code> yoki fayl egasini ilova UID iga moslash (5-bo‘lim).</p></div><div class="card nonum"><h4><code>_FILE</code> andozasi</h4><p>Rasmiy image lar: <code>POSTGRES_PASSWORD_FILE=/run/secrets/db_pass</code> — parolni fayldan o‘qiydi.</p></div></div>
 <div class="box info"><span class="lbl">Qoida</span><code>secrets/</code> papkasi <code>.gitignore</code> da. Git ga faqat <code>compose.yaml</code> va <code>secrets/README</code> tushadi.</div>
 <h3><small>7.9</small>Ishga tushish tartibi: <code>depends_on</code> va healthcheck</h3>
+  <div class="flow">
+    <div class="nd"><b><code>redis</code></b><i>starting → healthy (ping)</i></div>
+    <div class="ar">service_healthy<br>→</div>
+    <div class="nd on"><b><code>web</code></b><i>faqat shundan keyin ishga tushadi</i></div>
+  </div>
   <pre class="term raw" data-title="compose.yaml">
 services:
   web:
@@ -2402,6 +2416,13 @@ prod-canary   3.98MiB / 7.748GiB   5      # chegarasiz</pre>
   </table></div>
 <div class="cards"><div class="card nonum"><h4>Skanerlash</h4><p><code>trivy image prod/app:1.0.1</code>, <code>docker scout cves IMAGE</code>, <code>grype IMAGE</code> — image dagi paketlarni CVE bazasi bilan solishtiradi.</p></div><div class="card nonum"><h4>Imzolash va SBOM</h4><p><code>cosign sign</code> — image digest iga imzo; deploy da <code>cosign verify</code>. SBOM (<code>docker buildx build --sbom=true</code>) — image ichidagi komponentlar ro‘yxati.</p></div></div>
 <h3><small>9.8</small>Registry: image larni saqlash va tarqatish</h3>
+  <div class="flow">
+    <div class="nd"><b>build</b><i>image yig‘ildi</i></div>
+    <div class="ar">docker push<br>→</div>
+    <div class="nd on"><b>registry</b><i><code>127.0.0.1:5050</code></i></div>
+    <div class="ar">docker pull<br>→</div>
+    <div class="nd"><b>server</b><i>konteyner ishga tushadi</i></div>
+  </div>
   <div class="tw"><table class="tbl">
     <tr><th>Registry</th><th>Qayerda</th><th>Xususiyati</th></tr>
     <tr><td>Docker Hub</td><td><code>docker.io</code></td><td>sukut bo‘yicha; anonim pull limitlari</td></tr>
@@ -2490,6 +2511,13 @@ $ docker inspect -f '{{json .Config.Labels}}' $R:1.0.1 | jq
 <div class="cards"><div class="card nonum"><h4>Ikki joyda — bitta manba</h4><p>Label — image ni ishga tushirmasdan <code>inspect</code> bilan o‘qish uchun. <code>/version</code> — ishlab turgan servisdan so‘rash uchun. Ikkalasi bitta <code>--build-arg</code> dan.</p></div><div class="card nonum bad"><h4><code>ARG</code> bosqich bilan tugaydi</h4><p><code>FROM</code> dan oldin yoki boshqa bosqichda e’lon qilingan <code>ARG</code> yangi bosqichda bo‘sh. Label da <code>dev</code> ko‘rinsa — birinchi gumon shu.</p></div><div class="card nonum"><h4>Teg yo‘qolishi mumkin, label — yo‘q</h4><p>Image boshqa nom bilan qayta teglansa ham, <code>revision</code> uning qaysi commit dan yig‘ilganini aytadi.</p></div></div>
 <div class="box info"><span class="lbl">Qoida</span>Versiyani qo‘lda yozmang: <code>VERSION</code> git tegidan, <code>COMMIT</code> — <code>git rev-parse HEAD</code> dan. <code>release.sh</code> da bular avtomatik (9.12).</div>
 <h3><small>9.11</small>3-bo‘limdan eslatma · teg bilan emas — digest bilan deploy</h3>
+  <div class="flow">
+    <div class="nd"><b>teg 1.0.1</b><i>ko‘chishi mumkin</i></div>
+    <div class="ar">digest ga yechiladi<br>→</div>
+    <div class="nd on"><b><code>sha256:3cdb482…</code></b><i>o‘zgarmas manzil</i></div>
+    <div class="ar">deploy<br>→</div>
+    <div class="nd or"><b><code>prod-app</code></b><i>aynan shu image</i></div>
+  </div>
   <pre class="term" data-title="">
 $ docker inspect -f '{{index .RepoDigests 0}}' $R:1.0.1
 127.0.0.1:5050/prod/app@sha256:3cdb482ecb135b52c3b22fe83b38c03e886ff7994e1d806125321a8371acf654

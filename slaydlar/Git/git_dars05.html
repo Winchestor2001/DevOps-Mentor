@@ -21,12 +21,19 @@
   <div class="date">Git · Dars 5 · 2026</div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">01 · Merge turlari</div>
   <h2>Fast-forward va merge commit</h2>
   <div class="row">
     <div class="card" data-n="1"><h4>Fast-forward</h4><p><code>main</code> da yangi commit boʻlmasa, Git koʻrsatkichni suradi. Tarix chiziqli, yangi commit yoʻq.</p></div>
     <div class="card" data-n="2"><h4>Three-way (merge commit)</h4><p><b>M</b> — ikki ota-onali commit: tarixda «qachon qoʻshilgan» koʻrinadi.</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>B</b><i>main uchi</i></div><div style="flex:0 0 18px;text-align:center;font-weight:700;color:var(--orange)">+</div>
+      <div class="nd"><b>C</b><i>feature uchi</i></div><div class="ar w" data-l="birlashadi"></div>
+      <div class="nd on"><b>M</b><i>ota-onalar: B va C</i></div>
+    </div>
   </div>
   <pre class="term">
 $ git switch main
@@ -109,9 +116,15 @@ $ git merge --continue           # yoki git commit</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">06 · Rebase</div>
   <h2>Branchni yangi asos ustiga koʻchirish</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>x → y</b><i>feature · eski asos (A) ustida</i></div><div class="ar w" data-l="rebase main"></div>
+      <div class="nd on"><b>x′ → y′</b><i>feature · main uchi (C) ustida · yangi SHA</i></div>
+    </div>
+  </div>
   <pre class="term">
 $ git switch feature/api
 $ git rebase main

@@ -40,6 +40,15 @@
 <section class="slide dense">
   <div class="kicker">01 · Hodisa va oʻzgaruvchilar</div>
   <h2>Pipeline nima uchun yaratildi: <code>$CI_PIPELINE_SOURCE</code></h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>hodisa</b><i>push · merge request · schedule · web</i></div>
+      <div class="ar" style="flex-basis:130px" data-l="pipeline yaratiladi"></div>
+      <div class="nd or"><b>$CI_PIPELINE_SOURCE</b><i>hodisa nomi shu oʻzgaruvchida</i></div>
+      <div class="ar w" data-l="job lar"></div>
+      <div class="nd on"><b>pipeline</b><i>stage va job lar</i></div>
+    </div>
+  </div>
   <div class="row">
     <div class="col">
       <table class="tbl">
@@ -188,6 +197,13 @@ deploy-b:
 <section class="slide dense">
   <div class="kicker">05 · workflow</div>
   <h2><code>workflow</code>: ikki pipeline oʻrniga bitta</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>branch ga push</b><i>+ ochiq merge request</i></div>
+      <div class="ar w" data-l="workflow"></div>
+      <div class="nd on"><b>bitta pipeline</b><i>faqat MR pipeline</i></div>
+    </div>
+  </div>
   <div class="row">
     <div class="col">
       <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">

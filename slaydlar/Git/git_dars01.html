@@ -116,13 +116,20 @@ file:.git/config            core.bare=false</pre>
   <div class="box"><span class="lbl">Eslatma</span>Ism va email har bir commit ichiga yoziladi — bu imzo emas, lekin «kim» savolining javobi.</div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">06 · Uch zona</div>
   <h2>Fayl qaysi holatda ekanini tushuning</h2>
   <div class="row">
     <div class="card" data-n="1"><h4>Working tree</h4><p>Ishchi papka — siz tahrirlaydigan fayllar.</p></div>
     <div class="card" data-n="2"><h4>Index (staging)</h4><p><code>git add</code> — keyingi commit ga nima kiradi.</p></div>
     <div class="card" data-n="3"><h4>Repository (.git)</h4><p>Saqlangan suratlar (commitlar).</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Working tree</b><i>fayllarni tahrirlaysiz</i></div><div class="ar w" data-l="git add"></div>
+      <div class="nd or"><b>Index</b><i>keyingi commit tayyorlanadi</i></div><div class="ar w" data-l="git commit"></div>
+      <div class="nd on"><b>Repository</b><i>.git — surat saqlandi</i></div>
+    </div>
   </div>
   <table class="tbl">
     <tr><th>Holat</th><th>Maʼnosi</th></tr>

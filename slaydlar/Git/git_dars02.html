@@ -41,7 +41,7 @@ $ du -sh .git
   <div class="box">Diskda Git keyinchalik oʻxshash obyektlarni pack fayllarga siqadi (<code>git gc</code>) — lekin mantiqan har commit toʻliq surat.</div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">02 · Obyektlar</div>
   <h2>Toʻrt xil obyekt — hammasi SHA bilan nomlangan</h2>
   <table class="tbl">
@@ -51,6 +51,14 @@ $ du -sh .git
     <tr><td><code>commit</code></td><td>ildiz tree + parent + muallif + sana + xabar</td></tr>
     <tr><td><code>tag</code></td><td>izohli teg: commitga nom, muallif, xabar (relizlar)</td></tr>
   </table>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>commit a1b2c3d</b><i>muallif · sana · xabar</i></div><div class="ar w" data-l="ildiz tree"></div>
+      <div class="nd or"><b>tree 9f8e7d6</b><i>nomlar + huquqlar</i></div><div class="ar w" data-l="fayl mazmuni"></div>
+      <div class="nd"><b>blob ce01362</b><i>README.md</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1">parent → commit <span class="lat">4d5e6f7</span> (oldingi surat)</span></div>
+  </div>
   <div class="row">
     <div class="card" data-n="c"><h4>commit a1b2c3d</h4><p>muallif, sana, xabar, <b>parent</b> — oldingi commit (<code>4d5e6f7</code>)</p></div>
     <div class="card" data-n="t"><h4>tree 9f8e7d6</h4><p>ildiz papka: nomlar + huquqlar; <code>src/</code> — ichki tree</p></div>
@@ -103,13 +111,21 @@ $ cat .git/refs/heads/main
   <div class="box bad"><code>.git/</code> ni oʻchirsangiz — butun tarix yoʻqoladi, fayllar oddiy papkaga aylanadi.</div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">05 · HEAD va branch</div>
   <h2>Branch — nusxa emas, koʻrsatkich</h2>
   <div class="row">
-    <div class="card" data-n="1"><h4>HEAD</h4><p><code>ref: refs/heads/main</code> — HEAD branch ga koʻrsatadi.</p></div>
-    <div class="card" data-n="2"><h4>main</h4><p>oxirgi commit SHA si (<code>d4…</code>).</p></div>
-    <div class="card bad" data-n="3"><h4>detached HEAD</h4><p>HEAD bevosita commit SHA siga koʻrsatadi — branch yoʻq.</p></div>
+    <div class="card" data-n="1"><h4>HEAD → main</h4><p><code>ref: refs/heads/main</code> — HEAD branch ga, branch esa oxirgi commit SHA siga (<code>d4…</code>) koʻrsatadi.</p></div>
+    <div class="card bad" data-n="2"><h4>detached HEAD</h4><p>HEAD bevosita commit SHA siga koʻrsatadi — branch yoʻq.</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>HEAD</b><i>qayerdaman</i></div><div class="ar w" data-l="ref"></div>
+      <div class="nd or"><b>main</b><i>branch = koʻrsatkich</i></div><div class="ar w" data-l="oxirgi commit"></div>
+      <div class="nd"><b>d4e5f6a</b><i>feat: v3</i></div><div class="ar w" data-l="parent"></div>
+      <div class="nd"><b>b2c3d4e</b><i>feat: v2</i></div><div class="ar w" data-l="parent"></div>
+      <div class="nd"><b>a1b2c3d</b><i>feat: v1</i></div>
+    </div>
   </div>
   <pre class="term">
 $ cat .git/HEAD

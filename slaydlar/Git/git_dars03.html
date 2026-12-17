@@ -24,6 +24,14 @@
 <section class="slide">
   <div class="kicker">01 · Revision</div>
   <h2>Commitga qanday murojaat qilinadi</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>HEAD</b><i>hozirgi commit</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~1</b><i>= HEAD^ (ota)</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~2</b><i>—</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~3</b><i>3 avlod orqaga</i></div>
+    </div>
+  </div>
   <table class="tbl">
     <tr><th>Yozuv</th><th>Maʼnosi</th></tr>
     <tr><td><code>HEAD</code></td><td>hozirgi commit (<code>@</code> — qisqasi)</td></tr>
@@ -116,13 +124,21 @@ $ git shortlog -sn      # kim nechta commit
   </table>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">06 · Git diff</div>
   <h2>Toʻrtta asosiy taqqoslash</h2>
   <div class="row">
     <div class="card" data-n="1"><h4>Working tree</h4><p><code>git diff</code> — WD ↔ index</p></div>
     <div class="card" data-n="2"><h4>Index</h4><p><code>git diff --staged</code> — index ↔ HEAD</p></div>
     <div class="card" data-n="3"><h4>HEAD</h4><p><code>git diff HEAD</code> — WD ↔ oxirgi commit</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Working tree</b><i>WD</i></div><div class="ar w" data-l="git diff"></div>
+      <div class="nd or"><b>Index</b><i>staged</i></div><div class="ar" style="flex-basis:120px" data-l="git diff --staged"></div>
+      <div class="nd on"><b>HEAD</b><i>oxirgi commit</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1"><span class="lat">git diff HEAD</span> — Working tree ↔ HEAD (Index ni oʻtkazib)</span></div>
   </div>
   <pre class="term">
 $ git diff v1.0 v1.1 --stat     # ikki commit

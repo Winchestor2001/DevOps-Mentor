@@ -29,6 +29,13 @@
     <div class="card" data-n="2"><h4>Server — markaz emas</h4><p>Har kimda toʻliq tarix. GitLab — kelishilgan «almashish nuqtasi» + MR, CI, huquqlar.</p></div>
     <div class="card" data-n="3"><h4>Lab da</h4><p><code>~/git-lab/server/shop.git</code> — oddiy papka (bare repo). GitLab bilan bir xil ishlaydi, faqat URL boshqa.</p></div>
   </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>alice</b><i>toʻliq nusxa · tarix bor</i></div><div class="ar" style="flex-basis:100px" data-l="origin (alice da)"></div>
+      <div class="nd on"><b>server</b><i>shop.git · almashish nuqtasi</i></div><div class="ar" style="flex-basis:100px" data-l="origin (bob da)"></div>
+      <div class="nd"><b>bob</b><i>toʻliq nusxa · tarix bor</i></div>
+    </div>
+  </div>
   <div class="box">Siz (alice) va hamkasb (bob) — ikki alohida nusxa, bitta «server».</div>
 </section>
 
@@ -70,10 +77,18 @@ Welcome to GitLab, @ali!</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide dense">
   <div class="kicker">04 · Fetch vs pull</div>
   <h2>Olish va birlashtirish — ikki qadam</h2>
   <div class="box"><code>git pull</code> = <code>fetch</code> + merge (yoki rebase). <code>fetch</code> — <code>origin/main</code> ni yangilaydi, sizning <code>main</code> ingiz joyida qoladi.</div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>server: main</b><i>yangi commitlar bor</i></div><div class="ar w" data-l="fetch"></div>
+      <div class="nd or"><b>origin/main</b><i>lokal nusxa · yangilandi</i></div><div class="ar w" data-l="merge / rebase"></div>
+      <div class="nd on"><b>main</b><i>sizning branch</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1"><span class="lat">pull</span> = ikkala qadam birga</span></div>
+  </div>
   <pre class="term">
 $ git fetch                      # faqat origin/*
 $ git status

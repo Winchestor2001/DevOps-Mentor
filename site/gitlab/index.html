@@ -299,6 +299,15 @@ $ sudo cat /etc/gitlab/initial_root_password | grep Password</pre>
 <div class="cards"><div class="card" data-n="1"><h4>Repo skripti</h4><p><code>script.deb.sh</code> GitLab ning paket repozitoriysi va imzo kalitini qo‘shadi. Internetdan olingan skriptni <code>| bash</code> bilan ko‘r-ko‘rona ishga tushirmang — avval yuklab o‘qing.</p></div><div class="card" data-n="2"><h4><code>EXTERNAL_URL</code></h4><p>Paket o‘rnatilayotganda manzilni muhit o‘zgaruvchisi bilan berasiz: u 1-bo‘limdagi <code>external_url</code> ga aylanadi. O‘rnatish oxirida GitLab o‘zini avtomatik sozlaydi.</p></div><div class="card" data-n="3"><h4>Versiyani qadang</h4><p><code>gitlab-ce=19.5.3-ce.0</code> — aniq versiya (1-bo‘limdagi qoida). Versiyasiz — repo dagi eng yangisi.</p></div></div>
 <div class="box info"><span class="lbl">Boshqa oilalar</span>RHEL / Rocky / Alma — <code>script.rpm.sh</code> va <code>dnf install gitlab-ce</code>. Qadamlar xuddi shunday.</div>
 <h3><small>2.4</small>Papkalar: paket qayerga nima qo‘yadi</h3>
+  <div class="flow">
+    <div class="nd"><b><code>/etc/gitlab</code></b><i>sozlamalar</i></div>
+    <div class="ar">sozlama beradi<br>→</div>
+    <div class="nd on"><b><code>/opt/gitlab</code></b><i>dastur</i></div>
+    <div class="ar">yozadi<br>→</div>
+    <div class="nd or"><b><code>/var/opt/gitlab</code></b><i>ma’lumot</i></div>
+    <div class="ar">yozadi<br>→</div>
+    <div class="nd"><b><code>/var/log/gitlab</code></b><i>loglar</i></div>
+  </div>
   <div class="tw"><table class="tbl">
     <tr><th>Yo‘l</th><th>Ichida</th></tr>
     <tr><td><code>/opt/gitlab</code></td><td>dastur: servislar, kutubxonalar, <code>gitlab-ctl</code> — yangilashda almashadi</td></tr>
@@ -911,6 +920,13 @@ Simulyatsiya · push main · FAYL
     <div class="needs"><span class="chip need"><b>Kerak</b>4-bo‘lim: pipeline, stage, job, <code>.gitlab-ci.yml</code>, runner, <code>artifacts</code>; Git moduli: branch, teg, merge request</span><span class="chip new"><b>Yangi</b><code>rules</code>, <code>$CI_*</code>, <code>when</code>, <code>workflow</code>, <code>needs</code>, <code>extends</code> · <code>include</code>, <code>variables</code>, masked · protected, <code>cache</code></span></div>
   </div>
 <h3><small>5.1</small>Hodisa va o‘zgaruvchilar: pipeline nima uchun yaratildi</h3>
+  <div class="flow">
+    <div class="nd"><b>hodisa</b><i>push · merge request · schedule · web</i></div>
+    <div class="ar">pipeline yaratiladi<br>→</div>
+    <div class="nd or"><b><code>$CI_PIPELINE_SOURCE</code></b><i>hodisa nomi shu o‘zgaruvchida</i></div>
+    <div class="ar">job lar<br>→</div>
+    <div class="nd on"><b>pipeline</b><i>stage va job lar</i></div>
+  </div>
   <div class="tw"><table class="tbl">
     <tr><th><code>$CI_PIPELINE_SOURCE</code></th><th>Qachon</th></tr>
     <tr><td><code>push</code></td><td>branch yoki teg ga push</td></tr>
@@ -1010,6 +1026,11 @@ deploy-b:
       when: manual        # allow_failure = false</pre>
 <div class="cards"><div class="card" data-n="1"><h4>Tuzoq</h4><p>Job darajasidagi <code>when: manual</code> da <code>allow_failure</code> standarti <b>true</b>: tugma bosilmasa ham pipeline «passed». <code>rules</code> ichidagi <code>when: manual</code> da — <b>false</b>: pipeline tugma bosilguncha tugamaydi.</p></div><div class="card" data-n="2"><h4>Prod uchun — ikkinchisi</h4><p>Production ga chiqish bosilmagan holda «yashil» ko‘rinmasligi kerak. Shuning uchun <code>deploy-prod</code> ni <code>rules</code> + <code>when: manual</code> bilan yozamiz.</p></div><div class="card" data-n="3"><h4><code>allow_failure: true</code></h4><p>Job yiqilsa ham pipeline davom etadi (sariq ogohlantirish). Majburiy bo‘lmagan tekshiruvlar uchun.</p></div></div>
 <h3><small>5.5</small><code>workflow</code>: ikki pipeline o‘rniga bitta</h3>
+  <div class="flow">
+    <div class="nd"><b>branch ga push</b><i>+ ochiq merge request</i></div>
+    <div class="ar">workflow<br>→</div>
+    <div class="nd on"><b>bitta pipeline</b><i>faqat MR pipeline</i></div>
+  </div>
   <pre class="term raw" data-title=".gitlab-ci.yml">
 workflow:
   rules:
@@ -1342,6 +1363,13 @@ $ ssh -i ~/deploy_key deploy@&lt;prod IP&gt; hostname
 $ rm ~/deploy_key ~/deploy_key.pub</pre>
 <div class="cards"><div class="card" data-n="1"><h4>File turi</h4><p>GitLab qiymatni vaqtinchalik faylga yozadi, o‘zgaruvchida — shu fayl yo‘li. SSH kaliti aynan fayl bo‘lishi kerak. Maskalab bo‘lmaydi — protected qiling (5-bo‘lim). Teg pipeline ida ishlashi uchun <code>v*</code> teglarni ham himoyalang: Settings → Repository → Protected tags. Kalit matni oxirida yangi qator bilan tugasin.</p></div><div class="card" data-n="2"><h4><code>known_hosts</code> — man-in-the-middle dan</h4><p><code>ssh-keyscan</code> serverning ochiq kalitini beradi. Uni oldindan variable ga qo‘yamiz: CI «ishonamanmi?» deb so‘ramaydi va soxta serverga ulanmaydi. <code>StrictHostKeyChecking=no</code> yozmang.</p></div><div class="card" data-n="3"><h4>Kalit — qayerda qolmaydi</h4><p>Yopiq kalit faqat GitLab variable ida. Repo da, chatda, VM da qolmasin: yuqoridagi <code>rm</code> shu uchun.</p></div></div>
 <h3><small>6.8</small>Deploy job: registry dan olish → serverga yuborish → ulash</h3>
+  <div class="flow">
+    <div class="nd"><b>Package Registry</b><i><code>hello.tar.gz</code></i></div>
+    <div class="ar">curl + JOB-TOKEN<br>→</div>
+    <div class="nd or"><b>runner</b><i>deploy-prod job</i></div>
+    <div class="ar">ssh<br>→</div>
+    <div class="nd on"><b>prod VM</b><i>systemd: hello</i></div>
+  </div>
   <pre class="term raw" data-title=".gitlab-ci.yml">
 deploy-prod:
   stage: deploy
@@ -1385,6 +1413,13 @@ $ systemctl status hello --no-pager | head -3
 <div class="cards"><div class="card" data-n="1"><h4>Environment — nom + manzil</h4><p>Job <code>environment: name:</code> bilan ishlasa, GitLab shu muhitga yangi <b>Deployment</b> yozadi: qaysi commit, kim, qachon. Ko‘rinadi: Operate → Environments.</p></div><div class="card" data-n="2"><h4>Tugma — ▶</h4><p>Teg pipeline ida <code>deploy-prod</code> «manual» turadi. <code>rules</code> ichidagi <code>when: manual</code> (5-bo‘lim) pipeline ni tugatmaydi — prod chiqmaganini darrov ko‘rasiz.</p></div><div class="card" data-n="3"><h4>Nom — barqaror</h4><p><code>production</code> ni keyin <code>prod</code> ga o‘zgartirsangiz, ikki alohida muhit va ajralgan tarix paydo bo‘ladi.</p></div></div>
 <div class="box good"><span class="lbl">Tekshirish</span><code>curl</code> — yangi versiya javob beryaptimi; Environments da yangi Deployment bormi; <code>systemctl status hello</code> — active.</div>
 <h3><small>6.10</small>Rollback: orqaga qaytish — eski versiyani qayta chiqarish</h3>
+  <div class="flow">
+    <div class="nd"><b><code>releases/1.1.0</code></b><i>current → xato versiya</i></div>
+    <div class="ar">ln -sfn<br>→</div>
+    <div class="nd on"><b><code>releases/1.0.0</code></b><i>current → yaxshi versiya</i></div>
+    <div class="ar">restart<br>→</div>
+    <div class="nd or"><b><code>hello.service</code></b><i>eski versiya ishlayapti</i></div>
+  </div>
   <pre class="term" data-title="">
 $ curl -s http://&lt;prod IP&gt;:8000/version
 1.1.0                # xato topildi
