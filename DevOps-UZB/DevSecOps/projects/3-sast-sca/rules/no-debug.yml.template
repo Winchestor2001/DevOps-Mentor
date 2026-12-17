@@ -1,0 +1,7 @@
+# A3: shu faylni rules/no-debug.yml deb nusxalab, to'ldiring (.template kengaytmasini olib tashlang)
+rules:
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: TODO   # nima uchun xavfli
+    pattern: TODO   # app.run(..., debug=True, ...)

@@ -1,0 +1,17 @@
+# Asboblar konteynerlari: docker compose run --rm semgrep ... / docker compose run --rm audit ...
+services:
+  semgrep:
+    image: semgrep/semgrep:1.99.0
+    working_dir: /src
+    entrypoint: ["semgrep"]
+    volumes:
+      - ./:/src
+    environment:
+      SEMGREP_SEND_METRICS: "off"
+  audit:
+    build:
+      context: .
+      dockerfile: Dockerfile.audit
+    working_dir: /src
+    volumes:
+      - ./:/src

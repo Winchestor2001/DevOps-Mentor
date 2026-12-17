@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Dars 3 — SAST va SCA: kod va kutubxona zaifliklari · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 — shift-left, OWASP, zaif kod namunalari (injection); Dars 2 — gitleaks (CI da skaner g‘oyasi); Docker · Dars 7 (docker compose run); GitLab · Dars 4 (stage, job), GitLab · Dars 5 (allow_failure, artifacts)
+     Yangi (shu darsda): SAST, SCA, semgrep (qoida, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, tranzitiv bog‘liqlik, pin qilish, quality gate, SonarQube (tushuncha), Dependabot / Renovate (tushuncha)
+     Eslatma: image skaneri, SBOM va imzolash keyingi darsda. Bu darsda faqat manba kodi va Python kutubxonalari. -->
+<body data-modul="DevSecOps" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Dars 3 · 2 soat</div>
+  <h1>SAST va SCA</h1>
+  <div class="sub">Kodni ham, kutubxonalarni ham ishga tushirmasdan tekshirish</div>
+  <div class="goal"><b>Bob maqsadi:</b> semgrep bilan koddagi zaifliklarni topish va o‘z qoidangizni yozish; pip-audit bilan kutubxonalardagi ma’lum zaifliklarni topish va yangilash; ikkalasini quality gate ga bog‘lash.</div>
+  <div class="chips">Ko‘rib chiqamiz: <span>SAST</span><span>SCA</span><span>semgrep</span><span>CVE · CVSS</span><span>pip-audit</span><span>quality gate</span><span>false positive</span><span>lab</span></div>
+  <div class="date">DevSecOps · Dars 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Ikki yo‘nalish</div>
+  <h2>SAST va SCA: nimani tekshiradi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SAST</h4><p><b>Static Application Security Testing.</b> O‘zingiz yozgan <b>kod</b> ni ishga tushirmay tahlil qiladi: <code>shell=True</code>, <code>eval</code>, SQL f-string (Dars 1) ...</p></div>
+    <div class="card" data-n="2"><h4>SCA</h4><p><b>Software Composition Analysis.</b> Siz <b>ishlatgan kutubxonalar</b> ni ma’lum zaifliklar bazasi bilan solishtiradi. Kodning ko‘pi — o‘zgalarniki!</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qaerda</span>Ikkalasi ham <b>kod yozilganda</b> (IDE, pre-commit) va <b>CI da</b> (har MR da) ishlaydi — shift-left. Ikkalasi ham ilovani ishga tushirmaydi: tez va arzon.</div>
+  <div class="box bad"><b>Chegara:</b> SAST ishlash vaqtidagi muammolarni (konfiguratsiya, haqiqiy so‘rovlar) ko‘rmaydi — buning uchun boshqa usul bor (Dars 7).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · semgrep</div>
+  <h2>semgrep — qoidalar bilan kod qidirish</h2>
+  <pre class="term" data-title="rules/python-basics.yml">rules:
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: "eval() kiritilgan matnni kod sifatida bajaradi."
+    pattern: eval(...)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>pattern</h4><p>Kodga o‘xshash shablon: <code>...</code> — istalgan argumentlar. Matn emas, <b>sintaksis daraxti</b> bo‘yicha qidiradi — probel va nom o‘zgarsa ham topadi.</p></div>
+    <div class="card" data-n="2"><h4>severity</h4><p><code>ERROR</code> / <code>WARNING</code> / <code>INFO</code> — topilma qanchalik jiddiy.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · semgrep ni ishga tushirish</div>
+  <h2>Skanerlash va natija</h2>
+  <pre class="term">$ docker compose run --rm semgrep --config rules/ app/ --metrics=off
+  ❯❯❱ rules.py-eval
+      eval() kiritilgan matnni kod sifatida bajaradi.
+       30┆ return str(eval(request.args.get("expr", "1")))</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Flag</th><th>Vazifasi</th></tr>
+    <tr><td><code>--config rules/</code></td><td>qoidalar papkasi yoki fayli (yoki tayyor to‘plam, masalan <code>p/python</code>)</td></tr>
+    <tr><td><code>--json -o semgrep.json</code></td><td>mashina o‘qiydigan natija (CI, hisobot)</td></tr>
+    <tr><td><code>--error</code></td><td>topilma bo‘lsa <b>chiqish kodi 1</b> — gate uchun</td></tr>
+    <tr><td><code>--metrics=off</code></td><td>foydalanish statistikasini yubormaslik</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Tuzatish va false positive</div>
+  <h2>Topilma — har doim ham zaiflik emas</h2>
+  <div class="row">
+    <div class="col good"><h4>Haqiqiy topilma</h4><p>Tuzating: <code>shell=True</code> → ro‘yxat argument; <code>yaml.load</code> → <code>yaml.safe_load</code>; <code>eval</code> → <code>ast.literal_eval</code>.</p></div>
+    <div class="col bad"><h4>False positive</h4><p>Skaner xato topgan (masalan, kiritish aslida ishonchli). Sabab bilan izoh qo‘yiladi: <code># nosemgrep: py-eval</code> — jim o‘chirish emas, <b>asoslash</b>.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> shovqin ko‘p deb skanerni butunlay o‘chirish. To‘g‘risi: qoidani sozlash, haqiqiy muammolarni tuzatish, qolganini asoslab istisno qilish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · O‘z qoidangiz</div>
+  <h2>Jamoa qoidasini koddan qidiring</h2>
+  <pre class="term" data-title="rules/no-debug.yml">rules:
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "debug=True productionda xavfli."
+    pattern: app.run(..., debug=True, ...)</pre>
+  <div class="box"><span class="lbl">Qachon</span>Tayyor qoidalar umumiy. Sizning loyihangizga xos qoida («bizda DB so‘rovi faqat shu modul orqali», «bu funksiya eskirgan») — shu yerda yoziladi. Yangi qoida tezda sinab ko‘riladi: <b>noto‘g‘ri kod</b> da topadimi, <b>to‘g‘ri kod</b> da jim turadimi?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · CVE va CVSS</div>
+  <h2>Zaifliklar bazasi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>CVE</h4><p>Ommaga ma’lum zaiflikning yagona raqami: <code>CVE-2020-14343</code>. Python ekosistemasida ko‘pincha <code>PYSEC-…</code> raqami ham bor.</p></div>
+    <div class="card" data-n="2"><h4>CVSS</h4><p>Jiddiylik bahosi 0–10: 9–10 critical, 7–8.9 high, 4–6.9 medium, qolgani low. Hisoblanadi: qanday hujum, qanchalik oson, oqibati.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Qoida</span>Baho — boshlang‘ich nuqta, qaror emas: zaif funksiya sizning kodingizda ishlatiladimi? Internetga ochiqmi? Shunga qarab ustuvorlik beriladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · SCA — pip-audit</div>
+  <h2>Kutubxonalardagi zaifliklar</h2>
+  <pre class="term">$ docker compose run --rm audit -r app/requirements.txt --no-deps --disable-pip
+Name     Version  ID              Fix Versions
+pyyaml   5.3      PYSEC-2021-142  5.4
+jinja2   2.10     PYSEC-2019-217  2.10.1
+urllib3  1.24.1   PYSEC-2023-192  1.26.17,2.0.6</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Fix Versions</h4><p>Qaysi versiyada tuzatilgan. Yangilash — odatda eng oddiy yechim.</p></div>
+    <div class="card" data-n="2"><h4>Pin qilish</h4><p><code>paket==versiya</code> — aniq versiya: nima ishlayotgani ma’lum va tekshiriladigan bo‘ladi. Pin qilinmasa, bugun toza — ertaga boshqa.</p></div>
+    <div class="card" data-n="3"><h4>Tranzitiv bog‘liqlik</h4><p>Siz yozgan paketning o‘zi ishlatadigan paketlar ham zaif bo‘lishi mumkin. Haqiqiy loyihada ularni ham tekshiring; labda soddalik uchun faqat ro‘yxatdagilar (<code>--no-deps</code>).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Avtomatik yangilash</div>
+  <h2>Yangilashni odamga qoldirmaslik</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Dependabot · Renovate</h4><p>Yangi versiya yoki zaiflik chiqsa, avtomatik <b>MR</b> ochadigan botlar: CI testlari o‘tsa — qabul qiling.</p></div>
+    <div class="card" data-n="2"><h4>Test kerak</h4><p>Avtomatik yangilashning ishonchi — testlar. Test yo‘q bo‘lsa, yangilash qo‘rqinchli, shuning uchun kechiktiriladi.</p></div>
+  </div>
+  <div class="box bad"><b>Xato:</b> «ishlayapti, tegmaymiz» — zaif versiyada qolish. Kichik, tez-tez yangilash katta, kam yangilashdan xavfsizroq.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Quality gate</div>
+  <h2>Gate — pipeline ni to‘xtatadigan shart</h2>
+  <pre class="term" data-title="gate.sh">fail=0
+docker compose run --rm -T semgrep --config rules/ "$DIR" --error || fail=1
+docker compose run --rm -T audit -r "$DIR/requirements.txt" --no-deps --disable-pip || fail=1
+exit "$fail"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Chiqish kodi</h4><p>0 — o‘tdi, 0 emas — pipeline qizil. CI shuni o‘qiydi (GitLab · Dars 4: job muvaffaqiyatsiz bo‘lsa pipeline to‘xtaydi).</p></div>
+    <div class="card" data-n="2"><h4>Chegara</h4><p>Hammasini birdaniga qat’iy qilmang: avval hisobot (<code>allow_failure</code> — GitLab · Dars 5), keyin faqat ERROR / HIGH da to‘xtatish.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · SonarQube</div>
+  <h2>SonarQube — sifat va xavfsizlik bir joyda (tushuncha)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nima</h4><p>Server: kodni tahlil qilib <b>bugs, vulnerabilities, code smells</b>, test qamrovi va takrorlanishni dashboard da ko‘rsatadi.</p></div>
+    <div class="card" data-n="2"><h4>Quality gate</h4><p>«Yangi kodda yangi zaiflik 0, qamrov ≥ 80%» kabi shart; bajarilmasa MR bloklanadi.</p></div>
+    <div class="card" data-n="3"><h4>semgrep bilan farq</h4><p>semgrep — yengil, qoida yozish oson, CI uchun tayyor. SonarQube — og‘irroq, tarix va jamoa ko‘rsatkichlari bor.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Lab muhiti</div>
+  <h2>Zaif kod va zaif bog‘liqliklar</h2>
+  <pre class="term">$ unzip 3-sast-sca.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/3-sast-sca
+$ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
+  <div class="box"><span class="lbl">Eslatma</span><code>app/</code> — siz tuzatadigan kod (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — o‘zgarmas zaif nusxa (qoida va gate ni sinash uchun). Birinchi ishga tushirishda image lar yuklanadi — kuting.</div>
+  <div class="box bad"><b>Diqqat:</b> <b>A1</b> ni kodni tuzatishdan <b>oldin</b> bajaring — <code>semgrep.json</code> da topilmalar bo‘lishi kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A1–A3</span></div>
+  <h2>DevSecOps · Dars 3 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><b>SAST:</b> semgrep ni <code>rules/</code> bilan <code>app/</code> da ishga tushiring; JSON natijani <code>semgrep.json</code> ga yozing (≥ 4 topilma).</p><div class="chk"><code>./lab.sh --check A1</code></div><div class="hint"><code>--json -o semgrep.json</code></div></div>
+    <div class="task" data-id="A2"><p><code>app/server.py</code> dagi 4 ta topilmani tuzating (endpoint lar saqlansin).</p><div class="chk"><code>./lab.sh --check A2</code></div><div class="hint">ro‘yxat argument · <code>safe_load</code> · <code>verify</code> ni olib tashlash · <code>ast.literal_eval</code></div></div>
+    <div class="task" data-id="A3"><p><b>O‘z qoidangiz:</b> <code>rules/no-debug.yml</code> — <code>debug=True</code> ni topsin (<code>samples/</code> da ≥ 1); <code>app/</code> da 0 bo‘lsin.</p><div class="chk"><code>./lab.sh --check A3</code></div><div class="hint"><code>no-debug.yml.template</code> dan nusxa oling</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">A4–A6</span></div>
+  <h2>DevSecOps · Dars 3 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p><b>SCA:</b> <code>samples/requirements.txt</code> da pip-audit ni ishga tushiring; nechta <b>paket</b> zaif? <code>vuln-count.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check A4</code></div><div class="hint">versiyalarni emas, paketlarni sanang</div></div>
+    <div class="task" data-id="A5"><p><code>app/requirements.txt</code> dagi paketlarni yangilang (hammasi ro‘yxatda qolsin); zaiflik 0 bo‘lsin.</p><div class="chk"><code>./lab.sh --check A5</code></div><div class="hint">Fix Versions ustuni; aniq <code>==</code> versiya yozing</div></div>
+    <div class="task" data-id="A6"><p><b>Quality gate:</b> <code>gate.sh</code> ni to‘ldiring: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → 0 emas.</p><div class="chk"><code>./lab.sh --check A6</code></div><div class="hint"><code>--error</code> va <code>|| fail=1</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>DevSecOps · Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>.gitlab-ci.yml</code> ga <code>security</code> stage va <code>gate.sh</code> ni chaqiradigan job yozing (GitLab · Dars 4 dagi formatda). Qaysi hollarda <code>allow_failure: true</code> qo‘yasiz?</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — SAST topilmasi «false positive» ekanini qanday aniqlaysiz va qanday hujjatlaysiz?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — CVSS 9.8 zaiflik ishlatilmaydigan funksiyada, CVSS 5.0 esa internetga ochiq endpoint da. Qaysi birini birinchi tuzatasiz va nega?</p></div>
+  </div>
+  <p class="later">Keyingi dars: konteyner image lari va ta’minot zanjiri xavfsizligi.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · DevSecOps 3</div>
+  <h2>SAST va SCA — bir sahifada</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>semgrep</h5><dl>
+      <dt><code>semgrep --config rules/ app/</code></dt><dd>skanerlash</dd>
+      <dt><code>--json -o semgrep.json</code></dt><dd>JSON hisobot</dd>
+      <dt><code>--error</code></dt><dd>topilmada chiqish kodi 1</dd>
+      <dt><code># nosemgrep: qoida-id</code></dt><dd>asoslangan istisno</dd></dl></div>
+    <div class="cs"><h5>pip-audit</h5><dl>
+      <dt><code>pip-audit -r requirements.txt</code></dt><dd>kutubxona zaifliklari</dd>
+      <dt><code>--no-deps --disable-pip</code></dt><dd>faqat ro‘yxatdagi, pin qilingan</dd>
+      <dt><code>-f json</code></dt><dd>mashina formati</dd></dl></div>
+    <div class="cs"><h5>Qoidalar</h5><dl>
+      <dt>SAST</dt><dd>sizning kodingiz</dd>
+      <dt>SCA</dt><dd>sizning bog‘liqliklaringiz</dd>
+      <dt>gate</dt><dd>chiqish kodi 0 / 1</dd></dl></div>
+    <div class="cs"><h5>Tuzatish</h5><dl>
+      <dt><code>shell=True</code></dt><dd>ro‘yxat argument</dd>
+      <dt><code>yaml.load</code></dt><dd><code>yaml.safe_load</code></dd>
+      <dt><code>eval</code></dt><dd><code>ast.literal_eval</code></dd>
+      <dt>zaif versiya</dt><dd>Fix Versions ga yangilash</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Dars 3 · Xulosa</div>
+  <h2>Kod va kutubxonani avtomatik tekshiring</h2>
+  <div class="box">SAST — sizning kodingiz (semgrep: qoida, <code>--error</code>, o‘z qoidangiz); SCA — kutubxonalar (pip-audit: CVE, Fix Versions, pin). False positive — asoslab istisno. Ikkalasi quality gate ga bog‘lanadi: chiqish kodi 1 bo‘lsa, pipeline to‘xtaydi.</div>
+</section>
+
+</body>
+</html>

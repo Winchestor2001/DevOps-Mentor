@@ -1,0 +1,24 @@
+rules:
+  - id: py-shell-true
+    languages: [python]
+    severity: ERROR
+    message: "subprocess shell=True — buyruq injection xavfi. Ro'yxat ko'rinishidagi argumentlar bilan shell=False ishlating."
+    pattern: subprocess.$F(..., shell=True, ...)
+
+  - id: py-yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: "yaml.load ixtiyoriy obyekt yaratishi mumkin. yaml.safe_load ishlating."
+    pattern: yaml.load(...)
+
+  - id: py-requests-verify-false
+    languages: [python]
+    severity: ERROR
+    message: "TLS tekshiruvi o'chirilgan (verify=False)."
+    pattern: requests.$F(..., verify=False, ...)
+
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: "eval() kiritilgan matnni kod sifatida bajaradi. ast.literal_eval yoki aniq parser ishlating."
+    pattern: eval(...)
