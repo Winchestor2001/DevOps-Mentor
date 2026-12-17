@@ -1,6 +1,7 @@
 """shop-api (Dars 1 dagi xavfsizlik tuzatishlari bilan). Sarlavhalar va audit hali yo'q.
 samples/app — o'zgarmas nusxa: DAST gate ni sinash uchun (app-bad servisi)."""
 import hashlib
+import os
 import hmac
 import secrets
 import sqlite3
@@ -11,6 +12,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="shop-api")
+if os.path.exists("/tmp/shop.db"):  # konteyner qayta ishga tushsa, baza noldan yaratiladi
+    os.remove("/tmp/shop.db")
 db = sqlite3.connect("/tmp/shop.db", check_same_thread=False)
 db.row_factory = sqlite3.Row
 sessions: dict[str, int] = {}  # token -> user id
