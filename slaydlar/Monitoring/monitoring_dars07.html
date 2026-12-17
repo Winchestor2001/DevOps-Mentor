@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 7 — Treyslar va Kubernetes monitoringi · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — 3 signal (treys); Dars 2 — scrape, target, up; Dars 6 — strukturali log; Kubernetes · Dars 1 (kind, kubectl), Dars 3 (Deployment, Service, label), Dars 8 (probe), Dars 10 (Helm); Docker · Dars 7 (compose)
+     Yangi (shu darsda): treys, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server
+     Eslatma: bu qoʻshimcha (Q) dars — keyingi dars (Incident) unga tayanmaydi. -->
+<body data-modul="Monitoring" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 7 · Q · 2 soat</div>
+  <h1>Treyslar va Kubernetes monitoringi</h1>
+  <div class="sub">Qoʻshimcha dars: soʻrovning yoʻli va klaster ichida Prometheus</div>
+  <div class="goal"><b>Bob maqsadi:</b> treys va span ni tushunish, OpenTelemetry + Tempo bilan sekin joyni topish; Kubernetes da kube-prometheus-stack va ServiceMonitor bilan servis ni monitoringga ulash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>treys</span><span>span</span><span>OpenTelemetry</span><span>Tempo</span><span>kube-prometheus-stack</span><span>ServiceMonitor</span><span>kubectl top</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Treys</div>
+  <h2>Soʻrov servislar boʻylab yoʻli</h2>
+  <pre class="term">trace 7d2f...  jami 218 ms
+  shop-api   POST /checkout        218 ms
+    payments   POST /charge        205 ms   ← vaqt shu yerda ketdi</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Trace</h4><p>Bitta soʻrovning butun yoʻli. Noyob <b>traceID</b> bor.</p></div>
+    <div class="card" data-n="2"><h4>Span</h4><p>Yoʻlning bitta qadami: nomi, boshlanishi, davomiyligi, holati. Spanlar ota–bola daraxti.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Dars 1 dan eslatma</span>Metrika «sekin» deydi, log «nima» deydi, treys — <b>qaysi servis</b> sekin ekanini koʻrsatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · OpenTelemetry</div>
+  <h2>OpenTelemetry — bitta standart</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SDK / instrumentation</h4><p>Ilovaga ulanadi, soʻrov va chiqish chaqiruvlari uchun span larni <b>avtomatik</b> yaratadi.</p></div>
+    <div class="card" data-n="2"><h4>OTLP</h4><p>Maʼlumot yuborish protokoli (HTTP <code>:4318</code>, gRPC <code>:4317</code>). Backend ga bogʻliq emas.</p></div>
+    <div class="card" data-n="3"><h4>Context</h4><p>traceID HTTP sarlavhasi orqali keyingi servisga uzatiladi — shuning uchun ikki servis spanlari bitta trace ga tushadi.</p></div>
+  </div>
+  <div class="box">Treys uchun: ilova → OTLP → <b>Tempo</b> (saqlaydi) → qidirish. Tempo treyslarni saqlaydi va <code>/api/search</code>, <code>/api/traces/&lt;id&gt;</code> beradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Log bilan bogʻlash</div>
+  <h2>trace_id — signallarni bogʻlovchi</h2>
+  <pre class="term">{"level":"error","msg":"payment failed","order_id":10,"trace_id":"c2ef4ce2...","reason":"gateway_timeout"}</pre>
+  <div class="box"><span class="lbl">Oqim</span>Metrika → muammo vaqti. Treys → qaysi servis. Log (<code>trace_id</code> bilan) → aynan nima. Dars 6 dagi strukturali JSON log ga <code>trace_id</code> maydonini qoʻshish — uch signalni bitta zanjirga bogʻlaydi.</div>
+  <div class="box bad"><b>Eslatma:</b> productionda hamma soʻrov treysi saqlanmaydi (sampling): faqat bir qismi yoki xatolari — hajm uchun. Labda 100%.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Tempo da qidirish</div>
+  <h2>Treysni topish va oʻqish</h2>
+  <pre class="term">$ curl -s "http://127.0.0.1:3200/api/search?tags=service.name%3Dshop-api&amp;limit=20"
+# → traceID, rootTraceName ("POST /checkout"), durationMs
+$ curl -s -H "Accept: application/json" http://127.0.0.1:3200/api/traces/&lt;traceID&gt;</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Davomiylik</h4><p>Span: <code>endTimeUnixNano − startTimeUnixNano</code>. Eng uzun bola span — sekin joy.</p></div>
+    <div class="card bad" data-n="2"><h4>Xato</h4><p>Span holati <code>STATUS_CODE_ERROR</code> — xato shu qadamda boshlangan.</p></div>
+  </div>
+  <div class="box">Amalda Grafana da Tempo datasource (Dars 4 dagidek) shu ishni vizual qiladi: «waterfall» koʻrinish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Kubernetes da Prometheus</div>
+  <h2>kube-prometheus-stack</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Prometheus Operator</h4><p>Prometheus ni Kubernetes obyektlari (CRD) orqali boshqaradi.</p></div>
+    <div class="card" data-n="2"><h4>node-exporter</h4><p>Har node da host metrikasi (Dars 2 dagi exporter, endi DaemonSet).</p></div>
+    <div class="card" data-n="3"><h4>kube-state-metrics</h4><p>Klaster obyektlari holati: pod, deployment, replica soni.</p></div>
+  </div>
+  <pre class="term">$ helm install kps prometheus-community/kube-prometheus-stack \
+    -n monitoring --create-namespace -f k8s/values.yaml</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Helm — Kubernetes · Dars 10, kind va <code>kubectl</code> — Kubernetes · Dars 1. Bu yerda chart tayyor, <code>values.yaml</code> faqat yengillatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · ServiceMonitor</div>
+  <h2>Servisni monitoringga ulash</h2>
+  <pre class="term">apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop-api
+spec:
+  selector:
+    matchLabels:
+      app: shop-api
+  endpoints:
+    - port: http
+      path: /metrics</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>selector</h4><p>Qaysi <b>Service</b> ni olish (label bilan). Pod emas, Service.</p></div>
+    <div class="card" data-n="2"><h4>endpoints</h4><p>Service portining <b>nomi</b> va metrika yoʻli. Dars 2 dagi <code>scrape</code> job ning K8s ekvivalenti.</p></div>
+  </div>
+  <div class="box">Boshqa CRD lar: <code>PodMonitor</code> (Service siz pod), <code>PrometheusRule</code> (Dars 3 va 5 dagi qoidalar — YAML obyekti sifatida).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · kubectl top</div>
+  <h2>top — hozir; Prometheus — tarix</h2>
+  <pre class="term">$ kubectl top pod
+$ kubectl top node</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>kubectl top</h4><p><b>metrics-server</b> dan lahzalik CPU/xotira. Tarix va alert yoʻq. HPA (Kubernetes · Dars 8) shu maʼlumotdan foydalanadi.</p></div>
+    <div class="card" data-n="2"><h4>Prometheus</h4><p>Tarix, grafik, alert, PromQL. Chuqur tahlil uchun shu.</p></div>
+  </div>
+  <div class="box">Probe lar (Kubernetes · Dars 8) — klaster ning <b>oʻz</b> tekshiruvi; monitoring esa tashqaridan va tarix bilan koʻradi: ikkalasi ham kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lab muhiti</div>
+  <h2>Ikki qism: compose va kind</h2>
+  <pre class="term">$ unzip 7-tracing-k8s.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/7-tracing-k8s
+$ docker compose up -d --build          # A) treys
+$ kind create cluster --name mon         # B) Kubernetes</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Tempo ~30 soniyada tayyor (keyin <code>./load.sh</code>). Klaster uchun Docker ga ≥ 4 GB RAM. <code>helm install</code> 2–4 daqiqa oladi; ServiceMonitor ulanishi ~2 daqiqa. Tugagach: <code>docker compose down -v</code> va <code>kind delete cluster --name mon</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T1–T4</span></div>
+  <h2>Monitoring · Dars 7 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p>Treys stackini koʻtaring: <code>docker compose up -d --build</code>; Tempo (<code>:3200/ready</code>) tayyor boʻlgach <code>./load.sh</code>. Treyslar Tempo da paydo boʻlsin.</p><div class="chk"><code>./lab.sh --check T1</code></div><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></div>
+    <div class="task" data-id="T2"><p>Tempo dan <code>POST /checkout</code> trace ini toping (shop-api + payments); traceID ni <code>trace.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check T2</code></div><div class="hint"><code>/api/search?tags=service.name%3Dshop-api</code> da <code>rootTraceName</code></div></div>
+    <div class="task" data-id="T3"><p>Shu trace da qaysi servis eng koʻp vaqt oladi? Nomini <code>slow.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check T3</code></div><div class="hint">span davomiyliklarini solishtiring</div></div>
+    <div class="task" data-id="T4"><p>Xato bilan tugagan (<code>STATUS_CODE_ERROR</code>) <code>POST /checkout</code> trace ini toping; traceID ni <code>error-trace.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check T4</code></div><div class="hint">har 10-chi toʻlov xato beradi</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">T5–T7</span></div>
+  <h2>Monitoring · Dars 7 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T5"><p><code>kind</code> klaster <code>mon</code>; <code>shop-api:7</code> image ni yigʻib klasterga yuklang; <code>k8s/shop.yaml</code> ni qoʻllang. Deployment <code>shop-api</code> tayyor boʻlsin.</p><div class="chk"><code>./lab.sh --check T5</code></div><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></div>
+    <div class="task" data-id="T6"><p><code>helm</code> bilan kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Prometheus pod <code>Running</code> boʻlsin.</p><div class="chk"><code>./lab.sh --check T6</code></div><div class="hint"><code>helm repo add prometheus-community ...</code></div></div>
+    <div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: <code>shop-api</code> Service ini (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) Prometheus ga taniting. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk"><code>./lab.sh --check T7</code></div><div class="hint">selector → matchLabels; endpoints → port, path</div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 7 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>PrometheusRule</code> obyekti yozing: Dars 5 dagi <code>HighErrorRate</code> qoidasi, <code>kubectl apply</code> qiling; Prometheus UI → Alerts da koʻring.</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — treys qaysi savolga javob beradi, metrika va log esa qaysilariga? Bittadan misol bilan.</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — nega ServiceMonitor Pod ga emas, Service ga qaraydi? Qachon PodMonitor kerak?</p></div>
+  </div>
+  <div class="box">Keyingi dars: incident response, postmortem, capacity planning va chaos.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 7 · Xulosa</div>
+  <h2>Treys — «qayerda», ServiceMonitor — «ulash»</h2>
+  <div class="box">Treys = span lar daraxti, traceID servislar orasida uzatiladi. OpenTelemetry — SDK + OTLP; Tempo — saqlaydi. <code>trace_id</code> log ni treys bilan bogʻlaydi. Kubernetes da: kube-prometheus-stack (Operator, node-exporter, kube-state-metrics); <code>ServiceMonitor</code> — Service ni scrape ga ulaydi; <code>kubectl top</code> — lahzalik, Prometheus — tarix.</div>
+</section>
+
+</body>
+</html>

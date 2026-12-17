@@ -1,0 +1,2 @@
+# T7: ServiceMonitor yozing — shop-api Service ini (label app=shop-api, port http, yoʻl /metrics) Prometheus ga taniting.
+# Maslahat: apiVersion monitoring.coreos.com/v1, kind ServiceMonitor, spec.selector.matchLabels, spec.endpoints

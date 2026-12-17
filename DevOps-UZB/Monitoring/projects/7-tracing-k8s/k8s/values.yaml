@@ -1,0 +1,23 @@
+# kube-prometheus-stack: lab uchun yengil (Grafana va Alertmanager oʻchirilgan, kind da yoʻq komponentlar ham)
+grafana:
+  enabled: false
+alertmanager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    # barcha namespace lardagi ServiceMonitor larni olsin (label sharti yoʻq)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 2h
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
