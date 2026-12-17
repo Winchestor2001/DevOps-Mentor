@@ -27,3 +27,10 @@ aws elbv2|aws autoscaling|aws route53|aws cloudfront	5	(yuklama balansi, ASG, DN
 aws rds|aws dynamodb|aws secretsmanager|aws cloudwatch|aws logs	6	(boshqariladigan servislar)
 # Dars 7: Lambda, SQS/SNS, ECS/EKS (umumiy), Well-Architected
 aws lambda|aws sqs|aws sns|aws ecs|aws eks	7	(serverless va xabarlar; ECS/EKS — qisqa tanishtirish)
+# Dars 8: arxitektura asoslari (lab siz — deck + sayt). Servis spektri, HA, DR, andozalar, trade-off, ADR
+(?i)\bRPO\b|\bRTO\b	8	(DR maqsadlari)
+(?i)pilot light|warm standby|active-active	8	(DR strategiyalari)
+(?i)\bstateless\b	8	(holatsiz qatlam; «stateful» Dars 2 da Security Group atamasi — xaritada yoʻq)
+(?i)\bADR\b|architecture decision record	8	(arxitektura qarori yozuvi)
+(?i)multi-region|vendor lock-in|\block-in\b	8	(region darajasidagi chidamlilik, bogʻlanib qolish)
+(?i)\bSPOF\b	8	(yagona nosozlik nuqtasi)

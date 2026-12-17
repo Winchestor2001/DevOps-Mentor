@@ -121,7 +121,7 @@ Barcha 6 dars: tag va branch buyruqlari oʻz darsidan oldin chiqadigan joylarni 
 | 8 | **GitHub Actions va Jenkins** — bir xil pipeline uch vositada, taqqoslash | Q | 🆕 |
 | 9 | Pipeline sifati: testlar, linting, monorepo, child pipeline, keshni tezlashtirish | Q | 🆕 |
 
-### 7 · Cloud (AWS) — 7 dars 🆕
+### 7 · Cloud (AWS) — 8 dars 🆕
 Lab — ikki muhitda: **akademiya lokal serveri** (AWS API emulyatsiyasi — LocalStack, S3 uchun MinIO; har darsda) va **haqiqiy AWS** (Free Tier, budjet ogohlantirishi 1-darsda majburiy). Lab skript ikkalasini ham tekshiradi: `--target local|aws`.
 
 | # | Dars | Belgi |
@@ -133,6 +133,7 @@ Lab — ikki muhitda: **akademiya lokal serveri** (AWS API emulyatsiyasi — Loc
 | 5 | **ELB + Auto Scaling**, Route 53, CloudFront | A |
 | 6 | Boshqariladigan servislar: RDS, DynamoDB, Secrets Manager, CloudWatch (loglar va metrikalar) | A |
 | 7 | Serverless va xabarlar: Lambda, SQS/SNS, ECS/EKS ga umumiy qarash; Well-Architected va xarajatlarni boshqarish | Q |
+| 8 | **Bulut arxitekturasi** (lab siz — deck + sayt): servis spektri, stateless, HA va DR (RPO/RTO, 4 strategiya), uch qatlamli va asinxron andoza, trade-off, multi-region va lock-in, ADR | A |
 
 ### 8 · IaC — 7 dars 🆕
 Lab — **faqat Proxmox** (`bpg/proxmox`): har oʻquvchiga alohida API token, pool va VMID diapazoni; shablon VM (cloud-init) — mentor beradi. State — GitLab (`backend "http"`). Dars 1–2 da qoʻshimcha `--target local` (Proxmox siz mashq, `local_file`). AWS va boshqa providerlar IaC da ishlatilmaydi.
@@ -208,14 +209,14 @@ Kod → GitLab CI (test + SAST + image skan) → registry → Terraform (Proxmox
 | Git | 6 | 🔧 |
 | Docker | 9 + lab | 🔧 |
 | GitLab va CI/CD | 9 | 6 ✅ · 3 🆕 |
-| Cloud | 7 | 🆕 |
+| Cloud | 8 | 🆕 |
 | IaC | 7 | 🆕 |
 | Kubernetes | 11 | 🆕 |
 | Monitoring | 8 | ✅ |
 | DevSecOps | 7 | ✅ |
-| **Jami** | **≈ 89 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 46 tayyor · 43 yangi |
+| **Jami** | **≈ 90 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 46 tayyor · 44 yangi |
 
-Faqat **A** darslar bilan — taxminan 74 dars (≈ 8.5 oy). Mentor Q darslarni olib tashlab yoki ikki darsni bitta kunga siqib, kursni guruhga moslaydi.
+Faqat **A** darslar bilan — taxminan 75 dars (≈ 8.5 oy). Mentor Q darslarni olib tashlab yoki ikki darsni bitta kunga siqib, kursni guruhga moslaydi.
 
 ---
 
@@ -227,7 +228,7 @@ Hozirgi guruh qayerda boʻlsa, undan **keyingi** blok birinchi tayyorlanadi; old
 2. **Docker 2–9** ni HTML ga oʻtkazish + audit tuzatishlari.
 3. **Git 1–6** — ketma-ketlikni tuzatish, HTML.
 4. **CI/CD 7** (deploy strategiyalari) — GitLab blokini yopadi.
-5. **Cloud 1–7** → 6. **IaC 1–7** → 7. **Kubernetes 1–11** → 8. **Monitoring 1–8** → 9. **DevSecOps 1–7**.
+5. **Cloud 1–8** → 6. **IaC 1–7** → 7. **Kubernetes 1–11** → 8. **Monitoring 1–8** → 9. **DevSecOps 1–7**.
 10. **Toʻldirish:** Linux SSH va Troubleshooting, Networking 1–5, Scripting 1–4, CI/CD 8–9.
 11. Yakuniy loyiha topshiriqlari va baholash mezonlari.
 12. Mavjud oʻqituvchi javoblarini (rus tili) oʻzbekchaga — lotin va kirill — tarjima qilish.
