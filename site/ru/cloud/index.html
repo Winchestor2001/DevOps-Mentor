@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-modul="cloud-ru">
+<div class="progress"></div>
+<header class="top">
+  <button class="btn burger" id="burger" type="button" aria-label="Оглавление">☰</button>
+  <a class="brand" href="../../">Fido-Biznes Academy</a>
+  <span class="crumb">Курс DevOps · Cloud</span>
+  <span class="sp"></span>
+  <a class="btn lat" id="langBtn" href="../../cloud/" aria-label="Oʻzbekcha versiyaga oʻtish">UZ</a>
+</header>
+
+<div class="wrap">
+<aside class="side" id="side">
+  <h6>Cloud · оглавление</h6>
+  <ol id="toc"></ol>
+</aside>
+
+<main class="main">
+
+<section class="hero">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud (AWS) · полный материал</div>
+  <h1>Cloud (AWS)</h1>
+  <div class="sub">Аккаунт и доступ, сервер, сеть, хранение, балансировка и DNS, управляемые сервисы, serverless и сообщения, облачная архитектура</div>
+  <div class="goal"><b>Цель модуля:</b> безопасно и под контролем работать в AWS: IAM и бюджет; сервер EC2 и доступ к нему; собственная сеть VPC (public / private subnet); S3 и резервные копии; балансировщик, Auto Scaling и DNS; RDS, DynamoDB, Secrets Manager и CloudWatch; Lambda, SQS/SNS и оценка архитектуры по Well-Architected; сборка отказоустойчивой системы из сервисов (HA, DR, RPO/RTO) и запись решения в ADR. Каждый ресурс — создать, а по окончании лабы удалить.</div>
+  <div class="chips"><span>region · AZ</span><span>IAM · MFA · бюджет</span><span>EC2 · key pair · Security Group</span><span>VPC · subnet · IGW · NAT</span><span>S3 · versioning · lifecycle</span><span>ALB · Auto Scaling</span><span>Route 53 · CloudFront</span><span>RDS · DynamoDB</span><span>Secrets Manager · CloudWatch</span><span>Lambda · SQS · SNS</span><span>HA · DR · ADR</span></div>
+</section>
+
+<div class="how">
+  <div class="card" data-n="1"><h4>Читайте по порядку</h4><p>Разделы строятся друг на друге: каждое понятие и команда впервые объясняются в своём разделе и раньше не используются.</p></div>
+  <div class="card" data-n="2"><h4>Закрепляйте лабами</h4><p>Лабы: <code>cloud-part1-lab.sh</code> … <code>cloud-part7-lab.sh</code> (в репозитории курса <code>DevOps-UZB/Cloud/lab/</code>). Две среды: <code>--target local</code> (LocalStack, бесплатно) и <code>--target aws</code> (настоящий аккаунт, Free Tier). Задания вы проверяете сами через <code>--check ID</code>.</p></div>
+</div>
+
+<h3 style="margin:34px 0 0;font-size:21px;color:var(--navy)">Карта модуля</h3>
+<div class="map" id="map"></div>
+<div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Linux (терминал, файлы, права), модуль Docker (контейнер — для LocalStack) и модуль Git (<code>.gitignore</code>). Для лабы: аккаунт AWS (Free Tier) или только локальная среда (компьютер с Docker).</div>
+<div class="box bad"><span class="lbl">Внимание</span>В настоящем AWS, пока ресурс работает, списываются деньги. После каждой лабы удаляйте созданное, а с <code>--target aws</code> не работайте без бюджетного оповещения из раздела 1.</div>
+
+<section class="sec first" id="iam" data-n="01" data-sum="облако, region и AZ, shared responsibility, IAM, policy, MFA, billing и бюджет, aws configure, LocalStack">
+  <div class="sec-head">
+    <div class="kicker">Раздел 01</div>
+    <h2>Основы облака и IAM</h2>
+    <p class="lead">Перед созданием ресурсов в AWS решим, кто что может делать и куда уходят деньги. Как устроено облако (region, зона), кто за что отвечает, настройка пользователей и прав через IAM, ограничение расходов бюджетом, затем вход через <code>aws</code> из терминала.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Модуль Linux: терминал, файлы, права (идея наименьших привилегий); модуль Docker: <code>docker run</code>, порт; модуль Git: <code>.gitignore</code></span><span class="chip new"><b>Новое</b>region и AZ, shared responsibility, IAM (user, group, role, policy, MFA), access key, billing, бюджет, <code>aws configure</code>, <code>aws sts get-caller-identity</code>, <code>aws iam</code>, <code>aws budgets</code>, LocalStack</span></div>
+  </div>
+<h3><small>1.1</small>Что такое облако: сервер держит кто-то другой</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Аренда</h4><p>Сервер не покупаете — берёте в аренду, когда нужно, и возвращаете, когда не нужно.</p></div><div class="card" data-n="2"><h4>Эластичность</h4><p>Нагрузка выросла — ресурсов добавляется, упала — убавляется. Платите за использованное время.</p></div><div class="card" data-n="3"><h4>Масштаб сети</h4><p>Дата-центры по всему миру. Одним нажатием можно создать ресурс в другом регионе.</p></div></div>
+<div class="box info"><span class="lbl">В академии</span>Две среды: локальный сервер (LocalStack, MinIO) и настоящий AWS. Команды в обеих одинаковые — разница только в <code>--target local|aws</code> в лаб-скрипте.</div>
+<h3><small>1.2</small>Region и Availability Zone</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Значение</th></tr>
+    <tr><td>Region</td><td>географический регион (например, Франкфурт, Сингапур). Каждый region — независим</td></tr>
+    <tr><td>Availability Zone (AZ)</td><td>отдельная группа дата-центров в регионе. В одном регионе несколько AZ</td></tr>
+    <tr><td>Edge location</td><td>точка кеширования контента ближе к пользователю (CDN — в разделе 5)</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Типичная ошибка</span>Размещать все ресурсы в одной AZ — отключится зона, остановится и сервис.</div>
+<h3><small>1.3</small>Shared responsibility: кто за что отвечает</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Провайдер (AWS)</h4><p>Дата-центр, серверы, сетевое оборудование, слой виртуализации — безопасность «облака».</p></div><div class="card" data-n="2"><h4>Вы (клиент)</h4><p>Данные, пользователи IAM, права, патчи ОС, конфигурация приложения — безопасность «в облаке».</p></div></div>
+<div class="box info"><span class="lbl">Правило</span>Если созданный вами S3 bucket остался открытым — это ваша ошибка, а не AWS.</div>
+<h3><small>1.4</small>IAM: кто что может делать</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>User</td><td>постоянная учётная запись для человека или программы</td></tr>
+    <tr><td>Group</td><td>набор пользователей — права выдаются группе</td></tr>
+    <tr><td>Policy</td><td>JSON-документ: <code>Allow</code> / <code>Deny</code>, какое действие, какой ресурс</td></tr>
+    <tr><td>Role</td><td>временное разрешение — user или сервис «надевает» его</td></tr>
+    <tr><td>Access key</td><td>пара ключей для CLI и API — секретная, относится к секретам</td></tr>
+  </table></div>
+  <pre class="term" data-title="подключить policy к user">
+$ aws iam create-user --user-name lab-ali
+$ aws iam attach-user-policy --user-name lab-ali \
+    --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess</pre>
+<div class="box info"><span class="lbl">Наименьшие привилегии</span>Только нужное действие, только нужный ресурс (та же идея, что с правами в модуле Linux). Root-аккаунт для повседневной работы не используйте.</div>
+<h3><small>1.5</small>Как читать policy</h3>
+  <pre class="term raw" data-title="policy.json">
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:ListBucket"],
+    "Resource": ["arn:aws:s3:::fido-reports", "arn:aws:s3:::fido-reports/*"]
+  }]
+}</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Effect</h4><p><code>Allow</code> или <code>Deny</code>. <code>Deny</code> всегда сильнее.</p></div><div class="card" data-n="2"><h4>Action</h4><p>Какое действие: в виде <code>сервис:действие</code>.</p></div><div class="card" data-n="3"><h4>Resource</h4><p>ARN — какой именно ресурс. <code>*</code> — всё (опасно).</p></div></div>
+<h3><small>1.6</small>Защита аккаунта: root и MFA</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Root-аккаунт</h4><p>Владелец аккаунта. Только для начальной настройки и billing. MFA на нём обязательна.</p></div><div class="card" data-n="2"><h4>MFA</h4><p>Пароль + одноразовый код. Включите для root и для каждого админ-пользователя.</p></div><div class="card bad" data-n="3"><h4>Access key</h4><p>Не создавайте access key для root. Если ключ попал на GitHub или в чат — немедленно отзовите.</p></div></div>
+<h3><small>1.7</small>Billing и бюджет: контроль расходов</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Billing</h4><p>Показывает, сколько и на что потрачено. Проверяйте каждый день.</p></div><div class="card" data-n="2"><h4>Бюджет</h4><p>Месячный лимит (например, $5). При приближении к лимиту приходит email-оповещение.</p></div><div class="card" data-n="3"><h4>Free Tier</h4><p>Ряд сервисов бесплатен в ограниченном объёме. Выйдете за лимит — оплата.</p></div></div>
+<div class="box good"><span class="lbl">Обязательно</span>Перед началом лабы включите бюджетное оповещение. Это одно из условий выполнения раздела 1.</div>
+<h3><small>1.8</small>CLI: вход в AWS из терминала</h3>
+  <pre class="term" data-title="aws configure">
+$ aws configure
+AWS Access Key ID [None]: AKIA…
+AWS Secret Access Key [None]: ****
+Default region name [None]: eu-central-1
+Default output format [None]: json
+$ aws sts get-caller-identity
+{
+    "UserId": "AIDA…",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/ali"
+}</pre>
+<div class="box info"><span class="lbl">Где ключ</span>Ключ хранится в <code>~/.aws/credentials</code> — этот файл не должен попасть в git (добавьте в <code>.gitignore</code>).</div>
+<div class="box info"><span class="lbl">Следующий шаг</span><code>aws sts get-caller-identity</code> — ответ на вопрос «кто я?»: номер аккаунта (<code>Account</code>) и user (<code>Arn</code>). Проверяйте это перед каждой лабой — чтобы не работать не в том аккаунте.</div>
+<h3><small>1.9</small>Локальная среда: LocalStack</h3>
+  <pre class="term" data-title="LocalStack">
+$ ./cloud-part1-lab.sh --setup C        # сам запускает LocalStack
+$ export AWS_PROFILE=fba-lab AWS_ENDPOINT_URL=http://127.0.0.1:4566
+$ aws sts get-caller-identity
+$ ./cloud-part1-lab.sh --target local --check C1</pre>
+<div class="box info"><span class="lbl">Профиль</span><code>--setup C</code> запускает контейнер <code>cloudlab-ls</code> (LocalStack 3.8, <code>127.0.0.1:4566</code>) и создаёт для лабы отдельный профиль <code>fba-lab</code> в <code>~/cloud-lab/aws/</code> — <code>~/.aws</code> не трогает. Чтобы вводимые вручную команды шли в LocalStack, выполняйте <code>export</code> выше в каждом новом терминале. Иначе команда уйдёт в настоящий AWS.</div>
+<div class="cards"><div class="card" data-n="1"><h4>Что это</h4><p>LocalStack — локально эмулирует AWS API. Настоящий аккаунт и деньги не нужны.</p></div><div class="card" data-n="2"><h4>Ограничение</h4><p>Не все сервисы реализованы полностью. Часть поведения видна только в настоящем AWS.</p></div></div>
+<h3><small>1.10</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Все ресурсы в одной AZ</td><td>минимум две AZ</td><td>Отключится зона — остановится и сервис.</td></tr>
+    <tr><td>Повседневная работа из root-аккаунта</td><td>отдельный админ-user + MFA</td><td>Root невозможно ограничить: если ключ утечёт, потеряно всё.</td></tr>
+    <tr><td>Ключ root или user в коде, <code>.env</code>, git</td><td><code>~/.aws/credentials</code> + <code>.gitignore</code></td><td>Если ключ попадёт в открытый репозиторий, автоматические сканеры найдут его за минуты.</td></tr>
+    <tr><td>В policy <code>"Resource": "*"</code> и <code>"Action": "*"</code></td><td>точное действие и точный ARN</td><td>Одна ошибка — открывается весь аккаунт.</td></tr>
+    <tr><td>Начинать без бюджета</td><td>сначала бюджет, потом ресурсы</td><td>Забытый ресурс к концу месяца даст неожиданный счёт.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · C1–C5 — аккаунт, IAM и бюджет</h3>
+    <p>Скрипт: <code>cloud-part1-lab.sh</code>. Подготовьте среду один раз: <code>./cloud-part1-lab.sh --setup C</code> (LocalStack и папка <code>~/cloud-lab</code>). Текст задания — <code>--task C1</code>, подсказка — <code>--hint C1</code>, проверка — <code>--check C1</code> (по умолчанию <code>--target local</code>). C4 (бюджет) — только <code>--target aws</code>. Начать всё заново: <code>--reset</code>. Лабы следующих разделов тоже опираются на этот LocalStack.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="C1"><p>Подключён ли аккаунт: запишите <code>Account</code> из результата <code>sts get-caller-identity</code> в <code>~/cloud-lab/javoblar1.txt</code> как <code>C1: &lt;Account&gt;</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --target local --check C1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws sts get-caller-identity</code></div></details></div>
+      <div class="task" data-id="C2"><p>Default region — <code>eu-central-1</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --target local --check C2</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws configure get region --profile fba-lab</code></div></details></div>
+      <div class="task" data-id="C3"><p>Создан IAM user <code>lab-ali</code>, ему подключена только policy <code>ReadOnlyAccess</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --target local --check C3</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-user</code>, <code>attach-user-policy</code>; проверка: <code>aws iam list-attached-user-policies --user-name lab-ali</code></div></details></div>
+      <div class="task" data-id="C4"><p>Бюджет <code>lab-budget</code> — месячный лимит <code>$5</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --target aws --check C4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws budgets create-budget --account-id &lt;ACCOUNT&gt; --budget file://budget.json</code> (<code>BudgetLimit</code> 5 USD, <code>TimeUnit</code> MONTHLY; только <code>--target aws</code>)</div></details></div>
+      <div class="task" data-id="C5"><p>Прочитайте <code>~/cloud-lab/c5/policy.json</code> (структура как в 1.5): есть ли в <code>Resource</code> символ <code>*</code>? Запишите ответ в <code>~/cloud-lab/javoblar1.txt</code> как <code>C5: ha</code> или <code>C5: yoq</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --check C5</code></div><details><summary>Подсказка</summary><div class="hint">посмотрите строку <code>Resource</code> в policy</div></details></div>
+    </div>
+  </div>
+<h3><small>1.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Включите MFA, убедитесь, что access key для root нет, создайте второго user (<code>lab-dev</code>), выдайте ему права через <code>Group</code>.</li><li><b>2. Чтение policy.</b> Добавьте в <code>.gitignore</code> своего репозитория <code>.aws/</code> и <code>*.pem</code>, одним предложением напишите, зачем это.</li></ul>
+<p class="later">Следующий раздел: EC2 — серверы, AMI, key pair, Security Group, user data, EBS.</p>
+<h3><small>1.12</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>CLI и вход</h5><dl><dt><code>aws configure</code></dt><dd>ключ, region, формат</dd><dt><code>aws configure get region</code></dt><dd>текущий region</dd><dt><code>aws sts get-caller-identity</code></dt><dd>кто я</dd><dt><code>~/.aws/credentials</code></dt><dd>файл ключей (не в git)</dd></dl></div>
+    <div class="cs"><h5>IAM</h5><dl><dt><code>aws iam list-attached-user-policies --user-name …</code></dt><dd>policy, подключённые к user</dd><dt>user · group · role · policy</dt><dd>кто · набор · временно · разрешение</dd><dt><code>Effect</code> · <code>Action</code> · <code>Resource</code></dt><dd><code>Deny</code> сильнее</dd></dl></div>
+    <div class="cs"><h5>Расходы</h5><dl><dt><code>aws budgets create-budget</code></dt><dd>месячный лимит</dd><dt>Billing · Free Tier</dt><dd>проверяйте каждый день</dd></dl></div>
+    <div class="cs"><h5>Локально</h5><dl><dt><code>--endpoint-url=http://localhost:4566</code></dt><dd>в LocalStack</dd><dt><code>--target local|aws</code></dt><dd>среда лабы</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>В облаке сначала IAM, потом ресурсы. Region и AZ — расположение; shared responsibility — кто за что отвечает; IAM — кто что может (наименьшие привилегии, <code>Deny</code> сильнее, MFA); бюджет — лимит расходов; root — не для повседневной работы. Ключ — секрет.</p></div>
+</section>
+
+<section class="sec" id="ec2" data-n="02" data-sum="EC2, AMI, тип instance, жизненный цикл, key pair, SSH, Security Group, user data, EBS, расходы">
+  <div class="sec-head">
+    <div class="kicker">Раздел 02</div>
+    <h2>EC2 — серверы</h2>
+    <p class="lead">Создание виртуального сервера в AWS, безопасный вход и начальная настройка, подключение диска. Сервер — «аренда»: пока он работает, списываются деньги, поэтому нужно знать жизненный цикл и за что платится.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: <code>aws configure</code>, region, IAM user, <code>aws sts get-caller-identity</code>; модуль Linux: терминал, файлы, <code>chmod</code>, <code>ssh</code></span><span class="chip new"><b>Новое</b>EC2 instance (<code>run-instances</code>, <code>describe-instances</code>, <code>terminate-instances</code>), AMI, тип instance, key pair, Security Group, <code>--user-data</code>, EBS (<code>create-volume</code>, <code>attach-volume</code>), <code>--tag-specifications</code></span></div>
+  </div>
+<h3><small>2.1</small>Что такое EC2: виртуальный сервер за несколько минут</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Instance</h4><p>Работающая виртуальная машина. У каждой свой IP-адрес и ID (<code>i-…</code>).</p></div><div class="card" data-n="2"><h4>AMI</h4><p>Образ начального диска: ОС и предустановленные программы. Instance копируется с него.</p></div><div class="card" data-n="3"><h4>Тип instance</h4><p>Количество CPU и RAM, например <code>t3.micro</code>. Почасовая цена зависит от типа.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span>Думайте о сервере как об «аренде»: пока он работает, списываются деньги. Не нужен — остановите или удалите.</div>
+<h3><small>2.2</small>Жизненный цикл: состояния instance</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Состояние</th><th>Значение</th><th>Деньги</th></tr>
+    <tr><td>pending / running</td><td>запускается / работает</td><td>да</td></tr>
+    <tr><td>stopped</td><td>остановлен, диск сохранён</td><td>только за диск</td></tr>
+    <tr><td>terminated</td><td>удалён полностью, вернуть нельзя</td><td>нет</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Типичная ошибка</span>Думать, что «остановили», а на деле сделать <code>terminate</code> — данные пропадут.</div>
+<h3><small>2.3</small>Key pair и SSH: вход на сервер по ключу</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Public key</h4><p>AWS кладёт внутрь instance. Используется вместо пароля.</p></div><div class="card" data-n="2"><h4>Private key (.pem)</h4><p>Остаётся только у вас. Скачивается один раз — повторно получить нельзя.</p></div><div class="card bad" data-n="3"><h4>Риск</h4><p>Не отправляйте <code>.pem</code> в git или в чат.</p></div></div>
+  <pre class="term" data-title="вход по SSH">
+$ chmod 400 ~/cloud-lab/keys/lab-key.pem
+$ ssh -i ~/cloud-lab/keys/lab-key.pem ec2-user@&lt;PUBLIC_IP&gt;</pre>
+<div class="box info"><span class="lbl">Напоминание</span><code>chmod 400</code> — читать может только владелец (права из модуля Linux). Как работает подключение <code>ssh</code>, полностью объяснил модуль Linux.</div>
+<h3><small>2.4</small>Security Group: виртуальный firewall</h3>
+  <pre class="term" data-title="создание Security Group">
+$ aws ec2 create-security-group --group-name lab-sg --description "lab"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Inbound</h4><p>Кто может войти внутрь. По умолчанию: никто — только разрешённые.</p></div><div class="card" data-n="2"><h4>Outbound</h4><p>Выход наружу. По умолчанию: всё разрешено.</p></div><div class="card" data-n="3"><h4>Stateful</h4><p>Ответ на разрешённое соединение проходит автоматически.</p></div></div>
+  <pre class="term" data-title="порт 22 — только с вашего IP">
+$ aws ec2 authorize-security-group-ingress --group-id sg-XXXX --protocol tcp --port 22 --cidr 203.0.113.10/32</pre>
+<div class="box bad"><span class="lbl">Ошибка</span>Открыть порт 22 на <code>0.0.0.0/0</code> — попытки SSH будет делать весь интернет. Указывайте только свой IP (<code>/32</code> — один адрес).</div>
+<h3><small>2.5</small>Команды instance: создать, посмотреть, удалить</h3>
+  <pre class="term" data-title="найти AMI">
+$ aws ec2 describe-images --owners amazon --query 'Images[0].ImageId' --output text</pre>
+  <pre class="term" data-title="жизненный цикл instance">
+$ aws ec2 run-instances --image-id ami-XXXX --instance-type t3.micro \
+    --key-name lab-key --security-group-ids sg-XXXX --count 1 \
+    --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=lab-web}]'
+$ aws ec2 describe-instances --filters Name=tag:Name,Values=lab-web \
+    --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+$ aws ec2 terminate-instances --instance-ids i-XXXX</pre>
+<div class="box info"><span class="lbl">Правило</span>Называйте через <code>--tag-specifications</code>: потом легко найти в <code>describe-instances</code>, а в разделе 7 по этому тегу разделим и расходы.</div>
+<h3><small>2.6</small>User data: автоматический скрипт при первом запуске</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Что это</h4><p>Скрипт, который выполняется один раз при первом запуске instance (с правами root).</p></div><div class="card bad" data-n="2"><h4>Предупреждение</h4><p>User data может прочитать любой изнутри instance. Не пишите туда пароли и ключи.</p></div></div>
+  <pre class="term" data-title="boot.sh">
+$ cat boot.sh
+#!/bin/bash
+echo "salom" &gt; /home/ec2-user/salom.txt
+$ aws ec2 run-instances ... --user-data file://boot.sh</pre>
+<h3><small>2.7</small>EBS: диск — отдельно от instance</h3>
+<div class="cards"><div class="card" data-n="1"><h4>EBS volume</h4><p>Блочный диск. Сохраняется, даже если instance удалён (если не задано удаление).</p></div><div class="card bad" data-n="2"><h4>Правило AZ</h4><p>Volume и instance обязательно в одной Availability Zone. Иначе подключить нельзя.</p></div></div>
+  <pre class="term" data-title="создание и подключение volume">
+$ aws ec2 create-volume --availability-zone eu-central-1a --size 1 \
+    --tag-specifications 'ResourceType=volume,Tags=[{Key=Name,Value=lab-data}]'
+$ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/sdf</pre>
+<h3><small>2.8</small>Расходы: какие ресурсы списывают деньги</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Ресурс</th><th>Когда списываются деньги</th></tr>
+    <tr><td>Instance (running)</td><td>почасово, в зависимости от типа</td></tr>
+    <tr><td>EBS volume</td><td>с момента создания, даже если остановлен</td></tr>
+    <tr><td>Public IP</td><td>на некоторых тарифах — для постоянно используемого IP</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Правило</span>После лабы: <code>terminate-instances</code> и <code>delete-volume</code>. Бюджетное оповещение (раздел 1) продолжает работать.</div>
+<h3><small>2.9</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>Instance, key pair, правила Security Group, теги, сохранение user data, подключение volume.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Настоящее SSH-подключение, реальная работа user data, список AMI (в LocalStack названия отличаются от настоящих).</p></div></div>
+<div class="box info"><span class="lbl">Поэтому</span>Лаба проверяет только <b>состояние API</b>. Подключение к настоящему серверу проверяйте вручную в AWS (<code>--target aws</code>).</div>
+<h3><small>2.10</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Считать <code>terminate</code> «остановкой»</td><td>сначала проверьте состояние</td><td>Terminated не вернуть; диск и данные пропадают.</td></tr>
+    <tr><td>Порт 22 — <code>0.0.0.0/0</code></td><td>только свой IP: <code>…/32</code></td><td>Весь интернет будет подбирать пароль/ключ.</td></tr>
+    <tr><td><code>.pem</code> в git или чате; открытые права</td><td><code>chmod 400</code>, <code>.gitignore</code></td><td>Любой с ключом попадёт на сервер; <code>ssh</code> тоже отвергнет ключ с открытыми правами.</td></tr>
+    <tr><td>Пароль или ключ в user data</td><td>секрет — в Secrets Manager (раздел 6)</td><td>User data читается всеми изнутри instance.</td></tr>
+    <tr><td>Volume и instance в разных AZ</td><td>одна и та же AZ</td><td>EBS подключается только в своей зоне.</td></tr>
+    <tr><td>Лаба закончена — instance и volume остались</td><td><code>terminate-instances</code> + <code>delete-volume</code></td><td>Забытый ресурс списывает деньги каждый час.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · E1–E5 — key pair, Security Group, instance, user data, EBS</h3>
+    <p>Скрипт: <code>cloud-part2-lab.sh</code>. Первый раз: <code>./cloud-part2-lab.sh --setup E</code>. Все проверки — в <code>--target local</code> (состояние API); настоящий SSH проверьте вручную в AWS.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="E1"><p>Создайте key pair <code>lab-key</code>. Сохраните private key в <code>~/cloud-lab/keys/lab-key.pem</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws ec2 create-key-pair --key-name lab-key --query KeyMaterial --output text &gt; ~/cloud-lab/keys/lab-key.pem</code></div></details></div>
+      <div class="task" data-id="E2"><p>Security Group <code>lab-sg</code>: порт 22 открыт только с <code>203.0.113.10/32</code> (не <code>0.0.0.0/0</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E2</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws ec2 create-security-group</code>, затем <code>authorize-security-group-ingress</code></div></details></div>
+      <div class="task" data-id="E3"><p>Запустите instance с именем <code>lab-web</code> (<code>lab-key</code>, <code>lab-sg</code>, <code>t3.micro</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E3</code></div><details><summary>Подсказка</summary><div class="hint"><code>--tag-specifications</code> с <code>Name=lab-web</code></div></details></div>
+      <div class="task" data-id="E4"><p>Создайте instance <code>lab-boot</code>, передайте ему <code>~/cloud-lab/e4/boot.sh</code> как user data.</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E4</code></div><details><summary>Подсказка</summary><div class="hint"><code>--user-data file://…/boot.sh</code></div></details></div>
+      <div class="task" data-id="E5"><p>Создайте EBS volume <code>lab-data</code> на 1 ГиБ и подключите к <code>lab-web</code> как <code>/dev/sdf</code> (в одной AZ).</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-volume</code>, затем <code>attach-volume</code></div></details></div>
+    </div>
+  </div>
+<h3><small>2.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>boot.sh</code> команду установки <code>nginx</code>. Запустите в настоящем AWS и проверьте в браузере.</li><li><b>2. Риск.</b> Почему опасно открывать порт 22 на <code>0.0.0.0/0</code>? Напишите одним предложением.</li></ul>
+<p class="later">Следующий раздел: VPC — subnet, route table, Internet Gateway, NAT gateway.</p>
+<h3><small>2.12</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Instance</h5><dl><dt><code>aws ec2 run-instances --image-id … --instance-type t3.micro --key-name … --security-group-ids …</code></dt><dd>создать</dd><dt><code>aws ec2 describe-instances --filters Name=tag:Name,Values=…</code></dt><dd>посмотреть</dd><dt><code>aws ec2 terminate-instances --instance-ids …</code></dt><dd>удалить</dd></dl></div>
+    <div class="cs"><h5>Доступ</h5><dl><dt><code>aws ec2 create-key-pair --key-name …</code></dt><dd>пара ключей</dd><dt><code>chmod 400 …pem</code> · <code>ssh -i … ec2-user@IP</code></dt><dd>подключение</dd><dt><code>aws ec2 authorize-security-group-ingress … --cidr IP/32</code></dt><dd>порт 22 — только свой IP</dd></dl></div>
+    <div class="cs"><h5>Boot и диск</h5><dl><dt><code>--user-data file://boot.sh</code></dt><dd>первый скрипт (без секретов)</dd><dt><code>aws ec2 create-volume --availability-zone … --size 1</code></dt><dd>диск</dd><dt><code>aws ec2 attach-volume --volume-id … --instance-id … --device /dev/sdf</code></dt><dd>подключить (одна AZ)</dd></dl></div>
+    <div class="cs"><h5>Состояние и деньги</h5><dl><dt>running → деньги; stopped → только диск</dt><dd>terminated — не вернуть</dd><dt><code>--tag-specifications</code></dt><dd>именование</dd><dt><code>delete-volume</code></dt><dd>после лабы</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Instance создаётся из AMI; вход — по key pair, порт SSH только с вашего IP. User data — скрипт первого запуска (без секретов). EBS — отдельный диск, в одной AZ. Terminated не вернуть, после лабы удаляйте ресурсы.</p></div>
+</section>
+
+<section class="sec" id="vpc" data-n="03" data-sum="VPC, CIDR, subnet public/private, route table, Internet Gateway, NAT gateway, порядок сборки сети">
+  <div class="sec-head">
+    <div class="kicker">Раздел 03</div>
+    <h2>VPC — частная сеть</h2>
+    <p class="lead">Построить изолированную сеть в AWS: разделить открытые (public) и закрытые (private) subnet, управлять трафиком через route table, два пути в интернет — Internet Gateway и NAT gateway.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: region и AZ, <code>aws configure</code>; раздел 2: EC2 instance, Security Group, теги (<code>--tag-specifications</code>)</span><span class="chip new"><b>Новое</b>VPC (<code>create-vpc</code>), CIDR (кратко), subnet (public / private), route table, Internet Gateway, NAT gateway, <code>allocate-address</code></span></div>
+  </div>
+<h3><small>3.1</small>VPC: ваша изолированная сеть</h3>
+<div class="cards"><div class="card" data-n="1"><h4>VPC</h4><p>Виртуальная сеть внутри аккаунта. Уровня region — один VPC охватывает несколько AZ.</p></div><div class="card" data-n="2"><h4>Default VPC</h4><p>AWS создаёт заранее в каждом регионе. В production создавайте свой VPC.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span><code>lab-sg</code> из раздела 2 был в default VPC. Теперь строим собственную сеть.</div>
+<h3><small>3.2</small>CIDR: диапазон IP (кратко)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Запись</th><th>Значение</th><th>Число IP</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td>весь диапазон для VPC</td><td>65 536</td></tr>
+    <tr><td><code>10.0.1.0/24</code></td><td>часть для subnet</td><td>256 (AWS резервирует 5)</td></tr>
+    <tr><td><code>203.0.113.10/32</code></td><td>один конкретный IP (правило порта 22 из раздела 2)</td><td>1</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Правило</span><code>/16</code> — большой, <code>/24</code> — маленький. Чем больше число, тем меньше диапазон. Это краткое знакомство; сама сеть — отдельная большая тема.</div>
+<h3><small>3.3</small>Subnet: часть VPC, в одной AZ</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Public subnet</h4><p>В route table есть путь к Internet Gateway. Здесь веб-серверы.</p></div><div class="card bad" data-n="2"><h4>Private subnet</h4><p>Прямого пути в интернет нет. Здесь база данных.</p></div></div>
+<div class="box info"><span class="lbl">Правило</span>Subnet привязывается к одной AZ. Для надёжности создайте минимум две в разных AZ.</div>
+<h3><small>3.4</small>Route table: куда идёт трафик</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Destination</th><th>Target</th><th>Значение</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td><code>local</code></td><td>внутри VPC — есть всегда</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>igw-…</code></td><td>в интернет — public subnet</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>nat-…</code></td><td>в интернет, только выход — private subnet</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Правило</span>Route table привязывается к subnet. Один subnet — одна route table.</div>
+<h3><small>3.5</small>Internet Gateway: подключить VPC к интернету</h3>
+  <pre class="term" data-title="IGW и default route">
+$ aws ec2 create-internet-gateway --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=lab-igw}]'
+$ aws ec2 attach-internet-gateway --internet-gateway-id igw-XXXX --vpc-id vpc-XXXX
+$ aws ec2 create-route --route-table-id rtb-XXXX --destination-cidr-block 0.0.0.0/0 --gateway-id igw-XXXX</pre>
+<div class="box info"><span class="lbl">Напоминание</span>Одного IGW недостаточно: у ресурса внутри subnet тоже должен быть public IP, иначе интернета нет.</div>
+<h3><small>3.6</small>NAT gateway: выход из private subnet</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Что делает</h4><p>Ресурсы в private subnet выходят в интернет (обновления, пакеты), но из интернета к ним зайти нельзя.</p></div><div class="card bad" data-n="2"><h4>Цена</h4><p>В настоящем AWS NAT тарифицируется почасово. После лабы — <code>delete-nat-gateway</code>.</p></div></div>
+  <pre class="term" data-title="NAT gateway">
+$ aws ec2 allocate-address --domain vpc
+$ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-XXXX</pre>
+<h3><small>3.7</small>Как собирается сеть</h3>
+<div class="flow"><div class="nd">VPC<br><small>10.0.0.0/16</small></div><div class="ar">→</div><div class="nd">subnet<br><small>public · private</small></div><div class="ar">→</div><div class="nd">IGW<br><small>подключение</small></div><div class="ar">→</div><div class="nd on">route table<br><small>путь + привязка</small></div><div class="ar">→</div><div class="nd">NAT<br><small>в public subnet</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Шаг</th><th>Команда</th></tr>
+    <tr><td>1. VPC</td><td><code>create-vpc</code> (10.0.0.0/16)</td></tr>
+    <tr><td>2. Subnet</td><td><code>create-subnet</code> (public и private)</td></tr>
+    <tr><td>3. IGW</td><td><code>create-internet-gateway</code>, <code>attach-internet-gateway</code></td></tr>
+    <tr><td>4. Route table</td><td><code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></td></tr>
+    <tr><td>5. NAT</td><td><code>allocate-address</code>, <code>create-nat-gateway</code></td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Порядок важен</span>Пока IGW не подключён к VPC, route не работает; NAT должен быть в public subnet.</div>
+<h3><small>3.8</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>VPC, subnet, IGW, правила route table, создание и состояние NAT gateway.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Реальный трафик: выход в интернет через NAT и реальная цена NAT.</p></div></div>
+<div class="box info"><span class="lbl">Поэтому</span>Лаба проверяет состояние API. Цену NAT и трафик проверяйте вручную в настоящем AWS (<code>--target aws</code>).</div>
+<h3><small>3.9</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Оба subnet в одной AZ</td><td>в разных AZ</td><td>Отключится зона — остановится вся сеть.</td></tr>
+    <tr><td>IGW создан, но не подключён к VPC</td><td><code>attach-internet-gateway</code>, затем <code>create-route</code></td><td>Route не направляется на неподключённый IGW.</td></tr>
+    <tr><td>Route есть, а у ресурса нет public IP</td><td>public IP / Elastic IP</td><td>Одного IGW недостаточно.</td></tr>
+    <tr><td>NAT создан в private subnet</td><td>NAT — в public subnet</td><td>Сам NAT выходит в интернет через IGW.</td></tr>
+    <tr><td>Веб-сервер в private subnet с public IP</td><td>БД — private, веб — public</td><td>Открыть путь снаружи в private subnet — нарушить изоляцию.</td></tr>
+    <tr><td>Лаба закончена — NAT и EIP остались</td><td><code>delete-nat-gateway</code>, освободите адрес</td><td>NAT берёт плату по часам.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · V1–V5 — VPC, subnet, IGW, NAT, route</h3>
+    <p>Скрипт: <code>cloud-part3-lab.sh</code>. Проверки — <code>--target local</code>. Цепочка: V1 → V2 → V3 (IGW + public route) → V4 (NAT) → V5 (private route). Каждое задание использует ресурс предыдущего.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="V1"><p>VPC <code>lab-vpc</code> — CIDR <code>10.0.0.0/16</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code> + тег <code>Name=lab-vpc</code></div></details></div>
+      <div class="task" data-id="V2"><p>Subnet: <code>lab-public</code> (<code>10.0.1.0/24</code>) и <code>lab-private</code> (<code>10.0.2.0/24</code>) — в разных AZ.</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V2</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-subnet --vpc-id … --availability-zone …</code></div></details></div>
+      <div class="task" data-id="V3"><p>IGW <code>lab-igw</code> подключён к VPC; в <code>lab-public-rt</code> маршрут <code>0.0.0.0/0 → igw</code>, привязан к subnet <code>lab-public</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V3</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-internet-gateway</code>, <code>attach-internet-gateway</code>, <code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></div></details></div>
+      <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> в subnet <code>lab-public</code> (с EIP).</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V4</code></div><details><summary>Подсказка</summary><div class="hint"><code>allocate-address --domain vpc</code>, затем <code>create-nat-gateway</code></div></details></div>
+      <div class="task" data-id="V5"><p>В <code>lab-private-rt</code> маршрут <code>0.0.0.0/0 → nat</code>, привязан к subnet <code>lab-private</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V5</code></div><details><summary>Подсказка</summary><div class="hint">target route: <code>--nat-gateway-id</code></div></details></div>
+    </div>
+  </div>
+<h3><small>3.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Перенесите instance <code>lab-web</code> в subnet <code>lab-public</code> (создайте новый instance), подстройте SG под <code>lab-vpc</code>.</li><li><b>2. Понятие.</b> Почему веб-сервер в private subnet не должен получать public IP? Напишите одним предложением.</li></ul>
+<p class="later">Следующий раздел: S3 — bucket, объект, versioning, lifecycle, policy.</p>
+<h3><small>3.11</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Сеть</h5><dl><dt><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code></dt><dd>VPC</dd><dt><code>aws ec2 create-subnet --vpc-id … --cidr-block … --availability-zone …</code></dt><dd>subnet</dd></dl></div>
+    <div class="cs"><h5>Интернет</h5><dl><dt><code>create-internet-gateway</code> · <code>attach-internet-gateway</code></dt><dd>IGW и подключение</dd><dt><code>create-route-table</code> · <code>create-route</code> · <code>associate-route-table</code></dt><dd>путь и привязка</dd></dl></div>
+    <div class="cs"><h5>NAT</h5><dl><dt><code>aws ec2 allocate-address --domain vpc</code></dt><dd>Elastic IP</dd><dt><code>aws ec2 create-nat-gateway --subnet-id … --allocation-id …</code></dt><dd>в public subnet</dd><dt><code>delete-nat-gateway</code></dt><dd>после лабы</dd></dl></div>
+    <div class="cs"><h5>CIDR</h5><dl><dt><code>/16</code> → <code>/24</code> → <code>/32</code></dt><dd>большой → малый → один IP</dd><dt><code>0.0.0.0/0</code></dt><dd>«везде»</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>VPC — изоляция; subnet — одна AZ; route table — путь трафика; IGW — двусторонний интернет (public subnet); NAT — только выход (private subnet). Порядок: VPC → subnet → IGW → route → NAT. После лабы удаляйте NAT.</p></div>
+</section>
+
+<section class="sec" id="s3" data-n="04" data-sum="S3 bucket, объект, versioning, lifecycle, bucket policy, Block Public Access, EBS snapshot, AWS Backup">
+  <div class="sec-head">
+    <div class="kicker">Раздел 04</div>
+    <h2>S3 и резервные копии</h2>
+    <p class="lead">Безопасно настроить S3 bucket, версионировать данные и автоматически удалять устаревшие объекты; делать snapshot-копию диска и понять централизованное резервное копирование (AWS Backup).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: IAM, policy JSON (<code>Effect</code> / <code>Action</code> / <code>Resource</code>), ARN; раздел 2: EBS volume (<code>lab-data</code>), теги</span><span class="chip new"><b>Новое</b>S3 bucket, объект (<code>aws s3</code> / <code>aws s3api</code>), versioning, lifecycle, bucket policy (<code>aws:SecureTransport</code>), Block Public Access, EBS snapshot (<code>create-snapshot</code>), AWS Backup (понятие)</span></div>
+  </div>
+<h3><small>4.1</small>Что такое S3: хранилище объектов — не файловая система</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Bucket</h4><p>Контейнер объектов. Имя должно быть уникальным во всём мире AWS.</p></div><div class="card" data-n="2"><h4>Объект</h4><p>Файл и его метаданные. «Папка» — лишь символ внутри имени (<code>tmp/a.txt</code>).</p></div><div class="card" data-n="3"><h4>Надёжность</h4><p>Данные копируются в несколько AZ. Не в одном месте, как диск.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span>Доступ к S3 — через IAM из раздела 1. Строка <code>arn:aws:s3:::bucket</code> в policy — это ARN bucket.</div>
+<h3><small>4.2</small>Основные команды: создать bucket и загрузить файл</h3>
+  <pre class="term" data-title="bucket и объект">
+$ aws s3 mb s3://lab-reports-123456789012
+$ aws s3 cp report.txt s3://lab-reports-123456789012/report.txt
+$ aws s3 ls s3://lab-reports-123456789012/
+$ aws s3api head-bucket --bucket lab-reports-123456789012</pre>
+<div class="box info"><span class="lbl">Правило</span>Добавляйте в имя bucket ID аккаунта — чтобы имя не совпало с чужими. <code>aws s3</code> — удобный (<code>cp</code>, <code>ls</code>), <code>aws s3api</code> — для настроек (versioning, policy, lifecycle).</div>
+<h3><small>4.3</small>Versioning: каждое изменение — новая версия</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Включение</h4><p>Включается один раз. Затем даже удаление не уничтожает старую версию — ставится «delete marker».</p></div><div class="card bad" data-n="2"><h4>Расходы</h4><p>Каждая версия занимает место. В bucket с versioning используйте lifecycle.</p></div></div>
+  <pre class="term" data-title="versioning">
+$ aws s3api put-bucket-versioning --bucket lab-reports-123456789012 \
+    --versioning-configuration Status=Enabled</pre>
+<h3><small>4.4</small>Lifecycle: автоматическое удаление устаревших объектов</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Элемент правила</th><th>Значение</th></tr>
+    <tr><td><code>Filter.Prefix</code></td><td>к каким объектам — например <code>tmp/</code></td></tr>
+    <tr><td><code>Expiration.Days</code></td><td>через сколько дней удалится</td></tr>
+    <tr><td><code>Status</code></td><td>работает, если <code>Enabled</code></td></tr>
+  </table></div>
+  <pre class="term" data-title="правило lifecycle">
+$ aws s3api put-bucket-lifecycle-configuration --bucket lab-reports-123456789012 \
+    --lifecycle-configuration '{"Rules":[{"ID":"tmp-expire","Status":"Enabled",
+      "Filter":{"Prefix":"tmp/"},"Expiration":{"Days":7}}]}'</pre>
+<h3><small>4.5</small>Bucket policy: кто может зайти в bucket</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Открытый bucket</h4><p><code>Principal: *</code> + <code>Allow</code> в policy — читать может любой. Большинство утечек — из-за этой ошибки.</p></div><div class="card" data-n="2"><h4>Защита</h4><p>Если <code>aws:SecureTransport: false</code> — <code>Deny</code>. Разрешить только HTTPS.</p></div></div>
+  <pre class="term raw" data-title="bucket policy">
+{ "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+  "Resource": ["arn:aws:s3:::lab-reports-123456789012",
+               "arn:aws:s3:::lab-reports-123456789012/*"],
+  "Condition": {"Bool": {"aws:SecureTransport": "false"}} }</pre>
+<div class="box info"><span class="lbl">Напоминание</span><code>Deny</code> всегда сильнее <code>Allow</code> (раздел 1). Поэтому это правило может отменить и другие разрешения.</div>
+<h3><small>4.6</small>Public access: открытый bucket — самая частая ошибка</h3>
+<div class="box bad"><span class="lbl">Ошибка</span>Bucket, открытый «для теста», с данными клиентов. Защита: включите <b>Block Public Access</b> на всех bucket.</div>
+<div class="box info"><span class="lbl">Правило</span>Нужен открытый доступ — только к конкретным объектам, через CDN (раздел 5).</div>
+<h3><small>4.7</small>Snapshot: копия диска EBS</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Snapshot</h4><p>Копия состояния диска. Из неё можно создать новый volume или AMI.</p></div><div class="card" data-n="2"><h4>Инкрементальный</h4><p>Первый snapshot — полный; следующие — только изменённые блоки.</p></div></div>
+  <pre class="term" data-title="snapshot">
+$ aws ec2 create-snapshot --volume-id vol-XXXX \
+    --tag-specifications 'ResourceType=snapshot,Tags=[{Key=Name,Value=lab-snap}]'</pre>
+<h3><small>4.8</small>AWS Backup: централизованное резервное копирование (понятие)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Backup plan</td><td>расписание: когда и сколько хранить</td></tr>
+    <tr><td>Backup vault</td><td>место хранения копий (зашифрованное)</td></tr>
+    <tr><td>Resource assignment</td><td>какие ресурсы (EBS, RDS, S3…) копируются</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Напоминание</span>AWS Backup нельзя проверить в LocalStack — поэтому в лабе его нет. Попробуйте в консоли настоящего AWS.</div>
+<h3><small>4.9</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>Bucket, versioning, lifecycle, bucket policy, создание snapshot.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>AWS Backup, реальная надёжность и цена S3, реальное действие Block Public Access.</p></div></div>
+<h3><small>4.10</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Общее имя bucket: <code>reports</code></td><td>ID аккаунта в имени: <code>lab-reports-&lt;ID&gt;</code></td><td>Имя bucket уникально во всём AWS — может быть занято.</td></tr>
+    <tr><td>Оставить bucket открытым «для теста»</td><td>Block Public Access везде</td><td>Самый частый путь утечки данных.</td></tr>
+    <tr><td>Versioning есть, lifecycle нет</td><td>срок и для старых версий</td><td>Версии копятся, счёт растёт.</td></tr>
+    <tr><td>В lifecycle не указан <code>Status</code> / <code>Disabled</code></td><td><code>Enabled</code></td><td>Правило есть, но не работает.</td></tr>
+    <tr><td>В policy только <code>Allow</code>, HTTP тоже открыт</td><td><code>Deny</code> + <code>aws:SecureTransport</code></td><td>Незашифрованные запросы видны в сети.</td></tr>
+    <tr><td>Считать snapshot «стратегией бэкапа»</td><td>расписание + срок хранения (AWS Backup)</td><td>Одна вручную снятая копия — не план.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3>
+    <p>Скрипт: <code>cloud-part4-lab.sh</code> (<code>--setup B</code> — проверяет среду). Для B5 нужен volume <code>lab-data</code> из раздела 2. AWS Backup в лабе нет.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="B1"><p>Создайте bucket <code>lab-reports-&lt;ID_АККАУНТА&gt;</code> (имя должно быть уникальным).</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws s3 mb s3://lab-reports-…</code></div></details></div>
+      <div class="task" data-id="B2"><p>В этом bucket включён versioning (<code>Enabled</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B2</code></div><details><summary>Подсказка</summary><div class="hint"><code>put-bucket-versioning</code></div></details></div>
+      <div class="task" data-id="B3"><p>Объекты с префиксом <code>tmp/</code> удаляются через 7 дней (lifecycle, <code>Enabled</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B3</code></div><details><summary>Подсказка</summary><div class="hint"><code>put-bucket-lifecycle-configuration</code></div></details></div>
+      <div class="task" data-id="B4"><p>Bucket policy: запросы не по HTTPS — <code>Deny</code> (<code>aws:SecureTransport</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B4</code></div><details><summary>Подсказка</summary><div class="hint"><code>put-bucket-policy --policy file://…</code></div></details></div>
+      <div class="task" data-id="B5"><p>Snapshot volume <code>lab-data</code> (раздел 2, E5) с именем <code>lab-snap</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-snapshot --volume-id …</code>, тег <code>Name=lab-snap</code></div></details></div>
+    </div>
+  </div>
+<h3><small>4.11</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Загрузите <code>report.txt</code> дважды, затем восстановите старую версию (удалив delete marker).</li><li><b>2. Понятие.</b> Чем snapshot отличается от AWS Backup? Напишите двумя предложениями.</li></ul>
+<p class="later">Следующий раздел: ELB и Auto Scaling, Route 53, CloudFront.</p>
+<h3><small>4.12</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Bucket и объект</h5><dl><dt><code>aws s3 mb s3://…</code></dt><dd>bucket</dd><dt><code>aws s3 cp f s3://…/f</code> · <code>aws s3 ls s3://…</code></dt><dd>загрузка · список</dd><dt><code>aws s3api head-bucket --bucket …</code></dt><dd>есть ли</dd></dl></div>
+    <div class="cs"><h5>Настройки</h5><dl><dt><code>put-bucket-versioning … Status=Enabled</code></dt><dd>история</dd><dt><code>put-bucket-lifecycle-configuration</code></dt><dd>удаление устаревшего</dd><dt><code>put-bucket-policy --policy file://…</code></dt><dd>Deny + HTTPS</dd></dl></div>
+    <div class="cs"><h5>Резервные копии</h5><dl><dt><code>aws ec2 create-snapshot --volume-id …</code></dt><dd>копия диска</dd><dt>Backup plan · vault · assignment</dt><dd>AWS Backup</dd></dl></div>
+    <div class="cs"><h5>Безопасность</h5><dl><dt>Block Public Access</dt><dd>на всех bucket</dd><dt><code>Principal: *</code> + <code>Allow</code></dt><dd>открыто — опасно</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Имя bucket уникально; versioning — история изменений; lifecycle — удаление устаревшего; bucket policy — <code>Deny</code> с разрешением только HTTPS; Block Public Access — защита от открытости. Snapshot — копия диска, AWS Backup — централизованное расписание.</p></div>
+</section>
+
+<section class="sec" id="yuklama" data-n="05" data-sum="ALB, listener, target group, health check, Auto Scaling, Route 53, типы DNS-записей, CloudFront">
+  <div class="sec-head">
+    <div class="kicker">Раздел 05</div>
+    <h2>Балансировка, DNS и CDN</h2>
+    <p class="lead">Распределять трафик между несколькими серверами; автоматически управлять числом серверов по нагрузке; подключить доменное имя и приблизить контент к пользователю. Большая часть раздела локально не проверяется — нужен настоящий AWS.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: EC2 instance, Security Group, теги; раздел 3: VPC, public / private subnet, route table, IGW, NAT</span><span class="chip new"><b>Новое</b>Application Load Balancer (<code>aws elbv2</code>: listener, target group, health check), Auto Scaling group (<code>aws autoscaling</code>: min / desired / max, launch template), Route 53 (<code>aws route53</code>: hosted zone, запись, health check), CloudFront (<code>aws cloudfront</code> — понятие)</span></div>
+  </div>
+<h3><small>5.1</small>Балансировщик нагрузки: трафик на несколько серверов</h3>
+<div class="cards"><div class="card" data-n="1"><h4>ALB</h4><p>Application Load Balancer — HTTP/HTTPS, направляет по пути и заголовку.</p></div><div class="card" data-n="2"><h4>NLB</h4><p>Network Load Balancer — TCP/UDP, очень быстрый, на уровне IP. В этом разделе ограничимся ALB.</p></div><div class="card" data-n="3"><h4>Internal</h4><p>Доступен только изнутри VPC — для backend в private subnet.</p></div></div>
+<div class="box info"><span class="lbl">Правило</span>ALB должен быть минимум в <b>двух AZ</b>. Поэтому создаётся в двух subnet.</div>
+<h3><small>5.2</small>Listener и target group: кто принимает, кому отправляет</h3>
+<div class="flow"><div class="nd">клиент</div><div class="ar">→</div><div class="nd on">ALB<br><small>listener :80 / :443</small></div><div class="ar">→</div><div class="nd">target group<br><small>набор серверов</small></div><div class="ar">→</div><div class="nd">instance<br><small>прошедшие health check</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Listener</td><td>на каком порту (80/443) слушает ALB и что делает</td></tr>
+    <tr><td>Target group</td><td>набор серверов — instance или IP</td></tr>
+    <tr><td>Health check</td><td>запрос <code>/health</code> к target; если ответ плохой — трафик не отправляется</td></tr>
+  </table></div>
+<div class="box bad"><span class="lbl">Типичная ошибка</span>Неверный путь health check — все серверы помечаются «нездоровыми», и сайт не работает.</div>
+  <pre class="term" data-title="target group и ALB">
+$ aws elbv2 create-target-group --name lab-tg --protocol HTTP --port 80 --vpc-id vpc-XXXX
+$ aws elbv2 create-load-balancer --name lab-alb --scheme internal \
+    --subnets subnet-PUBLIC subnet-PRIVATE --security-groups sg-XXXX</pre>
+<h3><small>5.3</small>Auto Scaling: число серверов по нагрузке</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Launch template</h4><p>Как создаётся новый сервер: AMI, тип, SG, user data (как в разделе 2).</p></div><div class="card" data-n="2"><h4>Min / Desired / Max</h4><p>Наименьшее, текущее и наибольшее число серверов. Desired меняется автоматически.</p></div><div class="card" data-n="3"><h4>Scaling policy</h4><p>CPU вырос — добавляет, упал — убавляет.</p></div></div>
+  <pre class="term" data-title="launch template">
+$ aws ec2 create-launch-template --launch-template-name lab-lt \
+    --launch-template-data '{"ImageId":"ami-XXXX","InstanceType":"t3.micro"}'</pre>
+  <pre class="term" data-title="Auto Scaling group">
+$ aws autoscaling create-auto-scaling-group --auto-scaling-group-name lab-asg \
+    --launch-template LaunchTemplateName=lab-lt,Version=1 \
+    --min-size 1 --max-size 2 --desired-capacity 1 \
+    --vpc-zone-identifier subnet-XXXX --target-group-arns arn:aws:elasticloadbalancing:…</pre>
+<h3><small>5.4</small>Route 53: связать доменное имя с IP или ALB</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Тип записи</th><th>Когда используется</th></tr>
+    <tr><td><code>A</code></td><td>домен → адрес IPv4</td></tr>
+    <tr><td><code>CNAME</code></td><td>домен → другой домен (например, DNS-имя ALB)</td></tr>
+    <tr><td>Alias</td><td>на ресурс AWS (ALB, CloudFront) — внутри AWS, запросы бесплатны</td></tr>
+  </table></div>
+  <pre class="term" data-title="hosted zone и запись">
+$ aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1
+$ aws route53 change-resource-record-sets --hosted-zone-id Z123 --change-batch file://record.json</pre>
+<div class="box info"><span class="lbl">Напоминание</span>Hosted zone — контейнер записей для домена. Для настоящего домена NS-записи нужно настроить у регистратора.</div>
+<h3><small>5.5</small>Route 53 health check: исключить нездоровый адрес</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Health check</h4><p>Route 53 регулярно отправляет запрос на адрес. Если ответ плохой — адрес помечается «нездоровым».</p></div><div class="card" data-n="2"><h4>TTL</h4><p>Короткий TTL (60 с) — изменения распространяются быстро, но запросов больше.</p></div></div>
+  <pre class="term" data-title="health check">
+$ aws route53 create-health-check --caller-reference hc-1 \
+    --health-check-config Type=HTTP,FullyQualifiedDomainName=www.lab.example.test,Port=80,ResourcePath=/health</pre>
+<h3><small>5.6</small>CloudFront: CDN — контент ближе к пользователю</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Edge location</h4><p>Кеш-серверы по всему миру. Пользователь получает с ближайшего.</p></div><div class="card" data-n="2"><h4>Origin</h4><p>Исходный источник: ALB, S3 bucket или другой сервер.</p></div><div class="card bad" data-n="3"><h4>S3 не открыт</h4><p>Подключайте S3 bucket через CloudFront (OAC), bucket не открывайте (раздел 4).</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span>CloudFront в этой лабе не проверяем: в бесплатном LocalStack его нет, а в настоящем AWS нужно создавать распределение (distribution).</div>
+<h3><small>5.7</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>Route 53: hosted zone, запись (CNAME), health check.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>ALB, target group, Auto Scaling, CloudFront — только в настоящем AWS (<code>--target aws</code>).</p></div></div>
+<div class="box info"><span class="lbl">Поэтому</span>Лаба разделена на две части: L1–L3 локально, L4–L5 только в AWS. Локально L4–L5 отображаются как «пропущено».</div>
+<h3><small>5.8</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>ALB в одном subnet / AZ</td><td>минимум две AZ</td><td>AWS не позволит создать ALB в одной AZ, да и надёжности нет.</td></tr>
+    <tr><td>Путь health check не существует в приложении (<code>/health</code> — 404)</td><td>путь, на который отвечает приложение</td><td>Все target «unhealthy» — сайт не работает.</td></tr>
+    <tr><td><code>--min-size 1 --max-size 100</code> «про запас»</td><td>точный, небольшой предел</td><td>При ошибке или атаке число серверов и счёт растут бесконтрольно.</td></tr>
+    <tr><td>Для внешнего домена у регистратора не настроен NS</td><td>впишите NS hosted zone у регистратора</td><td>Записи Route 53 не видны снаружи.</td></tr>
+    <tr><td>Длинный TTL, потом смена адреса</td><td>перед сменой сократите TTL</td><td>Старый адрес надолго остаётся в кеше.</td></tr>
+    <tr><td>Лаба закончена — ALB и ASG остались</td><td>сначала удалите ASG, потом ALB</td><td>Оба берут плату по часам.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · L1–L5 — Route 53 (локально), ALB и Auto Scaling (AWS)</h3>
+    <p>Скрипт: <code>cloud-part5-lab.sh</code> (<code>--setup L</code>). L1–L3 — <code>--target local</code>; L4–L5 — только <code>--target aws</code>. Для L4–L5 нужны subnet <code>lab-public</code> и <code>lab-private</code> из раздела 3 (в AWS).</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="L1"><p>Создайте hosted zone <code>lab.example.test</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target local --check L1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1</code></div></details></div>
+      <div class="task" data-id="L2"><p><code>www.lab.example.test</code> — CNAME, TTL 60, значение — DNS-имя ALB (<code>…elb.amazonaws.com</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target local --check L2</code></div><details><summary>Подсказка</summary><div class="hint"><code>change-resource-record-sets</code>, <code>UPSERT</code></div></details></div>
+      <div class="task" data-id="L3"><p>HTTP health check для <code>www.lab.example.test</code>: путь <code>/health</code>, порт 80.</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target local --check L3</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-health-check --health-check-config Type=HTTP,…</code></div></details></div>
+      <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — в subnet <code>lab-public</code> и <code>lab-private</code> (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target aws --check L4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></details></div>
+      <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, подключён к target group <code>lab-tg</code> (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target aws --check L5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></details></div>
+    </div>
+  </div>
+<h3><small>5.9</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>lab-asg</code> scaling policy по CPU (target 50 %). Проверьте в настоящем AWS.</li><li><b>2. Понятие.</b> Зачем нужен health check? Что будет без load balancer? Напишите двумя предложениями.</li></ul>
+<p class="later">Следующий раздел: RDS, DynamoDB, Secrets Manager, CloudWatch.</p>
+<h3><small>5.10</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>ALB</h5><dl><dt><code>aws elbv2 create-load-balancer --scheme internal</code></dt><dd>два subnet / AZ</dd><dt>listener · target group · health check</dt><dd>приём · цель · здоровье</dd></dl></div>
+    <div class="cs"><h5>Auto Scaling</h5><dl><dt><code>aws autoscaling create-auto-scaling-group</code></dt><dd><code>--min-size</code> · <code>--max-size</code> · <code>--target-group-arns</code></dd><dt>launch template</dt><dd>шаблон нового сервера</dd></dl></div>
+    <div class="cs"><h5>Route 53</h5><dl><dt><code>aws route53 create-hosted-zone</code></dt><dd>зона домена</dd><dt><code>change-resource-record-sets</code></dt><dd>запись (A / CNAME / Alias)</dd><dt><code>aws route53 create-health-check</code></dt><dd>проверка адреса</dd></dl></div>
+    <div class="cs"><h5>CDN</h5><dl><dt>CloudFront: origin + edge</dt><dd>кеш</dd><dt>S3 origin — OAC, bucket закрыт</dt><dd>не открывайте</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>ALB — две AZ, listener, target group, health check. Auto Scaling — min / desired / max и policy. Route 53 — записи домена и health check. CloudFront — кеш и origin. ALB, ASG и CloudFront проверяются только в настоящем AWS — после лабы удаляйте.</p></div>
+</section>
+
+<section class="sec" id="servislar" data-n="06" data-sum="RDS, Multi-AZ, DynamoDB, Secrets Manager, CloudWatch logs, retention, alarm">
+  <div class="sec-head">
+    <div class="kicker">Раздел 06</div>
+    <h2>Управляемые сервисы</h2>
+    <p class="lead">Управлять базой данных, не устанавливая её самим (RDS, DynamoDB); не хранить секреты в коде (Secrets Manager); следить за состоянием приложения через логи и alarm (CloudWatch).</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: IAM policy; раздел 2: EC2, Security Group, теги; раздел 3: VPC, private subnet; раздел 5: ALB и health check (понятие)</span><span class="chip new"><b>Новое</b>RDS (<code>aws rds</code>: Multi-AZ, backup, private), DynamoDB (<code>aws dynamodb</code>: table, item, partition key), Secrets Manager (<code>aws secretsmanager</code>), CloudWatch (<code>aws logs</code>: log group, retention; <code>aws cloudwatch</code>: metric alarm)</span></div>
+  </div>
+<h3><small>6.1</small>Управляемый сервис: кто чем управляет</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Вариант</th><th>Что делаете вы</th><th>Что делает AWS</th></tr>
+    <tr><td>EC2 + своя БД</td><td>ОС, patch, backup, репликация</td><td>только сервер</td></tr>
+    <tr><td>RDS</td><td>схема и приложение</td><td>ОС, patch, backup, failover</td></tr>
+    <tr><td>DynamoDB</td><td>таблица и ключ</td><td>серверов нет — всё управляется</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Напоминание</span>Для небольшой команды управляемый сервис обычно дешевле и безопаснее. Но цену и ограничения нужно считать.</div>
+<h3><small>6.2</small>RDS: управляемая реляционная база</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Engine</h4><p>PostgreSQL, MySQL и другие. К этой базе подключается SQLAlchemy в вашем приложении.</p></div><div class="card" data-n="2"><h4>Multi-AZ</h4><p>Резервная копия во второй AZ. Если основная AZ отключится — автоматический failover.</p></div><div class="card bad" data-n="3"><h4>Public</h4><p>Не открывайте базу в интернет: <code>--no-publicly-accessible</code>, private subnet.</p></div></div>
+  <pre class="term" data-title="RDS instance">
+$ aws rds create-db-instance --db-instance-identifier lab-db \
+    --db-instance-class db.t3.micro --engine postgres --allocated-storage 20 \
+    --master-username labadmin --manage-master-user-password --no-publicly-accessible</pre>
+<div class="box info"><span class="lbl">Напоминание</span>Не пишите пароль в команде: <code>--manage-master-user-password</code> сам положит его в Secrets Manager.</div>
+<h3><small>6.3</small>DynamoDB: база «ключ-значение» и документов</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Table</h4><p>Без серверов. Каждый элемент определяется ключом (partition key).</p></div><div class="card" data-n="2"><h4>PAY_PER_REQUEST</h4><p>Оплата за запрос. Удобно для небольшой и непредсказуемой нагрузки.</p></div></div>
+  <pre class="term" data-title="DynamoDB">
+$ aws dynamodb create-table --table-name lab-orders \
+    --attribute-definitions AttributeName=id,AttributeType=S \
+    --key-schema AttributeName=id,KeyType=HASH --billing-mode PAY_PER_REQUEST
+$ aws dynamodb put-item --table-name lab-orders \
+    --item '{"id":{"S":"o1"},"total":{"N":"9"}}'</pre>
+<div class="box info"><span class="lbl">Ограничение</span>В DynamoDB нет JOIN и сложных запросов. Способ чтения данных проектируйте заранее.</div>
+<h3><small>6.4</small>Secrets Manager: не храните секреты в коде</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Ошибка</h4><p>Пароль в <code>.env</code> или в коде, попадает в git.</p></div><div class="card" data-n="2"><h4>Решение</h4><p>Secret — в Secrets Manager. Приложение получает его через IAM role, ротация автоматическая.</p></div></div>
+  <pre class="term" data-title="secret">
+$ aws secretsmanager create-secret --name lab/db \
+    --secret-string '{"username":"app","password":"…"}'
+$ aws secretsmanager get-secret-value --secret-id lab/db</pre>
+<div class="box info"><span class="lbl">Напоминание</span>Чтение secret — разрешение IAM (раздел 1). Выдавайте <code>secretsmanager:GetSecretValue</code> только на нужный secret.</div>
+<h3><small>6.5</small>CloudWatch logs: логи в одном месте</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Log group</td><td>логи одного приложения или сервиса</td></tr>
+    <tr><td>Log stream</td><td>поток одного instance или контейнера</td></tr>
+    <tr><td>Retention</td><td>сколько дней хранится (по умолчанию — бессрочно, это деньги!)</td></tr>
+  </table></div>
+  <pre class="term" data-title="log group и retention">
+$ aws logs create-log-group --log-group-name /lab/app
+$ aws logs put-retention-policy --log-group-name /lab/app --retention-in-days 7</pre>
+<div class="box bad"><span class="lbl">Ошибка</span>Не задать retention — логи копятся годами, и счёт растёт.</div>
+<h3><small>6.6</small>CloudWatch alarm: порог метрики — оповещение</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Метрика</h4><p>Например, <code>CPUUtilization</code> в RDS — каждые 5 минут.</p></div><div class="card" data-n="2"><h4>Alarm</h4><p>Если выше 80 % — состояние ALARM. Отправка сообщения связывается с SNS из раздела 7.</p></div></div>
+  <pre class="term" data-title="metric alarm">
+$ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
+    --namespace AWS/RDS --metric-name CPUUtilization --dimensions Name=DBInstanceIdentifier,Value=lab-db \
+    --statistic Average --period 300 --threshold 80 \
+    --comparison-operator GreaterThanThreshold --evaluation-periods 1</pre>
+<h3><small>6.7</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>Table и элемент DynamoDB, secret в Secrets Manager, log group и retention в CloudWatch.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>RDS (его нет вообще), metric alarm CloudWatch (в LocalStack возвращает ошибку).</p></div></div>
+<div class="box info"><span class="lbl">Поэтому</span>RDS и alarm проверяются только в <code>--target aws</code>. Создание RDS занимает 10–15 минут и стоит денег.</div>
+<h3><small>6.8</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>RDS public, открыт на <code>0.0.0.0/0</code></td><td><code>--no-publicly-accessible</code>, private subnet</td><td>База оказывается под прямой атакой из интернета.</td></tr>
+    <tr><td>Пароль в команде: <code>--master-user-password …</code></td><td><code>--manage-master-user-password</code></td><td>Пароль попадает в историю shell и логи.</td></tr>
+    <tr><td>Пароль в <code>.env</code> или в коде</td><td>Secrets Manager + IAM role</td><td>Навсегда остаётся в истории git.</td></tr>
+    <tr><td>Подходить к DynamoDB с реляционной схемой</td><td>сначала спроектировать способы чтения</td><td>JOIN нет — менять потом дорого.</td></tr>
+    <tr><td>У log group нет retention</td><td><code>put-retention-policy</code></td><td>Бессрочное хранение — счёт растёт.</td></tr>
+    <tr><td>Лаба закончена — <code>lab-db</code> остался</td><td>удалите (<code>delete-db-instance</code>)</td><td>RDS берёт плату по часам; snapshot тоже.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · D1–D6 — DynamoDB, Secrets Manager, лог; RDS и alarm (AWS)</h3>
+    <p>Скрипт: <code>cloud-part6-lab.sh</code> (<code>--setup D</code>). D1–D4 — <code>--target local</code>; D5 и D6 — только <code>--target aws</code> (RDS создаётся 10–15 минут и стоит денег — после лабы удалите).</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="D1"><p>Table DynamoDB <code>lab-orders</code>: ключ <code>id</code> (S), PAY_PER_REQUEST.</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target local --check D1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws dynamodb create-table</code></div></details></div>
+      <div class="task" data-id="D2"><p>Запишите в <code>lab-orders</code> элемент <code>id=o1</code>, <code>total=9</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target local --check D2</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws dynamodb put-item</code></div></details></div>
+      <div class="task" data-id="D3"><p>Secret <code>lab/db</code> — JSON с ключами <code>username</code> и <code>password</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target local --check D3</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws secretsmanager create-secret --secret-string</code></div></details></div>
+      <div class="task" data-id="D4"><p>Log group <code>/lab/app</code> — retention 7 дней.</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target local --check D4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws logs put-retention-policy</code></div></details></div>
+      <div class="task" data-id="D5"><p>RDS PostgreSQL <code>lab-db</code>: <code>db.t3.micro</code>, не public (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target aws --check D5</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws rds create-db-instance --no-publicly-accessible</code></div></details></div>
+      <div class="task" data-id="D6"><p>Alarm <code>lab-db-cpu</code> для CPU <code>lab-db</code>, порог 80 % (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target aws --check D6</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws cloudwatch put-metric-alarm --namespace AWS/RDS</code></div></details></div>
+    </div>
+  </div>
+<h3><small>6.9</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Настройте создание final snapshot при удалении <code>lab-db</code> (<code>--final-db-snapshot-identifier</code>). Проверьте в настоящем AWS и по окончании удалите.</li><li><b>2. Понятие.</b> В каком случае вы выберете DynamoDB, а в каком RDS? Напишите двумя предложениями.</li></ul>
+<p class="later">Следующий раздел: Lambda, SQS/SNS, ECS/EKS (обзор), Well-Architected и расходы.</p>
+<h3><small>6.10</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>RDS</h5><dl><dt><code>aws rds create-db-instance --engine postgres … --no-publicly-accessible</code></dt><dd>private база</dd><dt><code>--manage-master-user-password</code></dt><dd>пароль в Secrets Manager</dd></dl></div>
+    <div class="cs"><h5>DynamoDB</h5><dl><dt><code>aws dynamodb create-table … --billing-mode PAY_PER_REQUEST</code></dt><dd>таблица</dd><dt><code>aws dynamodb put-item --item '{…}'</code></dt><dd>элемент</dd></dl></div>
+    <div class="cs"><h5>Секреты</h5><dl><dt><code>aws secretsmanager create-secret --name … --secret-string …</code></dt><dd>создать</dd><dt><code>aws secretsmanager get-secret-value --secret-id …</code></dt><dd>прочитать (через IAM)</dd></dl></div>
+    <div class="cs"><h5>Наблюдение</h5><dl><dt><code>aws logs create-log-group</code> · <code>put-retention-policy</code></dt><dd>лог и срок</dd><dt><code>aws cloudwatch put-metric-alarm</code></dt><dd>порог → ALARM</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>RDS — реляционная база, private, Multi-AZ. DynamoDB — элемент по ключу, без серверов. Secrets Manager — секрет не в коде, а получается через IAM. CloudWatch — retention логов и alarm. Управляемый сервис — меньше работы, но нужно считать цену и ограничения.</p></div>
+</section>
+
+<section class="sec" id="serverless" data-n="07" data-sum="Lambda, execution role, SQS, SNS, fan-out, ECS и EKS, Well-Architected, Cost Explorer, теги, очистка">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07</div>
+    <h2>Serverless, сообщения и расходы</h2>
+    <p class="lead">Запускать код без сервера (Lambda), связывать сервисы сообщениями (SQS, SNS), знакомство с контейнерными сервисами (ECS, EKS), оценка архитектуры по столпам Well-Architected и контроль расходов.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 1: IAM role, policy, бюджет; раздел 2: EC2, теги; раздел 3: VPC, subnet; раздел 5: ALB, Auto Scaling; раздел 6: DynamoDB, CloudWatch logs</span><span class="chip new"><b>Новое</b>Lambda (<code>aws lambda</code>: function, trigger, runtime, execution role), SQS (<code>aws sqs</code>: queue, visibility timeout), SNS (<code>aws sns</code>: topic, subscription, fan-out), ECS и EKS (знакомство), Well-Architected (6 столпов), Cost Explorer, расходы по тегам</span></div>
+  </div>
+<h3><small>7.1</small>Lambda: сервера нет — только функция</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Function</h4><p>Код для одной задачи (Python, Node…). Запускается при каждом вызове.</p></div><div class="card" data-n="2"><h4>Trigger</h4><p>Что вызывает: API Gateway, загрузка в S3, сообщение SQS, расписание cron.</p></div><div class="card" data-n="3"><h4>Цена</h4><p>За число вызовов и время работы (мс). Код не работает — денег нет.</p></div></div>
+<div class="box info"><span class="lbl">Ограничение</span>Настраиваются timeout (до 15 минут) и память (МБ). Для долгих процессов — не Lambda, а EC2 или ECS.</div>
+<h3><small>7.2</small>Lambda role: как функция получает права</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Execution role</h4><p>IAM role, от имени которого работает функция (как в разделе 1). Минимальное разрешение для записи в лог.</p></div><div class="card bad" data-n="2"><h4>Ошибка</h4><p>Дать role разрешение <code>*</code> — если функцию взломают, откроется весь аккаунт.</p></div></div>
+  <pre class="term" data-title="role и архив кода">
+$ aws iam create-role --role-name lab-lambda-role \
+    --assume-role-policy-document file://trust.json   # Principal: lambda.amazonaws.com
+$ zip h.zip h.py   # внутри h.py: def handler(event, context): …</pre>
+  <pre class="term" data-title="функция Lambda">
+$ aws lambda create-function --function-name lab-fn --runtime python3.12 \
+    --role arn:aws:iam::123456789012:role/lab-lambda-role \
+    --handler h.handler --zip-file fileb://h.zip</pre>
+<h3><small>7.3</small>SQS: очередь — сообщения обрабатываются неспешно</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Queue</td><td>очередь сообщений. Отправитель и получатель не знают друг о друге</td></tr>
+    <tr><td>Visibility timeout</td><td>пока сообщение обрабатывается, другим оно не видно</td></tr>
+    <tr><td>Dead-letter queue</td><td>если несколько раз ошибка — сюда</td></tr>
+  </table></div>
+  <pre class="term" data-title="SQS">
+$ aws sqs create-queue --queue-name lab-jobs
+$ aws sqs send-message --queue-url https://…/lab-jobs --message-body "hello"</pre>
+<h3><small>7.4</small>SNS: одно сообщение — много подписчиков (fan-out)</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Topic</h4><p>Канал, в который публикуются сообщения. Подписчики — SQS, Lambda, email, HTTP.</p></div><div class="card" data-n="2"><h4>Fan-out</h4><p>Один topic → несколько очередей SQS. Каждая работает в своём темпе.</p></div></div>
+  <pre class="term" data-title="SNS и подписка">
+$ aws sns create-topic --name lab-alerts
+$ aws sns subscribe --topic-arn arn:aws:sns:…:lab-alerts --protocol sqs \
+    --notification-endpoint arn:aws:sqs:…:lab-jobs
+$ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
+<div class="box info"><span class="lbl">Напоминание</span>SNS не хранит сообщения — если подписчика нет, оно теряется. Для важных сообщений используйте связку SNS → SQS. CloudWatch alarm из раздела 6 тоже может отправлять сообщение в такой SNS topic.</div>
+<h3><small>7.5</small>ECS и EKS: контейнеры в AWS (знакомство)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Сервис</th><th>Что это</th><th>Когда</th></tr>
+    <tr><td>ECS</td><td>собственный оркестратор контейнеров AWS</td><td>проще, внутри AWS</td></tr>
+    <tr><td>EKS</td><td>управляемый Kubernetes</td><td>если нужно работать с K8s</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Напоминание</span>Здесь только знакомство. Контейнеры вы изучали в модуле Docker; Kubernetes подробно изучается в следующих модулях. ECS/EKS в лабе проверить нельзя (в бесплатном LocalStack их нет).</div>
+<h3><small>7.6</small>Well-Architected: оценка архитектуры — 6 столпов</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Operational excellence</h4><p>Управление кодом, логи и monitoring.</p></div><div class="card" data-n="2"><h4>Security</h4><p>IAM, шифрование, наименьшие привилегии (разделы 1, 4).</p></div><div class="card" data-n="3"><h4>Reliability</h4><p>Multi-AZ, backup, health check (разделы 3, 5, 6).</p></div><div class="card" data-n="4"><h4>Performance</h4><p>Ресурс нужного типа, CDN, кеш (раздел 5).</p></div><div class="card" data-n="5"><h4>Cost optimization</h4><p>Удалять неиспользуемые ресурсы, правильный тип.</p></div><div class="card" data-n="6"><h4>Sustainability</h4><p>Использовать меньше ресурсов — энергия и расходы.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span>AWS Well-Architected Tool — бесплатен в консоли. Ответьте на 2–3 вопроса по каждому столпу.</div>
+<h3><small>7.7</small>Расходы: где смотреть и как снижать</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Cost Explorer</h4><p>Расходы по сервису и тегу. Месячный тренд.</p></div><div class="card" data-n="2"><h4>Tag</h4><p><code>Name</code>, <code>Env</code>, <code>Owner</code> — знать, на кого записывать расходы.</p></div><div class="card" data-n="3"><h4>Бюджет</h4><p>Раздел 1 и C4: оповещение — первая защита.</p></div></div>
+<div class="box good"><span class="lbl">Правило</span>После лабы: EC2, EBS, NAT, RDS, snapshot — удалите всё. Чистота аккаунта — контроль расходов.</div>
+<h3><small>7.8</small>Что LocalStack не проверяет</h3>
+<div class="cards"><div class="card" data-n="1"><h4>Проверяется</h4><p>Очередь SQS, topic SNS и подписка на SQS, доставка сообщения из topic в очередь.</p></div><div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Lambda (функция не запускается), ECS и EKS (их нет совсем), Well-Architected и Cost Explorer.</p></div></div>
+<h3><small>7.9</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>В role Lambda <code>Action: *</code></td><td>только нужное действие и ресурс</td><td>Если функцию взломают — откроется весь аккаунт.</td></tr>
+    <tr><td>Долгий процесс запускать в Lambda</td><td>EC2 / ECS</td><td>Timeout 15 минут.</td></tr>
+    <tr><td>Для важного сообщения только SNS</td><td>SNS → SQS</td><td>SNS не хранит сообщение; если подписчика нет — оно теряется.</td></tr>
+    <tr><td>Ресурс без тегов</td><td><code>Name</code>, <code>Env</code>, <code>Owner</code></td><td>Непонятно, на кого записывать расходы.</td></tr>
+    <tr><td>Лаба закончена, ресурсы остались</td><td>составить список всего и удалить</td><td>Забытые EC2, NAT, RDS, EBS, snapshot — счёт каждый месяц.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · F1–F4 — SQS, SNS (локально), Lambda (AWS)</h3>
+    <p>Скрипт: <code>cloud-part7-lab.sh</code> (<code>--setup F</code>). F1–F3 — <code>--target local</code>; F4 — только <code>--target aws</code> (Lambda локально не запускается). ECS/EKS и Well-Architected в лабе нет.</p>
+    <p class="tasks-h">Базовые</p>
+    <div class="tasks">
+      <div class="task" data-id="F1"><p>Создайте очередь SQS <code>lab-jobs</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target local --check F1</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws sqs create-queue --queue-name lab-jobs</code></div></details></div>
+      <div class="task" data-id="F2"><p>Создайте topic SNS <code>lab-alerts</code> и подпишите на него очередь <code>lab-jobs</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target local --check F2</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws sns create-topic</code>, затем <code>subscribe --protocol sqs</code></div></details></div>
+      <div class="task" data-id="F3"><p>Отправьте сообщение в SNS — в <code>lab-jobs</code> должно появиться хотя бы 1 сообщение.</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target local --check F3</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></details></div>
+      <div class="task" data-id="F4"><p>Создайте Lambda <code>lab-fn</code> (python3.12) с execution role (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target aws --check F4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></details></div>
+    </div>
+  </div>
+<h3><small>7.10</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. ★ Well-Architected.</b> Оцените архитектуру <code>lab-web</code> / <code>lab-db</code> / <code>lab-vpc</code> из разделов 1–6 по 6 столпам: по одной сильной и одной слабой стороне в каждом.</li><li><b>2. Итоговое.</b> Составьте список всех ресурсов <code>lab-*</code> в аккаунте и напишите команду удаления каждого.</li></ul>
+<p class="later">Следующий раздел: облачная архитектура — сборка отказоустойчивой системы из этих сервисов (без лабы).</p>
+<h3><small>7.11</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Lambda</h5><dl><dt><code>aws lambda create-function --function-name … --runtime python3.12 --role … --handler … --zip-file fileb://…</code></dt><dd>функция</dd><dt>execution role</dt><dd>минимальные права</dd></dl></div>
+    <div class="cs"><h5>SQS</h5><dl><dt><code>aws sqs create-queue --queue-name …</code></dt><dd>очередь</dd><dt><code>aws sqs send-message --queue-url … --message-body …</code></dt><dd>сообщение</dd></dl></div>
+    <div class="cs"><h5>SNS</h5><dl><dt><code>aws sns create-topic --name …</code></dt><dd>канал</dd><dt><code>aws sns subscribe --protocol sqs --notification-endpoint …</code></dt><dd>подписка</dd><dt><code>aws sns publish --topic-arn … --message …</code></dt><dd>публикация</dd></dl></div>
+    <div class="cs"><h5>Расходы</h5><dl><dt>Cost Explorer · теги</dt><dd>по сервису и тегу</dd><dt>EC2 · EBS · NAT · RDS · snapshot</dt><dd>после лабы удаляйте</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Lambda — функция без сервера, с минимальным role. SQS — очередь, SNS — fan-out; для важного сообщения SNS → SQS. ECS/EKS — контейнерные сервисы (знакомство). Well-Architected — оценка по 6 столпам. Модуль Cloud: IAM → EC2 → VPC → S3 → балансировка → данные → сообщения. Не забывайте удалять каждый ресурс.</p></div>
+</section>
+
+<section class="sec" id="arxitektura" data-n="08" data-sum="спектр сервисов, stateless, HA, DR, RPO и RTO, стратегии DR, трёхуровневый шаблон, асинхронный шаблон, trade-off, multi-region, vendor lock-in, ADR">
+  <div class="sec-head">
+    <div class="kicker">Раздел 08</div>
+    <h2>Облачная архитектура</h2>
+    <p class="lead">Собрать из отдельных сервисов отказоустойчивую систему: какой сервис на какой уровень, компромисс между устойчивостью (HA и DR) и расходами, запись решения. Этот раздел без лабы: результат — схема и короткий текст. Завершение модуля.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 2: EC2; раздел 3: VPC, public/private subnet; раздел 4: S3, snapshot; раздел 5: ALB, Auto Scaling, Route 53, CloudFront; раздел 6: RDS Multi-AZ, DynamoDB, Secrets Manager, CloudWatch; раздел 7: Lambda, SQS, SNS, Well-Architected, расходы</span><span class="chip new"><b>Новое</b>спектр сервисов, stateless-уровень, разница HA и DR, RPO/RTO, стратегии DR (backup &amp; restore, pilot light, warm standby, active-active), трёхуровневый и асинхронный шаблоны, trade-off, multi-region и vendor lock-in, ADR</span></div>
+  </div>
+<h3><small>8.1</small>Спектр сервисов: сколько вы, сколько AWS</h3>
+<div class="flow"><div class="nd on">EC2<br><small>и ОС, и приложение ваши</small></div><div class="ar">→</div><div class="nd">RDS<br><small>ОС — AWS, приложение — вы</small></div><div class="ar">→</div><div class="nd">Lambda · DynamoDB<br><small>только код и данные</small></div><div class="ar">→</div><div class="nd">SaaS<br><small>готовый продукт (как Gmail)</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Влево — контроль</h4><p>Все настройки у вас, но patch, backup и масштабирование — тоже ваша работа.</p></div><div class="card" data-n="2"><h4>Вправо — удобство</h4><p>Меньше операций, но больше ограничений и сильнее привязка к сервису.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание из раздела 6</span>Таблица «кто чем управляет» была для RDS/DynamoDB — теперь применяем её ко всей системе: для каждого уровня выбирается одна точка спектра.</div>
+<h3><small>8.2</small>Stateless-уровень: вынесите состояние с сервера</h3>
+<div class="cards"><div class="card bad" data-n="1"><h4>Состояние на сервере</h4><p>Сессия, загруженный файл, кеш — на собственном диске instance. Instance упал — сессия пользователя и файл пропали; Auto Scaling заменит instance — состояние потеряно.</p></div><div class="card good" data-n="2"><h4>Stateless-сервер</h4><p>Все instance одинаковые и заменяемые. Состояние снаружи: файл — S3 (раздел 4), данные — RDS/DynamoDB (раздел 6), секрет — Secrets Manager.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Какой уровень</th><th>Есть ли состояние</th><th>Масштабирование</th></tr>
+    <tr><td>Web / API instance</td><td>нет (stateless)</td><td>сколько угодно через Auto Scaling (раздел 5)</td></tr>
+    <tr><td>База, хранилище объектов</td><td>есть</td><td>управляемый сервис: Multi-AZ, реплика, backup</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Правило</span>Если можно в любой момент удалить instance и ничего не пропадёт — уровень stateless.</div>
+<h3><small>8.3</small>Высокая доступность (HA): одна AZ отключилась — система работает</h3>
+<div class="flow"><div class="nd on">ALB<br><small>2 public subnet</small></div><div class="ar">→</div><div class="nd">EC2 · AZ-a<br><small>private subnet</small></div><div class="ar">→</div><div class="nd">EC2 · AZ-b<br><small>private subnet</small></div><div class="ar">→</div><div class="nd on">RDS основной<br><small>AZ-a</small></div><div class="ar">⇄</div><div class="nd">RDS резервный<br><small>AZ-b · failover</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Каждый уровень минимум в 2 AZ</h4><p>ALB (раздел 5), Auto Scaling min ≥ 2 (раздел 5), RDS Multi-AZ (раздел 6). Одной AZ недостаточно.</p></div><div class="card" data-n="2"><h4>Единая точка отказа (SPOF)</h4><p>Один instance, один NAT, база в одной AZ — отключится эта «единая точка», и всё остановится. Ищите на диаграмме.</p></div></div>
+<div class="box info"><span class="lbl">Напоминание</span>HA — «небольшой сбой остаётся незаметным». Защищает от сбоя <b>внутри одного региона</b>; для всего региона или случайно удалённой базы — следующий пункт.</div>
+<h3><small>8.4</small>DR: RPO и RTO</h3>
+<div class="cards"><div class="card" data-n="1"><h4>RPO — <span class="lat">Recovery Point Objective</span></h4><p>Какой максимум данных <b>по времени</b> мы готовы потерять. RPO = 15 минут → последние 15 минут могут пропасть.</p></div><div class="card" data-n="2"><h4>RTO — <span class="lat">Recovery Time Objective</span></h4><p>За какое время система обязана снова заработать. RTO = 1 час → сервис должен восстановиться в течение 1 часа после катастрофы.</p></div></div>
+<div class="flow"><div class="nd on">последний backup<br><small>данные есть до этого момента</small></div><div class="ar">RPO →</div><div class="nd">катастрофа<br><small>t = 0</small></div><div class="ar">RTO →</div><div class="nd">восстановлено<br><small>сервис вернулся</small></div></div>
+<div class="box info"><span class="lbl">Важно</span>RPO и RTO — не технические, а решение <b>руководства</b>: вытекают из ответа на вопрос «сколько стоит час простоя?». Чем меньше, тем дороже.</div>
+<h3><small>8.5</small>Стратегии DR: четыре ступени</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Стратегия</th><th>Что стоит во втором регионе</th><th>RTO / RPO</th><th>Цена</th></tr>
+    <tr><td>Backup &amp; restore</td><td>только резервная копия: snapshot и копия в S3 (раздел 4)</td><td>часы / часы</td><td>самая дешёвая</td></tr>
+    <tr><td>Pilot light</td><td>реплика базы работает, серверы выключены (только готовый AMI)</td><td>десятки минут / минуты</td><td>дёшево</td></tr>
+    <tr><td>Warm standby</td><td>уменьшенная, но работающая полная копия</td><td>минуты / секунды</td><td>средняя</td></tr>
+    <tr><td>Active-active</td><td>оба региона принимают трафик</td><td>≈ 0 / ≈ 0</td><td>самая дорогая, самая сложная</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Выбор</span>Сначала получите RPO/RTO от руководства компании, затем выберите <b>самую дешёвую ступень, удовлетворяющую условию</b>. Для внутреннего сервиса часто хватает backup &amp; restore.</div>
+<div class="box bad"><span class="lbl">Ошибка</span>Backup делается, но никогда не восстанавливается для проверки. Невосстановленный backup — не backup: периодически проверяйте DR.</div>
+<h3><small>8.6</small>Шаблон 1: трёхуровневая веб-система (shop-api)</h3>
+<div class="flow"><div class="nd">Route 53<br><small>DNS</small></div><div class="ar">→</div><div class="nd">CloudFront<br><small>CDN, статика</small></div><div class="ar">→</div><div class="nd on">ALB<br><small>public subnet</small></div><div class="ar">→</div><div class="nd on">Auto Scaling · EC2<br><small>private · stateless</small></div><div class="ar">→</div><div class="nd">RDS Multi-AZ<br><small>private</small></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Уровень</th><th>Сервис</th><th>Вспомогательное</th></tr>
+    <tr><td>Вход</td><td>Route 53, CloudFront, ALB</td><td>S3 — статические файлы</td></tr>
+    <tr><td>Приложение</td><td>EC2 + Auto Scaling</td><td>IAM role, Secrets Manager</td></tr>
+    <tr><td>Данные</td><td>RDS Multi-AZ</td><td>snapshot, CloudWatch alarm</td></tr>
+  </table></div>
+<div class="box good"><span class="lbl">Когда</span>Текущее приложение написано как сервер, трафик ровный, команда знакома с традиционным подходом. Самый простой и понятный путь.</div>
+<h3><small>8.7</small>Шаблон 2: развязка через очередь (асинхронный)</h3>
+<div class="flow"><div class="nd">API<br><small>принимает заказ</small></div><div class="ar">→</div><div class="nd on">SQS<br><small>очередь</small></div><div class="ar">→</div><div class="nd on">Lambda<br><small>обрабатывает</small></div><div class="ar">→</div><div class="nd">DynamoDB<br><small>результат</small></div><div class="ar">→</div><div class="nd">SNS<br><small>email · другая очередь (fan-out)</small></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Нагрузка резко скачет</h4><p>Очередь — «амортизатор»: API отвечает быстро, обработка идёт в своём темпе. Lambda запускается сообщением из очереди через trigger (раздел 7).</p></div><div class="card bad" data-n="2"><h4>Цена</h4><p>Результат не мгновенный; сообщение может прийти дважды (в стандартной очереди SQS; обработка должна быть безопасной при повторе); ошибки отслеживать сложнее.</p></div></div>
+<h3><small>8.8</small>Trade-off: правильного ответа нет — есть компромисс</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Критерий</th><th>Трёхуровневый (EC2)</th><th>Асинхронный (SQS + Lambda)</th></tr>
+    <tr><td>Сложность</td><td>низкая — знакомая модель</td><td>высокая — много сервисов, наблюдение сложнее</td></tr>
+    <tr><td>Скачки нагрузки</td><td>Auto Scaling добавляет медленно (минуты)</td><td>очередь поглощает, Lambda подключается быстро</td></tr>
+    <tr><td>Цена при постоянной нагрузке</td><td>низкая: сервер постоянно занят, цена предсказуема</td><td>может быть высокой (каждый вызов)</td></tr>
+    <tr><td>Цена при малой нагрузке</td><td>простаивающий сервер тоже платный</td><td>не работает — денег нет</td></tr>
+    <tr><td>Контроль</td><td>полный (ОС, kernel)</td><td>ограничения: timeout, память</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">Напоминание из раздела 7</span>Проверяйте решение по 6 столпам (Well-Architected), расходы отслеживайте тегами — новый шаблон означает новую строку расходов.</div>
+<div class="box info"><span class="lbl">Напоминание</span>Шаблоны смешиваются: основной API — на EC2, побочные задачи (уменьшение картинок, email) — очередь + Lambda.</div>
+<h3><small>8.9</small><span class="lat">Multi-region</span> и <span class="lat">vendor lock-in</span></h3>
+<div class="cards"><div class="card" data-n="1"><h4><span class="lat">Multi-region</span></h4><p>Только если есть требование регулятора, очень жёсткий RTO или глобальные пользователи. Цена и сложность резко растут: репликация данных, маршрутизация DNS.</p></div><div class="card" data-n="2"><h4><span class="lat">Vendor lock-in</span></h4><p>Чем «специфичнее» сервис (DynamoDB, Lambda), тем дороже уходить с него. Стандартная технология (PostgreSQL, контейнер) — выйти легко.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th>Подход</th><th>Выгода</th><th>Цена</th></tr>
+    <tr><td>Только собственные сервисы AWS</td><td>быстро, мало операций</td><td>сильная привязка</td></tr>
+    <tr><td>Стандартная технология + AWS</td><td>можно переехать</td><td>часть операций на вас</td></tr>
+    <tr><td>Гибрид: свои серверы + AWS</td><td>данные в стране, нагрузка в облаке</td><td>ведение двух сред</td></tr>
+  </table></div>
+<div class="box info"><span class="lbl">На практике</span>Чтобы избежать <span class="lat">lock-in</span>, не делайте всё универсальным: привязывайтесь намеренно там, где нужно, но это решение должно быть <b>записано</b> (следующий пункт).</div>
+<h3><small>8.10</small>ADR: запишите решение</h3>
+<div class="cards"><div class="card" data-n="1"><h4>ADR — <span class="lat">Architecture Decision Record</span></h4><p>Одно решение — один короткий файл (в репозитории, рядом с кодом). Что, почему, какие варианты отвергнуты.</p></div><div class="card" data-n="2"><h4>Зачем нужен</h4><p>Через полгода команда не вспомнит ответ на вопрос «почему SQS?». ADR — память архитектуры.</p></div><div class="card" data-n="3"><h4>Следствие — двустороннее</h4><p>Пишите не только выгоду, но и цену. Тогда ADR честный.</p></div></div>
+  <div class="tw"><table class="tbl">
+    <tr><th colspan="2">ADR-003 — обработка отчётов через очередь · 2026-12-17 · принято</th></tr>
+    <tr><td>Контекст</td><td>Ежедневный отчёт занимает 5 минут, API выдаёт timeout</td></tr>
+    <tr><td>Решение</td><td>API пишет сообщение в SQS, Lambda формирует отчёт</td></tr>
+    <tr><td>Варианты</td><td>1) увеличить Auto Scaling — дорого; 2) выполнять отчёт внутри API синхронно — timeout</td></tr>
+    <tr><td>Следствие</td><td>+ API отвечает быстро; − результат не мгновенный; для сообщений с ошибками нужна dead-letter очередь (Урок 7)</td></tr>
+    <tr><td>Пересмотр</td><td>когда нагрузка вырастет в 10 раз</td></tr>
+  </table></div>
+<h3><small>8.11</small>Чек-лист: покритикуйте схему сами</h3>
+<ul class="dots"><li><b>Есть ли единая точка отказа?</b> Одна AZ, один NAT, один instance, вручную созданный ресурс — задайте вопрос по каждому.</li><li><b>Где состояние?</b> На диске сервера ничего не должно оставаться (stateless).</li><li><b>Записаны ли RPO/RTO?</b> Удовлетворяет ли выбранная ступень DR этим числам? Когда вы в последний раз проверяли восстановление?</li><li><b>Кто какие права получает?</b> У каждого уровня свой IAM role с минимальными правами (разделы 1, 7).</li><li><b>На кого записываются расходы?</b> На всех ресурсах есть теги, есть бюджет и alarm (разделы 1, 7).</li><li><b>Решение записано?</b> Для важного выбора есть ADR.</li></ul>
+<h3><small>8.12</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>Сессия и файл на диске instance</td><td>S3, база</td><td>Пропадают при замене instance; Auto Scaling не работает.</td></tr>
+    <tr><td>Всё в одной AZ</td><td>каждый уровень минимум в 2 AZ</td><td>Отключится AZ — остановится вся система.</td></tr>
+    <tr><td>Выбирать DR, не зная RPO/RTO</td><td>сначала требование компании, потом ступень</td><td>Лишние расходы или недостаточная защита.</td></tr>
+    <tr><td>Backup есть, восстановление не проверено</td><td>периодически проверять DR</td><td>В нужный момент может не восстановиться.</td></tr>
+    <tr><td>Сложный шаблон «на всякий случай»</td><td>простейшее достаточное решение</td><td>Каждый лишний сервис — расходы и точка отказа.</td></tr>
+    <tr><td>Решение осталось устным</td><td>писать ADR</td><td>Через полгода причина забудется.</td></tr>
+  </table></div>
+<h3><small>8.13</small>Домашнее задание (без лабы, письменно)</h3>
+<ul class="dots"><li><b>1. Схема.</b> Нарисуйте архитектуру для небольшого интернет-магазина: уровни, subnet, AZ. На каждом блоке напишите название сервиса (из разделов 1–7).</li><li><b>2. SPOF.</b> Найдите в своей схеме единые точки отказа и напишите, как их устранить.</li><li><b>3. RPO/RTO.</b> Определите для магазина RPO и RTO сами, обоснуйте, почему так, и выберите подходящую ступень DR.</li><li><b>4. ★ ADR.</b> Напишите ADR для одного самого важного решения (контекст, решение, отвергнутый вариант, следствие). По желанию: сравните с асинхронным шаблоном.</li></ul>
+<p class="later">Положите результат в репозиторий как <code>README.md</code>. Следующий модуль: IaC — Infrastructure as Code.</p>
+<h3><small>8.14</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Устойчивость</h5><dl><dt>HA</dt><dd>внутри одного региона, 2+ AZ</dd><dt>DR</dt><dd>восстановление после катастрофы</dd><dt>RPO</dt><dd>сколько данных можно потерять</dd><dt>RTO</dt><dd>за какое время восстановиться</dd><dt>SPOF</dt><dd>единая точка отказа</dd></dl></div>
+    <div class="cs"><h5>Ступени DR (дёшево → дорого)</h5><dl><dt>backup &amp; restore</dt><dd>только резервная копия</dd><dt>pilot light</dt><dd>база работает, серверы выключены</dd><dt>warm standby</dt><dd>небольшая работающая копия</dd><dt>active-active</dt><dd>работают оба региона</dd></dl></div>
+    <div class="cs"><h5>Шаблоны</h5><dl><dt>трёхуровневый</dt><dd>ALB → Auto Scaling → RDS</dd><dt>асинхронный</dt><dd>API → SQS → Lambda → DB</dd><dt>stateless</dt><dd>состояние в S3 / DB / Secrets</dd></dl></div>
+    <div class="cs"><h5>Решение</h5><dl><dt>trade-off</dt><dd>сложность · цена · устойчивость</dd><dt>lock-in</dt><dd>привязывайтесь намеренно и записывайте</dd><dt>ADR</dt><dd>контекст · решение · варианты · следствие</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог</div><p>Выбор сервиса — компромисс между контролем и удобством. Сервер stateless, состояние в S3 и базе; каждый уровень минимум в 2 AZ (HA). Для DR сначала получите RPO/RTO от руководства компании, затем выберите самую дешёвую ступень, удовлетворяющую условию, и проверьте восстановление. Шаблон — трёхуровневый или асинхронный (или смешанный); запишите решение в ADR. Итог модуля: IAM → EC2 → VPC → S3 → балансировка → данные → сообщения → архитектура.</p></div>
+</section>
+
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Cloud (AWS)</span><a href="../../">← Модули</a></footer>
+</main>
+</div>
+<script src="../../assets/glossary.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
