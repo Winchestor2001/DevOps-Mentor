@@ -1,0 +1,12 @@
+// Alloy konfiguratsiyasi (Dars 6). Oqim: fayl → (qayta ishlash) → Loki.
+//
+// L2: local.file_match + loki.source.file ni shu yerga yozing:
+//     fayl /var/log/shop/app.log, label job="shop-api"; forward_to — loki.write.default.receiver
+// L5: loki.process (stage.json + stage.labels) qoʻshing, level ni label qiling;
+//     loki.source.file ning forward_to ini loki.process ga oʻzgartiring.
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

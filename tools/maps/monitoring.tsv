@@ -17,7 +17,7 @@ rule_files|record:|recording rule|promtool (check rules|test rules)	3	(recording
 # Dars 5: Alertmanager
 \balert:|\bfor: [0-9]|severity|annotations:|[Aa]lertmanager|alertmanager\.yml|\broute:|receivers?:|group_by|group_wait|repeat_interval|inhibit_rules|\bamtool\b|\bsilence\b|webhook_configs|telegram_configs|slack_configs|on-call	5	(alert qoidalari, routing)
 # Dars 6: Loglar
-\bLoki\b|\bloki\b|LogQL|\bAlloy\b|\balloy\b|promtail|logcli|count_over_time|\| json|\| logfmt|\|=|loki\.(source|write)|\bELK\b|Elasticsearch|Kibana|Logstash|Filebeat|structured log|strukturali log|log level|log darajas	6	(Loki, LogQL, Alloy, ELK)
+\bLoki\b|\bloki\b|LogQL|\bAlloy\b|\balloy\b|promtail|logcli|count_over_time|\| json|\| logfmt|\|=|loki\.(source|write|process)|local\.file_match|stage\.(json|labels)|__path__|query_range|\bELK\b|Elasticsearch|Kibana|Logstash|Filebeat|structured log|strukturali log|log level|log darajas	6	(Loki, LogQL, Alloy, ELK)
 # Dars 7 (Q): Treyslar va K8s monitoringi
 OpenTelemetry|\botel\b|OTLP|\bTempo\b|trace_id|\bspan\b|kube-prometheus-stack|ServiceMonitor|PodMonitor|PrometheusRule|kubectl top|metrics-server	7	(treys, kube-prometheus-stack)
 # Dars 8: Incident response va postmortem

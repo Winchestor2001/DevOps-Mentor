@@ -1,0 +1,44 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      FAIL_EVERY: "10"
+      LATENCY_MS: "120"
+    volumes:
+      - applogs:/var/log/shop
+
+  loki:
+    image: grafana/loki:3.3.2
+    ports:
+      - "3100:3100"
+
+  alloy:
+    image: grafana/alloy:v1.5.1
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    ports:
+      - "12345:12345"
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - applogs:/var/log/shop:ro
+    depends_on:
+      - loki
+
+  loadgen:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          for i in 1 2 3 4 5; do curl -s -o /dev/null http://app:8000/products; sleep 0.2; done
+          curl -s -o /dev/null -X POST http://app:8000/checkout
+        done
+    depends_on:
+      - app
+
+volumes:
+  applogs:

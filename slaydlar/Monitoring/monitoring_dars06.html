@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Dars 6 — Loglar: Loki, Alloy, LogQL · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — log (nima boʻldi / aynan nima), 3 signal; Dars 3 — PromQL (rate, sum, label matcher); Dars 4 — Grafana datasource; Docker · Dars 2 (docker logs), Dars 7 (docker compose); JSON
+     Yangi (shu darsda): strukturali log, log darajalari, Loki (faqat label indekslanadi), Alloy (file_match, source, process, write), LogQL (selektor, |=, | json, label filtr, count_over_time), label kardinalligi, ELK umumiy qarash
+     Eslatma: treys va OpenTelemetry — keyingi (qoʻshimcha) darsda. -->
+<body data-modul="Monitoring" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Dars 6 · 2 soat</div>
+  <h1>Loglar: Loki, Alloy, LogQL</h1>
+  <div class="sub">Metrika «nima boʻldi» deydi — log «aynan nima» ni aytadi</div>
+  <div class="goal"><b>Bob maqsadi:</b> strukturali log yozish; Alloy bilan Loki ga yetkazish; LogQL bilan qidirish va sanash; Loki va ELK farqini bilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>strukturali log</span><span>Loki</span><span>Alloy</span><span>LogQL</span><span>label</span><span>ELK</span><span>lab</span></div>
+  <div class="date">Monitoring · Dars 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Strukturali log</div>
+  <h2>Oddiy matn emas — maydonlar</h2>
+  <pre class="term">oddiy:       2026-12-17 10:14 ERROR payment failed for order 10, gateway timeout
+strukturali: {"level":"error","msg":"payment failed","order_id":10,"reason":"gateway_timeout"}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Nega JSON</h4><p>Mashina maydonni aniq oladi: <code>order_id=10</code> ni regex siz topish, <code>level</code> boʻyicha filtrlash.</p></div>
+    <div class="card" data-n="2"><h4>Daraja</h4><p><code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code>: pastroq daraja productionda yozilmaydi — hajm va narx.</p></div>
+  </div>
+  <div class="box bad"><b>Logga yozmang:</b> parol, token, karta raqami, shaxsiy maʼlumot. Log koʻp joyda saqlanadi va koʻp odam koʻradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Loki</div>
+  <h2>Loki faqat label larni indekslaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Label</h4><p>Oqim (stream) belgisi: <code>job="shop-api"</code>, <code>level="error"</code>. Shu bilan tez topiladi.</p></div>
+    <div class="card" data-n="2"><h4>Matn</h4><p>Log satri siqilib saqlanadi, <b>indekslanmaydi</b>. Qidirishda oqim tanlanadi, satrlar skanerlanadi.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Natija</span>Loki arzon va oddiy, lekin label larni <b>puxta</b> tanlash kerak. Prometheus ga oʻxshash modeli bor: label + vaqt (Dars 2 dan tanish).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Yoʻl</div>
+  <h2>Ilova → Alloy → Loki</h2>
+  <pre class="term">shop-api  →  /var/log/shop/app.log  →  Alloy  →  Loki  →  (Grafana, LogQL)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ilova</h4><p>Stdout yoki faylga JSON yozadi. Yuborishni oʻzi bilmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Alloy</h4><p>Agent: logni oʻqiydi, qayta ishlaydi, Loki ga yuboradi. Konfiguratsiya — <code>config.alloy</code>.</p></div>
+    <div class="card" data-n="3"><h4>Loki</h4><p>Saqlaydi va <code>/loki/api/v1/...</code> orqali javob beradi. Grafana ga datasource (Dars 4 dagidek).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Alloy konfiguratsiyasi</div>
+  <h2>Komponentlar zanjiri</h2>
+  <pre class="term">local.file_match "shop" {
+  path_targets = [{"__path__" = "/var/log/shop/app.log", "job" = "shop-api"}]
+}
+loki.source.file "shop" {
+  targets    = local.file_match.shop.targets
+  forward_to = [loki.process.shop.receiver]
+}
+loki.process "shop" {
+  stage.json   { expressions = { level = "level" } }
+  stage.labels { values = { level = "" } }
+  forward_to = [loki.write.default.receiver]
+}
+loki.write "default" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}</pre>
+  <div class="box">Har komponent oʻz natijasini <code>forward_to</code> bilan keyingisiga uzatadi. <code>stage.json</code> maydonni oladi, <code>stage.labels</code> uni label qiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · LogQL: tanlash</div>
+  <h2>Oqim tanlash va satr filtri</h2>
+  <pre class="term">{job="shop-api"}
+{job="shop-api", level="error"}
+{job="shop-api"} |= "payment failed"
+{job="shop-api"} != "health"
+{job="shop-api"} |~ "timeout|refused"</pre>
+  <table class="tbl">
+    <tr><th>Qism</th><th>Maʼnosi</th></tr>
+    <tr><td><code>{...}</code></td><td>Label selektor — majburiy; PromQL dagidek (<code>=</code>, <code>!=</code>, <code>=~</code>)</td></tr>
+    <tr><td><code>|=</code> / <code>!=</code> / <code>|~</code></td><td>Satr ichida matn bor / yoʻq / regex</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · LogQL: parser</div>
+  <h2>JSON ni ochish va maydon boʻyicha filtr</h2>
+  <pre class="term">{job="shop-api"} | json | level="error"
+{job="shop-api"} |= "payment failed" | json | order_id="10"
+{job="shop-api"} | json | duration_ms &gt; 100</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>| json</h4><p>Satrni parse qiladi — maydonlar vaqtinchalik label ga aylanadi.</p></div>
+    <div class="card" data-n="2"><h4>Maydon filtri</h4><p><code>level="error"</code>, <code>order_id="10"</code>, son uchun <code>&gt;</code>.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Tezlik</span>Avval <b>label</b> yoki <code>|=</code> bilan oqimni toraytiring, keyin <code>| json</code>: shunda kamroq satr parse qilinadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · LogQL: sanash</div>
+  <h2>Loglardan metrika</h2>
+  <pre class="term">sum(count_over_time({job="shop-api"} | json | level="error" [1m]))
+sum by (level) (count_over_time({job="shop-api"} | json [5m]))
+sum(rate({job="shop-api"} | json | level="error" [5m]))</pre>
+  <div class="box">Dars 3 dagi <code>rate</code>, <code>sum by</code> shu yerda ham ishlaydi — faqat ichida log oqimi. Natija — raqam, uni dashboard va alert ga ham qoʻyish mumkin (Dars 4 va 5 dagidek).</div>
+  <div class="box bad"><b>Ehtiyot:</b> xato <b>ulushi</b> uchun metrika (Prometheus) aniqroq va arzonroq; log — sababni topish uchun.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Kardinallik</div>
+  <h2>Label qancha boʻlsin?</h2>
+  <div class="row">
+    <div class="col good"><h4>Yaxshi label</h4><p>Kam qiymatli, barqaror: <code>job</code>, <code>level</code>, <code>env</code>, <code>app</code>.</p></div>
+    <div class="col bad"><h4>Yomon label</h4><p>Koʻp qiymatli: <code>order_id</code>, <code>user_id</code>, <code>ip</code>, vaqt. Har qiymat — yangi oqim; Loki sekinlashadi.</p></div>
+  </div>
+  <div class="box">Koʻp qiymatli maydonlar log <b>ichida</b> qoladi va <code>| json</code> bilan qidiriladi (L5 da faqat <code>level</code> ni label qilamiz).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · ELK</div>
+  <h2>ELK Stack — umumiy qarash</h2>
+  <table class="tbl">
+    <tr><th></th><th>Loki</th><th>ELK</th></tr>
+    <tr><td><b>Tarkib</b></td><td>Loki + Alloy + Grafana</td><td>Elasticsearch + Logstash/Filebeat + Kibana</td></tr>
+    <tr><td><b>Indeks</b></td><td>faqat label lar</td><td>butun matn (full-text)</td></tr>
+    <tr><td><b>Resurs</b></td><td>kam, arzon</td><td>koʻp (RAM, disk)</td></tr>
+    <tr><td><b>Kuchli tomoni</b></td><td>metrika bilan birga, oddiy</td><td>murakkab qidiruv, analitika</td></tr>
+  </table>
+  <div class="box">Bu kursda Loki: Grafana bilan bir joyda va yengil. ELK — yirik, qidiruvga ogʻir tizimlarda uchraydi; asosiy fikr bir xil: <b>yigʻish → saqlash → qidirish</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Lab muhiti</div>
+  <h2>shop-api → Alloy → Loki</h2>
+  <pre class="term">$ unzip 6-loki.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/6-loki
+$ docker compose up -d --build
+$ docker compose logs app | tail</pre>
+  <div class="box"><span class="lbl">Eslatma</span>Loki ~30 soniyada tayyor. <code>config.alloy</code> da faqat <code>loki.write</code> tayyor — qolganini siz yozasiz; oʻzgargach <code>docker compose restart alloy</code>. LogQL: <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code> fayllariga.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L1–L3</span></div>
+  <h2>Monitoring · Dars 6 — topshiriqlar (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) va Alloy (<code>:12345</code>) ishlasin; ilova JSON log yozayotganini <code>docker compose logs app</code> da koʻring.</p><div class="chk"><code>./lab.sh --check L1</code></div><div class="hint"><code>docker compose logs app | tail</code></div></div>
+    <div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) va <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Alloy ni restart qiling.</p><div class="chk"><code>./lab.sh --check L2</code></div><div class="hint">«04 · Alloy konfiguratsiyasi» slaydidagi zanjirning boshi: file_match → source → write</div></div>
+    <div class="task" data-id="L3"><p><code>l3.logql</code>: faqat <code>level=error</code> qatorlari (<code>| json</code> va filtr), oxirgi 15 daqiqa.</p><div class="chk"><code>./lab.sh --check L3</code></div><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L4–L6</span></div>
+  <h2>Monitoring · Dars 6 — topshiriqlar (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L4"><p><code>l4.logql</code>: oxirgi 1 daqiqadagi error qatorlari <b>soni</b> (<code>count_over_time</code>, <code>sum</code> bilan bitta raqam).</p><div class="chk"><code>./lab.sh --check L4</code></div><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></div>
+    <div class="task" data-id="L5"><p><code>config.alloy</code> ga <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>) qoʻshing: <code>level</code> label boʻlsin; source ning <code>forward_to</code> ini unga yoʻnaltiring.</p><div class="chk"><code>./lab.sh --check L5</code></div><div class="hint">Restart dan keyin yangi qatorlarni kuting (~30 s)</div></div>
+    <div class="task" data-id="L6"><p><code>l6.logql</code>: buyurtma №10 muvaffaqiyatsiz boʻlgan log satri (<code>order_id=10</code>, error). Sababini (<code>reason</code>) <code>reason.txt</code> ga yozing.</p><div class="chk"><code>./lab.sh --check L6</code></div><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></div>
+  </div>
+  <div class="box">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Monitoring · Dars 6 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Qoʻshimcha (lab tekshirmaydi)</b> — <code>l7.logql</code>: eng sekin soʻrovlar — <code>duration_ms</code> &gt; 100 boʻlgan <code>/products</code> qatorlari soni (1 daqiqa).</p></div>
+    <div class="task"><p><b>2. Tushuncha</b> — nega <code>order_id</code> ni label qilish yomon, lekin log ichida qoldirish yaxshi?</p></div>
+    <div class="task"><p><b>3. Tushuncha</b> — xato ulushi uchun nega metrika, sababi uchun log? Dars 1 dagi uch signalga bogʻlab yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars (qoʻshimcha): treyslar va Kubernetes monitoringi — soʻrovning servislar boʻylab yoʻli.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Dars 6 · Xulosa</div>
+  <h2>Strukturali log + kam label + LogQL</h2>
+  <div class="box">Log — JSON, daraja bilan, sirsiz. Loki faqat label larni indekslaydi; Alloy yetkazadi (<code>file_match</code> → <code>source</code> → <code>process</code> → <code>write</code>). LogQL: <code>{label}</code> + <code>|=</code> + <code>| json</code> + maydon filtri; <code>count_over_time</code> sanaydi. Label — kam qiymatli. ELK — butun matn indeksi, ogʻirroq.</div>
+</section>
+
+</body>
+</html>
