@@ -31,6 +31,12 @@
 - Steps: hammasi [x]: xarita, deck (15 slayd, latn+cyrl PDF), ketma-ketlik ✓, Dars 7 matni, site/cloud 8-bo‘lim + glossary, KURS-REJASI, reviewer (DLQ/SaaS/ECS/HA diagramma/IaC havola tuzatildi)
 - Next: commit qilindi; Cloud Dars 8 yopiladi. Push qilindi.
 - Notes: PUSH qilindi (2026-12-17, origin/main 51c6906); secret scanning bloki yo‘qoldi. Sayt 08-bo‘lim (site/cloud) hali commit qilinmagan — boshqa sayt o‘zgarishlari bilan aralash.
+### Lab zip lar: GitLab → IaC → Kubernetes (23 ta yangi) — in progress
+- Goal: GitLab 2/3/5/6, IaC 1–7, Kubernetes 1–11+final uchun lab zip (README + skript + check.sh), site/<modul>/files + #fayllar (uz+ru). Foydalanuvchi tasdiqladi (2026-12-18). Lab *.sh ga tegilmaydi.
+- Steps: [x] GitLab (Dars 2/3/5/6; Ubuntu konteynerida sinaldi: toza ✗; C qismi uchun python3-yaml kerak) / [ ] IaC (T1–T20, A1–A11, F1–F4; .env.example zipga, check.sh `--target local` uzatsin) / [ ] Kubernetes (K1–K60 + F1–F4; yakuniy = `kubernetes-final-lab.zip`) / [ ] reviewer, push
+- Next: IaC — make_lab_zips.py ga 7 qator; tools/site_lab_files.py + tools/site_lab_files_ru.py (TITLES_RU tayyor) ishga tushirish
+- Files: tools/{make_lab_zips,site_lab_files,site_lab_files_ru}.py, DevOps-UZB/<M>/lab-zips/, site/<m>/files, site/ru/<m>
+- Notes: macOS bash 3.2 da lab skriptlar ishlamaydi (`${x^^}`) — Docker (ubuntu:24.04, DOCKER_CONFIG=/Users/bexruzsayfiddinov/.docker) da sina; Proxmox/GitLab VM/ArgoCD haqiqiy muhitda sinalmaydi
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — paused (Monitoring/DevSecOps materiali kutilmoqda)
 - Goal: har modul uchun site/<modul>/index.html (bitta to'liq sahifa, dars raqamisiz, lotin) — foydalanuvchi qarori: tartib shu, avtomatik o'tish (modullar orasida to'xtamaydi, oxirida 1 qator hisobot), push faqat origin=Winchestor2001/DevOps-Mentor main
 - Sikl (har modul): 1 inventar (slayd+lab matn → atama/buyruq ro'yxati) 2 yozish (parts/ scratchpad → cat → site/<modul>/index.html; glossary.js ga `from` bilan atamalar) 3 qamrov tekshiruvi (har buyruq/flag/atama sahifada) 4 ketma-ketlik tekshiruvi (tools/maps/<modul>.tsv, 0 buzilish) 5 UI/UX headless Chrome 6 reviewer (high/med tuzatish) 7 commit+push, Actions yashil, site/index.html kartasi faol

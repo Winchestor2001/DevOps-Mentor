@@ -26,8 +26,14 @@ for n, (s, a, ids) in enumerate([("docker-part1-lab.sh", "K", rng("K", 1, 10)), 
     add(D, "Docker", n, ["Kirish", "Asoslar", "Image va registry", "Dockerfile", "Konteyner va volume", "Tarmoq", "Compose", "Debugging", "Optimizatsiya va production"][n-1],
         [(s, a, ids, a)], dk, "")
 add(GL, "GitLab", 1, "GitLab stendi", [("gitlab-part1-lab.sh", "A", ["A1"], "A1")], "Docker (Docker moduli) va VM — GitLab uchun kamida 4 GB RAM.", "Skript VM da ishlaydi: `scp` bilan VM ga yuboring, `ssh` orqali kirib shu yerda ishlang.")
+add(GL, "GitLab", 2, "Omnibus oʻrnatish (VM)", [("gitlab-part1-lab.sh", "A", ["A2"], "A2")], "VM (Ubuntu/Debian), kamida 4 GB RAM; GitLab Omnibus shu VM da oʻrnatiladi.", "Skript VM ichida ishlaydi: `scp` bilan VM ga yuboring, `ssh` orqali kirib shu yerda ishlang. A2 gitlab.rb dagi vaqt zonasini tekshiradi.")
+add(GL, "GitLab", 3, "Boshqaruv, zaxira, oʻrnatish usuli", [("gitlab-part1-lab.sh", "A", rng("A", 3, 6), "A3 A4 A5 A6")], "Ishlayotgan GitLab VM (2-dars stendi).", "Skript GitLab VM ichida ishlaydi. A5 (zaxiradan tiklash) A4 dagi zaxira nusxaga tayanadi — tartib bilan bajaring.")
 add(GL, "GitLab", 4, "Runner va birinchi pipeline", [("gitlab-part2-lab.sh", "C", rng("C", 1, 4), "C1 C2 C3 C4"), ("gitlab-part3-lab.sh", "G", ["G1", "G2"], "G1 G2")],
-    "2-qism (C) — istalgan VM da, GitLab siz (fayllar ustida). 3-qism (G) — haqiqiy GitLab VM da; avval 1-dars stendi tayyor bo‘lsin.", "G1–G2 uchun GitLab VM da `gitlab-part1-lab.sh --check A3` o‘tishi kerak (hello repo tayyor).")
+    "2-qism (C) — istalgan VM da, GitLab siz (fayllar ustida); kerak: `python3-yaml` (`sudo apt install -y python3-yaml`). 3-qism (G) — haqiqiy GitLab VM da; avval 1-dars stendi tayyor bo‘lsin.", "G1–G2 uchun GitLab VM da `gitlab-part1-lab.sh --check A3` o‘tishi kerak (hello repo tayyor).")
+add(GL, "GitLab", 5, "rules, needs, variable, MR, cache", [("gitlab-part2-lab.sh", "C", rng("C", 5, 9), "C5 C6 C7 C8 C9"), ("gitlab-part3-lab.sh", "G", rng("G", 3, 5), "G3 G4 G5")],
+    "C5–C9 — istalgan VM da (GitLab siz, fayllar ustida); kerak: `python3-yaml` (`sudo apt install -y python3-yaml`). G3–G5 — haqiqiy GitLab VM va roʻyxatdan oʻtgan runner da (4-dars stendi).", "G3–G5 uchun 4-darsdagi runner (G1) va birinchi pipeline (G2) ishlab turishi kerak.")
+add(GL, "GitLab", 6, "Package Registry, SSH deploy, schedule", [("gitlab-part3-lab.sh", "G", rng("G", 6, 8), "G6 G7 G8")],
+    "GitLab VM, runner (4-dars) va production VM (SSH orqali deploy).", "G6–G8 4–5-darslardagi stendga tayanadi: runner va ishlaydigan pipeline kerak.")
 
 
 lx = "Linux (Ubuntu/Debian) terminali; ba’zi topshiriqlar `sudo` talab qiladi. Skriptni **o‘z serveringizda/VM da** ishlating, ish kompyuteringizda emas."

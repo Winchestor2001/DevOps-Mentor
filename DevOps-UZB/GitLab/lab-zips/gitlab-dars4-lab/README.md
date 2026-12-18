@@ -4,7 +4,7 @@ Bu papka — shu darsning lab muhiti. Slaydga qaytmasdan, shu fayl bo‘yicha is
 
 ## Kerak
 
-- 2-qism (C) — istalgan VM da, GitLab siz (fayllar ustida). 3-qism (G) — haqiqiy GitLab VM da; avval 1-dars stendi tayyor bo‘lsin.
+- 2-qism (C) — istalgan VM da, GitLab siz (fayllar ustida); kerak: `python3-yaml` (`sudo apt install -y python3-yaml`). 3-qism (G) — haqiqiy GitLab VM da; avval 1-dars stendi tayyor bo‘lsin.
 
 ## 1. Tayyorlash
 
