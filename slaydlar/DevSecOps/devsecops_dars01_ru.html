@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Урок 1 — Shift-left, threat model, OWASP · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Docker · Dars 7 (docker compose up/exec), Linux · Dars 8 (curl), GitLab (pipeline — shift-left qayerda turishini koʻrsatish uchun, buyruqsiz)
+     Yangi (shu darsda): DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan soʻrov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish, input validation
+     Eslatma: bu darsda skaner yoʻq, sir boshqaruvi yoʻq — faqat tushuncha va zaif kodni qoʻlda tuzatish. Vault, SAST va boshqa asboblar keyingi darslarda. -->
+<body data-modul="DevSecOps" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Урок 1 · 2 часа</div>
+  <h1>Shift-left и основы безопасности</h1>
+  <div class="sub">Безопасность — не последняя проверка, а часть каждого этапа</div>
+  <div class="goal"><b>Цель блока:</b> думать о безопасности с начала разработки; threat model и STRIDE; находить самые распространённые уязвимости из OWASP Top 10 и исправлять их в коде.</div>
+  <div class="chips">Разберём: <span>shift-left</span><span>threat model</span><span>STRIDE</span><span>OWASP Top 10</span><span>SQL injection</span><span>IDOR</span><span>хеширование паролей</span><span>лаб</span></div>
+  <div class="date">DevSecOps · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем нужно</div>
+  <h2>Безопасность — не в конце, а с самого начала</h2>
+  <div class="row">
+    <div class="col bad"><h4>Старый способ</h4><p>Код пишется → перед релизом команда безопасности проверяет → находки → возврат назад. Поздно и дорого.</p></div>
+    <div class="col good"><h4>Shift-left</h4><p>Проверка смещается <b>влево</b> (в начало процесса): дизайн, код, commit, CI. Чем раньше найдена ошибка, тем она дешевле.</p></div>
+  </div>
+  <pre class="term">reja → kod → build → test → deploy → ishlatish
+ ◄── xavfsizlik shu yerdan boshlanadi        (shift-left)</pre>
+  <div class="box"><span class="lbl">DevSecOps</span>Добавить безопасность в каждый этап DevOps и <b>автоматизировать</b> её — безопасность общее дело команды, а не отдельный барьер.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Основные понятия</div>
+  <h2>Что защищаем и как</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>CIA</h4><p><b>Confidentiality</b> — видят только допущенные; <b>Integrity</b> — данные не изменены; <b>Availability</b> — работает, когда нужно.</p></div>
+    <div class="card" data-n="2"><h4>Attack surface</h4><p>Всё, куда можно попасть снаружи: endpoint, порт, поле ввода. Чем меньше — тем меньше риск.</p></div>
+    <div class="card" data-n="3"><h4>Defense in depth</h4><p>Не полагайтесь на одну защиту: несколько уровней (сеть, аутентификация, код, monitoring). Прошли один — остановит следующий.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Запомните</span>Least privilege (минимально нужные права) — продолжение идеи прав из Linux · Урока 5: каждый человек и программа имеет права только на свою работу.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Threat modeling</div>
+  <h2>Думайте как атакующий — до написания кода</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что строим?</h4><p>Диаграмма: компоненты, поток данных, <b>границы доверия</b> (интернет → API → база).</p></div>
+    <div class="card" data-n="2"><h4>Что может пойти не так?</h4><p>Угрозы для каждой границы и потока (STRIDE — следующий слайд).</p></div>
+    <div class="card" data-n="3"><h4>Что делаем?</h4><p>Для каждой угрозы — защита или принятие риска.</p></div>
+    <div class="card" data-n="4"><h4>Получилось ли хорошо?</h4><p>Проверка: код, тест, review.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Threat model — не большой документ: одна страница, 30 минут с командой. Главное — записать <b>активы</b> (что защищаем) и границы.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · STRIDE</div>
+  <h2>Шесть видов угроз</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Тип</th><th>Смысл</th><th>Пример (shop-api)</th></tr>
+    <tr><td><b>S</b>poofing</td><td>выступить от чужого имени</td><td>украсть / угадать token</td></tr>
+    <tr><td><b>T</b>ampering</td><td>изменить данные</td><td>изменить цену заказа</td></tr>
+    <tr><td><b>R</b>epudiation</td><td>отрицание «я не делал»</td><td>нет лога — не знаем, кто удалил</td></tr>
+    <tr><td><b>I</b>nformation disclosure</td><td>утечка данных</td><td>внутренние пути в ответе с ошибкой</td></tr>
+    <tr><td><b>D</b>enial of service</td><td>вывод сервиса из строя</td><td>забить бесконечными запросами</td></tr>
+    <tr><td><b>E</b>levation of privilege</td><td>получение лишних прав</td><td>обычный user заходит на страницу admin</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · OWASP</div>
+  <h2>OWASP Top 10 — самые частые уязвимости</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Категория</th><th>Кратко</th><th>Сегодня</th></tr>
+    <tr><td>A01 Broken Access Control</td><td>доступ к чужим данным / функциям</td><td>✔ лаб</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>слабое шифрование, слабый хеш пароля</td><td>✔ лаб</td></tr>
+    <tr><td>A03 Injection</td><td>введённый текст выполняется как команда</td><td>✔ лаб</td></tr>
+    <tr><td>A04 Insecure Design</td><td>безопасность забыли при дизайне</td><td>threat model</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>включён debug, лишние данные</td><td>✔ лаб</td></tr>
+    <tr><td>A06–A10</td><td>устаревший компонент, аутентификация, целостность, лог, SSRF</td><td>следующие уроки</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Запомните</span>OWASP — некоммерческая организация; список Top 10 обновляется. Список — это <b>язык</b>: «у нас A01» понятно всем.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · A03 Injection</div>
+  <h2>SQL injection — и параметризованный запрос</h2>
+  <pre class="term" data-title="zaif">db.execute(f"SELECT * FROM products WHERE name = '{name}'")
+# name = ' OR '1'='1   →   WHERE name = '' OR '1'='1'   →   все строки</pre>
+  <pre class="term" data-title="to‘g‘ri">db.execute("SELECT * FROM products WHERE name = ?", (name,))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Почему работает</h4><p>Текст и команда смешиваются в одной строке: введённое значение становится частью SQL.</p></div>
+    <div class="card" data-n="2"><h4>Решение</h4><p><b>Параметризованный запрос</b> (prepared statement): значение передаётся отдельно, никогда не становится кодом. «Очистка» вручную ненадёжна.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · A01 Access Control</div>
+  <h2>IDOR и права на уровне функций</h2>
+  <pre class="term">GET /orders/2   (alice tokeni bilan)   → bob ning buyurtmasi!   ← IDOR
+GET /admin/users (alice tokeni bilan)  → hamma foydalanuvchi!   ← ruxsat tekshirilmagan</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Аутентификация ≠ авторизация</h4><p>Login — «кто ты». Авторизация — «разрешено ли тебе это действие». Вторая проверяется <b>в каждом запросе</b>, <b>на сервере</b>.</p></div>
+    <div class="card" data-n="2"><h4>IDOR</h4><p>Insecure Direct Object Reference: изменив ID, получить чужой объект. Решение: проверять владельца объекта.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> «спрятали кнопку» — не защита. Проверка должна быть в API, а не в UI.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · A02 Пароли</div>
+  <h2>Как хранить пароль</h2>
+  <pre class="term" data-title="zaif">md5("alice-pass-1")  →  har doim bir xil xesh; tayyor jadvallar bilan soniyalarda ochiladi</pre>
+  <pre class="term" data-title="to‘g‘ri">salt = secrets.token_hex(16)
+h = hashlib.pbkdf2_hmac("sha256", parol.encode(), salt.encode(), 200_000)
+saqlash:  salt$h</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Salt</h4><p>Случайная добавка к каждому паролю: одинаковый пароль — разный хеш. Готовые таблицы не работают.</p></div>
+    <div class="card" data-n="2"><h4>Медленный хеш</h4><p>Намеренно медленный алгоритм (pbkdf2, scrypt, argon2, bcrypt): подбор шаг за шагом становится дорогим.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> простой md5/sha256, писать собственный «алгоритм шифрования». Используйте готовую проверенную библиотеку.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · A05 и ввод</div>
+  <h2>Утечка через ошибку и проверка ввода</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Ответ с ошибкой</h4><p>Traceback, путь к файлу, версия библиотеки дают атакующему карту. Клиенту: «internal error»; подробности — <b>только в лог</b>.</p></div>
+    <div class="card" data-n="2"><h4>Input validation</h4><p>Не доверяйте любому вводу: тип, диапазон, длина. Это закрывает и логические ошибки вроде «отрицательное количество = возврат денег».</p></div>
+  </div>
+  <pre class="term" data-title="pydantic">quantity: int = Field(ge=1)    # 1 и больше — остальное 422</pre>
+  <div class="box"><span class="lbl">Правило</span>Whitelist (что разрешено) лучше blacklist (что запрещено): новые виды атак заранее запретить нельзя.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Лаб-среда</div>
+  <h2>Намеренно уязвимое приложение</h2>
+  <pre class="term">$ unzip 1-shift-left.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/1-shift-left
+$ docker compose up -d --build
+$ ./exploit.sh                  # 5 атак — все работают</pre>
+  <div class="box"><span class="lbl">Запомните</span>В <code>app/main.py</code> 7 уязвимостей. Вы: смотрите атаку, затем исправляете код, пересобираете (<code>docker compose up -d --build</code>) и проверяете через <code>./lab.sh --check</code>. Приложение открывается только на <code>127.0.0.1</code>.</div>
+  <div class="box bad"><b>Внимание:</b> этот код намеренно уязвим — не выкладывайте в production. Атаковать можно только в собственном лаб.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">S1–S4</span></div>
+  <h2>DevSecOps · Урок 1 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S1"><p>Поднимите приложение и через <code>./exploit.sh</code> увидите, что 5 атак работают.</p><div class="chk"><code>./lab.sh --check S1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="S2"><p><b>SQL injection:</b> сделайте запрос <code>/products</code> параметризованным; <code>name=Laptop</code> должен работать.</p><div class="chk"><code>./lab.sh --check S2</code></div><div class="hint">вместо f-string — <code>?</code> и <code>(name,)</code></div></div>
+    <div class="task" data-id="S3"><p><b>IDOR:</b> пользователь должен видеть только свой заказ (чужой — 403 или 404).</p><div class="chk"><code>./lab.sh --check S3</code></div><div class="hint"><code>user_id</code> заказа должен быть равен id текущего пользователя</div></div>
+    <div class="task" data-id="S4"><p><code>/admin/users</code> только для <code>role=admin</code>; обычному пользователю 403.</p><div class="chk"><code>./lab.sh --check S4</code></div><div class="hint"><code>current_user(...)["role"]</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">S5–S8</span></div>
+  <h2>DevSecOps · Урок 1 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S5"><p><b>Пароль:</b> вместо md5 — медленный хеш с солью (<code>pbkdf2_hmac</code>). У двух пользователей с одинаковым паролем хеш разный; login должен работать.</p><div class="chk"><code>./lab.sh --check S5</code></div><div class="hint">измените <code>hash_password</code> и <code>verify_password</code>; хранение: <code>salt$хеш</code></div></div>
+    <div class="task" data-id="S6"><p><b>Утечка через ошибку:</b> при неожиданной ошибке в ответе не должно быть traceback и путей; подробности в лог.</p><div class="chk"><code>./lab.sh --check S6</code></div><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + общий ответ</div></div>
+    <div class="task" data-id="S7"><p><b>Validation:</b> в заказе <code>quantity ≥ 1</code>; отрицательное или 0 — 4xx; правильный заказ должен работать.</p><div class="chk"><code>./lab.sh --check S7</code></div><div class="hint"><code>Field(ge=1)</code></div></div>
+    <div class="task" data-id="S8"><p><code>threat-model.md</code>: активы, границы и таблица STRIDE (минимум 4 категории), TODO не должно остаться.</p><div class="chk"><code>./lab.sh --check S8</code></div><div class="hint">в каждой строке — угроза и защита, относящиеся именно к этому приложению</div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>DevSecOps · Урок 1 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — в <code>/login</code> возможны бесконечные попытки (brute force). Какой это вид STRIDE? Какую защиту добавите (минимум два способа)?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему «спрятать кнопку» или «проверка на frontend» не заменяют авторизацию? Двумя предложениями.</p></div>
+    <div class="task"><p><b>3. Понятие</b> — запишите для своего проекта (или сервиса на работе) 3 актива и 3 границы доверия.</p></div>
+  </div>
+  <p class="later">Следующий урок: управление секретами — не хранить пароли в коде.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · DevSecOps 1</div>
+  <h2>Урок 1 — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Понятия</h5><dl>
+      <dt>shift-left</dt><dd>проверка в начале процесса</dd>
+      <dt>CIA</dt><dd>конфиденциальность · целостность · доступность</dd>
+      <dt>attack surface</dt><dd>поверхность атаки — чем меньше, тем лучше</dd>
+      <dt>defense in depth</dt><dd>многоуровневая защита</dd></dl></div>
+    <div class="cs"><h5>STRIDE</h5><dl>
+      <dt>Spoofing</dt><dd>подмена личности</dd>
+      <dt>Tampering</dt><dd>изменение</dd>
+      <dt>Repudiation</dt><dd>отрицание</dd>
+      <dt>Information disclosure</dt><dd>утечка</dd>
+      <dt>Denial of service</dt><dd>вывод из строя</dd>
+      <dt>Elevation of privilege</dt><dd>лишние права</dd></dl></div>
+    <div class="cs"><h5>Исправление</h5><dl>
+      <dt>SQL injection</dt><dd><code>?</code> + параметр</dd>
+      <dt>IDOR / admin</dt><dd>проверять владельца и роль на сервере</dd>
+      <dt>пароль</dt><dd>salt + <code>pbkdf2_hmac</code></dd>
+      <dt>ответ с ошибкой</dt><dd>общее сообщение, подробности в лог</dd>
+      <dt>ввод</dt><dd><code>Field(ge=1)</code>, whitelist</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Урок 1 · Итоги</div>
+  <h2>Безопасность начинается с дизайна</h2>
+  <div class="box">Shift-left: ошибку найти рано — дёшево. Threat model (активы, границы, STRIDE) — до кода. OWASP Top 10 — общий язык. Injection — параметризованным запросом; access control — в каждом запросе на сервере; пароль — salt + медленный хеш; ответ с ошибкой — общий, ввод — проверенный.</div>
+</section>
+
+</body>
+</html>
