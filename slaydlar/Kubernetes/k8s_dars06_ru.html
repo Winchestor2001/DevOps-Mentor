@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 6 — Gateway API и TLS · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 3 — Deployment; Dars 4 — Service (ClusterIP, port/targetPort), DNS; Dars 5 — Namespace, Secret (kubectl create secret); Linux/Networking — HTTP, Host sarlavhasi
+     Yangi (shu darsda): Gateway API resurslari (GatewayClass, Gateway, HTTPRoute), listener, parentRefs, hostnames, backendRefs, TLS listener (certificateRefs), kubernetes.io/tls Secret, cert-manager (tushuncha)
+     Eslatma: Ingress (kind: Ingress) — taqqoslash uchun eslatiladi; ingress-nginx 2026-03 da retired. Lab: Gateway API CRD v1.7.0 + NGINX Gateway Fabric v2.8.1.
+     Helm 10-darsda: bu darsda hamma narsa kubectl apply bilan oʻrnatiladi. -->
+<body data-modul="Kubernetes" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 6 · 2 часа</div>
+  <h1>Gateway API и TLS</h1>
+  <div class="sub">Маршрутизация внешнего HTTP(S)-трафика по host и path</div>
+  <div class="goal"><b>Цель блока:</b> направлять трафик на несколько сервисов через одну внешнюю точку входа; настроить HTTPS (TLS) в Gateway.</div>
+  <div class="chips">Разберём: <span>Gateway API</span><span>GatewayClass</span><span>HTTPRoute</span><span>TLS</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Отдельный NodePort на каждый сервис — плохо</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>NodePort</h4><p>Для каждого сервиса свой порт (30080, 30081 …). IP node и порты трудно помнить, безопасность тоже слабая.</p></div>
+    <div class="card" data-n="2"><h4>Gateway</h4><p>Одна точка входа (80/443). По host и path направляет на нужный Service.</p></div>
+  </div>
+  <div class="box">Gateway API — стандартный API Kubernetes для HTTP-трафика. Правила пишете вы, трафик обрабатывает controller (прокси).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Три ресурса</div>
+  <h2>GatewayClass, Gateway, HTTPRoute</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>GatewayClass</h4><p>Какой controller используется. Создаёт администратор кластера (у нас: <code>nginx</code>).</p></div>
+    <div class="card" data-n="2"><h4>Gateway</h4><p>Точка входа: порт, протокол, host, TLS. Управляет команда платформы.</p></div>
+    <div class="card" data-n="3"><h4>HTTPRoute</h4><p>Правило: какой host/path на какой Service. Пишет команда приложения.</p></div>
+  </div>
+  <div class="box">Разделение: один и тот же Gateway могут использовать разные команды со своими HTTPRoute — в Ingress это собиралось бы в один объект.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Controller и Ingress</div>
+  <h2>NGINX Gateway Fabric — вместо ingress-nginx</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>ingress-nginx</h4><p>В 2026-03 upstream признан retired: обновлений и исправлений безопасности нет. Объект Ingress при этом сохранён.</p></div>
+    <div class="card" data-n="2"><h4>NGINX Gateway Fabric</h4><p>Controller, реализующий Gateway API. В этом уроке релиз <code>v2.8.1</code>. Переход с Ingress на Gateway API — рекомендуемый путь.</p></div>
+  </div>
+  <pre class="term">$ kubectl get gatewayclass
+NAME    CONTROLLER                                   ACCEPTED
+nginx   gateway.nginx.org/nginx-gateway-controller   True</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Gateway</div>
+  <h2>Точка входа — Gateway YAML</h2>
+  <pre class="term">apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: web-gw
+  namespace: gw-lab
+spec:
+  gatewayClassName: nginx
+  listeners:
+  - name: http
+    port: 80
+    protocol: HTTP
+    hostname: web.lab.local</pre>
+  <div class="box"><code>listeners</code> — какой порт и какой host принимаются. Controller создаёт для этого Gateway pod прокси и Service (в лаб: <code>web-gw-nginx</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · HTTPRoute</div>
+  <h2>Правило — по host и path</h2>
+  <pre class="term">apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web6
+  namespace: gw-lab
+spec:
+  parentRefs:
+  - name: web-gw
+  hostnames:
+  - web.lab.local
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: web6
+      port: 80</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>parentRefs</h4><p>К какому Gateway подключается. Сам по себе route трафик не получает.</p></div>
+    <div class="card" data-n="2"><h4>PathPrefix</h4><p><code>/api</code> — всё, что под <code>/api/…</code>. <code>Exact</code> — только точный путь.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · TLS</div>
+  <h2>HTTPS — сертификат в Secret, в listener</h2>
+  <pre class="term">  - name: https
+    port: 443
+    protocol: HTTPS
+    hostname: web.lab.local
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - kind: Secret
+        name: web6-tls
+
+# Secret: type: kubernetes.io/tls  (tls.crt и tls.key)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Terminate</h4><p>TLS заканчивается здесь: Gateway расшифровывает, внутри идёт обычный HTTP.</p></div>
+    <div class="card bad" data-n="2"><h4>Ключ</h4><p>Ключ — секрет. Правило Урока 5: манифест не в git, а через управление секретами.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · cert-manager</div>
+  <h2>Сертификат получать автоматически, а не вручную</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проблема</h4><p>Срок сертификата истекает (чаще всего 90 дней). Продлевать вручную — дело, которое забывают.</p></div>
+    <div class="card" data-n="2"><h4>cert-manager</h4><p>Operator: следит за ресурсом <code>Certificate</code>, получает сертификат (например, Let's Encrypt) и обновляет Secret.</p></div>
+  </div>
+  <div class="box bad"><b>Лаб не проверяет:</b> cert-manager зависит от CA в интернете. В лаб сертификат создаётся вручную — механизм тот же: Secret → listener Gateway.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Проверка</div>
+  <h2>Запрос изнутри кластера — с заголовком Host</h2>
+  <pre class="term">$ kubectl run t --rm -i --restart=Never -n gw-lab --image=busybox:1.36 -- \
+    wget -qO- --header='Host: web.lab.local' http://web-gw-nginx.gw-lab.svc.cluster.local/
+salom-web</pre>
+  <div class="box">В HTTPS важен и SNI (какой host запрошен): <code>curl --connect-to web.lab.local:443:…</code> — подключение идёт к сервису, а имя — <code>web.lab.local</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Принятие GatewayClass, состояние Gateway и HTTPRoute, ответ HTTP и HTTPS изнутри кластера, тип Secret TLS.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Внешний DNS, Let's Encrypt, cert-manager, доверенный сертификат в браузере (самоподписанный).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K24–K27</span></div>
+  <h2>Kubernetes · Урок 6 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K24"><p>GatewayClass <code>nginx</code> принят (Accepted=True). Установите CRD Gateway API и NGINX Gateway Fabric <code>v2.8.1</code>.</p><div class="chk"><code>./k8s-part6-lab.sh --check K24</code></div><div class="hint"><code>kubectl apply --server-side -f …crds.yaml ; kubectl apply -f …deploy.yaml</code></div></div>
+    <div class="task" data-id="K25"><p>Namespace <code>gw-lab</code>; Deployment <code>web6</code> (busybox, на 8080 «salom-web»); ClusterIP Service <code>web6</code> (порт 80 → 8080).</p><div class="chk"><code>./k8s-part6-lab.sh --check K25</code></div><div class="hint"><code>sh -c 'mkdir -p /www &amp;&amp; echo salom-web &gt; /www/index.html &amp;&amp; httpd -f -p 8080 -h /www'</code></div></div>
+    <div class="task" data-id="K26"><p>Gateway <code>web-gw</code> (gw-lab): <code>gatewayClassName: nginx</code>, HTTP listener порт 80, hostname <code>web.lab.local</code>. Должно быть Programmed=True.</p><div class="chk"><code>./k8s-part6-lab.sh --check K26</code></div><div class="hint"><code>listeners: name http, port 80, protocol HTTP</code></div></div>
+    <div class="task" data-id="K27"><p>HTTPRoute <code>web6</code>: parentRefs <code>web-gw</code>, host <code>web.lab.local</code>, path <code>/</code> → Service <code>web6</code> порт 80.</p><div class="chk"><code>./k8s-part6-lab.sh --check K27</code></div><div class="hint"><code>matches: path PathPrefix /</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K28–K31</span></div>
+  <h2>Kubernetes · Урок 6 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K28"><p>HTTP-запрос изнутри кластера с <code>Host: web.lab.local</code> — ответ должен быть <code>salom-web</code> (сервис: <code>web-gw-nginx</code>).</p><div class="chk"><code>./k8s-part6-lab.sh --check K28</code></div><div class="hint"><code>wget -qO- --header='Host: web.lab.local' http://web-gw-nginx.gw-lab.svc.cluster.local/</code></div></div>
+    <div class="task" data-id="K29"><p>Создайте самоподписанный сертификат в <code>~/k8s-lab/tls/</code>; Secret <code>web6-tls</code> (gw-lab, тип <code>kubernetes.io/tls</code>).</p><div class="chk"><code>./k8s-part6-lab.sh --check K29</code></div><div class="hint"><code>openssl req -x509 … ; kubectl create secret tls</code></div></div>
+    <div class="task" data-id="K30"><p>Добавьте в Gateway <code>web-gw</code> HTTPS listener: порт 443, hostname <code>web.lab.local</code>, <code>tls.certificateRefs</code> → <code>web6-tls</code>.</p><div class="chk"><code>./k8s-part6-lab.sh --check K30</code></div><div class="hint"><code>tls: mode: Terminate</code></div></div>
+    <div class="task" data-id="K31"><p>Через HTTPS изнутри кластера (сертификат не проверять) получите <code>salom-web</code> для <code>web.lab.local</code>.</p><div class="chk"><code>./k8s-part6-lab.sh --check K31</code></div><div class="hint"><code>curl -sk --connect-to web.lab.local:443:web-gw-nginx.gw-lab.svc.cluster.local:443 https://web.lab.local/</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete namespace gw-lab</code>. CRD Gateway API и NGINX Gateway Fabric остаются в кластере — в следующих уроках не нужны.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 6 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в HTTPRoute второй host (<code>api.lab.local</code>) и направьте его на другой Service.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему GatewayClass, Gateway и HTTPRoute разделены на три отдельных ресурса? Какая команда чем управляет? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Volumes, PersistentVolume, PVC, StorageClass и StatefulSet.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 6 · Итоги</div>
+  <h2>GatewayClass — controller, Gateway — вход, HTTPRoute — правило</h2>
+  <div class="box">Gateway API направляет трафик на Service по host и path. Реализует его controller. Сертификат TLS — в Secret <code>kubernetes.io/tls</code>, listener Gateway обращается к нему через <code>certificateRefs</code>. Ingress — старый API, ingress-nginx retired.</div>
+</section>
+
+</body>
+</html>
