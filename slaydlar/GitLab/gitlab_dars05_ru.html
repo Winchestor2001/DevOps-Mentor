@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 5 — Pipeline глубже: rules, variables, artifacts, cache · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): $CI_PIPELINE_SOURCE, $CI_COMMIT_BRANCH/TAG/SHORT_SHA/OPEN_MERGE_REQUESTS (predefined variables), rules (if, when, changes), when: manual/never/on_success/always,
+     allow_failure, workflow:rules (MR va branch pipeline dublikati), needs (DAG), extends, default, include (local, project), yashirin job (.nom),
+     variables (yaml va loyiha darajasi), masked, protected, cache (key:files, paths, PIP_CACHE_DIR), artifacts chuqurroq (when, dependencies, reports)
+     Kerak boʻladi: GitLab · Dars 4 (pipeline/stage/job, stages/script/tags/default/artifacts, runner (shell, runner VM), Pipeline editor, --plan push:main); Git (branch, MR, teg)
+     (rules dagi "schedule" — faqat hodisa manbasi; jadval yaratish — Dars 6) -->
+<body data-modul="GitLab" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 5 · 2 часа</div>
+  <h1>Pipeline глубже</h1>
+  <div class="sub" style="max-width:620px">Когда запускать, что передавать, что скрывать и что ускорять — <code>rules</code>, <code>variables</code>, <code>artifacts</code>, <code>cache</code></div>
+  <div class="goal"><b>Цель блока:</b> выбирать job по событию (<code>rules</code>, <code>workflow</code>), ускорять порядок через <code>needs</code>, убирать повторы через <code>extends</code>, хранить секреты в переменных <code>masked</code> / <code>protected</code> и отличать <code>cache</code> от <code>artifacts</code>.</div>
+  <div class="chips">Разберём: <span><code>rules</code></span><span><code>$CI_*</code></span><span><code>when</code></span><span><code>workflow</code></span><span><code>needs</code></span><span><code>extends</code> · <code>include</code></span><span><code>variables</code></span><span><code>masked</code> · <code>protected</code></span><span><code>cache</code></span><span>лаб</span></div>
+  <div class="date">GitLab · Урок 5 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · События и переменные</div>
+  <h2>Почему создан pipeline: <code>$CI_PIPELINE_SOURCE</code></h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>событие</b><i>push · merge request · schedule · web</i></div>
+      <div class="ar" style="flex-basis:130px" data-l="pipeline yaratiladi"></div>
+      <div class="nd or"><b>$CI_PIPELINE_SOURCE</b><i>имя события — в этой переменной</i></div>
+      <div class="ar w" data-l="job lar"></div>
+      <div class="nd on"><b>pipeline</b><i>stage и job</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>$CI_PIPELINE_SOURCE</code></th><th>Когда</th></tr>
+        <tr><td><code>push</code></td><td>push в branch или тег</td></tr>
+        <tr><td><code>merge_request_event</code></td><td>merge request открыт / обновлён</td></tr>
+        <tr><td><code>schedule</code></td><td>по расписанию (расписание создадим в Уроке 6)</td></tr>
+        <tr><td><code>web</code></td><td>«Run pipeline» из UI</td></tr>
+      </table>
+      <table class="tbl" style="margin-top:6px">
+        <tr><th>Готовая переменная</th><th>Значение</th></tr>
+        <tr><td><code>$CI_COMMIT_BRANCH</code></td><td>имя branch (в pipeline тега пусто)</td></tr>
+        <tr><td><code>$CI_COMMIT_TAG</code></td><td>имя тега (в pipeline branch пусто)</td></tr>
+        <tr><td><code>$CI_COMMIT_SHORT_SHA</code></td><td>8 символов commit</td></tr>
+        <tr><td><code>$CI_PROJECT_DIR</code></td><td>папка, куда склонирован repo</td></tr>
+        <tr><td><code>$CI_OPEN_MERGE_REQUESTS</code></td><td>открытые MR для этого branch</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+test:
+  script:
+    - echo "$CI_PIPELINE_SOURCE"
+    - echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"
+# в логе job
+$ echo "$CI_PIPELINE_SOURCE"
+push
+$ echo "$CI_COMMIT_BRANCH / $CI_COMMIT_SHORT_SHA"
+main / 4f2a9c1e</pre>
+      <div class="card" data-n="1"><h4>Predefined — бесплатно</h4><p>GitLab даёт каждой job десятки переменных <code>CI_</code>: настраивать не нужно, они готовы в каждом pipeline.</p></div>
+      <div class="card" data-n="2"><h4>Событие — основа решения</h4><p>Какая job когда выполняется, решаем именно по этим значениям — на следующих слайдах.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · rules</div>
+  <h2><code>rules</code>: когда добавлять job</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+deploy-staging:
+  script: ["./deploy.sh staging"]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+lint:
+  script: ["ruff check ."]
+  rules:
+    - changes: ["**/*.py"]</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Оператор</th><th>Значение</th></tr>
+        <tr><td><code>==</code> · <code>!=</code></td><td>равно / не равно</td></tr>
+        <tr><td><code>=~</code> · <code>!~</code></td><td>соответствует regex / не соответствует</td></tr>
+        <tr><td><code>&amp;&amp;</code> · <code>||</code></td><td>и / или</td></tr>
+        <tr><td><code>if: $VAR</code></td><td>переменная не пуста</td></tr>
+        <tr><td><code>changes</code></td><td>если изменены эти файлы</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Сверху вниз, первое совпадение</h4><p>Правила проверяются по порядку; срабатывает первое совпавшее. Если не совпало ни одно — job <i>не добавляется</i>.</p></div>
+      <div class="card" data-n="2"><h4>Нет <code>rules</code> — на всех событиях</h4><p>Pipeline из Урока 4 был таким: job выполнялась при каждом push. <code>rules</code> сужают это значение по умолчанию.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · По событиям</div>
+  <h2>Пример: какая job на каком событии</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-prod:
+  script: ["./deploy.sh production"]
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual
+
+nightly-report:
+  script: ["./report.sh"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+test:
+  script: ["pytest -q"]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Событие</th><th>Выполняется</th></tr>
+        <tr><td>MR</td><td><code>test</code></td></tr>
+        <tr><td>push <code>main</code></td><td><code>test</code>, <code>deploy-staging</code></td></tr>
+        <tr><td>тег <code>v1.2.3</code></td><td><code>deploy-prod</code> — вручную</td></tr>
+        <tr><td>расписание</td><td><code>nightly-report</code> — и больше ничего</td></tr>
+        <tr><td>push <code>feature/x</code> (MR нет)</td><td>ничего</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>when: never</code> — исключение</h4><p>В pipeline по расписанию <code>$CI_COMMIT_BRANCH</code> тоже = <code>main</code>! Чтобы отделить <code>test</code>, мы <i>раньше</i> возвращаем его с <code>never</code>.</p></div>
+      <div class="card" data-n="2"><h4>Тег — regex</h4><p><code>=~ /^v\d+\.\d+\.\d+$/</code>: только тег вида <code>v1.2.3</code>. <code>v1.2</code> или <code>release-1</code> — не подходят.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · when и allow_failure</div>
+  <h2>Job, запускаемая вручную, и «зелёный» pipeline</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>when</code></th><th>Значение</th></tr>
+        <tr><td><code>on_success</code></td><td>если предыдущие успешны (по умолчанию)</td></tr>
+        <tr><td><code>manual</code></td><td>только при нажатии ▶</td></tr>
+        <tr><td><code>always</code></td><td>даже если предыдущие упали</td></tr>
+        <tr><td><code>on_failure</code></td><td>только если предыдущая упала</td></tr>
+        <tr><td><code>never</code></td><td>вообще не добавляется (в <code>rules</code>)</td></tr>
+        <tr><td><code>delayed</code></td><td>отложенный старт</td></tr>
+      </table>
+      <pre class="term yml" data-title="ikki xil yozuv" style="font-size:9.5px">
+deploy-a:
+  script: ["./deploy.sh"]
+  when: manual            # allow_failure = true!
+
+deploy-b:
+  script: ["./deploy.sh"]
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual        # allow_failure = false</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ловушка</h4><p>При <code>when: manual</code> на уровне job значение <code>allow_failure</code> по умолчанию <code>true</code>: pipeline «passed», даже если кнопку не нажали. При <code>when: manual</code> внутри <code>rules</code> — <code>false</code>: pipeline <i>не завершится</i>, пока не нажмут кнопку.</p></div>
+      <div class="card" data-n="2"><h4>Для prod — второй вариант</h4><p>Выход на production не должен выглядеть «зелёным», если его не нажали. Поэтому <code>deploy-prod</code> пишем через <code>rules</code> + <code>when: manual</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>allow_failure: true</code></h4><p>Если job упала, pipeline продолжается (жёлтое предупреждение). Для необязательных проверок.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · workflow</div>
+  <h2><code>workflow</code>: один pipeline вместо двух</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>push в branch</b><i>+ открытый merge request</i></div>
+      <div class="ar w" data-l="workflow"></div>
+      <div class="nd on"><b>один pipeline</b><i>только pipeline MR</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG</pre>
+      <table class="tbl">
+        <tr><th>Состояние</th><th>Pipeline</th></tr>
+        <tr><td>MR открыт</td><td>pipeline MR</td></tr>
+        <tr><td>push в branch с открытым MR</td><td>нет (не дублируется)</td></tr>
+        <tr><td>push в branch без MR</td><td>pipeline branch</td></tr>
+        <tr><td>тег</td><td>pipeline тега</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Проблема</h4><p>Если сделать push в branch с открытым MR — получится <i>два</i> pipeline: для branch и для MR. Ресурсы тратятся вдвое, результат запутан.</p></div>
+      <div class="card" data-n="2"><h4><code>workflow:rules</code> — для всего pipeline</h4><p><code>rules</code> в job решают «какая job», а <code>workflow:rules</code> — «нужен ли pipeline вообще». Пишется один раз в начале файла.</p></div>
+      <div class="card" data-n="3"><h4>Порядок важен</h4><p>Второе правило (<code>when: never</code>) должно стоять перед третьим — иначе правило для branch перекроет его.</p></div>
+      <div class="alert"><b>Запомните:</b> в pipeline MR <code>$CI_COMMIT_BRANCH</code> <i>пуст</i>. Поэтому условие <code>main</code> для <code>deploy</code> добавлять сюда не нужно — он не запустится.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · needs</div>
+  <h2><code>needs</code>: ждать job, а не stage</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+lint:
+  stage: test
+  needs: []                    # никого не ждёт
+  script: ["ruff check ."]
+build-api:
+  stage: build
+  script: ["…2 daqiqa"]
+build-web:
+  stage: build
+  script: ["…12 daqiqa"]
+test-api:
+  stage: test
+  needs: [build-api]
+  script: ["…3 daqiqa"]
+deploy-api:
+  stage: deploy
+  needs: [test-api]
+  script: ["…deploy"]</pre>
+    </div>
+    <div class="col">
+      <div class="diagram">
+        <h5>Со stage и с <code>needs</code></h5>
+        <div class="flow">
+          <div class="nd or"><b>build-web</b><i>12 мин</i></div><div class="ar w"></div>
+          <div class="nd"><b>test-web</b></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd on"><b>build-api</b><i>2 мин</i></div><div class="ar w" data-l="needs"></div>
+          <div class="nd on"><b>test-api</b></div><div class="ar w" data-l="needs"></div>
+          <div class="nd on"><b>deploy-api</b></div>
+        </div>
+      </div>
+      <div class="card" data-n="1"><h4>Stage — широкое ожидание</h4><p>Со stage <code>deploy-api</code> ждёт и медленный <code>build-web</code> (12 минут). С <code>needs</code> — только свою цепочку.</p></div>
+      <div class="card" data-n="2"><h4>DAG</h4><p>Зависимость между job — «ориентированный граф». <code>stages</code> сохраняются (для порядка и вида), но запуск определяет <code>needs</code>.</p></div>
+      <div class="alert"><b>Зависимости — без ошибок:</b> <code>needs: [biuld]</code> — несуществующая job: YAML отклоняется.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · extends и include</div>
+  <h2>Убираем повторы: <code>extends</code> и <code>include</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+.deploy:                      # скрытая job (с точкой)
+  stage: deploy
+  variables: {APP: shop}
+  script: ["./deploy.sh $APP $TARGET_ENV"]
+
+deploy-dev:
+  extends: .deploy
+  variables: {TARGET_ENV: dev}
+  rules: [{if: $CI_COMMIT_BRANCH}]
+
+deploy-prod:
+  extends: .deploy
+  variables: {TARGET_ENV: prod}
+  rules: [{if: $CI_COMMIT_TAG, when: manual}]
+
+include:
+  - local: ci/common.yml
+  - project: fba/ci-templates
+    file: python.yml</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Скрытая job — шаблон</h4><p>Job, начинающаяся с точки (<code>.deploy</code>), в pipeline не выполняется. Это только «образец» для <code>extends</code>.</p></div>
+      <div class="card" data-n="2"><h4>Правило слияния</h4><p>Карты (<code>variables</code>) <i>объединяются</i>; списки (<code>script</code>) <i>заменяются</i>. Результат смотрите в Pipeline editor (<b>Full configuration</b>).</p></div>
+      <div class="card" data-n="3"><h4><code>default</code> и <code>include</code></h4><p><code>default</code> — общее для всех job (Урок 4). <code>include</code> — шаблон из другого файла или другого проекта: пишется в одном месте, используется во многих проектах.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Написали одно и то же трижды — вынесите в шаблон. Итоговая конфигурация не должна измениться.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · variables</div>
+  <h2><code>variables</code>: настройки и секреты</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Где</th><th>Зачем</th></tr>
+        <tr><td><code>.gitlab-ci.yml</code> → <code>variables:</code></td><td>обычная настройка: версия, папка. Видят все — в repo</td></tr>
+        <tr><td>Settings → CI/CD → <b>Variables</b></td><td>секреты: пароль, token. Не в repo</td></tr>
+        <tr><td>расписание, ручной запуск</td><td>одноразовое значение</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+variables:
+  APP_ENV: "staging"        # открытая настройка
+test:
+  script:
+    - echo "Muhit: $APP_ENV"
+    - test -n "$APP_TOKEN"           # секрет — из UI</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Параметр</th><th>Эффект</th></tr>
+        <tr><td><b>Masked</b></td><td>в логе job значение выводится как <code>[MASKED]</code></td></tr>
+        <tr><td><b>Protected</b></td><td>выдаётся только pipeline защищённых branch и тегов</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Требования masked</h4><p>Значение — в одну строку, минимум 8 символов, из допустимых символов. Иначе GitLab не сохранит её как masked.</p></div>
+      <div class="card" data-n="2"><h4>Protected — в MR <i>пусто</i></h4><p>В pipeline feature branch или MR protected-переменной <b>нет</b> (пусто). Секреты prod работают только в <code>main</code> и тегах.</p></div>
+      <div class="alert"><b>Masked — не идеально:</b> если значение выводится в другом виде (например, <code>base64</code>), маска не сработает. Никогда не делайте <code>echo</code> самого секрета — выводите его результат (<code>sha256sum</code>).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Работа с секретами</div>
+  <h2>Выводите не секрет, а его след</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+check-secret:
+  script:
+    - test -n "$APP_TOKEN"
+    - echo -n "$APP_TOKEN" | sha256sum
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ echo -n "$APP_TOKEN" | sha256sum
+7d1a…c9e0  -
+$ echo "$APP_TOKEN"
+[MASKED]
+# локальная проверка
+$ echo -n "$(cat ~/gitlab-lab/app_token.txt)" | sha256sum
+7d1a…c9e0  -</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>test -n</code> — проверить, что есть</h4><p>Если переменная пуста (protected, неверное имя), job сразу падает — молча не продолжает.</p></div>
+      <div class="card" data-n="2"><h4>Сравнение по hash</h4><p><code>sha256sum</code> не раскрывает значение, но доказывает, что передан правильный секрет.</p></div>
+      <div class="card" data-n="3"><h4>Секреты — в настройках проекта</h4><p>Секрет, записанный в repo, в <code>.gitlab-ci.yml</code>, в описание MR — раскрытый секрет. Замените (rotate).</p></div>
+      <div class="alert"><b>Лог тоже открыт:</b> лог job видят все, кто имеет доступ к проекту. Ничего секретного в лог попадать не должно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · artifacts и cache</div>
+  <h2><code>artifacts</code> и <code>cache</code> — две разные задачи</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>artifacts</code></th><th><code>cache</code></th></tr>
+        <tr><td>Цель</td><td>передать результат</td><td>ускорить</td></tr>
+        <tr><td>Гарантия</td><td>есть — следующая job обязана получить</td><td>нет — может не быть</td></tr>
+        <tr><td>Пример</td><td><code>dist/</code>, отчёт</td><td><code>node_modules/</code>, кеш pip</td></tr>
+        <tr><td>Скачивание</td><td>есть в UI</td><td>нет</td></tr>
+        <tr><td>Для кого</td><td>внутри этого pipeline</td><td>и в следующие pipeline</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+build:
+  script: ["npm run build"]
+  cache:
+    key: {files: [package-lock.json]}
+    paths: [node_modules/]
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+    when: always</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Правило</h4><p>«Следующей job это нужно» — artifact. «Будет хорошо, если быстрее» — cache.</p></div>
+      <div class="card" data-n="2"><h4><code>cache:key:files</code></h4><p>Ключ кеша вычисляется из содержимого файла: если <code>package-lock.json</code> изменился — новый кеш, если нет — старый используется повторно.</p></div>
+      <div class="card" data-n="3"><h4><code>artifacts</code> глубже</h4><p><code>when: always</code> — сохраняет, даже если job упала (отчёты тестов). <code>dependencies: []</code> — не брать прежние artifact. Через <code>needs</code> — только из нужной job.</p></div>
+      <div class="alert"><b>Ошибка:</b> делать <code>node_modules/</code> artifact — каждая job скачивает 400 MB; кешировать <code>dist/</code> — deploy иногда выходит с пустым <code>dist/</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · cache на практике</div>
+  <h2>Кеш pip: второй pipeline быстрее</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+test:
+  cache:
+    key: {files: [requirements.txt]}
+    paths: [.cache/pip]
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q</pre>
+      <pre class="term" style="font-size:9.5px">
+# 1-й pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+WARNING: Cache file does not exist
+Failed to extract cache
+Creating cache 0_requirements-34ade9f…-protected...
+Created cache
+# 2-й pipeline
+Checking cache for 0_requirements-34ade9f…-protected...
+Successfully extracted cache
+Using cached pytest-8.3.3-py3-none-any.whl</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Путь — внутри проекта</h4><p>GitLab кеширует только путь внутри <code>$CI_PROJECT_DIR</code>. Поэтому папку кеша pip переносим в проект через <code>PIP_CACHE_DIR</code>.</p></div>
+      <div class="card" data-n="2"><h4>Первый раз — «Created cache»</h4><p>Первый pipeline создаёт кеш, второй получает: <code>Successfully extracted cache</code> — кеш работает.</p></div>
+      <div class="card" data-n="3"><h4>Кеш — привязан к runner</h4><p>По умолчанию кеш хранится на машине runner. Для нескольких runner нужен общий (распределённый) кеш.</p></div>
+      <div class="box"><span class="lbl">Проверка</span>Build → Pipelines → <b>Run pipeline</b> (main): ищите в логе job <code>Successfully extracted cache</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Проверка и диагностика</div>
+  <h2>Симулятор: проверяем <code>rules</code> через <code>--plan</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ F=~/gitlab-lab/ci/c5/.gitlab-ci.yml
+$ ./gitlab-part2-lab.sh --plan $F push:main
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login
+$ ./gitlab-part2-lab.sh --plan $F tag:v1.2.3
+$ ./gitlab-part2-lab.sh --plan $F schedule
+$ ./gitlab-part2-lab.sh --plan $F push:feature/login:mr
+Simulyatsiya · push feature/login · …
+  (pipeline yaratilmaydi)</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Аргумент события</th><th>Значение</th></tr>
+        <tr><td><code>mr</code></td><td>pipeline merge request</td></tr>
+        <tr><td><code>push:main</code></td><td>push в main</td></tr>
+        <tr><td><code>push:feature/x</code></td><td>push в branch, MR нет</td></tr>
+        <tr><td><code>push:feature/x:mr</code></td><td>push в branch, MR открыт</td></tr>
+        <tr><td><code>tag:v1.2.3</code></td><td>pipeline тега</td></tr>
+        <tr><td><code>schedule</code></td><td>pipeline расписания</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Каждое событие — отдельная проверка</h4><p>Пять событий, пять результатов: запишите в тетрадь «ожидалось — получено». Ошибку в <code>rules</code> ищите здесь, а не в настоящем GitLab.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 ошибок при настройке pipeline</h2>
+  <div class="errs">
+    <div class="err"><h4>Prod — «зелёный», но не выпущен</h4><div class="bad">job: when: manual</div><div class="good">rules: … when: manual</div><p>На уровне job <code>allow_failure</code> по умолчанию <code>true</code>.</p></div>
+    <div class="err"><h4>По расписанию тоже выполняется <code>test</code></h4><div class="bad">if: $CI_COMMIT_BRANCH == "main"</div><div class="good">раньше: schedule → <code>when: never</code></div><p>В pipeline расписания тоже есть <code>CI_COMMIT_BRANCH</code>.</p></div>
+    <div class="err"><h4>Два pipeline</h4><div class="bad"><span class="uz">нет workflow</span></div><div class="good"><span class="uz">workflow:rules</span></div><p>Push в branch с открытым MR — дублирующий pipeline.</p></div>
+    <div class="err"><h4><code>echo</code> секрета</h4><div class="bad">echo "$APP_TOKEN"</div><div class="good">echo -n … | sha256sum</div><p>Masked ненадёжна: в другом виде секрет утечёт.</p></div>
+    <div class="err"><h4>Protected — в MR <i>пусто</i></h4><div class="bad"><span class="uz">ждать секрет prod в MR</span></div><div class="good"><span class="uz">использовать секрет только в main и тегах</span></div><p>Protected-переменная в feature branch не выдаётся.</p></div>
+    <div class="err"><h4>cache и artifact — перепутаны</h4><div class="bad">dist/ — cache</div><div class="good">dist/ — artifact; node_modules/ — cache</div><p>Кеш без гарантий: <code>deploy</code> может выйти с пустым <code>dist/</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Лаб-среда: два скрипта, два режима</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# без сервера: файлы и симулятор
+$ ls ~/gitlab-lab/ci
+c1  c2  c3  c4  c5  c6  c7  c8  c9
+$ ./gitlab-part2-lab.sh --task C3
+# настоящий стенд: runner из Урока 4 + hello
+$ ./gitlab-part3-lab.sh --setup G      # секрет
+$ ./gitlab-part3-lab.sh --task G3
+# общий порядок работы
+$ ./gitlab-part2-lab.sh --plan FAYL HODISA
+$ ./gitlab-part2-lab.sh --check C
+$ ./gitlab-part3-lab.sh --check G</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4><span class="lat">C3–C9</span> — файлы</h4><p>В каждой папке готовый <code>.gitlab-ci.yml</code>: исправляете или дополняете. Настоящий GitLab не нужен — работает симулятор.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">G3–G5</span> — в <code>hello</code></h4><p>Runner из Урока 4 должен быть <b>online</b>, в <code>main</code> — зелёный pipeline (<span class="lat">G1–G2</span>).</p></div>
+      <div class="card" data-n="3"><h4>Последовательность</h4><p>Сначала проверьте в симуляторе, потом на стенде. Ошибка в симуляторе находится за 1 секунду, на стенде — за 1 минуту.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">C3–C4</span></div>
+  <h2>GitLab · Урок 5 — базовые задания (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C3"><p>Напишите <code>~/gitlab-lab/ci/c3/.gitlab-ci.yml</code>: stage <code>build</code>, <code>test</code>, <code>deploy</code>; <code>tags: [shell]</code> для всех job (один раз, в <code>default:</code>). <code>build</code> делает artifact из <code>dist/</code> (со сроком); <code>unit</code> и <code>lint</code> — параллельно в stage test; <code>deploy</code> — только в branch <code>main</code>.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C3</code></div><div class="hint"><code>default:</code> → <code>tags: [shell]</code> ; <code>artifacts:</code> → <code>paths</code>, <code>expire_in</code> ; <code>rules:</code> → <code>- if: $CI_COMMIT_BRANCH == "main"</code> ; проверка: <code>--plan … push:main</code> и <code>push:feature/login</code></div></div>
+    <div class="task" data-id="C4"><p>В <code>~/gitlab-lab/ci/c4/.gitlab-ci.yml</code> 6 ошибок: GitLab его не принимает. Исправьте все. Job не удаляйте и не переименовывайте.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C4</code></div><div class="hint">Сначала сам YAML: табуляция в YAML запрещена. Затем: имена ключей (<code>artifacts</code>, <code>script</code>), имя stage как в <code>stages:</code>, имя job в <code>needs</code>, сравнение в <code>if:</code> — <code>==</code>. <code>--check C4</code> показывает ошибки по одной</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">C5–C6</span></div>
+  <h2>GitLab · Урок 5 — базовые задания (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C5"><p>Добавьте <code>rules</code> в <code>~/gitlab-lab/ci/c5/.gitlab-ci.yml</code>: <code>test</code> — в MR и при push в <code>main</code>; <code>package</code> — в <code>main</code> и при любом теге; <code>deploy-staging</code> — только в <code>main</code>, автоматически; <code>deploy-prod</code> — только при теге вида <code>v1.2.3</code>, вручную, и пока кнопку не нажали, pipeline не должен быть «passed»; <code>nightly-report</code> — только по schedule, и по schedule больше ничего не запускается. Push в другие branch (<code>feature/login</code>) — без pipeline.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C5</code></div><div class="hint"><code>$CI_PIPELINE_SOURCE == "merge_request_event"</code> · <code>$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</code> ; в schedule <code>CI_COMMIT_BRANCH=main</code> — отделите <code>test</code> через <code>when: never</code>. Проверка: <code>--plan … schedule</code></div></div>
+    <div class="task" data-id="C6"><p><code>~/gitlab-lab/ci/c6/.gitlab-ci.yml</code> — monorepo. Часть <code>api</code> не должна ждать медленной сборки <code>web</code>: <code>test-api</code> ждёт только <code>build-api</code>, <code>deploy-api</code> — только <code>test-api</code> (так же и для web). <code>lint</code> должна запускаться сразу при старте pipeline. Stage не меняйте.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C6</code></div><div class="hint"><code>needs: [build-api]</code> ; <code>needs: []</code> — никого не ждёт. Проверка: <code>--plan … push:main</code> (needs виден в столбце)</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">G3</span></div>
+  <h2>GitLab · Урок 5 — базовое задание (на стенде)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G3"><p>Добавьте значение из <code>~/gitlab-lab/app_token.txt</code> в проект как CI/CD variable <code>APP_TOKEN</code>: masked и protected. Пусть одна job в pipeline выводит не сам token, а его сумму <code>sha256</code>. В логе job token не должен быть виден.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G3</code></div><div class="hint">Settings → CI/CD → Variables → Add variable: Key <code>APP_TOKEN</code>, Visibility «Masked», «Protect variable» ✓. В job: <code>echo -n "$APP_TOKEN" | sha256sum</code>. <code>main</code> защищён (по умолчанию)</div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Проверьте</span>Запустите новый pipeline в feature branch: <code>APP_TOKEN</code> здесь пуст? Почему? Запишите результат в 2 предложениях.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C7–C9</span> ★</div>
+  <h2>GitLab · Урок 5 — сложные задания (без сервера)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C7 ★"><p>Три job deploy в <code>~/gitlab-lab/ci/c7/.gitlab-ci.yml</code> почти одинаковы. Вынесите общую часть в скрытый шаблон (<code>.deploy</code>) и используйте через <code>extends</code>. Итоговая конфигурация (после extends) не должна отличаться от исходной, а файл — стать короче минимум на 30%.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C7</code></div><div class="hint"><code>.deploy:</code> — скрытая job. Карты <code>variables</code> объединяются, списки (<code>script</code>) — заменяются. В каждой job: <code>extends: .deploy</code> и собственная отличающаяся часть</div></div>
+    <div class="task" data-id="C8 ★"><p>Напишите <code>workflow: rules</code> в <code>~/gitlab-lab/ci/c8/.gitlab-ci.yml</code>: для MR — pipeline MR; push в branch с открытым MR — без pipeline (без дубликата); branch без MR — pipeline branch; тег — pipeline тега. <code>test</code> и <code>build</code> должны выполняться во всех этих pipeline, <code>deploy</code> — только в <code>main</code>.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C8</code></div><div class="hint">событие MR → да; <code>$CI_COMMIT_BRANCH &amp;&amp; $CI_OPEN_MERGE_REQUESTS</code> → <code>when: never</code>; <code>$CI_COMMIT_BRANCH</code> → да; для тега отдельное правило. Проверка: <code>--plan … push:feature/login:mr</code></div></div>
+    <div class="task" data-id="C9 ★"><p>В <code>~/gitlab-lab/ci/c9/.gitlab-ci.yml</code> cache и artifact поменяли местами. Исправьте: <code>node_modules/</code> — cache (ключ из <code>package-lock.json</code>, в <code>install</code>, <code>build</code>, <code>test</code>); <code>dist/</code> — artifact job <code>build</code> (со сроком), <code>deploy</code> получает его через <code>needs</code>.</p><div class="chk"><code>./gitlab-part2-lab.sh --check C9</code></div><div class="hint"><code>cache: {key: {files: [package-lock.json]}, paths: [node_modules/]}</code> — вынесите в шаблон (<code>.npm-cache</code>) и подключите ко всем трём job через <code>extends</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">G4–G5</span> ★</div>
+  <h2>GitLab · Урок 5 — сложные задания (на стенде)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G4 ★"><p>Внесите изменение в новом branch и откройте MR. Pipeline для MR должен выполниться и быть «passed», без <code>deploy</code>. Пока MR открыт, сделайте в branch ещё push: должен быть новый pipeline MR, а отдельный pipeline branch создаваться не должен (без дубликата). Pipeline <code>main</code> и тега работают как прежде.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G4</code></div><div class="hint"><code>workflow: rules</code> из C8 (симулятор). Для <code>deploy</code>: <code>rules: [{if: '$CI_COMMIT_BRANCH == "main"'}]</code>. Сначала откройте MR, потом сделайте ещё push в branch</div></div>
+    <div class="task" data-id="G5 ★"><p><code>pip install</code> в job <code>test</code> не должен каждый раз скачивать из интернета: сохраните кеш pip в cache GitLab (ключ из <code>requirements.txt</code>). Перезапустите pipeline <code>main</code> — в логе job должно появиться «Successfully extracted cache».</p><div class="chk"><code>./gitlab-part3-lab.sh --check G5</code></div><div class="hint"><code>variables: {PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"}</code> и <code>cache: {key: {files: [requirements.txt]}, paths: [.cache/pip]}</code>. Первый pipeline создаёт кеш, второй получает</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 5 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">C7–C9</span> (<code>--check C</code>) и <span class="lat">G4–G5</span> (<code>--check G</code>), затем <code>--check all</code>. Результат — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Проверка <code>allow_failure</code></h4><p>Напишите <code>deploy-prod</code> двумя способами (<code>when: manual</code> на уровне job и внутри <code>rules</code>). Посмотрите разницу в <code>--plan</code> и объясните в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. <code>needs</code> и <code>include</code></h4><ul class="dots">
+      <li>В <code>hello</code> разделите <code>test</code> на <code>unit</code> и <code>lint</code>; пусть <code>deploy</code> с <code>needs: [unit]</code> выполняется, не ожидая <code>lint</code>. Как это изменилось на схеме pipeline?</li>
+      <li>Вынесите общую часть (<code>default</code>, шаблон <code>.python</code>) в <code>ci/common.yml</code> и подключите через <code>include: local:</code>.</li>
+      <li>Создайте второй проект <code>fba/ci-templates</code> и подключите шаблон к <code>hello</code> через <code>include: project:</code>.</li>
+      <li>Перепишите в тетрадь итоговый YAML после <code>extends</code> и <code>include</code> из <b>Full configuration</b> в Pipeline editor.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: artifact релиза и package registry, deploy по SSH, environment, ручной production deploy, расписание и промежуточный проект.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 5</div>
+  <h2><code>rules</code>, <code>variables</code>, <code>cache</code> — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>События и переменные</h5><dl>
+      <dt><code>$CI_PIPELINE_SOURCE</code></dt><dd>push · merge_request_event · schedule · web</dd>
+      <dt><code>$CI_COMMIT_BRANCH · $CI_COMMIT_TAG</code></dt><dd>branch · тег</dd>
+      <dt><code>$CI_COMMIT_SHORT_SHA · $CI_PROJECT_DIR</code></dt><dd>8 символов · папка</dd>
+      <dt><code>$CI_OPEN_MERGE_REQUESTS</code></dt><dd>открытые MR</dd></dl></div>
+    <div class="cs"><h5>rules и when</h5><dl>
+      <dt><code>rules: [{if: '$VAR == "x"'}]</code></dt><dd>первое совпадение</dd>
+      <dt><code>=~ /^v\d+\.\d+\.\d+$/</code></dt><dd>regex</dd>
+      <dt><code>when: manual · never · always · on_failure</code></dt><dd>когда</dd>
+      <dt><code>allow_failure: true</code></dt><dd>продолжить, даже если упала</dd>
+      <dt><code>workflow: rules:</code></dt><dd>нужен ли pipeline</dd></dl></div>
+    <div class="cs"><h5>Структура</h5><dl>
+      <dt><code>needs: [job] · needs: []</code></dt><dd>DAG</dd>
+      <dt><code>.shablon:</code> + <code>extends: .shablon</code></dt><dd>без повторов</dd>
+      <dt><code>include: local · project</code></dt><dd>другой файл</dd>
+      <dt><code>default:</code></dt><dd>для всех job</dd></dl></div>
+    <div class="cs"><h5>Секреты и скорость</h5><dl>
+      <dt>Variables: <b>masked</b> · <b>protected</b></dt><dd>[MASKED] · только main/тег</dd>
+      <dt><code>echo -n "$X" | sha256sum</code></dt><dd>след секрета</dd>
+      <dt><code>cache: {key: {files: […]}, paths: […]}</code></dt><dd>ускорение</dd>
+      <dt><code>artifacts: {paths, expire_in, when}</code></dt><dd>результат</dd>
+      <dt><code>PIP_CACHE_DIR</code></dt><dd>папка кеша pip</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 5 · Итоги</div>
+  <h2>Нужная job — в нужное время, секрет — скрыт</h2>
+  <p class="lead"><code>rules</code> и <code>workflow</code> подстраивают pipeline под событие, <code>needs</code> ускоряет его, <code>extends</code> убирает повторы. Секреты — в переменных <code>masked</code> / <code>protected</code>, результат — в <code>artifacts</code>, скорость — в <code>cache</code>.</p>
+  <div class="points"><div><code>rules</code> — первое совпадение</div><div>prod — <code>rules</code> + <code>manual</code></div><div>artifact — гарантия, cache — скорость</div></div>
+</section>
+
+</body>
+</html>
