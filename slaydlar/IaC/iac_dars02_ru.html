@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 2 — Variables, outputs, data, locals, for_each · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darsdan): IaC · Dars 1 — provider (bpg/proxmox), resource (VM clone, pool_id, vm_id), agent, init/plan/apply/destroy, local_file; Linux — ssh kalit (ssh-keygen)
+     Yangi (shu darsda): variable (type, default), terraform.tfvars, output + terraform output, locals, data source (data "local_file"), for_each (map), count (tushuncha, farqi), initialization (cloud-init: DHCP + ssh kalit), agent yoqish, ipv4_addresses
+     Eslatma: state va remote backend 3-darsda; modullar 4-darsda. -->
+<body data-modul="IaC" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 2 · 2 часа</div>
+  <h1>Переменные, вывод и повтор</h1>
+  <div class="sub">variables, outputs, data sources, <span class="lat">locals</span>, for_each / count, cloud-init</div>
+  <div class="goal"><b>Цель блока:</b> использовать один и тот же код с разными значениями; выводить нужные данные (IP-адрес VM); читать файл; безопасно создавать несколько VM.</div>
+  <div class="chips">Разберём: <span>variable</span><span>output</span><span>data</span><span><span class="lat">locals</span></span><span>for_each</span><span>count</span><span>cloud-init</span><span>лаб</span></div>
+  <div class="date">IaC · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Variables</div>
+  <h2>Входные значения — <span class="lat">variable</span> и <code>tfvars</code></h2>
+  <div class="row">
+    <pre class="term">variable "pool" {
+  type    = string
+  default = "student01"
+}
+
+variable "vmid_base" {
+  type = number
+}
+
+resource "proxmox_virtual_environment_vm" "app" {
+  pool_id = var.pool
+  vm_id   = var.vmid_base
+  # ...
+}</pre>
+    <pre class="term"># terraform.tfvars
+node         = "pve1"
+pool         = "student01"
+template_id  = 9000
+vmid_base    = 9100
+ssh_key_file = "/home/ubuntu/.ssh/id_ed25519.pub"</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>type и источник</h4><p><code>string</code>, <code>number</code>, <code>bool</code>, <code>list(...)</code>, <code>set(...)</code>. Значение: <code>default</code>, <code>-var</code>, <code>terraform.tfvars</code>, <code>TF_VAR_*</code>.</p></div>
+    <div class="card bad" data-n="2"><h4>tfvars — не секрет</h4><p>Terraform сам читает <code>terraform.tfvars</code>: код один, а значения — у каждого учащегося свои. Token здесь нет — он в env (Урок 1).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Locals</span>, data, output</div>
+  <h2>Внутреннее имя, чтение существующего, результат</h2>
+  <div class="row">
+    <pre class="term">locals {
+  prefix = "iac-${var.pool}"
+  vms    = { web = 1, db = 2 }
+}   # использование: local.vms
+
+data "local_file" "ssh_key" {
+  filename = var.ssh_key_file
+}   # data.local_file.ssh_key.content</pre>
+    <pre class="term">output "web_ip" {
+  value = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+}
+
+$ terraform output web_ip
+$ terraform output -raw web_ip
+$ terraform output -json</pre>
+  </div>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>variable / locals</h4><p><code>variable</code> — приходит снаружи. <code>locals</code> — вычисляется внутри кода.</p></div>
+    <div class="card" data-n="2"><h4>resource / data</h4><p>resource — создаёт Terraform. <code>data</code> — только читает: файл, список node, результат другого проекта.</p></div>
+    <div class="card" data-n="3"><h4>output</h4><p>IP в коде не пишется: после <code>apply</code> берётся из <span class="lat">Proxmox</span>. Затем этот IP передаётся в <span class="lat">Ansible</span>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · for_each и count</div>
+  <h2>Несколько VM — по ключу или по индексу</h2>
+  <div class="row">
+    <pre class="term">resource "proxmox_virtual_environment_vm" "vm" {
+  for_each  = local.vms
+  name      = "iac-${each.key}"
+  node_name = var.node
+  pool_id   = var.pool
+  vm_id     = var.vmid_base + each.value
+
+  clone {
+    vm_id = var.template_id
+  }
+  # agent и initialization — на следующем слайде
+}</pre>
+    <pre class="term">resource "local_file" "note" {
+  count    = 3
+  filename = "${path.module}/note-${count.index}.txt"
+  content  = "n"
+}</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>for_each</h4><p>Каждая VM со своим ключом: <code>vm["web"]</code>, <code>vm["db"]</code>. Уберёте один из <code>local.vms</code> — удалится только эта VM.</p></div>
+    <div class="card bad" data-n="2"><h4>count — опасен</h4><p>Если убрать элемент из середины списка, индексы сдвигаются — все следующие ресурсы пересоздаются (для VM: удаление). Нужно имя — <code>for_each</code>; простое «N копий» — <code>count</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Cloud-init</div>
+  <h2>Доступ к VM: ssh-ключ и IP</h2>
+  <div class="row w64">
+    <pre class="term">  agent {
+    enabled = true
+  }
+
+  initialization {
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4><span class="lat">initialization</span></h4><p>При первом включении VM создаёт пользователя и ssh-ключ (cloud-init). IP — из DHCP.</p></div>
+      <div class="card" data-n="2"><h4>agent = true</h4><p>Terraform через agent узнаёт <code>ipv4_addresses</code> VM (<code>[1][0]</code> — первая сетевая карта).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T6–T8</span></div>
+  <h2>IaC · Урок 2 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T6"><p>Блоки <code>variable</code>: <code>node</code>, <code>pool</code>, <code>template_id</code>, <code>vmid_base</code>, <code>ssh_key_file</code>. В resource используйте <code>var.*</code>.</p><div class="chk"><code>./iac-part2-lab.sh --check T6</code></div><div class="hint"><code>variable "node" { type = string }</code></div></div>
+    <div class="task" data-id="T7"><p><code>data "local_file" "ssh_key"</code> и в <code>locals</code> — <code>vms = { web = 1, db = 2 }</code>.</p><div class="chk"><code>./iac-part2-lab.sh --check T7</code></div><div class="hint"><code>data.local_file.ssh_key.content</code></div></div>
+    <div class="task" data-id="T8"><p>Resource VM <code>"vm"</code> — <code>for_each = local.vms</code>, <code>vm_id = var.vmid_base + each.value</code>, <code>initialization</code>, agent включён.</p><div class="chk"><code>./iac-part2-lab.sh --check T8</code></div><div class="hint"><code>keys = [trimspace(data.local_file.ssh_key.content)]</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T9–T10</span></div>
+  <h2>IaC · Урок 2 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T9"><p><code>local_file</code> <code>"note"</code> с <code>count = 2</code>: <code>note-${count.index}.txt</code>.</p><div class="chk"><code>./iac-part2-lab.sh --check T9</code></div><div class="hint"><code>count.index</code></div></div>
+    <div class="task" data-id="T10"><p>Напишите <code>output "web_ip"</code> и выполните <code>apply</code>: обе VM созданы, IP выводится.</p><div class="chk"><code>./iac-part2-lab.sh --check T10</code></div><div class="hint"><code>terraform apply</code>, затем <code>terraform output web_ip</code> (папка: ~/iac-lab/t2)</div></div>
+  </div>
+  <div class="box bad"><b>Внимание:</b> в этом уроке не делайте <code>destroy</code> — VM понадобятся на уроках <span class="lat">Ansible</span> (Уроки 5–6). В local-режиме (<code>--target local</code>): variable <code>vmid_base</code>, <code>ssh_key_file</code>; for_each — <code>vm-web.txt</code>, <code>vm-db.txt</code>; count — <code>note-0.txt</code>; <code>output "first_file"</code>. cloud-init и IP — только в режиме <span class="lat">Proxmox</span>.</div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Добавьте в <code>local.vms</code> <code>app = 3</code> — в <code>plan</code> только один <code>+</code>; запишите разницу с <code>-var pool=...</code>. <b>2.</b> Что сделают <code>count</code> и <code>for_each</code>, если убрать элемент из середины? Двумя предложениями.</div>
+  <div class="box">Следующий урок: state-файл, remote state (GitLab), <span class="lat">locking</span>, import, drift.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 2 · Итоги</div>
+  <h2>Код переиспользуется, результат выводится</h2>
+  <div class="box">variable — внешний вход (значения в <span class="lat">tfvars</span>). <span class="lat">locals</span> — внутреннее имя. data — чтение существующего. output — результат (IP VM). for_each — множество по ключу; count — по индексу, осторожно. <span class="lat">initialization</span> + agent — доступ к VM и IP.</div>
+</section>
+
+
+</body>
+</html>
