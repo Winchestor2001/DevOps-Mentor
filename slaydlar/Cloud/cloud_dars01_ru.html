@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 1 — Основы облака и IAM · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): region va AZ, shared responsibility, IAM (user, group, role, policy, MFA), access key, billing, budjet, aws configure, aws sts get-caller-identity
+     Kerak boʻladi: Linux · Dars 1–2 (terminal, fayllar) — Linux · Dars 6 (huquqlar, eng kam imtiyoz) -->
+<body data-modul="Cloud" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 1 · 2 часа</div>
+  <h1>Основы облака и IAM</h1>
+  <div class="sub">Region, AZ, кто за что отвечает, пользователи и разрешения</div>
+  <div class="goal"><b>Цель блока:</b> понять, что такое облако и как оно устроено; настроить IAM для безопасной работы в аккаунте AWS; контролировать расходы с помощью бюджета.</div>
+  <div class="chips">Разберём: <span>region и AZ</span><span>shared responsibility</span><span>IAM</span><span>MFA</span><span><code>aws configure</code></span><span>бюджет</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое облако</div>
+  <h2>Сервер держит кто-то другой</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Аренда</h4><p>Сервер не покупаете — берёте в аренду, когда нужен, и возвращаете, когда не нужен.</p></div>
+    <div class="card" data-n="2"><h4>Эластичность</h4><p>Нагрузка выросла — ресурсы добавляются, снизилась — убираются. Платите за использованное время.</p></div>
+    <div class="card" data-n="3"><h4>Масштаб сети</h4><p>Датацентры по всему миру. Одной кнопкой можно создать ресурс в другом регионе.</p></div>
+  </div>
+  <div class="box">В академии две среды: локальный сервер (LocalStack, MinIO) и настоящий AWS. Команды в обеих одинаковые — <code>--target local|aws</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Region и AZ</div>
+  <h2>Регион, зона и сбои</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Значение</th></tr>
+    <tr><td>Region</td><td>географическая область (например, Франкфурт, Сингапур). Каждый регион независим.</td></tr>
+    <tr><td>Availability Zone (AZ)</td><td>отдельная группа датацентров в регионе. В одном регионе несколько AZ.</td></tr>
+    <tr><td>Edge location</td><td>точка кеширования контента ближе к пользователю (CDN — позже).</td></tr>
+  </table>
+  <div class="box bad"><b>Типичная ошибка:</b> разместить все ресурсы в одной AZ — если эта зона откажет, сервис остановится.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Shared responsibility</div>
+  <h2>Кто за что отвечает</h2>
+  <div class="row">
+    <div class="card big" data-n="1"><h4>Провайдер (AWS)</h4><p>Датацентры, серверы, сетевое оборудование, слой виртуализации — безопасность «облака».</p></div>
+    <div class="card big" data-n="2"><h4>Вы (клиент)</h4><p>Данные, пользователи IAM, разрешения, обновления ОС, конфигурация приложения — безопасность «в облаке».</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Если созданный вами S3 bucket остался открытым — это ваша ошибка, а не AWS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · IAM</div>
+  <h2>Кто что может</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>User</td><td>постоянная учётная запись для человека или программы</td></tr>
+    <tr><td>Group</td><td>набор пользователей — разрешения выдаются группе</td></tr>
+    <tr><td>Policy</td><td>JSON-документ: <code>Allow</code> / <code>Deny</code>, какое действие, какой ресурс</td></tr>
+    <tr><td>Role</td><td>временное разрешение — пользователь или сервис «надевает» его</td></tr>
+    <tr><td>Access key</td><td>пара ключей для CLI и API — секрет, относится к секретным данным</td></tr>
+  </table>
+  <div class="box">Минимум привилегий: только нужное действие, только нужный ресурс. Root-аккаунт не используйте в повседневной работе.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Policy</div>
+  <h2>Как читать policy</h2>
+  <pre class="term">
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:ListBucket"],
+    "Resource": ["arn:aws:s3:::fido-reports", "arn:aws:s3:::fido-reports/*"]
+  }]
+}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Effect</h4><p><code>Allow</code> или <code>Deny</code>. Deny всегда приоритетнее.</p></div>
+    <div class="card" data-n="2"><h4>Action</h4><p>Какое действие: в форме <code>сервис:действие</code>.</p></div>
+    <div class="card" data-n="3"><h4>Resource</h4><p>ARN — какой именно ресурс. <code>*</code> — все (опасно).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · MFA и root</div>
+  <h2>Защита аккаунта</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Root-аккаунт</h4><p>Владелец аккаунта. Только для первоначальной настройки и billing. MFA для него обязательна.</p></div>
+    <div class="card" data-n="2"><h4>MFA</h4><p>Пароль + одноразовый код. Включите для root и для каждого admin-пользователя.</p></div>
+    <div class="card bad" data-n="3"><h4>Access key</h4><p>Не создавайте access key для root. Если ключ попал в GitHub или чат — немедленно отзовите.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Billing и бюджет</div>
+  <h2>Контроль расходов</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Billing</h4><p>Показывает, сколько и на что потрачено. Проверяйте каждый день.</p></div>
+    <div class="card" data-n="2"><h4>Бюджет</h4><p>Месячный лимит (например, $5). При приближении к лимиту приходит email-предупреждение.</p></div>
+    <div class="card" data-n="3"><h4>Free Tier</h4><p>Ряд сервисов бесплатен в ограниченном объёме. Превысите — оплата.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Обязательно</span>Перед началом лаб включите предупреждение бюджета. Это одно из условий выполнения Урока 1.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · CLI</div>
+  <h2>Вход в AWS из терминала</h2>
+  <pre class="term">
+$ aws configure
+AWS Access Key ID [None]: AKIA…
+AWS Secret Access Key [None]: ****
+Default region name [None]: eu-central-1
+Default output format [None]: json
+$ aws sts get-caller-identity
+{
+    "UserId": "AIDA…",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/ali"
+}</pre>
+  <div class="box">Ключ хранится в <code>~/.aws/credentials</code> — этот файл не должен попасть в git (добавьте в <code>.gitignore</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная среда</div>
+  <h2>Локальная эмуляция AWS</h2>
+  <pre class="term">
+$ docker run -d --name localstack -p 4566:4566 localstack/localstack
+$ aws --endpoint-url=http://localhost:4566 sts get-caller-identity
+$ ./cloud-part1-lab.sh --target local --check C1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что это</h4><p>LocalStack — эмулирует API AWS локально. Настоящий аккаунт и деньги не нужны.</p></div>
+    <div class="card" data-n="2"><h4>Ограничение</h4><p>Не все сервисы реализованы полностью. Часть поведения видна только в настоящем AWS.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C1–C5</span></div>
+  <h2>Cloud · Урок 1 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p>Подключён ли аккаунт: <code>Account</code> из результата <code>sts get-caller-identity</code> → <code>C1:</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C1</code></div><div class="hint"><code>aws sts get-caller-identity</code></div></div>
+    <div class="task" data-id="C2"><p>Default region <code>eu-central-1</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C2</code></div><div class="hint"><code>aws configure get region</code></div></div>
+    <div class="task" data-id="C3"><p>Создан IAM user <code>lab-ali</code> с единственной policy <code>ReadOnlyAccess</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target local --check C3</code></div><div class="hint"><code>aws iam list-attached-user-policies --user-name lab-ali</code></div></div>
+    <div class="task" data-id="C4"><p>Бюджет <code>lab-budget</code> — месячный лимит <code>$5</code>.</p><div class="chk"><code>./cloud-part1-lab.sh --target aws --check C4</code></div><div class="hint"><code>aws budgets create-budget</code> (только <code>--target aws</code>)</div></div>
+    <div class="task" data-id="C5"><p>Прочитайте JSON policy: есть ли <code>*</code> в <code>Resource</code>? → <code>C5:</code> (да/нет).</p><div class="chk"><code>./cloud-part1-lab.sh --check C5</code></div><div class="hint">посмотрите строку <code>Resource</code> в policy</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 1 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — включите MFA, убедитесь, что access key для root нет, создайте второго пользователя (<code>lab-dev</code>) и выдайте ему разрешение через <code>Group</code>.</p></div>
+    <div class="task"><p><b>2. Чтение policy</b> — в своём repo добавьте в <code>.gitignore</code> строки <code>.aws/</code> и <code>*.pem</code>, одним предложением напишите, зачем это нужно.</p></div>
+  </div>
+  <div class="box">Следующий урок: EC2 — серверы, AMI, key pair, Security Group, user data, EBS.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Урок 1 · Итоги</div>
+  <h2>В облаке сначала IAM, потом ресурсы</h2>
+  <div class="box">Region и AZ — расположение. Shared responsibility — кто за что отвечает. IAM — кто что может. Бюджет — предел расходов. Root — не для повседневной работы.</div>
+</section>
+
+</body>
+</html>
