@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 5 — ConfigMap, Secret, Namespace · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod manifest, metadata, label; Dars 3 — Deployment template; Dars 4 — Service; Git/IaC — sir (gitga tushmasin) tushunchasi
+     Yangi (shu darsda): Namespace (ajratish), ConfigMap (konfiguratsiya), Secret (maxfiy qiymat, base64 va stringData), envFrom / env orqali pod ga berish
+     Eslatma: Secret shifrlanmagan (base64) — haqiqiy himoya 7-darsda (volume) va DevSecOps modulida. -->
+<body data-modul="Kubernetes" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 5 · 2 часа</div>
+  <h1>Конфигурация, секреты и namespace</h1>
+  <div class="sub">ConfigMap, Secret, Namespace</div>
+  <div class="goal"><b>Цель блока:</b> отделить конфигурацию от image; не хранить секреты в манифесте и image; разделять ресурсы по namespace.</div>
+  <div class="chips">Разберём: <span>Namespace</span><span>ConfigMap</span><span>Secret</span><span>envFrom</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Namespace</div>
+  <h2>Отделы внутри кластера</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Разделение</h4><p>Ресурсы по команде, окружению или приложению — в одном месте.</p></div>
+    <div class="card" data-n="2"><h4>Имя</h4><p>Ресурс с одинаковым именем может быть в разных namespace.</p></div>
+  </div>
+  <pre class="term">apiVersion: v1
+kind: Namespace
+metadata:
+  name: fido-lab</pre>
+  <div class="box">Namespace — не граница безопасности, а только порядок. Для настоящего разделения нужен RBAC (Урок 9).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ConfigMap</div>
+  <h2>Конфигурация — вне image</h2>
+  <pre class="term">apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: fido-lab
+data:
+  APP_MODE: prod</pre>
+  <div class="box">Окружение меняется (dev → prod) — image не меняется, только ConfigMap.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Secret</div>
+  <h2>Секретное значение — не в манифесте</h2>
+  <pre class="term">apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: fido-lab
+type: Opaque
+stringData:
+  DB_PASS: lab-secret-123</pre>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Заметка</h4><p>Secret хранится в base64 — это не шифрование! Если попадёт в git, увидят все.</p></div>
+    <div class="card" data-n="2"><h4>Правило</h4><p>Манифест Secret отправляйте не в git, а через управление секретами (Vault, CI variables).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Передача в pod</div>
+  <h2>envFrom — все ключи в env</h2>
+  <pre class="term">spec:
+  containers:
+  - name: app
+    image: busybox:1.36
+    envFrom:
+    - configMapRef:
+        name: app-config
+    - secretRef:
+        name: app-secret</pre>
+  <div class="box">Чтобы взять один ключ, используйте внутри <code>env:</code> <code>valueFrom.configMapKeyRef</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Проверка</div>
+  <h2>Значения внутри pod</h2>
+  <pre class="term">$ kubectl exec -n fido-lab cfg-demo -- sh -c 'echo $APP_MODE $DB_PASS'
+prod lab-secret-123
+$ kubectl get secret app-secret -n fido-lab -o jsonpath='{.data.DB_PASS}' | base64 -d</pre>
+  <div class="box bad"><b>Осторожно:</b> <code>kubectl get secret -o yaml</code> — значения видны открыто. Будьте осторожны с историей терминала и показом экрана.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Работа с namespace</div>
+  <h2>Флаг -n</h2>
+  <pre class="term">$ kubectl create namespace fido-lab
+$ kubectl get pods -n fido-lab
+$ kubectl get pods -A          # все namespace
+$ kubectl config set-context --current --namespace=fido-lab</pre>
+  <div class="box">Namespace по умолчанию — <code>default</code>. Без <code>-n</code> команда выполняется там — чтобы не ошибиться, задайте namespace в context.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Наличие Namespace, ConfigMap и Secret, значение в pod, разделение по namespace.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Настоящее шифрование секретов (KMS, Vault) — в модуле DevSecOps.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K19–K21</span></div>
+  <h2>Kubernetes · Урок 5 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K19"><p>Создайте namespace <code>fido-lab</code>.</p><div class="chk"><code>./k8s-part5-lab.sh --check K19</code></div><div class="hint"><code>kubectl create namespace fido-lab</code></div></div>
+    <div class="task" data-id="K20"><p>ConfigMap <code>app-config</code> (fido-lab): <code>APP_MODE=prod</code>.</p><div class="chk"><code>./k8s-part5-lab.sh --check K20</code></div><div class="hint"><code>kubectl create configmap app-config -n fido-lab --from-literal=APP_MODE=prod</code></div></div>
+    <div class="task" data-id="K21"><p>Secret <code>app-secret</code> (fido-lab): есть ключ <code>DB_PASS</code>. Значение берите из файла ~/k8s-lab/secret.txt (файл не добавляйте в git).</p><div class="chk"><code>./k8s-part5-lab.sh --check K21</code></div><div class="hint"><code>kubectl create secret generic app-secret -n fido-lab --from-file=DB_PASS=...</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K22–K23</span></div>
+  <h2>Kubernetes · Урок 5 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K22"><p>Pod <code>cfg-demo</code> (fido-lab, busybox:1.36): ConfigMap и Secret через envFrom. Внутри есть <code>APP_MODE</code> и <code>DB_PASS</code>.</p><div class="chk"><code>./k8s-part5-lab.sh --check K22</code></div><div class="hint"><code>envFrom: configMapRef, secretRef</code></div></div>
+    <div class="task" data-id="K23"><p><code>cfg-demo</code> нет в namespace <code>default</code> — только в fido-lab.</p><div class="chk"><code>./k8s-part5-lab.sh --check K23</code></div><div class="hint"><code>kubectl get pods -n fido-lab</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete namespace fido-lab</code> — удалится вместе со всеми ресурсами.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 5 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — смонтируйте ConfigMap в pod как файл (<code>volumeMounts</code>, volume <code>configMap</code>).</p></div>
+    <div class="task"><p><b>2. Понятие</b> — если Secret в base64, почему мы считаем его «секретным»? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Volumes, PersistentVolume, PVC, StorageClass и StatefulSet.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 5 · Итоги</div>
+  <h2>Namespace — место, ConfigMap — настройка, Secret — секрет</h2>
+  <div class="box">Namespace — разделяет ресурсы. ConfigMap — настройки вне image. Secret — секретные значения (base64, не шифрование). envFrom — передача в pod.</div>
+</section>
+
+</body>
+</html>
