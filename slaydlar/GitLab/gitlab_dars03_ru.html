@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 3 — Управление: группа, token, резервная копия, обновление · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): guruh/loyiha/rollar, Personal Access Token (glpat-), SSH kalit (git SSH — serverning oddiy 22-porti), gitlab-backup create/restore, gitlab-secrets.json, BACKUP=, SKIP=,
+     gitlab-rake gitlab:check, gitlab-rails console, SMTP (gitlab_rails['smtp_*']), yangilash yoʻli (upgrade path), maintenance mode, background migrations
+     Kerak boʻladi: GitLab · Dars 1 (root, Admin Area), Dars 2 (Omnibus VM, gitlab.rb, reconfigure, gitlab-ctl stop/start/restart, sudo + tee);
+     Git (clone, remote, push, branch, SSH kalit, ssh-keygen); Linux · Dars 2 (apt), Dars 5 (chown), Dars 10 (ssh). Amaliyot — Dars 2 dagi Omnibus VM, Docker yoʻq -->
+<body data-modul="GitLab" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 3 · 2 часа</div>
+  <h1>Управление: группа, token, резервная копия, обновление</h1>
+  <div class="sub" style="max-width:620px">Сервер из Урока 2 становится рабочим: люди и проекты, два вида push, резервная копия и безопасное обновление</div>
+  <div class="goal"><b>Цель блока:</b> создавать группу и проект, правильно выдавать роли, отправлять код по HTTP (token) и SSH, делать резервную копию и восстанавливать, понимать, почему <code>gitlab-secrets.json</code> хранится отдельно, планировать обновление.</div>
+  <div class="chips">Разберём: <span>группа · проект</span><span>роли</span><span>token <code>glpat-</code></span><span>SSH, порт 22</span><span><code>gitlab-backup</code></span><span><code>gitlab-secrets.json</code></span><span>SMTP</span><span>путь обновления</span><span>лаб</span></div>
+  <div class="date">GitLab · Урок 3 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Структура и роли</div>
+  <h2>Группа → проект → пользователь</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Namespace</h5>
+        <div class="flow">
+          <div class="nd on"><b>fba</b><i>группа</i></div><div class="ar w" data-l="ichida"></div>
+          <div class="nd"><b>hello</b><i>проект: fba/hello</i></div><div class="ar w"></div>
+          <div class="nd or"><b>repo</b><i>код, MR, CI</i></div>
+        </div>
+        <div class="flow-sub" style="margin-top:6px"><span style="flex:1"></span><span style="flex:2.4">адрес: <b>http://&lt;VM IP&gt;/fba/hello</b></span></div>
+      </div>
+      <table class="tbl">
+        <tr><th>Роль</th><th>Что может</th></tr>
+        <tr><td><code>Guest</code></td><td>смотрит, открывает issue</td></tr>
+        <tr><td><code>Reporter</code></td><td>читает код, <code>clone</code></td></tr>
+        <tr><td><code>Developer</code></td><td>push в branch, merge request</td></tr>
+        <tr><td><code>Maintainer</code></td><td>настройки, push в защищённые branch</td></tr>
+        <tr><td><code>Owner</code></td><td>управление группой, удаление</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Группа — «контейнер» прав</h4><p>Роль выдаётся группе и наследуется всеми проектами внутри. Команда — это группа; выдавать права каждому человеку на каждый проект отдельно — беспорядок.</p></div>
+      <div class="card" data-n="2"><h4>Правило минимальных прав</h4><p>Выдавайте человеку самую низкую нужную роль. Большинству хватает <code>Developer</code>; <code>Owner</code> — одному-двум людям.</p></div>
+      <div class="card" data-n="3"><h4>Видимость (visibility)</h4><p><code>private</code> — только участники; <code>internal</code> — любой аккаунт на сервере; <code>public</code> — все. Для кода выбираем <code>private</code>.</p></div>
+      <div class="box"><span class="lbl">Admin ≠ Owner</span><code>root</code> (admin) видит всё. В обычной работе используйте обычный аккаунт — admin только для настройки сервера.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Группа и проект</div>
+  <h2>Группа <code>fba</code> и проект <code>hello</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Шаг</th><th>Где</th></tr>
+        <tr><td>1. Группа</td><td>левая панель → <b>Groups</b> → <b>New group</b> → <b>Create group</b>: имя <code>fba</code>, visibility — <code>Private</code></td></tr>
+        <tr><td>2. Проект</td><td>внутри группы <b>New project</b> → <b>Create blank project</b>: имя <code>hello</code>, visibility — <code>Private</code></td></tr>
+        <tr><td>3. README</td><td><i>снимите</i> галочку <b>«Initialize repository with a README»</b> — репозиторий должен быть пустым</td></tr>
+        <tr><td>4. Участник</td><td>группа → <b>Manage → Members</b> → <b>Invite members</b>: выберите роль</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/hello && git log --oneline | head -3
+64e516b  docs: endpointlar
+f0b2032  feat: hello servis
+$ git branch --show-current
+main</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Зачем пустой проект</h4><p>В локальном репозитории уже есть история. Если в GitLab создать README, появятся две разные истории, и <code>push</code> будет отклонён (модуль Git: <code>non-fast-forward</code>).</p></div>
+      <div class="card" data-n="2"><h4>Имена — часть URL</h4><p><code>fba</code> и <code>hello</code> затем входят в URL для <code>clone</code>: <code>fba/hello.git</code>. Смена имени потом ломает старые URL.</p></div>
+      <div class="card" data-n="3"><h4>Подсказка в новом проекте</h4><p>На странице пустого проекта есть готовые команды: <b>«Push an existing Git repository»</b> — скопируйте URL оттуда.</p></div>
+      <div class="alert"><b>Запомните:</b> удалить группу — значит удалить все проекты внутри. В GitLab это действие отложенное, но всё равно опасное.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Push: HTTP и token</div>
+  <h2>Не пароль — Personal Access Token</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/hello
+$ git remote add origin http://&lt;VM IP&gt;/fba/hello.git
+$ git push -u origin main
+Username for 'http://&lt;VM IP&gt;': root
+Password for 'http://root@&lt;VM IP&gt;': glpat-xxxxxxxxxxxxxxxxxxxx
+Enumerating objects: 9, done.
+To http://&lt;VM IP&gt;/fba/hello.git
+ * [new branch]      main -&gt; main
+branch 'main' set up to track 'origin/main'.
+$ git remote -v
+origin  http://&lt;VM IP&gt;/fba/hello.git (fetch)
+origin  http://&lt;VM IP&gt;/fba/hello.git (push)</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Создание token</th><th></th></tr>
+        <tr><td>Где</td><td>аватар → <b>Edit profile → Access tokens → Add new token</b></td></tr>
+        <tr><td>Имя и срок</td><td><code>laptop-push</code>, 30 дней</td></tr>
+        <tr><td>Scope</td><td><code>read_repository</code>, <code>write_repository</code></td></tr>
+        <tr><td>Вид</td><td><code>glpat-…</code> — показывается только <i>один раз</i></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Почему не пароль</h4><p>Token — отдельный, ограниченный «ключ», который можно отозвать. При утечке отзываете token, а не пароль.</p></div>
+      <div class="card" data-n="2"><h4>Давайте только нужные права</h4><p>Только для push — <code>write_repository</code>. Scope <code>api</code> — действия от имени всего аккаунта: не выдавайте без необходимости.</p></div>
+      <div class="alert"><b>Безопасность:</b> token — секрет, как пароль. Не записывайте его в скрипты и URL <code>remote</code> (<code>http://root:glpat-…@…</code>): он виден в <code>git remote -v</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Push: SSH</div>
+  <h2>Ключ SSH и порт <code>22</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ ssh-keygen -t ed25519 -C "bexruz@lab" -f ~/.ssh/gitlab_lab
+$ cat ~/.ssh/gitlab_lab.pub
+ssh-ed25519 AAAAC3Nza...  bexruz@lab
+# аватар → Edit profile → SSH Keys → Add new key
+$ ssh -T -i ~/.ssh/gitlab_lab git@&lt;VM IP&gt;
+Welcome to GitLab, @root!
+$ git remote set-url origin git@&lt;VM IP&gt;:fba/hello.git
+$ GIT_SSH_COMMAND="ssh -i ~/.ssh/gitlab_lab" git push
+Everything up-to-date</pre>
+      <table class="tbl">
+        <tr><th></th><th>HTTP + token</th><th>SSH</th></tr>
+        <tr><td>Порт</td><td><code>80</code></td><td><code>22</code></td></tr>
+        <tr><td>Ключ</td><td><code>glpat-…</code></td><td>открытый ключ — в GitLab</td></tr>
+        <tr><td>Срок</td><td>есть (token)</td><td>нет (пока ключ не отозван)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Порт — самого сервера</h4><p>В Omnibus git по SSH приходит на обычный <code>sshd</code> сервера (порт 22): пользователь <code>git</code>, ключи — в <code>authorized_keys</code> GitLab. Поэтому работает <code>git@host:fba/hello.git</code> без порта. Особый порт нужен был только на Docker-стенде Урока 1.</p></div>
+      <div class="card" data-n="2"><h4><code>ssh -T</code> — проверка</h4><p>Если вывод <code>Welcome to GitLab, @…</code> — ключ и порт верны. Если ошибка — повторите с <code>-v</code>.</p></div>
+      <div class="card" data-n="3"><h4>Кто выбирает</h4><p>В повседневной работе — SSH (не вводится каждый раз). Для автоматизации и краткосрочного доступа — token.</p></div>
+      <div class="box"><span class="lbl">Защитите ключ</span>Закрытый ключ (<code>gitlab_lab</code>) никуда не отправляется; в GitLab — только <code>.pub</code>. Задайте парольную фразу.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Резервная копия</div>
+  <h2>Что резервная копия берёт — и чего не берёт</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>gitlab-backup create</h5>
+        <div class="flow">
+          <div class="nd on"><b>входит в копию</b><i>база · репозитории · загрузки · артефакты CI · LFS</i></div><div class="ar w"></div>
+          <div class="nd"><b>файл .tar</b><i>/var/opt/gitlab/backups</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd or"><b>не входит</b><i>gitlab.rb · файл секретов · сертификаты</i></div><div class="ar w" data-l="qoʻlda"></div>
+          <div class="nd dash"><b>отдельная копия</b><i>/etc/gitlab</i></div>
+        </div>
+      </div>
+      <div class="box"><span class="lbl">Самое важное</span><code>gitlab-secrets.json</code> — ключи шифрования. Копия восстановлена, но этого файла нет — зашифрованные данные (token, 2FA, секретные переменные) <i>не прочитать</i>.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почему они разделены</h4><p>Файл копии уходит в хранилище (облако, другой сервер). Если ключи в нём же, любой, кто завладел копией, откроет все секреты. Поэтому ключ — отдельно, в более защищённом месте.</p></div>
+      <div class="card" data-n="2"><h4>Настройки — тоже отдельно</h4><p><code>gitlab.rb</code> и сертификаты тоже не входят в копию: их копия — из <code>/etc/gitlab</code>.</p></div>
+      <div class="card" data-n="3"><h4>На сервере — на одном диске</h4><p><code>/etc/gitlab</code> и файл копии — на диске одного сервера. Если диск пропадёт, пропадут и секреты: копируйте <i>за пределы сервера</i>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Создание копии</div>
+  <h2><code>gitlab-backup create</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-backup create
+2026-11-17 10:12:03 +0000 -- Dumping database ...
+2026-11-17 10:12:08 +0000 -- Dumping repositories ...
+2026-11-17 10:12:11 +0000 -- Creating backup archive: 1794823923_2026_11_17_19.5.3_gitlab_backup.tar ... done
+2026-11-17 10:12:12 +0000 -- Backup 1794823923_2026_11_17_19.5.3 is done.
+$ sudo ls -lh /var/opt/gitlab/backups
+-rw------- 1 git git 1.2M Nov 17 10:12 1794823923_2026_11_17_19.5.3_gitlab_backup.tar
+# скопируйте секреты отдельно (затем и за пределы сервера)
+$ mkdir -p ~/gitlab-lab/backup
+$ sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/
+$ sudo chown $USER: ~/gitlab-lab/backup/gitlab-secrets.json
+$ ls ~/gitlab-lab/backup
+gitlab-secrets.json</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Часть имени файла</th><th>Значение</th></tr>
+        <tr><td><code>1794823923</code></td><td>метка времени (unix)</td></tr>
+        <tr><td><code>2026_11_17</code></td><td>дата</td></tr>
+        <tr><td><code>19.5.3</code></td><td>версия GitLab — восстановление в этой же версии</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Только нужное</h4><p>Параметр вроде <code>SKIP=artifacts</code> уменьшает размер. Запишите, что вы пропустили — при восстановлении этого не будет.</p></div>
+      <div class="card" data-n="2"><h4>По расписанию</h4><p>Не вручную — по расписанию (Linux · crontab или таймер <code>systemd</code>), и файл копируется <i>в другое место</i>.</p></div>
+      <div class="alert"><b>Порядок:</b> копия не включает проекты, созданные <i>после</i> неё. После важного изменения делайте новую копию.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Восстановление</div>
+  <h2><code>gitlab-backup restore</code> — шаг за шагом</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Остановите сервисы, которые пишут
+$ sudo gitlab-ctl stop puma
+$ sudo gitlab-ctl stop sidekiq
+# 2. Восстановление (уберите _gitlab_backup.tar из имени файла)
+$ sudo gitlab-backup restore BACKUP=1794823923_2026_11_17_19.5.3
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:44 +0000 -- Restoring database ... done
+2026-11-17 10:20:49 +0000 -- Restoring repositories ... done
+Do you want to continue (yes/no)? yes
+2026-11-17 10:20:50 +0000 -- Restore task is done.
+# 3. Возврат и проверка
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-ctl restart
+$ sudo gitlab-rake gitlab:check SANITIZE=true</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Условия</h4><p>Та же версия и редакция GitLab (CE → CE). Файл секретов на месте. Файл — в папке <code>backups/</code>.</p></div>
+      <div class="card" data-n="2"><h4>Зачем останавливаем <code>puma</code> и <code>sidekiq</code></h4><p>База перезаписывается: во время восстановления приложение не должно писать новые данные. Остальные сервисы (<code>postgresql</code>) работают.</p></div>
+      <div class="card" data-n="3"><h4>Результат — состояние на момент копии</h4><p>Всё после неё пропадёт: новые проекты, commit. Поэтому восстановление — крайняя мера, копия — привычка.</p></div>
+      <div class="alert"><b>Проверьте:</b> невосстановленная копия — не копия. Регулярно пробуйте restore в отдельной среде.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Стратегия копирования</div>
+  <h2>Хорошая копия — экземпляры, места и проверка</h2>
+  <div class="row c3">
+    <div class="card" data-n="3"><h4>3 копии</h4><p>Оригинал, вторая, третья. Одна копия — не копия.</p></div>
+    <div class="card" data-n="2"><h4>2 разных места</h4><p>Диск сервера + другое хранилище (другой сервер или облако). Сгорел сервер — копия не должна сгореть вместе с ним.</p></div>
+    <div class="card" data-n="1"><h4>1 — за пределами сервера</h4><p>Минимум одна копия в другом месте. <code>gitlab-secrets.json</code> — отдельно и ещё осторожнее.</p></div>
+  </div>
+  <table class="tbl" style="margin-top:8px">
+    <tr><th>Вопрос</th><th>Ответ</th></tr>
+    <tr><td>Как часто?</td><td>сколько данных готовы потерять (RPO): раз в сутки — максимальная потеря: сутки</td></tr>
+    <tr><td>Сколько хранить?</td><td><code>gitlab_rails['backup_keep_time']</code> (секунды) — старые файлы удаляются сами</td></tr>
+    <tr><td>За какое время восстановим?</td><td>покажет только проверка (RTO): измерьте restore по времени</td></tr>
+    <tr><td>Кто отвечает?</td><td>конкретный человек или команда: «все» — значит никто</td></tr>
+  </table>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Диагностика</div>
+  <h2><code>gitlab-rake</code> и <code>gitlab-rails</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-rake gitlab:env:info
+System information
+Current User:   git
+Ruby Version:   3.3.12
+GitLab information
+Version:        19.5.3
+DB Adapter:     PostgreSQL
+URL:            http://&lt;VM IP&gt;
+SSH Clone URL:  git@&lt;VM IP&gt;:some-group/some-project.git
+$ sudo gitlab-rake gitlab:check SANITIZE=true
+Checking GitLab subtasks ...
+Checking GitLab Shell ...
+Internal API available: OK
+Checking Gitaly ...
+Gitaly: ... default ... OK
+$ sudo gitlab-rails console
+--------------------------------------------------------------------------------
+ Ruby:         ruby 3.3.12
+ GitLab:       19.5.3 (0d4c9a9a2fa) FOSS
+irb(main):001:0&gt; User.count
+=&gt; 1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>gitlab-rake</code> — готовые задачи</h4><p><code>gitlab:check</code> — общая проверка, <code>gitlab:env:info</code> — версия и окружение. Когда сообщаете о проблеме, понадобится этот вывод.</p></div>
+      <div class="card" data-n="2"><h4><code>gitlab-rails console</code></h4><p>Оболочка Ruby внутри приложения: найти пользователя, сбросить пароль. Мощная и опасная: команды записи меняют базу напрямую.</p></div>
+      <div class="alert"><b>Правило:</b> в консоли сначала <i>читайте</i> (<code>User.count</code>), потом записывайте — и только при наличии копии.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Почта</div>
+  <h2>SMTP: чтобы GitLab отправлял письма</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="gitlab.rb" style="font-size:9.5px">
+gitlab_rails['smtp_enable'] = true
+gitlab_rails['smtp_address'] = "smtp.example.com"
+gitlab_rails['smtp_port'] = 587
+gitlab_rails['smtp_user_name'] = "gitlab@example.com"
+gitlab_rails['smtp_password'] = "…"
+gitlab_rails['smtp_domain'] = "example.com"
+gitlab_rails['smtp_authentication'] = "login"
+gitlab_rails['smtp_enable_starttls_auto'] = true
+gitlab_rails['gitlab_email_from'] = "gitlab@example.com"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl reconfigure
+$ sudo gitlab-rails console
+irb&gt; Notify.test_email('dev@example.com', 'Test', 'Salom').deliver_now</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Зачем</h4><p>Сброс пароля, приглашения, уведомления о MR и pipeline — всё через письма. Без настройки SMTP они не приходят.</p></div>
+      <div class="card" data-n="2"><h4>Схема из Урока 2</h4><p>Всё знакомо: <code>gitlab.rb</code> → <code>reconfigure</code> → проверка. Проверка — тестовое письмо.</p></div>
+      <div class="alert"><b>Секрет:</b> не оставляйте <code>smtp_password</code> в файле открытым: ограничьте права и не добавляйте файл в git. На учебном сервере SMTP не настраиваем.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Обновление</div>
+  <h2>Обновление: шаг за шагом, без скачков</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Upgrade path (условный пример — реальный путь покажет инструмент)</h5>
+        <div class="flow">
+          <div class="nd"><b>19.2</b><i>сейчас</i></div><div class="ar w"></div>
+          <div class="nd on"><b>19.3</b><i>точка остановки</i></div><div class="ar w"></div>
+          <div class="nd on"><b>19.5.3</b><i>цель</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:9.5px">
+# Из репозитория Урока 2, с точной версией:
+$ sudo apt update
+$ sudo apt install gitlab-ce=19.5.3-ce.0
+$ sudo gitlab-rake gitlab:env:info | grep -m1 "^Version"
+Version:        19.5.3</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Путь — обязателен</h4><p>В некоторых версиях остановка обязательна: без неё изменения базы ломаются. Путь показывает инструмент GitLab <i>Upgrade path</i>: текущая и целевая версия.</p></div>
+      <div class="card" data-n="2"><h4>Сначала — копия, <i>maintenance mode</i></h4><p>Admin Area → Settings → General → <b>Maintenance mode</b>: запись останавливается, пользователи предупреждаются. Сначала копия — потом обновление.</p></div>
+      <div class="card" data-n="3"><h4>Потом — <i>background migrations</i></h4><p>Крупные изменения выполняются в фоне. Пока в Admin Area → Monitoring → <b>Background migrations</b> не всё <code>finished</code>, не переходите к следующей версии.</p></div>
+      <div class="alert"><b>Правило:</b> один шаг — одно обновление — одна проверка. Ошибка с <code>latest</code> из Урока 1 именно поэтому: и в пакете версию указывайте точно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 ошибок в управлении</h2>
+  <div class="errs">
+    <div class="err"><h4>Секретов нет в копии</h4><div class="bad">сохраняется только <code>.tar</code></div><div class="good">+ <code>gitlab-secrets.json</code> отдельно</div><p>В восстановленном GitLab token и 2FA не работают.</p></div>
+    <div class="err"><h4>Копия в одном месте</h4><div class="bad">файл — на этом же сервере</div><div class="good">копия за пределами сервера</div><p>Сервер погиб — пропала и копия.</p></div>
+    <div class="err"><h4>Token в URL <code>remote</code></h4><div class="bad">http://root:glpat-…@host/…</div><div class="good">token — в менеджере учётных данных</div><p><code>git remote -v</code> выдаёт секрет.</p></div>
+    <div class="err"><h4>Проект с README</h4><div class="bad">README есть — push отклонён</div><div class="good">пустой проект</div><p>Две разные истории: <code>non-fast-forward</code>.</p></div>
+    <div class="err"><h4>Все — <code>Owner</code></h4><div class="bad">всем <code>Owner</code></div><div class="good">самая низкая достаточная роль</div><p>Одна ошибка — и вся группа удалена.</p></div>
+    <div class="err"><h4>Скачки по версиям</h4><div class="bad">сразу 19.2 → 19.5.3</div><div class="good">по upgrade path</div><p>Миграция базы ломается, путь назад — копия.</p></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Лаб: группа, push, резервная копия — на своём GitLab-сервере</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+$ ./gitlab-part1-lab.sh --check A2        # Omnibus GitLab работает?
+$ ./gitlab-part1-lab.sh --setup A         # репозиторий hello, a6, javoblar1.txt
+$ ls ~/gitlab-lab
+a6/  hello/  javoblar1.txt
+$ ./gitlab-part1-lab.sh --task A3</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Цепочка заданий</h4><p><span class="lat">A3</span> (проект) → <span class="lat">A4</span> (копия) → <span class="lat">A5★</span> (восстановление). Каждое опирается на предыдущее: без <span class="lat">A3</span> вы не знаете, что сохранять в <span class="lat">A4</span>.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">A6★</span> — на бумаге</h4><p>Без сервера: пять сценариев и таблица урока 02. Ответ — в <code>javoblar1.txt</code>.</p></div>
+      <div class="box"><span class="lbl">Порядок</span>Всё — на VM из Урока 2 (должен быть установлен <code>git</code>). <code>--task A3</code>, <code>--hint A3</code>, <code>--check A3</code>; весь блок — <code>--check A</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">A3–A4</span></div>
+  <h2>GitLab · Урок 3 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A3"><p>Войдите в GitLab под <code>root</code>. Создайте группу <code>fba</code> и в ней проект <code>hello</code> (оба private, проект пустой — без README). Сделайте push репозитория <code>~/gitlab-lab/hello</code>: branch <code>main</code>, со всей историей.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A3</code></div><div class="hint">UI: Groups → New group → <code>fba</code>; New project → Create blank project, снимите галочку README ; <code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code> ; <code>git push -u origin main</code> ; вместо пароля token (<code>write_repository</code>)</div></div>
+    <div class="task" data-id="A4"><p><b>После</b> создания проекта <code>hello</code> сделайте копию через <code>gitlab-backup create</code> и скопируйте <code>gitlab-secrets.json</code> в <code>~/gitlab-lab/backup/</code>. Файл копии остаётся на сервере в <code>/var/opt/gitlab/backups/</code>.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A4</code></div><div class="hint"><code>sudo gitlab-backup create</code> ; <code>sudo cp /etc/gitlab/gitlab-secrets.json ~/gitlab-lab/backup/</code> и <code>sudo chown $USER: …</code> — секреты в копию <i>не входят</i></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">A5–A6</span> ★</div>
+  <h2>GitLab · Урок 3 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A5 ★"><p>Сначала создайте в группе <code>fba</code> пустой проект <code>after-backup</code>, затем удалите <code>fba/hello</code>. Потом восстановите из копии A4. Результат: <code>fba/hello</code> вернулся со своей историей и прежним <code>id</code>, а <code>after-backup</code> нет (он был создан после копии).</p><div class="chk"><code>./gitlab-part1-lab.sh --check A5</code></div><div class="hint">сначала <code>sudo gitlab-ctl stop puma</code> и <code>stop sidekiq</code> ; <code>sudo gitlab-backup restore BACKUP=…</code> (имя без <code>_gitlab_backup.tar</code>), <code>yes</code> ; в конце <code>sudo gitlab-ctl reconfigure</code> и <code>restart</code></div></div>
+    <div class="task" data-id="A6 ★"><p><code>~/gitlab-lab/a6/stsenariylar.md</code> — пять компаний. Как использовать GitLab для каждой: <code>saas</code>, <code>omnibus</code>, <code>docker</code>, <code>hybrid</code>, <code>ha</code>. Ответ: <code>~/gitlab-lab/javoblar1.txt</code> → <code>A6: a=… b=… c=… d=… e=…</code>.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A6</code></div><div class="hint">один сервер — <code>omnibus</code> ; 3 000+ и без простоя — <code>ha</code> ; команда Kubernetes — <code>hybrid</code> ; нет ops-команды — <code>saas</code> ; обучение — <code>docker</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 3 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">A5</span>, <span class="lat">A6</span>: <code>./gitlab-part1-lab.sh --check A</code>, затем <code>--check all</code>. Результат — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Push двумя способами</h4><p>В <code>hello</code> сделайте push сначала через HTTP + token, затем через SSH. Напишите по 2 предложения о преимуществе каждого.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Упражнение по обновлению</h4><ul class="dots">
+      <li>Запишите версию GitLab на своём сервере: <code>sudo gitlab-rake gitlab:env:info</code>.</li>
+      <li>В инструменте Upgrade path GitLab получите путь от <i>одной</i> более старой версии до целевой и запишите шаги в тетрадь.</li>
+      <li>Напишите план «на бумаге»: копия → maintenance mode → обновление → проверка <code>background migrations</code> → путь возврата.</li>
+      <li>В 5 строках: на каком шаге что может пойти не так и что делать в этом случае (restore — откуда?).</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: теория CI/CD, Runner и первый pipeline — ваш GitLab-сервер теперь запускает код (runner — на отдельной машине).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 3</div>
+  <h2>Управление, token, копия — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Группа и роли</h5><dl>
+      <dt>Groups → New group → <code>fba</code></dt><dd>группа</dd>
+      <dt>New project → Create blank project</dt><dd>пустой репозиторий</dd>
+      <dt><code>Guest · Reporter · Developer · Maintainer · Owner</code></dt><dd>от низкой к высокой</dd>
+      <dt>visibility: <code>private · internal · public</code></dt><dd>кто видит</dd></dl></div>
+    <div class="cs"><h5>Push</h5><dl>
+      <dt><code>git remote add origin http://&lt;VM IP&gt;/fba/hello.git</code></dt><dd>HTTP</dd>
+      <dt>Access tokens → <code>glpat-…</code> (<code>write_repository</code>)</dt><dd>вместо пароля</dd>
+      <dt><code>git@&lt;VM IP&gt;:fba/hello.git</code></dt><dd>SSH, порт 22</dd>
+      <dt><code>ssh -T git@&lt;VM IP&gt;</code></dt><dd>проверка</dd></dl></div>
+    <div class="cs"><h5>Копия и восстановление</h5><dl>
+      <dt><code>sudo gitlab-backup create</code></dt><dd>создаёт <code>.tar</code></dd>
+      <dt><code>sudo cp /etc/gitlab/gitlab-secrets.json …</code></dt><dd>секреты — отдельно</dd>
+      <dt><code>gitlab-ctl stop puma</code> · <code>stop sidekiq</code></dt><dd>перед восстановлением</dd>
+      <dt><code>gitlab-backup restore BACKUP=…</code></dt><dd>имя без <code>_gitlab_backup.tar</code></dd></dl></div>
+    <div class="cs"><h5>Диагностика и обновление</h5><dl>
+      <dt><code>gitlab-rake gitlab:check SANITIZE=true</code></dt><dd>общая проверка</dd>
+      <dt><code>gitlab-rake gitlab:env:info</code></dt><dd>версия, окружение</dd>
+      <dt><code>gitlab-rails console</code></dt><dd>оболочка Ruby (осторожно)</dd>
+      <dt>upgrade path · maintenance mode</dt><dd>без скачков, с копией</dd>
+      <dt>background migrations → <code>finished</code></dt><dd>затем следующий шаг</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 3 · Итоги</div>
+  <h2>Сервер GitLab — люди, код, копия</h2>
+  <p class="lead">Группа и роли дают порядок, token и SSH безопасно отправляют код, копия вместе с <code>gitlab-secrets.json</code> — надёжное восстановление, upgrade path и maintenance mode — безопасное обновление. Следующий этап — pipeline на этом же проекте.</p>
+  <div class="points"><div>копия + <code>gitlab-secrets.json</code></div><div>самая низкая достаточная роль</div><div>обновление — по пути</div></div>
+</section>
+
+</body>
+</html>
