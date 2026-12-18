@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 2 — Prometheus, scrape и exporter · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — metrika, SLI; Docker · Dars 7 (docker compose up/restart/stop); Linux · Dars 8 (curl)
+     Yangi (shu darsda): Prometheus (pull-model, scrape), /metrics va exposition format, metrika turlari (counter, gauge, histogram), label, prometheus.yml (scrape_configs, job_name, static_configs), up, exporterlar (node, blackbox), promtool check config
+     Eslatma: soʻrov tili (funksiyalar, agregatsiya) — keyingi darsda; bu darsda faqat metrikani nomi va label bilan tanlash. -->
+<body data-modul="Monitoring" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 2 · 2 часа</div>
+  <h1>Prometheus и exporter</h1>
+  <div class="sub">Pull-модель, /metrics, scrape, up, node и blackbox</div>
+  <div class="goal"><b>Цель блока:</b> понять, как Prometheus собирает метрики; читать <code>/metrics</code>; писать job для scrape; подключать exporter.</div>
+  <div class="chips">Разберём: <span>pull-модель</span><span>/metrics</span><span>counter</span><span>gauge</span><span>histogram</span><span>label</span><span>scrape</span><span>up</span><span>exporter</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Prometheus</div>
+  <h2>Prometheus сам забирает данные</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Pull-модель</h4><p>Prometheus отправляет HTTP-запрос каждому <b>target</b> и получает метрики. Приложение никому ничего не отправляет.</p></div>
+    <div class="card" data-n="2"><h4>Scrape</h4><p>Этот запрос — <b>scrape</b>. Интервал — <code>scrape_interval</code> (обычно 15 s). Результат хранится как временной ряд.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Преимущество</span>Если target отключился, Prometheus узнаёт это сразу: scrape неуспешен — <code>up</code> = 0. Приложение само не может написать «я отключилось».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · /metrics</div>
+  <h2>Приложение отдаёт метрики текстом</h2>
+  <pre class="term">$ curl -s http://127.0.0.1:8000/metrics
+# HELP http_requests_total Всего HTTP-запросов
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/products",status="200"} 300.0
+http_requests_total{method="POST",route="/checkout",status="500"} 10.0
+process_resident_memory_bytes 4.12e+07</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Строка</h4><p><code>nom{label="..."} qiymat</code></p></div>
+    <div class="card" data-n="2"><h4># TYPE</h4><p>Тип метрики (следующий слайд).</p></div>
+    <div class="card" data-n="3"><h4>Label</h4><p>Делит одну метрику на срезы: метод, маршрут, статус.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Типы метрик</div>
+  <h2>Counter, gauge, histogram</h2>
+  <table class="tbl">
+    <tr><th>Тип</th><th>Что это</th><th>Пример</th></tr>
+    <tr><td><b>counter</b></td><td>Только растёт (при перезапуске с 0)</td><td><code>http_requests_total</code></td></tr>
+    <tr><td><b>gauge</b></td><td>Растёт и уменьшается — текущее значение</td><td><code>process_resident_memory_bytes</code></td></tr>
+    <tr><td><b>histogram</b></td><td>Собирает значения по корзинам (bucket)</td><td><code>http_request_duration_seconds</code></td></tr>
+  </table>
+  <pre class="term">http_request_duration_seconds_bucket{route="/products",le="0.1"} 298
+http_request_duration_seconds_bucket{route="/products",le="+Inf"} 300
+http_request_duration_seconds_sum{route="/products"} 4.2
+http_request_duration_seconds_count{route="/products"} 300</pre>
+  <div class="box">Имя counter обычно заканчивается на <code>_total</code>. Histogram даёт три части: <code>_bucket</code>, <code>_sum</code>, <code>_count</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · prometheus.yml</div>
+  <h2>Конфигурация: job для scrape</h2>
+  <pre class="term">global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: shop-api
+    static_configs:
+      - targets: ["app:8000"]</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>job_name</h4><p>Имя группы target; добавляется к каждой метрике как label <code>job</code>.</p></div>
+    <div class="card" data-n="2"><h4>static_configs</h4><p>Список target вручную: <code>host:port</code>. Путь по умолчанию — <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box">В сети Compose имя target — имя сервиса (<code>app</code>), а не <code>localhost</code> (напоминание из Docker · Урока 7).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Target и up</div>
+  <h2>Target жив? — up</h2>
+  <pre class="term">up{job="shop-api",instance="app:8000"}  1
+up{job="node",instance="node-exporter:9100"}  1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>up = 1</h4><p>Последний scrape успешен.</p></div>
+    <div class="card bad" data-n="2"><h4>up = 0</h4><p>Ошибка scrape: target отключён, неверный порт/имя или нет <code>/metrics</code>.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Где</span>UI: <b>Status → Targets</b> (состояние и текст ошибки). В Graph напишите <code>up</code> или <code>up{job="shop-api"}</code>: выбор по имени метрики + label.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Exporter</div>
+  <h2>Для того, что само не отдаёт /metrics</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>node-exporter</h4><p>Host: CPU, память, диск, сеть (<code>node_cpu_seconds_total</code> и другие). Порт 9100.</p></div>
+    <div class="card" data-n="2"><h4>blackbox-exporter</h4><p>Проверяет снаружи: отвечает ли HTTP? <code>probe_success</code> = 1 или 0. Порт 9115.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Идея</span>Измерение <b>изнутри</b> (метрики приложения) и <b>снаружи</b> (blackbox) работает вместе: даже если приложение говорит «я здорово», пользователь может его не видеть.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Job blackbox</div>
+  <h2>Blackbox: target — проверяемый URL</h2>
+  <pre class="term">- job_name: blackbox
+  metrics_path: /probe
+  params:
+    module: [http_2xx]
+  static_configs:
+    - targets: ["http://app:8000/health"]
+  relabel_configs:
+    - source_labels: [__address__]
+      target_label: __param_target
+    - source_labels: [__param_target]
+      target_label: instance
+    - target_label: __address__
+      replacement: blackbox:9115</pre>
+  <div class="box">Это готовый шаблон: <code>relabel_configs</code> переносит URL в параметр <code>?target=</code> и направляет запрос в blackbox. В лаб он уже готов в <code>prometheus.yml</code> — вы его не меняете.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Проверка</div>
+  <h2>Проверяйте конфигурацию перед загрузкой</h2>
+  <pre class="term">$ docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+$ docker compose restart prometheus</pre>
+  <div class="box bad"><b>Ошибка:</b> tab или неверный отступ в YAML — Prometheus не запустится. <code>promtool check config</code> показывает именно это заранее.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Лаб-среда</div>
+  <h2>shop-api + Prometheus + exporter</h2>
+  <pre class="term">$ unzip 2-prometheus-stack.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/2-prometheus-stack
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8000/metrics | head</pre>
+  <div class="box"><span class="lbl">Запомните</span>Prometheus: <code>http://127.0.0.1:9090</code>. После изменения конфигурации — <code>docker compose restart prometheus</code>. В лаб <code>scrape_interval</code> 5 s.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P1–P3</span></div>
+  <h2>Monitoring · Урок 2 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p>Поднимите stack: <code>docker compose up -d --build</code>. Должны открываться <code>http://127.0.0.1:9090</code> и <code>http://127.0.0.1:8000/metrics</code>.</p><div class="chk"><code>./lab.sh --check P1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="P2"><p>По строкам <code># TYPE</code> в <code>/metrics</code> заполните <code>metrics.txt</code>: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk"><code>./lab.sh --check P2</code></div><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></div>
+    <div class="task" data-id="P3"><p>Добавьте в <code>prometheus.yml</code> job <code>shop-api</code> (target <code>app:8000</code>), перезапустите Prometheus. <code>up{job="shop-api"}</code> должен быть = 1.</p><div class="chk"><code>./lab.sh --check P3</code></div><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P4–P6</span></div>
+  <h2>Monitoring · Урок 2 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P4"><p>Добавьте в <code>prometheus.yml</code> job <code>node</code> (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> должен быть = 1.</p><div class="chk"><code>./lab.sh --check P4</code></div><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></div>
+    <div class="task" data-id="P5"><p><code>docker compose stop app</code>, подождите ~15 секунд, в Prometheus увидите <code>up{job="shop-api"}</code> = 0; запишите <code>0</code> в <code>up.txt</code>. Затем <code>docker compose start app</code>.</p><div class="chk"><code>./lab.sh --check P5</code></div><div class="hint">В Status → Targets <code>shop-api</code> станет красным</div></div>
+    <div class="task" data-id="P6"><p>Готовый job <code>blackbox</code>: посмотрите значение <code>probe_success{job="blackbox"}</code> и запишите в <code>probe.txt</code>.</p><div class="chk"><code>./lab.sh --check P6</code></div><div class="hint">В Graph <code>probe_success{job="blackbox"}</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 2 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в job blackbox второй target: <code>http://app:8000/products</code>. На странице Targets посмотрите оба instance.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему <code>http_requests_total</code> — counter, а <code>process_resident_memory_bytes</code> — gauge? Напишите по одному предложению.</p></div>
+    <div class="task"><p><b>3. Понятие</b> — как Prometheus в pull-модели узнаёт, что target отключился? Напишите разницу с push-моделью.</p></div>
+  </div>
+  <div class="box">Следующий урок: PromQL — получаем ответы из метрик запросами и recording rules.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 2 · Итоги</div>
+  <h2>Prometheus спрашивает, приложение отвечает</h2>
+  <div class="box">Prometheus опрашивает target через <code>scrape_interval</code> (pull). Приложение отдаёт текст в <code>/metrics</code>: имя, label, значение. Типы: counter, gauge, histogram. <code>up</code> — жив ли target. Exporter: node (host), blackbox (снаружи). Конфиг: <code>promtool check config</code>, затем restart.</div>
+</section>
+
+</body>
+</html>
