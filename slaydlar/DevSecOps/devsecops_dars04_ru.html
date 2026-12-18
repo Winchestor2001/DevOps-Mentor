@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Урок 4 — Container и цепочка поставок: trivy, SBOM, cosign · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 3 — CVE, CVSS, quality gate, pin qilish; Docker · Dars 4–5 (Dockerfile, USER, build), Docker · Dars 3 (registry, digest, tag), Docker · Dars 9 (trivy / cosign / SBOM bilan tanishuv — bu darsda chuqurlashtiramiz); Docker · Dars 7 (compose)
+     Yangi (shu darsda): ta’minot zanjiri hujumi, image zaifliklari qatlamlari (base, paketlar, user), trivy image (--severity, --ignore-unfixed, --exit-code, --format), .trivyignore, SBOM (CycloneDX, SPDX), digest pin (@sha256), registry siyosatlari, cosign (generate-key-pair, sign, verify), SLSA, provenance
+     Eslatma: IaC skaneri va policy keyingi darsda; Kubernetes da imzoni majburlash ham keyin. -->
+<body data-modul="DevSecOps" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Урок 4 · 2 часа</div>
+  <h1>Container и цепочка поставок</h1>
+  <div class="sub">Собранный вами image — не весь ваш</div>
+  <div class="goal"><b>Цель блока:</b> находить уязвимости в image через trivy и сокращать их; создавать SBOM; закреплять image по digest; подписывать и проверять через cosign.</div>
+  <div class="chips">Разберём: <span>supply chain</span><span>trivy</span><span>non-root</span><span>SBOM</span><span>digest pin</span><span>политика registry</span><span>cosign</span><span>SLSA</span><span>лаб</span></div>
+  <div class="date">DevSecOps · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Supply chain</div>
+  <h2>Атака на цепочку поставок</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Уязвимая зависимость</h4><p>Уязвимость в используемой библиотеке или base image (идея SCA из Урока 3, теперь на уровне image).</p></div>
+    <div class="card bad" data-n="2"><h4>Скомпрометированный источник</h4><p>Имя пакета или image похоже (typosquatting) или взломан аккаунт автора: к вам приходит вредоносный код.</p></div>
+    <div class="card bad" data-n="3"><h4>Изменяемый tag</h4><p><code>python:3.12</code> сегодня один image, завтра другой. Не знаете, что работает.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Ответ</span><b>Видеть</b> (сканер, SBOM) · <b>закрепить</b> (digest pin) · <b>доверять</b> (подпись, verify). Урок об этих трёх вещах.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Слои image</div>
+  <h2>Откуда в image уязвимости</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Слой</th><th>Риск</th><th>Мера</th></tr>
+    <tr><td>Base image (OS)</td><td>старые пакеты Debian, лишние утилиты</td><td>свежий и маленький base (<code>slim</code>), регулярная пересборка</td></tr>
+    <tr><td>Пакеты языка</td><td>старые библиотеки (Урок 3)</td><td>обновление, pin</td></tr>
+    <tr><td>Настройка приложения</td><td>работа от root</td><td><code>USER</code> — обычный пользователь (напоминание из Docker · Урока 5)</td></tr>
+  </table></div>
+  <div class="box bad"><b>Ошибка:</b> «собрали image один раз — готово». Новые уязвимости в base image появляются каждый день; не пересобранный image устаревает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · trivy image</div>
+  <h2>trivy — сканирование image</h2>
+  <pre class="term">$ docker compose run --rm trivy image --severity HIGH,CRITICAL --ignore-unfixed shop:1.0
+shop:1.0 (debian 10.13)
+Total: 14 (HIGH: 14, CRITICAL: 0)
+Python (python-pkg)
+Total: 15 (HIGH: 15, CRITICAL: 0)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что смотрит</h4><p>Пакеты OS (apt) и пакеты языка (pip). Продолжение знакомства из Docker · Урока 9: теперь мы управляем результатом.</p></div>
+    <div class="card" data-n="2"><h4>База данных</h4><p>При первом запуске загружается и кэшируется база уязвимостей. База обновляется — результат меняется со временем.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Флаги</div>
+  <h2>Управление результатом</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Флаг</th><th>Задача</th></tr>
+    <tr><td><code>--severity HIGH,CRITICAL</code></td><td>только серьёзные (Урок 3: CVSS)</td></tr>
+    <tr><td><code>--ignore-unfixed</code></td><td>скрыть пока не исправленные уязвимости — сделать нечего</td></tr>
+    <tr><td><code>--exit-code 1</code></td><td>код выхода 1 при находке — для gate</td></tr>
+    <tr><td><code>--format json -o fayl</code></td><td>машиночитаемый отчёт</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Правило</span>Сделайте gate <b>полезным</b>: HIGH/CRITICAL, которые можно исправить, останавливают pipeline; пока не исправленные — в отчёте, но не барьер.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Исправление</div>
+  <h2>Dockerfile: до и после</h2>
+  <pre class="term" data-title="oldin (shop:1.0)">FROM python:3.8-slim-buster          # устаревший base
+RUN pip install -r requirements.txt   # flask==0.12.2 ...
+CMD ["python", "main.py"]             # root</pre>
+  <pre class="term" data-title="keyin (shop:2.0)">FROM python:3.12-slim
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 app
+...
+USER app</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>apt-get upgrade</code> — обновляет пакеты, уже исправленные в base image. <code>rm -rf /var/lib/apt/lists/*</code> — держит image маленьким (идея слоёв из Docker · Урока 4).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Исключение</div>
+  <h2>.trivyignore — обоснованное исключение</h2>
+  <pre class="term" data-title=".trivyignore"># CVE-2026-XXXXX  — неиспользуемая функция, пересмотреть до 2027-03-01
+CVE-2026-XXXXX</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Когда</h4><p>Уязвимость в вашем случае не действует (false positive, Урок 3) или исправления пока нет.</p></div>
+    <div class="card" data-n="2"><h4>Как</h4><p>Комментарий: <b>почему</b> и <b>до какого срока</b>. Исключение без срока и причины — отключение безопасности.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · SBOM</div>
+  <h2>SBOM — список всего, что внутри image</h2>
+  <pre class="term">$ docker compose run --rm trivy image --format cyclonedx -o sbom.json shop:2.0
+$ grep -c '"type"' sbom.json</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что это</h4><p><b>Software Bill of Materials</b> — список компонентов и версий. Форматы: <b>CycloneDX</b>, <b>SPDX</b>.</p></div>
+    <div class="card" data-n="2"><h4>Зачем</h4><p>Когда выходит новая уязвимость («используем ли мы эту библиотеку?»), ответ из SBOM за <b>секунды</b>, без повторного сканирования image.</p></div>
+    <div class="card" data-n="3"><h4>Когда</h4><p>Создаётся при каждом релизе как часть build и хранится вместе с image.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Digest</div>
+  <h2>Не tag — digest</h2>
+  <pre class="term">$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json, …' http://127.0.0.1:5000/v2/shop/manifests/2.0
+Docker-Content-Digest: sha256:ad695a135149…
+image: localhost:5000/shop@sha256:ad695a135149…</pre>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Tag</h4><p><code>shop:2.0</code> — указатель; может быть перенесён на другой image (tag/digest из Docker · Урока 3).</p></div>
+    <div class="card" data-n="2"><h4>Digest</h4><p><code>@sha256:…</code> — хеш содержимого. Не меняется: deploy запускает именно <b>просканированный и подписанный</b> image.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Политика registry</div>
+  <h2>Registry — точка доверия</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Политика</th><th>Цель</th></tr>
+    <tr><td>Deploy только из своего (private) registry</td><td>неизвестных внешних image нет</td></tr>
+    <tr><td>Tag неизменяемый (immutable)</td><td>однажды отправленный tag не перезаписывается</td></tr>
+    <tr><td>Сканирование при push</td><td>уязвимый image не попадает в registry или помечается</td></tr>
+    <tr><td>Только подписанный image</td><td>verify перед deploy — следующие слайды</td></tr>
+    <tr><td>Кто может push</td><td>least privilege: только учётная запись CI</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · cosign</div>
+  <h2>cosign — подпись и проверка image</h2>
+  <pre class="term">$ docker compose run --rm cosign generate-key-pair      # cosign.key (секрет!) + cosign.pub
+$ docker compose run --rm cosign sign --key cosign.key --tlog-upload=false -y \
+    localhost:5000/shop@sha256:ad695a…
+$ docker compose run --rm cosign verify --key cosign.pub --insecure-ignore-tlog \
+    localhost:5000/shop@sha256:ad695a…
+  - The signatures were verified against the specified public key</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Подпись — на digest</h4><p>Не на tag: если tag изменится, подпись не перейдёт на другой image. Подпись хранится в registry отдельно.</p></div>
+    <div class="card" data-n="2"><h4>Ключ</h4><p><code>cosign.key</code> — <b>секрет</b> (Урок 2: храните в Vault, в git не кладите). <code>cosign.pub</code> — открытый, передаётся проверяющим.</p></div>
+    <div class="card" data-n="3"><h4>Keyless</h4><p>Вместо долгоживущего ключа — краткосрочная подпись через идентификатор CI (OIDC, журнал прозрачности). В лаб открытый registry и локальный ключ — для простоты, tlog отключён.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · SLSA</div>
+  <h2>SLSA и provenance</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SLSA</h4><p>Supply-chain Levels for Software Artifacts: уровни надёжности build (build скриптован → служба build → жёсткая изоляция).</p></div>
+    <div class="card" data-n="2"><h4>Provenance</h4><p>«Откуда этот image, из какого commit, в каком CI собран» — подписанное свидетельство. SBOM — «что внутри», provenance — «как сделан».</p></div>
+  </div>
+  <div class="box"><span class="lbl">Итог</span>Цепочка: код (SAST/SCA, Урок 3) → build (сканер, SBOM) → registry (digest, политика) → подпись → verify перед deploy.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Лаб-среда</div>
+  <h2>От уязвимого image до подписанного</h2>
+  <pre class="term">$ unzip 4-supply-chain.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/4-supply-chain
+$ docker compose up -d registry
+$ docker build -t shop:1.0 .          # уязвимый image — T1</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>trivy</code> и <code>cosign</code> — контейнеры-инструменты в compose (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. При первом запуске trivy загружается база — подождите.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>T1</b> <b>до</b> изменения Dockerfile. <code>cosign.key</code> — для лаб; в git не кладите.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T1–T3</span></div>
+  <h2>DevSecOps · Урок 4 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p>Соберите <code>shop:1.0</code> (уязвимый Dockerfile); запишите отчёт trivy в <code>trivy-before.json</code> (HIGH/CRITICAL).</p><div class="chk"><code>./lab.sh --check T1</code></div><div class="hint"><code>--format json -o trivy-before.json</code></div></div>
+    <div class="task" data-id="T2"><p>Исправьте Dockerfile и <code>requirements.txt</code> и соберите <code>shop:2.0</code>: новый base, новые пакеты, <code>apt upgrade</code>, non-root <code>USER</code>. trivy не должен находить ничего.</p><div class="chk"><code>./lab.sh --check T2</code></div><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></div>
+    <div class="task" data-id="T3"><p><b>SBOM:</b> создайте CycloneDX <code>sbom.json</code> для <code>shop:2.0</code>.</p><div class="chk"><code>./lab.sh --check T3</code></div><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T4–T6</span></div>
+  <h2>DevSecOps · Урок 4 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T4"><p><b>Gate:</b> дополните <code>scan-gate.sh</code>: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → не 0.</p><div class="chk"><code>./lab.sh --check T4</code></div><div class="hint"><code>--exit-code 1</code>; верните код выхода</div></div>
+    <div class="task" data-id="T5"><p>Отправьте (push) <code>shop:2.0</code> в <code>localhost:5000/shop:2.0</code>; полную ссылку с digest запишите в <code>pinned-image.txt</code>.</p><div class="chk"><code>./lab.sh --check T5</code></div><div class="hint"><code>Docker-Content-Digest</code> — в ответе registry</div></div>
+    <div class="task" data-id="T6"><p><b>cosign:</b> пара ключей; подпишите <code>shop:2.0</code> по digest; неподписанный <code>shop:1.0</code> тоже должен быть в registry — verify должен пройти только для 2.0.</p><div class="chk"><code>./lab.sh --check T6</code></div><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>DevSecOps · Урок 4 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — сравните <code>python:3.12-alpine</code> и <code>python:3.12-slim</code> через trivy: число уязвимостей и размер image (<code>docker image ls</code>). Какой выберете и почему?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — в чём разница между SBOM и сканером trivy? Что быстрее ответит в день объявления новой уязвимости?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — почему подпись ставится на digest, а не на tag? Что будет, если tag изменится?</p></div>
+  </div>
+  <p class="later">Следующий урок: безопасность кода инфраструктуры (IaC) и policy as code.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · DevSecOps 4</div>
+  <h2>Безопасность image — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>trivy</h5><dl>
+      <dt><code>trivy image IMG</code></dt><dd>уязвимости</dd>
+      <dt><code>--severity HIGH,CRITICAL</code></dt><dd>фильтр</dd>
+      <dt><code>--ignore-unfixed</code></dt><dd>без неисправленных</dd>
+      <dt><code>--exit-code 1</code></dt><dd>gate</dd>
+      <dt><code>--format cyclonedx -o sbom.json</code></dt><dd>SBOM</dd></dl></div>
+    <div class="cs"><h5>cosign</h5><dl>
+      <dt><code>cosign generate-key-pair</code></dt><dd>cosign.key / .pub</dd>
+      <dt><code>cosign sign --key cosign.key REF@DIGEST</code></dt><dd>подпись</dd>
+      <dt><code>cosign verify --key cosign.pub REF@DIGEST</code></dt><dd>проверка</dd></dl></div>
+    <div class="cs"><h5>Закрепление</h5><dl>
+      <dt><code>repo@sha256:…</code></dt><dd>ссылка с digest</dd>
+      <dt><code>Docker-Content-Digest</code></dt><dd>digest в registry</dd>
+      <dt><code>USER app</code></dt><dd>non-root</dd></dl></div>
+    <div class="cs"><h5>Принципы</h5><dl>
+      <dt>видеть</dt><dd>сканер + SBOM</dd>
+      <dt>закрепить</dt><dd>digest pin</dd>
+      <dt>доверять</dt><dd>подпись + verify</dd>
+      <dt>исключение</dt><dd>с причиной и сроком</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Урок 4 · Итоги</div>
+  <h2>Увидеть, закрепить, довериться</h2>
+  <div class="box">Уязвимости в image приходят из base, пакетов и root: найдите через trivy (<code>--exit-code</code> — gate), сократите новым base + upgrade + non-root. SBOM — список состава. Deploy — по digest; подпишите через cosign и используйте то, что прошло verify.</div>
+</section>
+
+</body>
+</html>
