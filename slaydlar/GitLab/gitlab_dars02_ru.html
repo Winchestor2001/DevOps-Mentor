@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 2 — установка GitLab без Docker · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): Omnibus paket (apt/dnf install gitlab-ce), packages.gitlab.com repo skripti, EXTERNAL_URL, gitlab.rb, gitlab-ctl reconfigure/restart/stop/start/hup,
+     gitlab-runsvdir va systemctl, HTTPS (letsencrypt, ssl_certificate, nginx[...]), /opt/gitlab, reference architecture (qisqa)
+     Kerak boʻladi: GitLab · Dars 1 (external_url, servislar, uch yoʻl: /etc/gitlab, /var/log/gitlab, /var/opt/gitlab, gitlab-ctl status/tail, GITLAB_OMNIBUS_CONFIG, stend);
+     Linux · Dars 1 (nano), Dars 2 (apt), Dars 3 (tee), Dars 10 (ssh, scp), Dars 11 (systemctl). Amaliyot — akademiya serveridagi Ubuntu VM (Docker yoʻq) -->
+<body data-modul="GitLab" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 2 · 2 часа</div>
+  <h1>Установка GitLab без Docker</h1>
+  <div class="sub" style="max-width:620px">Пакет Omnibus, файл настроек и <code>reconfigure</code>: как GitLab ставится на обычный Linux-сервер и как настраивается «изнутри»</div>
+  <div class="goal"><b>Цель блока:</b> обоснованно выбирать между пакетом и Docker, знать шаги установки пакета, менять файл настроек и применять через <code>reconfigure</code>, понимать путь подключения HTTPS.</div>
+  <div class="chips">Разберём: <span>Docker или пакет</span><span><code>apt install gitlab-ce</code></span><span><code>EXTERNAL_URL</code></span><span><code>gitlab.rb</code></span><span><code>reconfigure</code></span><span><code>gitlab-ctl</code></span><span>HTTPS</span><span>ресурсы</span><span>лаб</span></div>
+  <div class="date">GitLab · Урок 2 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Выбор</div>
+  <h2>Docker или пакет — когда что</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Docker (Урок 1)</th><th>Пакет Omnibus</th></tr>
+        <tr><td>Установка</td><td><code>compose.yaml</code> + <code>up -d</code></td><td>пакет <code>apt</code> / <code>dnf</code></td></tr>
+        <tr><td>Изоляция</td><td>внутри контейнера, host чистый</td><td>ставится прямо на сервер</td></tr>
+        <tr><td>Обновление</td><td>новый image + <code>up -d</code></td><td>новая версия пакета</td></tr>
+        <tr><td>Ресурсы</td><td>граница VM для Docker</td><td>полные ресурсы сервера</td></tr>
+        <tr><td>Диагностика</td><td>дополнительный слой (заходить в контейнер)</td><td>напрямую, <code>systemd</code></td></tr>
+        <tr><td>Когда</td><td>учёба, тест, быстрый стенд</td><td>постоянный рабочий сервер (во многих командах)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Внутри — одно и то же</h4><p>Image Docker внутри использует тот же пакет Omnibus. Поэтому то, что вы изучите на этом уроке — файл настроек, <code>gitlab-ctl</code>, <code>reconfigure</code> — работает так же и на стенде Урока 1.</p></div>
+      <div class="card" data-n="2"><h4>Решение зависит от команды</h4><p>Команда, хорошо знающая Docker, выберет контейнер; команда, управляющая обычными Linux-серверами, — пакет. Технически работают оба.</p></div>
+      <div class="alert"><b>Практика — на Linux VM:</b> сегодня Docker не используем. С сервера академии выдаётся отдельная чистая VM с Ubuntu (не Docker VM из Урока 1 — два GitLab на одной VM не помещаются): <code>ssh &lt;login&gt;@&lt;VM IP&gt;</code> (Linux · Урок 10). Установка пакета, настройка и проверка — на этой VM. Уроки 3–6 тоже продолжатся на ней: это ваш GitLab-сервер.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Способы установки</div>
+  <h2>Пять способов установить GitLab</h2>
+  <table class="tbl">
+    <tr><th>Способ</th><th>Что это</th><th>Для кого</th></tr>
+    <tr><td><b>Пакет Omnibus</b></td><td>один сервер, все сервисы в одном пакете</td><td>малая и средняя команда; с резервным копированием хватает до 1 000–2 000 пользователей</td></tr>
+    <tr><td><b>Docker</b></td><td>тот же пакет, в контейнере</td><td>учёба, тест, малая команда</td></tr>
+    <tr><td><b>Helm chart (Kubernetes)</b></td><td>сервисы в отдельных pod</td><td>команда Kubernetes, большое масштабирование</td></tr>
+    <tr><td><b>Reference architecture</b></td><td>сервисы разнесены по нескольким серверам, высокая надёжность (<span class="lat">HA</span>)</td><td>тысячи пользователей; простой недопустим</td></tr>
+    <tr><td><b>GitLab.com (<span class="lat">SaaS</span>)</b></td><td>сервера нет, работает сам GitLab</td><td>нет команды эксплуатации, код может быть в облаке</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Гибрид</h4><p>Основные сервисы в Omnibus, тяжёлые части (например, runner) — в Kubernetes: два способа вместе.</p></div>
+    <div class="card" data-n="2"><h4>Правило</h4><p>Начинайте с простого пути. Усложнённый способ выбирайте, только когда появится нагрузка, которая действительно его требует.</p></div>
+    <div class="box"><span class="lbl">Дальше</span>Эта таблица — основа задания <span class="lat">A6</span> в Уроке 3: пять компаний, пять способов.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Установка</div>
+  <h2>Установка пакета Omnibus: Ubuntu / Debian</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Нужные пакеты (Linux · Урок 2: apt)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates tzdata perl
+# 2. Подключение репозитория GitLab
+$ curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh -o script.deb.sh
+$ less script.deb.sh            # сначала прочитайте!
+$ sudo bash script.deb.sh
+# 3. Установка пакета с EXTERNAL_URL
+$ sudo EXTERNAL_URL="http://&lt;VM IP&gt;" apt install -y gitlab-ce=19.5.3-ce.0
+...
+gitlab Reconfigured!
+$ sudo cat /etc/gitlab/initial_root_password | grep Password</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Скрипт репозитория</h4><p><code>script.deb.sh</code> добавляет пакетный репозиторий GitLab и ключ подписи. Не запускайте скрипт из интернета вслепую через <code>| bash</code> — сначала скачайте и прочитайте.</p></div>
+      <div class="card" data-n="2"><h4><code>EXTERNAL_URL</code></h4><p>При установке пакета адрес задаётся переменной окружения: она превращается в <code>external_url</code> из Урока 1. В конце установки GitLab настраивает себя автоматически.</p></div>
+      <div class="card" data-n="3"><h4>Зафиксируйте версию</h4><p><code>gitlab-ce=19.5.3-ce.0</code> — точная версия (правило из Урока 1). Без версии — самая новая в репозитории.</p></div>
+      <div class="alert"><b>Другие семейства:</b> RHEL / Rocky / Alma — <code>script.rpm.sh</code> и <code>dnf install gitlab-ce</code>. Шаги те же.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Папки</div>
+  <h2>Что пакет куда кладёт</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>/etc/gitlab</b><i>настройки</i></div>
+      <div class="ar w" data-l="sozlama beradi"></div>
+      <div class="nd on"><b>/opt/gitlab</b><i>программа</i></div>
+      <div class="ar w" data-l="yozadi"></div>
+      <div class="nd or"><b>/var/opt/gitlab</b><i>данные</i></div>
+      <div class="ar w" data-l="yozadi"></div>
+      <div class="nd dash"><b>/var/log/gitlab</b><i>логи</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Путь</th><th>Что внутри</th></tr>
+        <tr><td><code>/opt/gitlab</code></td><td>программа: сервисы, библиотеки, <code>gitlab-ctl</code> — заменяется при обновлении</td></tr>
+        <tr><td><code>/etc/gitlab</code></td><td>настройки: <code>gitlab.rb</code>, сертификаты (<code>ssl/</code>), файл секретов</td></tr>
+        <tr><td><code>/var/opt/gitlab</code></td><td>данные: репозитории, база, загруженное</td></tr>
+        <tr><td><code>/var/log/gitlab</code></td><td>логи сервисов</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ systemctl status gitlab-runsvdir
+● gitlab-runsvdir.service - GitLab Runit supervision process
+     Active: active (running) since Mon 2026-11-16 09:41:07 UTC
+$ sudo gitlab-ctl status gitaly
+run: gitaly: (pid 1203) 5210s; run: log: (pid 1202) 5210s</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Те же пути, что в Уроке 1</h4><p>В Уроке 1 три volume были подключены именно к этим трём папкам (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>). В пакете это обычные папки; папка программы (<code>/opt/gitlab</code>) приходит вместе с пакетом.</p></div>
+      <div class="card" data-n="2"><h4>Программа — в одном месте, данные — в другом</h4><p>Поэтому обновление GitLab не трогает данные. Важно для резервного копирования (Урок 3): копируются именно эти места.</p></div>
+      <div class="card" data-n="3"><h4><code>gitlab-runsvdir</code></h4><p>При установке пакета в <code>systemd</code> появляется сервис — он следит за всеми внутренними сервисами. После перезагрузки сервера GitLab поднимается через него.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Управление</div>
+  <h2><code>gitlab-ctl</code>: управление сервисами</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>gitlab-ctl status</code></td><td>состояние сервисов (Урок 1)</td></tr>
+        <tr><td><code>gitlab-ctl tail [servis]</code></td><td>логи (Урок 1)</td></tr>
+        <tr><td><code>gitlab-ctl restart [servis]</code></td><td>остановить и снова включить</td></tr>
+        <tr><td><code>gitlab-ctl stop [servis]</code></td><td>прервать</td></tr>
+        <tr><td><code>gitlab-ctl start [servis]</code></td><td>включить</td></tr>
+        <tr><td><code>gitlab-ctl hup [servis]</code></td><td>сигнал <code>HUP</code> процессу: перечитать настройки <i>без остановки</i> (puma, nginx)</td></tr>
+        <tr><td><code>gitlab-ctl reconfigure</code></td><td>применить файл настроек (следующий слайд)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl restart puma
+ok: run: puma: (pid 2210) 1s
+$ sudo gitlab-ctl stop sidekiq
+ok: down: sidekiq: 0s, normally up
+$ sudo gitlab-ctl start sidekiq
+ok: run: sidekiq: (pid 2302) 0s</pre>
+      <div class="alert"><b>Внимание:</b> <code>gitlab-ctl restart</code> (без имени) — отключает весь GitLab: пользователи несколько минут не смогут войти. Указывайте точное имя сервиса.</div>
+      <div class="box"><span class="lbl">Привычка</span>Не забывайте <code>start</code> после <code>stop</code>: сервис в состоянии <code>down:</code> — частая причина «страница не работает».</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Файл настроек</div>
+  <h2><code>/etc/gitlab/gitlab.rb</code> — центральные настройки GitLab</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo grep -v '^#' /etc/gitlab/gitlab.rb | grep -v '^$'
+$ sudo grep -c '' /etc/gitlab/gitlab.rb
+3850
+$ sudo grep -n "external_url '" /etc/gitlab/gitlab.rb | head -1
+32:external_url 'http://10.0.0.15'
+# Формат — Ruby: ключ = значение
+external_url 'https://gitlab.example.com'
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+gitlab_rails['gitlab_shell_ssh_port'] = 2222
+nginx['listen_port'] = 8929
+puma['worker_processes'] = 0
+sidekiq['concurrency'] = 10
+prometheus_monitoring['enable'] = false</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почти всё — комментарии</h4><p>В файле тысячи строк, но активных — несколько. Каждая настройка по умолчанию записана с <code>#</code>: снимаете комментарий и меняете значение.</p></div>
+      <div class="card" data-n="2"><h4>Структура ключа</h4><p><code>сервис['настройка'] = значение</code>. <code>gitlab_rails</code> — приложение, <code>nginx</code> — веб-сервер, <code>puma</code>, <code>sidekiq</code> — сервисы из Урока 1.</p></div>
+      <div class="card" data-n="3"><h4>Настройки из Урока 1 — здесь</h4><p>Строки внутри <code>GITLAB_OMNIBUS_CONFIG</code> — именно этот синтаксис. В Уроке 1 вы передавали их через <code>compose.yaml</code>, на сервере пишете в этот файл. <code>external_url</code> уже записан сюда при установке пакета через <code>EXTERNAL_URL</code>.</p></div>
+      <div class="alert"><b>Одна настройка — в одном месте:</b> не пишите один ключ в файле дважды: побеждает последний, и найти его трудно. <i>Меняйте</i> ключ, не дублируйте.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · reconfigure</div>
+  <h2>Файл изменён — <code>reconfigure</code> применяет</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo gitlab-ctl reconfigure
+[2026-11-17T09:30:12+00:00] INFO: Started Cinc Zero ...
+Recipe: gitlab::nginx
+  * template[/var/opt/gitlab/nginx/conf/gitlab-http.conf]
+      - update content in file ...
+  * runit_service[nginx] action restart (up to 0 time)
+Running handlers:
+Running handlers complete
+Infra Phase complete, 18/910 resources updated in 1 minute 3 seconds
+gitlab Reconfigured!</pre>
+      <div class="flow" style="margin-top:6px">
+        <div class="nd"><b>gitlab.rb</b><i>вы изменили</i></div><div class="ar w" data-l="reconfigure"></div>
+        <div class="nd on"><b>внутренние файлы</b><i>nginx.conf, gitlab.yml…</i></div><div class="ar w" data-l="restart"></div>
+        <div class="nd or"><b>сервисы</b><i>новая настройка</i></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Зачем нужен</h4><p>Сервисы не читают <code>gitlab.rb</code> напрямую. <code>reconfigure</code> преобразует его во внутренние конфигурационные файлы (<code>nginx</code>, приложение, база) и перезапускает изменившиеся сервисы.</p></div>
+      <div class="card" data-n="2"><h4>Безопасно запускать много раз</h4><p>Применяет только разницу: неизменённого не касается. «После новой настройки — reconfigure» — привычка.</p></div>
+      <div class="card" data-n="3"><h4>Файл изменён — но не подействовало</h4><p>Самая частая причина: не сделан <code>reconfigure</code>. Проверка: есть ли новое значение во внутреннем файле (например, <code>gitlab.yml</code>).</p></div>
+      <div class="alert"><b>Ожидание:</b> 1–3 минуты; временно возможен <code>502</code>. Не нажимайте <code>Ctrl+C</code>, пока не закончится.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Пример</div>
+  <h2>Смена часового пояса: от начала до конца</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# 1. Текущее состояние
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone:
+# 2. Добавление настройки
+$ echo "gitlab_rails['time_zone'] = 'Asia/Tashkent'" | sudo tee -a /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+$ sudo tail -1 /etc/gitlab/gitlab.rb
+gitlab_rails['time_zone'] = 'Asia/Tashkent'
+# 3. Применение
+$ sudo gitlab-ctl reconfigure
+gitlab Reconfigured!
+# 4. Доказательство
+$ sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml
+    time_zone: "Asia/Tashkent"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>4 шага: посмотреть → записать → применить → доказать</h4><p>Каждую настройку меняйте в таком порядке. Без шага 4 нельзя сказать «изменилось».</p></div>
+      <div class="card" data-n="2"><h4><code>sudo</code> + <code>tee</code></h4><p>В <code>/etc/gitlab</code> может писать только <code>root</code>. <code>sudo echo … &gt;&gt; файл</code> не работает: перенаправление выполняет <i>ваш</i> shell. Поэтому <code>| sudo tee -a</code> (Linux · Урок 3).</p></div>
+      <div class="card" data-n="3"><h4>На что влияет часовой пояс</h4><p>Время в приложении (pipeline, логи, расписания) показывается в этом поясе. Важно для заданий по расписанию в следующих уроках (Урок 6).</p></div>
+      <div class="box"><span class="lbl">Порядок</span>Редактировать можно и через <code>sudo nano /etc/gitlab/gitlab.rb</code> — результат тот же.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · HTTPS</div>
+  <h2>HTTPS: Let's Encrypt или свой сертификат</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="gitlab.rb — Let's Encrypt" style="font-size:9.5px">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = true
+letsencrypt['contact_emails'] = ['ops@example.com']</pre>
+      <pre class="term yml" data-title="gitlab.rb — oʻz sertifikat" style="font-size:9.5px">
+external_url 'https://gitlab.example.com'
+letsencrypt['enable'] = false
+nginx['redirect_http_to_https'] = true
+nginx['ssl_certificate'] = "/etc/gitlab/ssl/gitlab.example.com.crt"
+nginx['ssl_certificate_key'] = "/etc/gitlab/ssl/gitlab.example.com.key"</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo chmod 600 /etc/gitlab/ssl/gitlab.example.com.key
+$ sudo gitlab-ctl reconfigure
+$ curl -sI https://gitlab.example.com | head -1
+HTTP/2 302</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>https</code> — автоматически</h4><p>Если в <code>external_url</code> написать <code>https://</code>, GitLab получит сертификат от Let's Encrypt и будет его обновлять. Условия: домен виден из открытого интернета, порты 80 и 443 открыты.</p></div>
+      <div class="card" data-n="2"><h4>Внутренняя сеть — свой сертификат</h4><p>Без интернета Let's Encrypt не работает: положите сертификат компании в <code>/etc/gitlab/ssl/</code> и укажите путь в <code>nginx['ssl_certificate']</code>. Права на ключ — <code>600</code> (Linux · Урок 5).</p></div>
+      <div class="card" data-n="3"><h4>Лаб VM — <code>http</code></h4><p>Для учебной VM, работающей по IP-адресу, получить сертификат нельзя: достаточно <code>http</code>. На реальном сервере — обязательно HTTPS.</p></div>
+      <div class="alert"><b>Запомните:</b> при переходе на <code>https</code> меняются <code>external_url</code> и URL для clone — существующие <code>git remote</code> придётся обновить.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Ресурсы production</div>
+  <h2>Размер production — не как у лаб VM</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Пользователей</th><th>Примерная архитектура</th></tr>
+        <tr><td>до ~ 1 000</td><td>один сервер — 8 vCPU, 16 GB RAM (Omnibus)</td></tr>
+        <tr><td>~ 2 000–3 000</td><td>один мощный сервер или разделение на 2–3 сервера</td></tr>
+        <tr><td>больше 3 000</td><td>reference architecture: сервисы раздельно, <span class="lat">HA</span></td></tr>
+      </table>
+      <div class="box"><span class="lbl">Напоминание</span>Цифры — ориентир, не официальное значение. Точный размер определяется по таблице «Reference architectures» в документации GitLab и вашей нагрузке.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Лаб VM — для учёбы</h4><p>Минимум для Omnibus — <span class="lat">4 vCPU, 8 GB RAM</span>, на несколько человек хватает. Настройки экономии ресурсов из Урока 1 на production убираются.</p></div>
+      <div class="card" data-n="2"><h4>Диск и I/O</h4><p>Репозитории и <code>gitaly</code> зависят от диска: нужен быстрый <span class="lat">SSD</span>. Медленный диск — медленные <code>clone</code> и <code>push</code>.</p></div>
+      <div class="card" data-n="3"><h4>Где ждать нагрузку</h4><p>Runner CI/CD работают на машине <i>отдельно</i> от сервера GitLab — они много потребляют (Урок 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 ошибок при настройке и установке</h2>
+  <div class="errs">
+    <div class="err"><h4>Забыт <code>reconfigure</code></h4><div class="bad">правка gitlab.rb — и всё</div><div class="good">правка → <code>reconfigure</code> → проверка</div><p>Файл изменён, а сервис работает со старой настройкой.</p></div>
+    <div class="err"><h4>Оставлен комментарий</h4><div class="bad"># gitlab_rails['time_zone'] = …</div><div class="good">gitlab_rails['time_zone'] = …</div><p>Строка с <code>#</code> — комментарий: GitLab её не видит.</p></div>
+    <div class="err"><h4>Синтаксис Ruby</h4><div class="bad">gitlab_rails['time_zone'] = Asia/Tashkent</div><div class="good">… = 'Asia/Tashkent'</div><p>Текст — в кавычках. При ошибке <code>reconfigure</code> остановится с красным сообщением.</p></div>
+    <div class="err"><h4>Запись без <code>sudo</code></h4><div class="bad">echo "…" &gt;&gt; /etc/gitlab/gitlab.rb</div><div class="good">echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</div><p><span class="uz">Отказано в доступе: перенаправление выполняет ваш shell, а не sudo.</span></p></div>
+    <div class="err"><h4><code>restart</code> без имени</h4><div class="bad">gitlab-ctl restart</div><div class="good">gitlab-ctl restart puma</div><p>Весь GitLab отключается; пользователи вылетают.</p></div>
+    <div class="err"><h4>Скрипт вслепую</h4><div class="bad">curl … | sudo bash</div><div class="good">скачать → <code>less</code> → запустить</div><p>Непрочитанный код с правами root — опасная привычка.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Лаб: на VM с Ubuntu на сервере академии</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# 1. С вашего компьютера: отправить лаб-скрипт на VM
+$ scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:
+# 2. Вход на VM
+$ ssh &lt;login&gt;@&lt;VM IP&gt;
+# 3. На VM: установка (слайд 03) и проверка
+$ sudo gitlab-ctl status gitaly
+$ ./gitlab-part1-lab.sh --task A2
+$ ./gitlab-part1-lab.sh --check A2</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Скрипт — внутри VM</h4><p>Сегодня тоже <code>gitlab-part1-lab.sh</code>, задание <span class="lat">A2</span> — но <code>--check A2</code> запускается на VM: он сам читает <code>/etc/gitlab/gitlab.rb</code> и <code>gitlab.yml</code>. Стенд <span class="lat">A1</span> из Урока 1 для этого урока не нужен.</p></div>
+      <div class="card" data-n="2"><h4>VM выдаёт преподаватель</h4><p>Это другая, чистая VM — не та, что в Уроке 1. Login и <code>&lt;VM IP&gt;</code> — у преподавателя. Установка занимает 5–10 минут: <code>apt</code> скачивает пакет (~1,3 GB; на диске нужно минимум 10 GB свободно).</p></div>
+      <div class="box"><span class="lbl">Порядок</span>Все команды — на VM, с <code>sudo</code>. <code>reconfigure</code> занимает 1–2 минуты.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">A2</span></div>
+  <h2>GitLab · Урок 2 — базовое задание (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A2"><p>Установите на VM пакет Omnibus (<code>EXTERNAL_URL</code> — адрес VM). Затем добавьте в файл <code>/etc/gitlab/gitlab.rb</code> строку <code>gitlab_rails['time_zone'] = 'Asia/Tashkent'</code> (без символа комментария) и выполните <code>sudo gitlab-ctl reconfigure</code>.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A2</code> (на VM)</div><div class="hint">слайд 03 — установка; <code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code> ; <code>sudo gitlab-ctl reconfigure</code> ; проверка — <code>sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Затем</span>Посмотрите <code>systemctl status gitlab-runsvdir</code> и <code>sudo gitlab-ctl status</code>: все сервисы в состоянии <code>run:</code>? После <code>sudo gitlab-ctl restart puma</code> строка в <code>gitlab.rb</code> на месте? Потом разберите вторую настройку теми же 4 шагами: посмотрите текущее значение <code>gitlab_rails['gitlab_shell_ssh_port']</code> через <code>grep</code>, не меняя.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 2 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Докажите <span class="lat">A2</span></h4><p>Результат <code>./gitlab-part1-lab.sh --check A2</code> и новая строка в <code>gitlab.rb</code> — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Docker или пакет</h4><p>Для своей команды (или компании) в 5 предложениях: какой способ и почему? Используйте таблицы слайдов 01 и 02.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Попробуйте сами</h4><ul class="dots">
+      <li>Намеренно запишите <code>gitlab_rails['time_zone']</code> с ошибкой (без кавычек). Какое сообщение даст <code>reconfigure</code>? Исправьте и выполните снова.</li>
+      <li>Выполните <code>sudo gitlab-ctl stop sidekiq</code>, посмотрите <code>down:</code> в <code>sudo gitlab-ctl status</code>, верните через <code>start</code>.</li>
+      <li>Зайдите в браузере на <code>http://&lt;VM IP&gt;</code>: войдите под <code>root</code> с паролем из <code>/etc/gitlab/initial_root_password</code>. Сразу смените пароль: файл удаляется при первом <code>reconfigure</code> после 24 часов.</li>
+      <li>Напишите блок <code>gitlab.rb</code> для HTTPS на своём домене (не применяя) и перечислите, что для этого нужно.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: управление — группа и проект, push, резервная копия и восстановление.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 2</div>
+  <h2>Omnibus, <code>gitlab.rb</code>, <code>reconfigure</code> — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Установка (Ubuntu)</h5><dl>
+      <dt><code>curl … script.deb.sh -o …</code></dt><dd>скрипт репозитория (сначала прочитайте)</dd>
+      <dt><code>sudo bash script.deb.sh</code></dt><dd>подключить репозиторий</dd>
+      <dt><code>sudo EXTERNAL_URL="http://…" apt install gitlab-ce=19.5.3-ce.0</code></dt><dd>пакет</dd>
+      <dt><code>dnf install gitlab-ce</code></dt><dd>семейство RHEL</dd></dl></div>
+    <div class="cs"><h5>Папки</h5><dl>
+      <dt><code>/opt/gitlab</code></dt><dd>программа</dd>
+      <dt><code>/etc/gitlab</code></dt><dd>настройки</dd>
+      <dt><code>/var/opt/gitlab</code></dt><dd>сведения</dd>
+      <dt><code>/var/log/gitlab</code></dt><dd>логи</dd>
+      <dt><code>systemctl status gitlab-runsvdir</code></dt><dd>основной сервис</dd></dl></div>
+    <div class="cs"><h5><code>gitlab-ctl</code></h5><dl>
+      <dt><code>status · tail [servis]</code></dt><dd>состояние · лог</dd>
+      <dt><code>restart · stop · start [servis]</code></dt><dd>управление</dd>
+      <dt><code>hup [servis]</code></dt><dd>перечитать без остановки</dd>
+      <dt><code>reconfigure</code></dt><dd>применить gitlab.rb</dd></dl></div>
+    <div class="cs"><h5><code>gitlab.rb</code> и HTTPS</h5><dl>
+      <dt><code>gitlab_rails['time_zone'] = '…'</code></dt><dd>сервис['ключ'] = значение</dd>
+      <dt><code>external_url 'https://…'</code></dt><dd>включается HTTPS</dd>
+      <dt><code>letsencrypt['enable'] = true</code></dt><dd>автоматический сертификат</dd>
+      <dt><code>nginx['ssl_certificate']</code> · <code>…_key</code></dt><dd>свой сертификат</dd>
+      <dt>правка → <code>reconfigure</code> → <code>grep</code></dt><dd>4 шага</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 2 · Итоги</div>
+  <h2>Один файл настроек, одна команда применения</h2>
+  <p class="lead">Docker или пакет — внутри GitLab одно и то же: сервисы, <code>gitlab-ctl</code> и <code>gitlab.rb</code>. Настройку меняете в файле, применяете через <code>reconfigure</code> и проверяете по внутреннему файлу; HTTPS включается из того же файла.</p>
+  <div class="points"><div>правка → <code>reconfigure</code> → проверка</div><div><code>restart</code> с именем сервиса</div><div>одна настройка — в одном месте</div></div>
+</section>
+
+</body>
+</html>
