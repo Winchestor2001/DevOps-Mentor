@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 4 — Модули, окружения, workspaces, CI · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1 — resource (VM), provider, init/plan/apply; IaC · Dars 2 — variable, tfvars, locals, for_each; IaC · Dars 3 — state, backend "http", plan -detailed-exitcode; GitLab · Dars 4 (pipeline, stage, job, shell runner), Dars 5 (variables masked/protected)
+     Yangi (shu darsda): module (lokal modul, input/output, required_providers modulda), muhitlar (dev/stage/prod) — ikki usul, workspaces, Terraform ni CI da (validate → plan → apply), fmt
+     Eslatma: Ansible 5-darsda. -->
+<body data-modul="IaC" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 4 · 2 часа</div>
+  <h1>Модули и окружения</h1>
+  <div class="sub">module, dev/stage/prod, <span class="lat">workspaces</span>, Terraform в CI</div>
+  <div class="goal"><b>Цель блока:</b> выделить код в переиспользуемый модуль; разделить один и тот же код VM на dev и stage; безопасно запускать Terraform в CI pipeline.</div>
+  <div class="chips">Разберём: <span>module</span><span>окружение</span><span><span class="lat">workspace</span></span><span><span class="lat">fmt</span> / <span class="lat">validate</span></span><span>CI</span><span>лаб</span></div>
+  <div class="date">IaC · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Модуль</div>
+  <h2>Переиспользуемый блок кода</h2>
+  <div class="row">
+    <pre class="term">modules/vm/
+  main.tf       resource "proxmox_virtual_environment_vm" "this"
+  variables.tf  variable "name", "vm_id", "node", "pool", "template_id"
+  outputs.tf    output "vm_id"
+
+# начало modules/vm/main.tf:
+terraform {
+  required_providers {
+    proxmox = {
+      source = "bpg/proxmox"
+    }
+  }
+}</pre>
+    <pre class="term">module "dev" {
+  source      = "./modules/vm"
+  name        = "iac-dev"
+  vm_id       = var.vmid_base + 6
+  node        = var.node
+  pool        = var.pool
+  template_id = var.template_id
+}</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Вход — внутри — выход</h4><p><code>variable</code> — что принимает модуль, <code>resource</code> — что создаётся внутри, <code>output</code> — что возвращает.</p></div>
+    <div class="card bad" data-n="2"><h4>Правило provider</h4><p>В модуле не пишите блок <code>provider</code> — он в корне. Но в <code>required_providers</code> обязателен <code>source</code>: иначе будет искаться <code>hashicorp/proxmox</code> и возникнет ошибка. Версия — только в корне.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Окружения</div>
+  <h2>dev, stage, prod — как разделяются</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Способ</th><th>Как</th><th>Преимущество / риск</th></tr>
+      <tr><td>Модуль + код</td><td>вызов <code>module</code> для каждого окружения</td><td>явно, код повторяется</td></tr>
+      <tr><td><span class="lat">Workspaces</span></td><td>один код, отдельный state</td><td>просто, но можно ошибиться окружением</td></tr>
+      <tr><td>Папка</td><td><code>envs/dev</code>, <code>envs/prod</code></td><td>самое безопасное, prod отдельно</td></tr>
+    </table>
+    <pre class="term">$ terraform workspace list
+* default
+$ terraform workspace new prod
+$ terraform workspace select prod
+$ terraform workspace show</pre>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> сделать <code>apply</code>, не проверив, что вы в prod <span class="lat">workspace</span> — VM могут удалиться. Всегда смотрите <code>terraform workspace show</code>. Для prod чаще отдельная папка и state; <span class="lat">workspaces</span> — для окружений с небольшой разницей.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Проверка и CI</div>
+  <h2>Проверка перед apply, Terraform в CI</h2>
+  <div class="row">
+    <pre class="term">stages: [validate, plan, apply]
+
+validate:
+  stage: validate
+  script:
+    - terraform fmt -check
+    - terraform init -backend=false
+    - terraform validate
+
+plan:
+  stage: plan
+  script:
+    - terraform init
+    - terraform plan -out=tfplan
+  artifacts:
+    paths: [tfplan]
+
+apply:
+  stage: apply
+  when: manual
+  script:
+    - terraform apply tfplan</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>terraform fmt -check</code></td><td>правильный ли формат (только проверяет)</td></tr>
+        <tr><td><code>terraform validate</code></td><td>синтаксис и зависимости (в <span class="lat">Proxmox</span> не обращается)</td></tr>
+        <tr><td><code>terraform plan</code></td><td>сравнивает с <span class="lat">Proxmox</span> и показывает изменения</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Apply — вручную</h4><p><code>when: manual</code>; plan как artifact: apply выполняет именно просмотренный plan. Runner работает в чистой папке — state только remote (Урок 3).</p></div>
+      <div class="card bad" data-n="2"><h4>Token</h4><p>Не пишите в <code>.gitlab-ci.yml</code>: CI/CD variables (<code>PROXMOX_VE_ENDPOINT</code>, <code>PROXMOX_VE_API_TOKEN</code>) — masked, protected. На VM runner есть <code>terraform</code>, и она достаёт до <span class="lat">Proxmox</span>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T16–T18</span></div>
+  <h2>IaC · Урок 4 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Среда</span><code>./iac-part4-lab.sh --setup T</code> — готовы <code>~/iac-lab/t4</code>, <code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>. В лаб: module, <span class="lat">workspace</span>, <span class="lat">fmt</span>, <span class="lat">validate</span>, plan/apply (local state); pipeline проверяется только по <code>.gitlab-ci.yml</code> + <code>validate</code>.</div>
+  <div class="tasks">
+    <div class="task" data-id="T16"><p>Внутри <code>modules/vm/</code>: <code>variables.tf</code>, <code>outputs.tf</code> (<code>vm_id</code>) и <code>main.tf</code> (VM <code>"this"</code>, <code>required_providers</code>).</p><div class="chk"><code>./iac-part4-lab.sh --check T16</code></div><div class="hint">входы: <code>name</code>, <code>vm_id</code>, <code>node</code>, <code>pool</code>, <code>template_id</code></div></div>
+    <div class="task" data-id="T17"><p>В корневом <code>main.tf</code> два вызова модуля: <code>dev</code> и <code>stage</code> (<code>source = "./modules/vm"</code>), затем <code>init</code>.</p><div class="chk"><code>./iac-part4-lab.sh --check T17</code></div><div class="hint"><code>vm_id = var.vmid_base + 6</code> (dev), <code>+ 7</code> (stage)</div></div>
+    <div class="task" data-id="T18"><p>Создайте <span class="lat">workspace</span> <code>prod</code>, посмотрите в <code>workspace show</code>, вернитесь на <code>default</code>.</p><div class="chk"><code>./iac-part4-lab.sh --check T18</code></div><div class="hint"><code>terraform workspace new prod</code>, затем <code>select default</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T19–T20</span></div>
+  <h2>IaC · Урок 4 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T19"><p>В <span class="lat">workspace</span> <code>default</code> сделайте <code>apply</code> — должны создаться VM <code>dev</code> и <code>stage</code>.</p><div class="chk"><code>./iac-part4-lab.sh --check T19</code></div><div class="hint"><code>terraform workspace select default && terraform apply</code></div></div>
+    <div class="task" data-id="T20"><p><code>~/iac-lab/t4/.gitlab-ci.yml</code>: job <code>validate</code> и <code>plan</code>, <code>fmt -check</code>; token в коде нет; <code>terraform validate</code> проходит.</p><div class="chk"><code>./iac-part4-lab.sh --check T20</code></div><div class="hint">похоже на pipeline со слайда 03</div></div>
+  </div>
+  <div class="box">После лаб: <code>terraform destroy</code> в <span class="lat">workspace</span> <code>default</code> — VM dev и stage удалятся.</div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Создайте папку <code>envs/prod</code>, пусть она тоже вызывает модуль; напишите разницу между <span class="lat">workspace</span> и папкой. <b>2.</b> Почему в CI важно сохранять <code>plan</code> как artifact? Одним предложением.</div>
+  <div class="box">Следующий урок: <span class="lat">Ansible</span> — <span class="lat">inventory</span>, <span class="lat">ad-hoc</span>, playbook (host — VM, созданная Terraform).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 4 · Итоги</div>
+  <h2>Модуль — переиспользование, окружение — разделение</h2>
+  <div class="box">Модуль — variable, resource, output; <code>required_providers</code> нужен и в модуле. Окружение — вызов модуля или <span class="lat">workspace</span>. <span class="lat">fmt</span> и <span class="lat">validate</span> — перед apply. CI — <span class="lat">validate</span> → plan → (вручную) apply; token — masked variable.</div>
+</section>
+
+
+</body>
+</html>
