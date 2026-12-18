@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 6 — Логи: Loki, Alloy, LogQL · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — log (nima boʻldi / aynan nima), 3 signal; Dars 3 — PromQL (rate, sum, label matcher); Dars 4 — Grafana datasource; Docker · Dars 2 (docker logs), Dars 7 (docker compose); JSON
+     Yangi (shu darsda): strukturali log, log darajalari, Loki (faqat label indekslanadi), Alloy (file_match, source, process, write), LogQL (selektor, |=, | json, label filtr, count_over_time), label kardinalligi, ELK umumiy qarash
+     Eslatma: treys va OpenTelemetry — keyingi (qoʻshimcha) darsda. -->
+<body data-modul="Monitoring" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 6 · 2 часа</div>
+  <h1>Логи: Loki, Alloy, LogQL</h1>
+  <div class="sub">Метрика говорит «что произошло» — лог говорит «что именно»</div>
+  <div class="goal"><b>Цель блока:</b> писать структурированные логи; доставлять в Loki через Alloy; искать и считать через LogQL; знать разницу между Loki и ELK.</div>
+  <div class="chips">Разберём: <span>структурированный лог</span><span>Loki</span><span>Alloy</span><span>LogQL</span><span>label</span><span>ELK</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Структурированный лог</div>
+  <h2>Не простой текст — поля</h2>
+  <pre class="term">oddiy:       2026-12-17 10:14 ERROR payment failed for order 10, gateway timeout
+strukturali: {"level":"error","msg":"payment failed","order_id":10,"reason":"gateway_timeout"}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Почему JSON</h4><p>Машина точно получает поле: найти <code>order_id=10</code> без regex, фильтровать по <code>level</code>.</p></div>
+    <div class="card" data-n="2"><h4>Уровень</h4><p><code>debug</code>, <code>info</code>, <code>warning</code>, <code>error</code>: нижние уровни в production не пишут — объём и цена.</p></div>
+  </div>
+  <div class="box bad"><b>Не пишите в лог:</b> пароль, token, номер карты, личные данные. Лог хранится во многих местах и его видят многие.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Loki</div>
+  <h2>Loki индексирует только label</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Label</h4><p>Признак потока (stream): <code>job="shop-api"</code>, <code>level="error"</code>. По нему быстро находится.</p></div>
+    <div class="card" data-n="2"><h4>Текст</h4><p>Строка лога хранится в сжатом виде, <b>не индексируется</b>. При поиске выбирается поток, строки сканируются.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Итог</span>Loki дешёвый и простой, но label нужно выбирать <b>тщательно</b>. Модель похожа на Prometheus: label + время (знакомо из Урока 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Путь</div>
+  <h2>Приложение → Alloy → Loki</h2>
+  <pre class="term">shop-api  →  /var/log/shop/app.log  →  Alloy  →  Loki  →  (Grafana, LogQL)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Приложение</h4><p>Пишет JSON в stdout или файл. Отправку сам не делает.</p></div>
+    <div class="card" data-n="2"><h4>Alloy</h4><p>Agent: читает лог, обрабатывает, отправляет в Loki. Конфигурация — <code>config.alloy</code>.</p></div>
+    <div class="card" data-n="3"><h4>Loki</h4><p>Хранит и отвечает через <code>/loki/api/v1/...</code>. В Grafana — datasource (как в Уроке 4).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Конфигурация Alloy</div>
+  <h2>Цепочка компонентов</h2>
+  <pre class="term">local.file_match "shop" {
+  path_targets = [{"__path__" = "/var/log/shop/app.log", "job" = "shop-api"}]
+}
+loki.source.file "shop" {
+  targets    = local.file_match.shop.targets
+  forward_to = [loki.process.shop.receiver]
+}
+loki.process "shop" {
+  stage.json   { expressions = { level = "level" } }
+  stage.labels { values = { level = "" } }
+  forward_to = [loki.write.default.receiver]
+}
+loki.write "default" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}</pre>
+  <div class="box">Каждый компонент передаёт результат следующему через <code>forward_to</code>. <code>stage.json</code> берёт поле, <code>stage.labels</code> делает его label.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · LogQL: выбор</div>
+  <h2>Выбор потока и фильтр строк</h2>
+  <pre class="term">{job="shop-api"}
+{job="shop-api", level="error"}
+{job="shop-api"} |= "payment failed"
+{job="shop-api"} != "health"
+{job="shop-api"} |~ "timeout|refused"</pre>
+  <table class="tbl">
+    <tr><th>Часть</th><th>Значение</th></tr>
+    <tr><td><code>{...}</code></td><td>Селектор label — обязателен; как в PromQL (<code>=</code>, <code>!=</code>, <code>=~</code>)</td></tr>
+    <tr><td><code>|=</code> / <code>!=</code> / <code>|~</code></td><td>В строке есть / нет текста / regex</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · LogQL: parser</div>
+  <h2>Разбор JSON и фильтр по полю</h2>
+  <pre class="term">{job="shop-api"} | json | level="error"
+{job="shop-api"} |= "payment failed" | json | order_id="10"
+{job="shop-api"} | json | duration_ms &gt; 100</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>| json</h4><p>Разбирает строку — поля становятся временными label.</p></div>
+    <div class="card" data-n="2"><h4>Фильтр по полю</h4><p><code>level="error"</code>, <code>order_id="10"</code>, для чисел <code>&gt;</code>.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Скорость</span>Сначала сузьте поток через <b>label</b> или <code>|=</code>, потом <code>| json</code>: так разбирается меньше строк.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · LogQL: подсчёт</div>
+  <h2>Метрика из логов</h2>
+  <pre class="term">sum(count_over_time({job="shop-api"} | json | level="error" [1m]))
+sum by (level) (count_over_time({job="shop-api"} | json [5m]))
+sum(rate({job="shop-api"} | json | level="error" [5m]))</pre>
+  <div class="box"><code>rate</code>, <code>sum by</code> из Урока 3 работают и здесь — только внутри поток логов. Результат — число, его можно поставить и в dashboard, и в alert (как в Уроках 4 и 5).</div>
+  <div class="box bad"><b>Осторожно:</b> для <b>доли</b> ошибок метрика (Prometheus) точнее и дешевле; лог — чтобы найти причину.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Кардинальность</div>
+  <h2>Сколько должно быть label?</h2>
+  <div class="row">
+    <div class="col good"><h4>Хороший label</h4><p>С малым числом значений, стабильный: <code>job</code>, <code>level</code>, <code>env</code>, <code>app</code>.</p></div>
+    <div class="col bad"><h4>Плохой label</h4><p>С множеством значений: <code>order_id</code>, <code>user_id</code>, <code>ip</code>, время. Каждое значение — новый поток; Loki замедляется.</p></div>
+  </div>
+  <div class="box">Поля с множеством значений остаются <b>внутри</b> лога и ищутся через <code>| json</code> (в L5 label делаем только из <code>level</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · ELK</div>
+  <h2>ELK Stack — общий обзор</h2>
+  <table class="tbl">
+    <tr><th></th><th>Loki</th><th>ELK</th></tr>
+    <tr><td><b>Состав</b></td><td>Loki + Alloy + Grafana</td><td>Elasticsearch + Logstash/Filebeat + Kibana</td></tr>
+    <tr><td><b>Индекс</b></td><td>только label</td><td>весь текст (full-text)</td></tr>
+    <tr><td><b>Ресурсы</b></td><td>мало, дёшево</td><td>много (RAM, диск)</td></tr>
+    <tr><td><b>Сильная сторона</b></td><td>вместе с метриками, просто</td><td>сложный поиск, аналитика</td></tr>
+  </table>
+  <div class="box">В этом курсе Loki: вместе с Grafana и лёгкий. ELK встречается в крупных системах с тяжёлым поиском; идея та же: <b>сбор → хранение → поиск</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Лаб-среда</div>
+  <h2>shop-api → Alloy → Loki</h2>
+  <pre class="term">$ unzip 6-loki.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/6-loki
+$ docker compose up -d --build
+$ docker compose logs app | tail</pre>
+  <div class="box"><span class="lbl">Запомните</span>Loki готов за ~30 секунд. В <code>config.alloy</code> готов только <code>loki.write</code> — остальное пишете вы; после изменений <code>docker compose restart alloy</code>. LogQL — в файлы <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">L1–L3</span></div>
+  <h2>Monitoring · Урок 6 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p>Поднимите stack: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) и Alloy (<code>:12345</code>) должны работать; в <code>docker compose logs app</code> проверьте, что приложение пишет JSON-логи.</p><div class="chk"><code>./lab.sh --check L1</code></div><div class="hint"><code>docker compose logs app | tail</code></div></div>
+    <div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) и <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Перезапустите Alloy.</p><div class="chk"><code>./lab.sh --check L2</code></div><div class="hint">Начало цепочки со слайда «04 · Конфигурация Alloy»: file_match → source → write</div></div>
+    <div class="task" data-id="L3"><p><code>l3.logql</code>: только строки <code>level=error</code> (<code>| json</code> и фильтр), последние 15 минут.</p><div class="chk"><code>./lab.sh --check L3</code></div><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">L4–L6</span></div>
+  <h2>Monitoring · Урок 6 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L4"><p><code>l4.logql</code>: <b>количество</b> строк error за последнюю 1 минуту (<code>count_over_time</code>, через <code>sum</code> одно число).</p><div class="chk"><code>./lab.sh --check L4</code></div><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></div>
+    <div class="task" data-id="L5"><p>Добавьте в <code>config.alloy</code> <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>): <code>level</code> должен стать label; направьте <code>forward_to</code> у source на него.</p><div class="chk"><code>./lab.sh --check L5</code></div><div class="hint">После restart подождите новые строки (~30 s)</div></div>
+    <div class="task" data-id="L6"><p><code>l6.logql</code>: строка лога, где заказ №10 не прошёл (<code>order_id=10</code>, error). Причину (<code>reason</code>) запишите в <code>reason.txt</code>.</p><div class="chk"><code>./lab.sh --check L6</code></div><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 6 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — <code>l7.logql</code>: самые медленные запросы — количество строк <code>/products</code> с <code>duration_ms</code> &gt; 100 (1 минута).</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему <code>order_id</code> плохо делать label, но хорошо оставить внутри лога?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — почему для доли ошибок метрика, а для причины лог? Свяжите с тремя сигналами из Урока 1.</p></div>
+  </div>
+  <div class="box">Следующий урок (дополнительно): трейсы и мониторинг Kubernetes — путь запроса через сервисы.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 6 · Итоги</div>
+  <h2>Структурированный лог + мало label + LogQL</h2>
+  <div class="box">Лог — JSON, с уровнем, без секретов. Loki индексирует только label; Alloy доставляет (<code>file_match</code> → <code>source</code> → <code>process</code> → <code>write</code>). LogQL: <code>{label}</code> + <code>|=</code> + <code>| json</code> + фильтр по полю; <code>count_over_time</code> считает. Label — с малым числом значений. ELK — индекс всего текста, тяжелее.</div>
+</section>
+
+</body>
+</html>
