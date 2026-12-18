@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Урок 2 — Управление секретами: Vault и gitleaks · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 — shift-left, least privilege, STRIDE; Docker · Dars 7 (docker compose up/exec), Git · Dars 2 (commit, pre-commit), Git · Dars 15 (git log tarix), Linux · Dars 8 (curl)
+     Yangi (shu darsda): sir (secret) va uning hayot sikli, Vault (server, dev rejim, seal/unseal, VAULT_ADDR, VAULT_TOKEN), KV secrets engine (vault kv put/get), policy (HCL, capabilities), token, AppRole (tushuncha), dinamik sirlar (database engine, lease, TTL), gitleaks, sir sizsa nima qilinadi (rotate)
+     Eslatma: SAST/SCA, image skaneri va boshqa asboblar keyingi darslarda. Bu darsda faqat sirlar. -->
+<body data-modul="DevSecOps" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Урок 2 · 2 часа</div>
+  <h1>Управление секретами: Vault и gitleaks</h1>
+  <div class="sub">Пароль не в коде — выдаётся, когда нужно, на короткий срок</div>
+  <div class="goal"><b>Цель блока:</b> почему секреты утекают и как это предотвратить; работа с KV, policy и динамическими секретами в Vault; проверка репозитория через gitleaks; правильные действия при утечке секрета.</div>
+  <div class="chips">Разберём: <span>Vault</span><span>KV</span><span>policy</span><span>token</span><span>динамические секреты</span><span>lease · TTL</span><span>gitleaks</span><span>rotate</span><span>лаб</span></div>
+  <div class="date">DevSecOps · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Где утекают секреты</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Код и git</h4><p>Пароль, ключ, token в <code>config.py</code>. Однажды попав в commit — <b>навсегда в истории</b>, во всех клонах репозитория.</p></div>
+    <div class="card bad" data-n="2"><h4>Image и логи</h4><p>Секрет, записанный в Dockerfile или попавший в лог, остаётся в слое image и в хранилище логов.</p></div>
+    <div class="card bad" data-n="3"><h4>Один на всех</h4><p>Долгоживущий общий пароль: не знаете, кто им пользовался, менять тяжело.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Что такое секрет</span>Пароль, API-ключ, token, ключ сертификата, строка подключения — кто знает, тот получает доступ. <b>Секрет выдаётся в runtime, а не лежит в коде.</b></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Принципы</div>
+  <h2>Правила работы с секретами</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Правило</th><th>Зачем</th></tr>
+    <tr><td>Хранение в одном месте</td><td>кто, когда, что получил — audit</td></tr>
+    <tr><td>Least privilege</td><td>сервис получает только свой секрет (идея из Урока 1)</td></tr>
+    <tr><td>Краткосрочные (динамические)</td><td>даже если утекут — быстро устареют</td></tr>
+    <tr><td>Rotate (замена)</td><td>подозрение на утечку — сразу новый</td></tr>
+    <tr><td>Нет в коде</td><td>проверяется сканером (gitleaks)</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Vault</div>
+  <h2>Что делает HashiCorp Vault</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Хранит</h4><p>Секреты хранятся в зашифрованном виде (secrets engine: KV, database ...).</p></div>
+    <div class="card" data-n="2"><h4>Кому можно</h4><p>Через token и <b>policy</b>: кто какой путь может читать.</p></div>
+    <div class="card" data-n="3"><h4>Ведёт учёт</h4><p>Каждое обращение в audit-логе; у секретов есть <b>lease</b> и срок.</p></div>
+  </div>
+  <div class="box bad"><span class="lbl">Seal</span>Запущенный Vault <b>sealed</b> — ничего не читает. Открывается ключами <b>unseal</b>. <b>Режим dev</b> в лаб автоматически открыт и работает в памяти — только для обучения, не для production.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Dev-сервер</div>
+  <h2>Запуск Vault и подключение</h2>
+  <pre class="term" data-title="compose">vault:
+  image: hashicorp/vault:1.18.3
+  environment:
+    VAULT_DEV_ROOT_TOKEN_ID: lab-root-token
+    VAULT_ADDR: http://127.0.0.1:8200
+    VAULT_TOKEN: lab-root-token</pre>
+  <pre class="term">$ docker compose exec vault vault status
+Sealed          false
+Version         1.18.3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>VAULT_ADDR</h4><p>Адрес Vault — CLI отправляет запросы сюда.</p></div>
+    <div class="card" data-n="2"><h4>VAULT_TOKEN</h4><p>Ваша личность. Root token в режиме dev даёт доступ ко всему: в production не используется.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · KV</div>
+  <h2>KV — простое хранилище секретов</h2>
+  <pre class="term">$ vault kv put secret/shop/db username=shop password=S3cure-pass-123
+$ vault kv get secret/shop/db
+$ vault kv get -field=password secret/shop/db</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Путь</h4><p><code>secret/shop/db</code> — структура папок. Группируйте по имени сервиса: проще писать policy.</p></div>
+    <div class="card" data-n="2"><h4>Версия</h4><p>KV v2 при каждой записи сохраняет новую версию — можно вернуться к старой.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Запомните</span>Приложение получает секрет из Vault <b>при запуске</b> (HTTP API), а не из кода. <code>ansible-vault</code> из IaC · Урока 6 — другое: шифрование файла; HashiCorp Vault — это сервер.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Policy и token</div>
+  <h2>Кто что читает</h2>
+  <pre class="term" data-title="policies/shop-read.hcl">path "secret/data/shop/*" {
+  capabilities = ["read"]
+}</pre>
+  <pre class="term">$ vault policy write shop-read /policies/shop-read.hcl
+$ vault token create -policy=shop-read -field=token</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Policy</h4><p>Файл HCL: путь + <b>capabilities</b> (read, create, update, delete, list). Не указанное — <b>запрещено</b> (default deny).</p></div>
+    <div class="card" data-n="2"><h4>Token</h4><p>Временный ключ, привязанный к policy. Сервису выдают не root, а <b>token со своей policy</b>.</p></div>
+  </div>
+  <div class="box"><span class="lbl">KV v2</span>В пути API будет <code>secret/<b>data</b>/...</code> — в policy пишется именно он, а CLI говорит <code>secret/shop/db</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · AppRole</div>
+  <h2>Как приложение входит: AppRole (понятие)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проблема</h4><p>Приложению тоже нужно войти в Vault — но где взять «первый секрет»? (secret zero)</p></div>
+    <div class="card" data-n="2"><h4>AppRole</h4><p>Приложение входит с <code>role_id</code> (открытый, как имя роли) и <code>secret_id</code> (секрет, выдаёт CI/оркестратор) и получает краткосрочный token.</p></div>
+    <div class="card" data-n="3"><h4>Другие способы</h4><p>Kubernetes ServiceAccount, JWT-token CI, идентификатор облака — «кто это» подтверждает платформа.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Платформа подтверждает приложение (<i>знает, кто оно</i>) → Vault выдаёт policy → приложение получает только свой секрет. Никакого пароля, записанного вручную.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Динамические секреты</div>
+  <h2>На каждый запрос новый login — и он удаляется сам</h2>
+  <pre class="term">$ vault secrets enable database
+$ vault write database/config/shop plugin_name=postgresql-database-plugin \
+    allowed_roles=shop-ro \
+    connection_url='postgresql://{{username}}:{{password}}@postgres:5432/shop?sslmode=disable' \
+    username=postgres password=...
+$ vault write database/roles/shop-ro db_name=shop \
+    creation_statements=@/sql/shop-ro.sql default_ttl=1m max_ttl=5m
+$ vault read database/creds/shop-ro</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что даёт</h4><p>При каждом чтении Vault создаёт в базе <b>нового пользователя</b>: <code>v-token-shop-ro-…</code>, только с нужными правами.</p></div>
+    <div class="card" data-n="2"><h4>Lease и TTL</h4><p>Каждый секрет приходит с <b>lease</b>: по окончании <code>TTL</code> Vault <b>удаляет</b> пользователя из базы. Даже если утечёт — быстро устареет.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · K8s и CI</div>
+  <h2>Подключение Vault к платформе (понятие)</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Где</th><th>Как</th></tr>
+    <tr><td>Kubernetes</td><td>pod входит через ServiceAccount; секрет доставляется в pod как файл или env (Vault Agent / External Secrets). Манифест Secret в git не кладём — правило из K8s · Урока 5.</td></tr>
+    <tr><td>CI (GitLab)</td><td>job входит в Vault с краткосрочным JWT; вместо того чтобы <b>вручную</b> записывать пароль в CI variable, получает его во время job.</td></tr>
+    <tr><td>Приложение</td><td>HTTP API или agent; держит секрет в памяти, в лог не пишет.</td></tr>
+  </table></div>
+  <div class="box bad"><b>Ошибка:</b> снова хранить token для входа в Vault в коде. Цель — чтобы не осталось ни одного долгоживущего секрета.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · gitleaks</div>
+  <h2>gitleaks — поиск секретов в репозитории</h2>
+  <pre class="term">$ docker run --rm -v "$PWD/leaky-repo:/repo" zricethezav/gitleaks:v8.21.2 \
+    detect --source /repo -v
+Finding:     AWS_ACCESS_KEY_ID = "AKIA..."
+RuleID:      aws-access-token
+Commit:      090a162...
+WRN leaks found: 3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Смотрит и историю</h4><p>В обычном режиме сканируются <b>все commit</b>: найдётся и удалённый секрет (строка <code>Commit:</code>).</p></div>
+    <div class="card" data-n="2"><h4>Только текущие файлы</h4><p><code>--no-git</code> — сканирует рабочее дерево; для проверки после исправления.</p></div>
+    <div class="card" data-n="3"><h4>Куда ставится</h4><p>Локальный pre-commit hook (идея из Git · Урока 2) и CI — в обоих местах.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Утекло — что дальше</div>
+  <h2>Сначала отзовите, потом чистите</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1. Revoke / rotate</h4><p><b>Сразу</b> отзовите секрет и выдайте новый. Утёкший секрет «хорошим» считать нельзя.</p></div>
+    <div class="card" data-n="2"><h4>2. Уберите из кода</h4><p>Читайте из env или Vault; сделайте commit; проверьте gitleaks.</p></div>
+    <div class="card" data-n="3"><h4>3. Очистка истории</h4><p>Необязательно и тяжело (переписывание истории — ломает все клоны). Для секрета, прошедшего rotate, обычно не нужно.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> остановиться на «commit удалил». Кто-то мог уже клонировать — секрет всё равно <b>скомпрометирован</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Лаб-среда</div>
+  <h2>Vault + postgres + репозиторий с утечкой</h2>
+  <pre class="term">$ unzip 2-vault.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/2-vault
+$ docker compose up -d
+$ ./setup-leak.sh          # leaky-repo: 3 commit, внутри секрет</pre>
+  <div class="box"><span class="lbl">Запомните</span>Vault в режиме dev (в памяти): после <code>docker compose down</code> записанные секреты пропадут. <code>docker compose exec vault vault …</code> — CLI внутри контейнера, <code>VAULT_TOKEN</code> уже задан.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">V1–V3</span></div>
+  <h2>DevSecOps · Урок 2 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p>Поднимите stack (<code>docker compose up -d</code>); Vault unsealed, postgres готов; запустите <code>./setup-leak.sh</code>.</p><div class="chk"><code>./lab.sh --check V1</code></div><div class="hint"><code>docker compose exec vault vault status</code></div></div>
+    <div class="task" data-id="V2"><p><b>KV:</b> запишите в <code>secret/shop/db</code> <code>username</code> и <code>password</code> (≥ 12 символов); прочитайте обратно.</p><div class="chk"><code>./lab.sh --check V2</code></div><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></div>
+    <div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — только чтение <code>secret/shop/*</code>; создайте token с этой policy и запишите в <code>shop-token.txt</code> (не root).</p><div class="chk"><code>./lab.sh --check V3</code></div><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">V4–V6</span></div>
+  <h2>DevSecOps · Урок 2 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V4"><p><b>Динамические секреты:</b> database engine, подключение <code>shop</code> и роль <code>shop-ro</code> (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> должен работать.</p><div class="chk"><code>./lab.sh --check V4</code></div><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — готовый файл SQL</div></div>
+    <div class="task" data-id="V5"><p><b>gitleaks:</b> просканируйте <code>leaky-repo</code>; короткий sha commit с секретом запишите в <code>leak-commit.txt</code>.</p><div class="chk"><code>./lab.sh --check V5</code></div><div class="hint">в результате строка <code>Commit:</code>; сверьте с <code>git log --oneline</code></div></div>
+    <div class="task" data-id="V6"><p><b>Исправление:</b> в <code>config.py</code> читайте секреты из env, сделайте commit; сканер <code>--no-git</code> чист; <code>api_key</code> сохраните в Vault в <code>secret/shop/api</code>.</p><div class="chk"><code>./lab.sh --check V6</code></div><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>DevSecOps · Урок 2 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — выполните <code>vault read database/creds/shop-ro</code> 2 раза и подождите 90 секунд. В <code>psql</code> через <code>\du</code> посмотрите, как устаревают пользователи. Что вы заметили?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему недостаточно просто удалить утёкший секрет из истории git? Какой первый шаг?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — разница между статическим паролем (KV) и динамическим секретом (database engine), когда удобен каждый.</p></div>
+  </div>
+  <p class="later">Следующий урок: SAST и SCA — автоматический поиск уязвимостей в самом коде и в библиотеках.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · DevSecOps 2</div>
+  <h2>Секреты — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Vault CLI</h5><dl>
+      <dt><code>vault status</code></dt><dd>sealed? версия</dd>
+      <dt><code>vault kv put secret/a/b k=v</code></dt><dd>запись</dd>
+      <dt><code>vault kv get [-field=k] secret/a/b</code></dt><dd>чтение</dd>
+      <dt><code>vault policy write NOM fayl.hcl</code></dt><dd>policy</dd>
+      <dt><code>vault token create -policy=NOM</code></dt><dd>token с policy</dd></dl></div>
+    <div class="cs"><h5>Динамические секреты</h5><dl>
+      <dt><code>vault secrets enable database</code></dt><dd>engine</dd>
+      <dt><code>vault write database/config/NOM …</code></dt><dd>подключение к базе</dd>
+      <dt><code>vault write database/roles/ROL …</code></dt><dd>роль, SQL, ttl</dd>
+      <dt><code>vault read database/creds/ROL</code></dt><dd>новый login</dd></dl></div>
+    <div class="cs"><h5>gitleaks</h5><dl>
+      <dt><code>gitleaks detect --source DIR -v</code></dt><dd>с историей</dd>
+      <dt><code>gitleaks detect --no-git --source DIR</code></dt><dd>только файлы</dd></dl></div>
+    <div class="cs"><h5>Правила</h5><dl>
+      <dt>утекло</dt><dd>сначала rotate, потом очистка</dd>
+      <dt>token</dt><dd>не root — с policy, краткосрочный</dd>
+      <dt>секрет</dt><dd>не в коде, а в runtime</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Урок 2 · Итоги</div>
+  <h2>Не храните секрет — выдавайте и устаревайте</h2>
+  <div class="box">Секрет не в коде: в Vault (KV), через token, ограниченный policy; лучше всего — динамический секрет: новый login на каждый запрос и TTL. gitleaks проверяет репозиторий (с историей). Если секрет утёк: <b>сначала rotate</b>, потом чистка кода.</div>
+</section>
+
+</body>
+</html>
