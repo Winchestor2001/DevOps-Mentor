@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 5 — Alert и Alertmanager · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 3 — PromQL, rule_files, promtool check rules; Dars 1 — SLO, burn rate; Dars 2 — prometheus.yml; Docker · Dars 7 (docker compose); YAML
+     Yangi (shu darsda): alert qoidasi (alert, expr, for, labels, severity, annotations), holatlar (pending, firing), Alertmanager (route, group_by, group_wait, repeat_interval, receivers, webhook), silence, inhibit_rules, on-call, amtool; telegram/slack receiver
+     Eslatma: loglar va treys keyingi darslarda. -->
+<body data-modul="Monitoring" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 5 · 2 часа</div>
+  <h1>Alert и Alertmanager</h1>
+  <div class="sub">О проблеме сообщают сами — нужному человеку, в нужное время</div>
+  <div class="goal"><b>Цель блока:</b> писать правило alert; настраивать в Alertmanager routing, silence и inhibit; создавать alert без шума и с пользой (actionable).</div>
+  <div class="chips">Разберём: <span>alert</span><span>for</span><span>severity</span><span>route</span><span>group_by</span><span>receiver</span><span>silence</span><span>inhibit</span><span>on-call</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем alert</div>
+  <h2>Сидеть и смотреть на dashboard нельзя</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>По симптому</h4><p>То, что чувствует пользователь: доля ошибок, задержка. Связано с SLO (Урок 1).</p></div>
+    <div class="card bad" data-n="2"><h4>По причине</h4><p>«CPU 80%». Часто ничего не сломано, но ночью будит.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Каждый alert должен быть <b>полезным</b>: кто-то просыпается и должен сделать что-то конкретное. Делать нечего — alert не нужен.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Правило alert</div>
+  <h2>Пишем alert в Prometheus</h2>
+  <pre class="term">groups:
+  - name: shop
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m]))
+              / sum(rate(http_requests_total[1m])) > 0.01
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx ulushi 1% dan yuqori"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>expr</h4><p>PromQL; если результат <b>не пустой</b> — условие выполнено.</p></div>
+    <div class="card" data-n="2"><h4>for</h4><p>Alert загорается, только если условие выполняется непрерывно столько времени.</p></div>
+    <div class="card" data-n="3"><h4>labels / annotations</h4><p>Label — для routing (<code>severity</code>). Annotation — текст для человека.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Состояния</div>
+  <h2>inactive → pending → firing</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>inactive</h4><p>Условие не выполняется.</p></div>
+    <div class="card" data-n="2"><h4>pending</h4><p>Условие выполнено, но время <code>for</code> ещё не прошло.</p></div>
+    <div class="card bad" data-n="3"><h4>firing</h4><p><code>for</code> прошло — отправляется в Alertmanager.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Где</span>UI → <b>Alerts</b>. Проверяйте правило через <code>promtool check rules</code> (напоминание из Урока 3), затем restart.</div>
+  <div class="box bad"><b>Ошибка:</b> не задавать <code>for</code> — даже колебание одного запроса пошлёт сообщение (flapping).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Alertmanager</div>
+  <h2>Prometheus определяет, Alertmanager отправляет</h2>
+  <pre class="term">Prometheus (qoida firing) → Alertmanager → Telegram / Slack / email / pager
+
+# prometheus.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]</pre>
+  <div class="box"><span class="lbl">Задача</span>Alertmanager <b>группирует</b> (100 одинаковых alert — одно сообщение), <b>направляет</b> (route), <b>не повторяет</b>, <b>останавливает</b> (silence, inhibit).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Routing</div>
+  <h2>Дерево route и receiver</h2>
+  <pre class="term">route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: oncall
+
+receivers:
+  - name: team
+    webhook_configs:
+      - url: http://sink:5001/team
+  - name: oncall
+    webhook_configs:
+      - url: http://sink:5001/oncall</pre>
+  <div class="box">Сверху вниз: если подходящих <code>routes</code> нет — основной <code>receiver</code>. <b>critical</b> — в <b>on-call</b> (кто-то просыпается), остальное — в чат команды.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Настройки времени</div>
+  <h2>Группировка и повтор</h2>
+  <table class="tbl">
+    <tr><th>Ключ</th><th>Значение</th></tr>
+    <tr><td><code>group_by</code></td><td>По каким label собираются в одно сообщение</td></tr>
+    <tr><td><code>group_wait</code></td><td>Ожидание заполнения группы после первого alert</td></tr>
+    <tr><td><code>group_interval</code></td><td>Если в группу добавился новый alert — интервал повторной отправки</td></tr>
+    <tr><td><code>repeat_interval</code></td><td>Интервал повторного напоминания о нерешённом alert</td></tr>
+  </table>
+  <div class="box">В production обычно <code>group_wait: 30s</code>, <code>repeat_interval: 4h</code>. В лаб короткие, чтобы быстро увидеть.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Telegram и Slack</div>
+  <h2>Настоящие receiver</h2>
+  <pre class="term">receivers:
+  - name: oncall
+    telegram_configs:
+      - bot_token: "&lt;BOT_TOKEN&gt;"     # не записывайте секрет в файл
+        chat_id: -1001234567890
+  - name: team
+    slack_configs:
+      - api_url: "&lt;SLACK_WEBHOOK_URL&gt;"
+        channel: "#alerts"</pre>
+  <div class="box bad"><b>Осторожно:</b> token и webhook URL — секрет. Не записывайте в репозиторий; передавайте через файл или окружение (подробно — в блоке DevSecOps). В лаб же используем <code>webhook_configs</code> + <code>sink</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Silence и inhibit</div>
+  <h2>Остановить сообщение временно и по связи</h2>
+  <pre class="term">$ amtool silence add alertname=LatencyHigh --duration=1h --comment="reja ish" \
+    --alertmanager.url=http://localhost:9093
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [service]</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Silence</h4><p>Вручную, <b>на срок</b>: во время плановых работ. Комментарий и срок обязательны.</p></div>
+    <div class="card" data-n="2"><h4>Inhibit</h4><p>Автоматически: пока есть <b>основная</b> проблема (critical), сообщение о <b>следствии</b> (warning) не нужно. <code>equal</code> — для одного и того же сервиса.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Шум и SLO</div>
+  <h2>Правила хорошего alert</h2>
+  <div class="row">
+    <div class="col good"><h4>Хорошо</h4><p>На симптом (ошибка, задержка). <code>for</code> есть. В annotation написано, что делать. Critical мало, каждый стоит того, чтобы разбудить.</p></div>
+    <div class="col bad"><h4>Плохо</h4><p>Alert на каждую метрику. <code>for</code> нет. «Ненужные» alert игнорируют — настоящий пропускают.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Связь с Уроком 1</span>Лучший alert — по <b>burn rate</b>: срабатывает, когда бюджет SLO расходуется быстро. Такой alert привязан к влиянию на пользователя и без шума.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Лаб-среда</div>
+  <h2>Alert → Alertmanager → sink</h2>
+  <pre class="term">$ unzip 5-alertmanager.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/5-alertmanager
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:5001/received</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>sink</code> — «поддельный Telegram»: записывает пришедшие сообщения. Порядок: сначала A2–A4, затем A5–A6. После изменения файла <code>docker compose restart prometheus alertmanager</code>; для alert подождите ~2 минуты.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A1–A3</span></div>
+  <h2>Monitoring · Урок 5 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p>Поднимите stack: <code>docker compose up -d --build</code>. Должны открыться Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code>.</p><div class="chk"><code>./lab.sh --check A1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — доля 5xx (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. В <code>prometheus.yml</code> добавьте <code>rule_files</code> и <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk"><code>./lab.sh --check A2</code></div><div class="hint">Чтобы alert стал firing, нужно ~1.5 минуты</div></div>
+    <div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), остальные → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk"><code>./lab.sh --check A3</code></div><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A4–A6</span></div>
+  <h2>Monitoring · Урок 5 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p>Второй alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. Он должен прийти в <code>/team</code> у sink.</p><div class="chk"><code>./lab.sh --check A4</code></div><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></div>
+    <div class="task" data-id="A5"><p>Создайте <b>silence</b> на 1 час для <code>LatencyHigh</code>.</p><div class="chk"><code>./lab.sh --check A5</code></div><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></div>
+    <div class="task" data-id="A6"><p><code>inhibit_rules</code>: если critical firing, warning не отправляется (<code>equal: [service]</code>; у обоих alert label <code>service: shop</code>). <code>amtool check-config</code>, restart.</p><div class="chk"><code>./lab.sh --check A6</code></div><div class="hint">source: critical, target: warning</div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 5 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — напишите alert по формуле burn rate из Урока 1: <code>(1 - SLI) / (1 - 0.999) &gt; 14.4</code> (окно 1 час), <code>severity: critical</code>.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — напишите двумя предложениями разницу между silence и inhibit. Какой из них можно назвать автоматическим?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — напишите 3 alert для своего сервиса: какой critical (on-call), какой warning (чат) и почему.</p></div>
+  </div>
+  <div class="box">Следующий урок: логи — Loki и LogQL: метрика говорит «что произошло», лог — «что именно».</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 5 · Итоги</div>
+  <h2>Только полезный alert, только нужному человеку</h2>
+  <div class="box">Правило: <code>alert</code>, <code>expr</code>, <code>for</code>, <code>labels</code>, <code>annotations</code>. Состояние: pending → firing. Alertmanager: <code>route</code> (по severity), <code>group_by</code>, <code>receivers</code>; silence — вручную на срок; <code>inhibit_rules</code> — автоматически. Alert на симптом, burn rate — лучший.</div>
+</section>
+
+</body>
+</html>
