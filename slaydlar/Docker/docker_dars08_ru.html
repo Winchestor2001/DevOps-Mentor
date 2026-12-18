@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 8 — Debugging и troubleshooting · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker events (--since/--until/--filter/--format), docker cp, ps --filter (status/health/exited/name/label), logs -t/--since/--until,
+     2>&1 bilan loglarni filtrlash, exit kodlar jadvali (125/126/127/137/139/143/255, 128+N), inspect maydonlari (.State.Error/.OOMKilled/.Health/.RestartCount,
+     .Mounts, .NetworkSettings.Networks, .LogPath, .HostConfig.LogConfig), --entrypoint sh, --network container:X / --pid container:X (yondosh konteyner),
+     --memory-swap, docker update --restart no, --health-* flaglari, .State.Health.Log, DNS → TCP → HTTP qatlamlari, port zanjiri (docker port, ss, iptables -t nat),
+     EXPOSE ≠ -p, --log-opt max-size
+     Kerak boʻladi: Docker · Dars 1–2 (run, ps -a, rm, logs, inspect -f, exec, stop/kill, stats, update, --restart, -p, -e), Dars 4 (build, ENTRYPOINT, HEALTHCHECK),
+     Dars 5 (--memory, -v / --mount, --user, UID, -p 127.0.0.1:, docker port), Dars 6 (network create/connect/inspect, DNS 127.0.0.11, nslookup, iptables DNAT),
+     Dars 7 (docker compose logs/exec/ps, compose.yaml); Linux · Dars 5 (UID, ls -ln), Linux · Dars 6 (signallar, kill -l), Linux (ss, grep, od, file) -->
+<body data-modul="Docker" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 8 · 2 часа</div>
+  <h1>Debugging и<br>troubleshooting</h1>
+  <div class="sub" style="max-width:600px">Если контейнер не работает — находим причину по фактам, а не по догадкам</div>
+  <div class="goal"><b>Цель блока:</b> собирать факты через <code>logs</code>, <code>inspect</code>, <code>exec</code> и <code>events</code>, читать exit-код, проверять по цепочке случаи OOM, restart loop, unhealthy и «порт не открывается».</div>
+  <div class="chips">Разберём: <span><code>ps -a</code></span><span><code>logs</code></span><span>exit-код</span><span><code>inspect</code></span><span><code>exec</code></span><span><code>--entrypoint sh</code></span><span>OOM</span><span><code>events</code></span><span>restart loop</span><span>healthcheck</span><span>DNS</span><span>цепочка портов</span><span>лаб</span></div>
+  <div class="date">Docker · Урок 8 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Подход</div>
+  <h2>Не догадки — факты</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b style="font-size:9px">Симптом</b><i>что видно</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd or"><b style="font-size:9px">Факты</b><i>ps · logs · inspect</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd"><b style="font-size:9px">Гипотеза</b><i>одна причина</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd" style="flex:1.2"><b style="font-size:9px">Одно изменение</b><i>rm + run</i></div><div class="ar" style="flex-basis:14px"></div>
+          <div class="nd on" style="flex:1.2"><b style="font-size:9px">Проверка</b><i>curl · --check</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES         STATUS                        PORTS
+dbg-proxy-1   Up 14 seconds                 127.0.0.1:8096->80/tcp
+dbg-writer    Exited (1) 14 seconds ago
+dbg-hc        Up 14 seconds (unhealthy)     80/tcp
+dbg-web       Exited (255) 14 seconds ago
+dbg-loop      Restarting (1) 1 second ago
+dbg-port      Up 14 seconds                 127.0.0.1:8095->80/tcp
+dbg-job-a     Exited (137) 9 seconds ago
+dbg-cfg       Exited (78) 15 seconds ago
+dbg-logs      Up 15 seconds                 80/tcp</pre>
+      <div class="alert"><b>Внимание:</b> <code>docker restart</code> — не решение. Контейнер снова заработает, а причина останется на месте.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>В <code>STATUS</code></th><th>Первая команда</th></tr>
+        <tr><td><code>Exited (N)</code></td><td><code>docker logs X</code> · <code>.State.ExitCode</code></td></tr>
+        <tr><td><code>Restarting (N)</code></td><td><code>docker logs --tail 20 X</code> · <code>.RestartCount</code></td></tr>
+        <tr><td><code>Up (unhealthy)</code></td><td><code>docker inspect -f '{{json .State.Health}}' X</code></td></tr>
+        <tr><td><code>Created</code></td><td><code>.State.Error</code> — процесс вообще не запустился</td></tr>
+        <tr><td><code>Up</code>, но ответа нет</td><td>цепочка портов · <code>docker exec X netstat -ltn</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Сначала воспроизведите</h4><p>Когда и как возникает ошибка? Нельзя доказать, что исправили невоспроизводимую ошибку.</p></div>
+      <div class="card" data-n="2"><h4>Одно изменение за раз</h4><p>Если изменить сразу три вещи, неизвестно, что помогло — и в следующий раз снова будете гадать.</p></div>
+      <div class="card" data-n="3"><h4>Сохраняйте доказательства</h4><p><code>docker rm</code> удаляет и логи, и <code>State</code>. Сначала: <code>docker logs X &gt; x.log 2&gt;&amp;1</code>, <code>docker inspect X &gt; x.json</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Состояния контейнера</div>
+  <h2>Что говорит <code>docker ps -a</code></h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>created</b><i>процесса нет</i></div><div class="ar w"></div>
+          <div class="nd or"><b>running</b><i>PID 1 работает</i></div><div class="ar w"></div>
+          <div class="nd"><b>exited</b><i>PID 1 завершился</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd dash"><b>paused</b><i>running ↔ заморожен</i></div><div class="ar w" data-l="exited →"></div>
+          <div class="nd on"><b>restarting</b><i>restart policy</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker ps --filter status=exited --format '{{.Names}} {{.Status}}'
+dbg-writer Exited (1) 14 seconds ago
+dbg-web Exited (255) 14 seconds ago
+dbg-job-a Exited (137) 9 seconds ago
+dbg-cfg Exited (78) 15 seconds ago
+$ docker ps --filter health=unhealthy --format '{{.Names}} {{.Status}}'
+dbg-hc Up 14 seconds (unhealthy)
+$ docker ps -a --filter status=restarting --format '{{.Names}} {{.Status}}'
+dbg-loop Restarting (1) 1 second ago
+$ docker ps -a --filter exited=137 --format '{{.Names}} {{.Status}}'
+dbg-job-b Exited (137) 2 minutes ago</pre>
+      <div class="card" data-n="3"><h4>Фильтры</h4><p><code>status=</code>, <code>health=</code>, <code>exited=137</code>, <code>name=</code>, <code>label=</code> — одной командой найдёте проблемный из 50 контейнеров.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>STATUS</code></th><th>Значение</th></tr>
+        <tr><td><code>Created</code></td><td>контейнер создан, процесс не запущен — причина в <code>.State.Error</code></td></tr>
+        <tr><td><code>Up 5 minutes</code></td><td>PID 1 работает — это ещё не значит «приложение работает»</td></tr>
+        <tr><td><code>Up (unhealthy)</code></td><td>процесс есть, а healthcheck подряд падает</td></tr>
+        <tr><td><code>Restarting (1)</code></td><td>restart policy перезапускает; последний код — <code>1</code></td></tr>
+        <tr><td><code>Exited (0)</code></td><td>сам процесс успешно завершился</td></tr>
+        <tr><td><code>Exited (137)</code></td><td>SIGKILL: OOM или <code>docker stop</code> / <code>kill</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Контейнер = PID 1</h4><p>Контейнер живёт, пока жив один основной процесс. PID 1 завершился — контейнер <code>exited</code>, что бы ни было внутри.</p></div>
+      <div class="card" data-n="2"><h4>Не забывайте <code>-a</code></h4><p><code>docker ps</code> показывает только работающие. Упавший контейнер без <code>-a</code> «исчезает».</p></div>
+      <div class="box"><span class="lbl">Привычка</span>Каждая диагностика начинается с <code>docker ps -a</code>: состояние, код выхода и как давно — три факта в одной строке.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Логи</div>
+  <h2><code>docker logs</code>: <code>--tail</code>, <code>--since</code>, <code>-f</code>, <code>-t</code></h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px">
+# dbg-logs: 1200+ строк; ERROR — в stderr
+$ docker logs dbg-logs | grep ERROR
+DEBUG pool size=5 idle=2             # не grep, а stderr на экран
+DEBUG pool size=2 idle=2
+DEBUG pool size=6 idle=2
+$ docker logs dbg-logs | grep -c ERROR
+0
+$ docker logs dbg-logs 2>&amp;1 | grep ERROR
+ERROR POST /api/orders 500 req_id=4c787d9f db timeout
+$ docker logs dbg-logs 2>/dev/null | wc -l      # stdout
+1204
+$ docker logs dbg-logs 2>&amp;1 >/dev/null | wc -l   # stderr
+301
+$ docker logs --tail 2 -t dbg-logs
+2026-11-02T09:14:28.433025545Z INFO  GET /health 200 1ms
+2026-11-02T09:14:33.436505464Z INFO  GET /health 200 1ms</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{.HostConfig.LogConfig.Type}}' dbg-logs
+json-file
+$ docker inspect -f '{{.LogPath}}' dbg-logs
+/var/lib/docker/containers/aa5e01…/aa5e01…-json.log</pre>
+      <div class="alert"><b>Внимание:</b> <code>docker rm</code> удаляет и файл логов. Перед удалением упавшего контейнера сохраните его логи.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Что делает</th></tr>
+        <tr><td><code>-f</code></td><td>следит за новыми строками (как <code>tail -f</code>)</td></tr>
+        <tr><td><code>--tail 50</code></td><td>только последние 50 строк</td></tr>
+        <tr><td><code>--since 10m</code> · <code>--since 2026-11-02T09:00</code></td><td>строки после этого момента</td></tr>
+        <tr><td><code>--until 30s</code></td><td>строки до 30 секунд назад</td></tr>
+        <tr><td><code>-t</code></td><td>временная метка Docker у каждой строки</td></tr>
+        <tr><td><code>docker compose logs -f web</code></td><td>сервис Compose, все копии</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Только stdout/stderr PID 1</h4><p>Если приложение пишет в файл ( <code>/var/log/app.log</code> ), <code>docker logs</code> пустой. В официальном image <code>nginx</code> файлы логов связаны с <code>/dev/stdout</code> и <code>/dev/stderr</code>.</p></div>
+      <div class="card" data-n="2"><h4>Два потока — раздельно</h4><p><code>docker logs</code> возвращает stdout в stdout, а stderr — в stderr. <code>|</code> берёт только stdout — добавьте <code>2&gt;&amp;1</code>.</p></div>
+      <div class="card" data-n="3"><h4>Ограничьте размер</h4><p><code>json-file</code> растёт без границ. <code>--log-opt max-size=10m --log-opt max-file=3</code> или в <code>daemon.json</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Exit-коды</div>
+  <h2>Код выхода — первая подсказка</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm alpine:3.20 sh -c 'exit 3'; echo $?
+3
+$ docker run --rm --nope alpine:3.20; echo $?
+unknown flag: --nope
+125
+$ docker run --rm alpine:3.20 /etc/hosts; echo $?
+… exec: "/etc/hosts": permission denied
+126
+$ docker run --name typo alpine:3.20 htppd; echo $?
+… exec: "htppd": executable file not found in $PATH
+127
+$ docker run -d --name s1 alpine:3.20 sleep 300
+$ docker stop -t 3 s1          # sleep игнорирует SIGTERM
+$ docker inspect -f '{{.State.ExitCode}} OOM={{.State.OOMKilled}}' s1
+137 OOM=false
+$ docker run -d --name s2 nginx:1.27-alpine
+$ docker stop s2               # nginx корректно закрывается по SIGTERM
+$ docker inspect -f '{{.State.ExitCode}}' s2
+0</pre>
+      <div class="card" data-n="2"><h4><code>docker stop</code> = TERM, затем KILL</h4><p>Сначала SIGTERM, ждёт 10 s ( <code>-t</code> ), затем SIGKILL. PID 1, не ловящий сигнал, каждый раз завершается с <code>137</code>.</p></div>
+      <div class="box"><span class="lbl">Полезно</span><code>docker run</code> (без фонового режима) возвращает код контейнера: <code>$?</code> — достаточно для проверки в скриптах и CI.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Код</th><th>Кто возвращает</th><th>Обычно</th></tr>
+        <tr><td><code>0</code></td><td>приложение</td><td>успешно завершился</td></tr>
+        <tr><td><code>1</code>, <code>2</code>, <code>78</code> …</td><td>приложение</td><td>собственная ошибка приложения — причина в логе</td></tr>
+        <tr><td><code>125</code></td><td>Docker</td><td>ошибка <code>docker run</code>: флаг, порт занят, volume</td></tr>
+        <tr><td><code>126</code></td><td>runtime</td><td>файл есть, но выполнить нельзя</td></tr>
+        <tr><td><code>127</code></td><td>runtime</td><td>команда не найдена ( <code>$PATH</code>, неверное имя)</td></tr>
+        <tr><td><code>137</code> = 128 + 9</td><td>сигнал</td><td>SIGKILL: OOM, <code>docker kill</code>, вышло время <code>stop</code></td></tr>
+        <tr><td><code>139</code> = 128 + 11</td><td>сигнал</td><td>SIGSEGV — приложение упало</td></tr>
+        <tr><td><code>143</code> = 128 + 15</td><td>сигнал</td><td>завершён по SIGTERM</td></tr>
+        <tr><td><code>255</code></td><td>runtime</td><td><code>exec … no such file</code> / <code>exec format error</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>128 + N — сигнал</h4><p>Если код больше 128, процесс остановил сигнал N: <code>kill -l 9</code> → <code>KILL</code>, <code>kill -l 15</code> → <code>TERM</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Docker inspect</div>
+  <h2><code>inspect</code> — полный паспорт контейнера</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{json .State}}' dbg-cfg | jq
+{
+  "Status": "exited",
+  "OOMKilled": false,
+  "ExitCode": 78,
+  "Error": "",
+  "StartedAt": "2026-11-02T09:14:18.437681513Z",
+  "FinishedAt": "2026-11-02T09:14:18.47159518Z"
+}
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.Error}}' typo
+created 127 failed to create task for container: … exec: "htppd":
+executable file not found in $PATH
+$ docker inspect -f '{{range .Mounts}}{{.Type}} {{.Source}} -> {{.Destination}}{{end}}' \
+    dbg-loop
+bind /home/student/docker-lab/dbg/loop/app.conf -> /etc/app/app.conf
+$ docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.IPAddress}}{{end}}' \
+    dbg-front dbg-back
+dbg-net 172.18.0.2
+bridge 172.17.0.3</pre>
+      <div class="note">В <code>inspect</code> видны и <code>Env</code> — в том числе пароли (Docker · Урок 5).</div>
+      <div class="card" data-n="3"><h4>Когда заполняется <code>State.Error</code></h4><p>Только если runtime не смог создать процесс ( <code>created</code>, <code>127</code> ). Если приложение само упало — <code>Error</code> пуст, причина — в <code>docker logs</code>.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Поле</th><th>Отвечает</th></tr>
+        <tr><td><code>.State.Status</code> · <code>.ExitCode</code> · <code>.Error</code></td><td>что произошло, как завершилось</td></tr>
+        <tr><td><code>.State.OOMKilled</code> · <code>.RestartCount</code></td><td>память, число перезапусков</td></tr>
+        <tr><td><code>.State.Health</code></td><td>состояние healthcheck и последние 5 результатов</td></tr>
+        <tr><td><code>.Config.Cmd</code> · <code>.Entrypoint</code> · <code>.Env</code> · <code>.User</code></td><td>что запущено, от чьего имени</td></tr>
+        <tr><td><code>.HostConfig.Memory</code> · <code>.RestartPolicy</code> · <code>.PortBindings</code></td><td>флаги <code>docker run</code></td></tr>
+        <tr><td><code>.Mounts</code> · <code>.NetworkSettings.Networks</code></td><td>volume, сети и IP</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Config и State</h4><p><code>Config</code> / <code>HostConfig</code> — что запрошено (флаги <code>run</code>). <code>State</code> — что произошло на самом деле. Ошибка часто в разнице между ними.</p></div>
+      <div class="card" data-n="2"><h4><code>-f</code> — шаблон <span class="lat">Go</span></h4><p><code>{{.State.ExitCode}}</code> — одно значение, <code>{{json .Mounts}}</code> — JSON, <code>range</code> — список. Для большого анализа: <code>docker inspect X | jq .</code></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Вход внутрь</div>
+  <h2><code>exec</code>, <code>cp</code>, <code>--entrypoint sh</code> и соседний контейнер</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker exec dbg-web sh
+Error response from daemon: container b3a16a67… is not running
+# из остановленного контейнера можно достать файл
+$ docker cp dbg-web:/entrypoint.sh /tmp/ep.sh
+$ head -1 /tmp/ep.sh | od -c
+0000000   #   !   /   b   i   n   /   s   h  \r  \n
+# image открываем с shell, без ENTRYPOINT
+$ docker run --rm -it --entrypoint sh lab5/web:1
+/ $ id
+uid=10001(web) gid=10001(web) groups=10001(web)
+/ $ ls -l /entrypoint.sh
+-rwxr-xr-x    1 root     root     84 Nov  2 09:08 /entrypoint.sh
+# если в image api нет инструментов — «соседний» контейнер в его сети
+$ docker run --rm --network container:dbg-api-1 alpine:3.20 netstat -ltn
+Proto Recv-Q Send-Q Local Address      Foreign Address  State
+tcp        0      0 127.0.0.11:42855   0.0.0.0:*        LISTEN
+tcp        0      0 127.0.0.1:8080     0.0.0.0:*        LISTEN</pre>
+      <div class="card" data-n="1"><h4>Минимальный image — минимум инструментов</h4><p>В <code>alpine</code> нет <code>bash</code>, <code>curl</code>, <code>ss</code> — есть <code>sh</code>, <code>wget</code>, <code>netstat</code>, <code>nslookup</code> (busybox). В distroless нет даже shell.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="2"><h4>Соседний контейнер</h4><p><code>--network container:X</code> — network namespace контейнера X: тот же <code>localhost</code>, те же порты. Популярный image для диагностики — <code>nicolaka/netshoot</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>--entrypoint</code> — для <code>run</code></h4><p>Заменяет <code>ENTRYPOINT</code> из image. Скрипт теперь не запускается — вы выполняете его шаг за шагом сами.</p></div>
+      <div class="alert"><b>Внимание:</b> исправление, сделанное внутри <code>exec</code> ( <code>apk add</code>, правка файла), пропадёт при пересоздании контейнера. Настоящее исправление — в Dockerfile, флагах <code>run</code> или <code>compose.yaml</code>.</div>
+      <table class="tbl">
+        <tr><th>Ситуация</th><th>Инструмент</th></tr>
+        <tr><td>контейнер работает</td><td><code>docker exec -it X sh</code></td></tr>
+        <tr><td>нужен root (пакет, владелец файла)</td><td><code>docker exec -u root X sh</code></td></tr>
+        <tr><td>контейнер упал, нужен файл</td><td><code>docker cp X:/path .</code></td></tr>
+        <tr><td>image сразу падает</td><td><code>docker run --rm -it --entrypoint sh IMAGE</code></td></tr>
+        <tr><td>в image нет инструмента или shell</td><td>соседний контейнер через <code>--network container:X</code> / <code>--pid container:X</code></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Не запускается</div>
+  <h2>Контейнер не запускается — типичные причины</h2>
+  <table class="tbl">
+    <tr><th>Признак ( <code>logs</code> или <code>State.Error</code> )</th><th>Код</th><th>Причина</th><th>Проверка</th></tr>
+    <tr><td><code>exec: "htppd": executable file not found in $PATH</code></td><td>127</td><td>неверное имя или путь в CMD / ENTRYPOINT</td><td><code>.State.Error</code> · <code>--entrypoint sh</code> + <code>ls</code></td></tr>
+    <tr><td><code>exec: "/etc/hosts": permission denied</code></td><td>126</td><td>у файла нет права <code>x</code></td><td><code>ls -l</code> · <code>chmod 755</code> в Dockerfile</td></tr>
+    <tr><td><code>exec /entrypoint.sh: no such file or directory</code> — а файл есть</td><td>255</td><td>CRLF ( <code>#!/bin/sh\r</code> ) или нет интерпретатора ( <code>bash</code> в alpine )</td><td><code>od -c</code> · <code>file entrypoint.sh</code></td></tr>
+    <tr><td><code>exec /bad: exec format error</code></td><td>255</td><td>другая архитектура ( <code>amd64</code> ↔ <code>arm64</code> ) или скрипт без shebang</td><td><code>docker image inspect -f '{{.Architecture}}'</code></td></tr>
+    <tr><td><code>FATAL: DB_HOST is not set</code></td><td>78</td><td>не хватает настройки</td><td><code>docker logs</code> · <code>.Config.Env</code></td></tr>
+    <tr><td><code>can't create /data/report.txt: Permission denied</code></td><td>1</td><td>UID контейнера ≠ владелец папки</td><td><code>docker run --rm IMAGE id</code> · <code>ls -ln</code></td></tr>
+    <tr><td><code>cat: read error: Is a directory</code></td><td>1</td><td><code>-v</code> создал папку на месте несуществующего файла</td><td><code>.Mounts</code> · <code>ls -l</code></td></tr>
+    <tr><td><code>Bind for 127.0.0.1:8095 failed: port is already allocated</code></td><td>125</td><td>порт host занят</td><td><code>docker ps</code> · <code>ss -ltnp</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.15">
+$ docker logs dbg-web
+exec /entrypoint.sh: no such file or directory
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}} err="{{.State.Error}}"' dbg-web
+exited 255 err=""
+$ file web/entrypoint.sh
+web/entrypoint.sh: POSIX shell script, ASCII text executable, with CRLF line terminators</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Порядок</h4><p><code>docker logs</code> → <code>.State.Error</code> → <code>docker run --rm -it --entrypoint sh IMAGE</code> и запуск вручную.</p></div>
+      <div class="card" data-n="2"><h4>«no such file» — не про файл</h4><p>Ядро не нашло интерпретатор в shebang: <code>/bin/sh\r</code> или <code>/bin/bash</code>. А файл на месте.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · OOM и ресурсы</div>
+  <h2>137: OOM или <code>docker stop</code>? — <code>inspect</code>, <code>events</code>, <code>stats</code></h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{.Name}} {{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' \
+    dbg-job-a dbg-job-b
+/dbg-job-a 137 OOMKilled=false
+/dbg-job-b 137 OOMKilled=true
+$ docker logs dbg-job-b
+batch: loading 48 MB into memory
+Killed
+$ docker events --since 10m --until 0s --filter container=dbg-job-b \
+    --format '{{.Action}}'
+create
+start
+oom                       # ядро убило при превышении границы памяти
+die
+$ docker events --since 10m --until 0s --filter container=dbg-job-a \
+    --format '{{.Action}} {{.Actor.Attributes.exitCode}}'
+kill &lt;no value&gt;          # SIGTERM
+kill &lt;no value&gt;          # через 2 s — SIGKILL
+stop &lt;no value&gt;
+die 137</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.PIDs}}'
+NAME       CPU %     MEM USAGE / LIMIT     PIDS
+dbg-logs   0.21%     1.113MiB / 7.748GiB   2
+dbg-port   0.00%     544KiB / 7.748GiB     1</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>OOM</th><th><code>docker stop</code> / <code>kill</code></th></tr>
+        <tr><td><code>.State.OOMKilled</code></td><td><b>true</b></td><td>false</td></tr>
+        <tr><td><code>docker events</code></td><td><code>oom</code> → <code>die</code></td><td><code>kill</code> → <code>kill</code> → <code>stop</code> → <code>die</code></td></tr>
+        <tr><td>Кто убил</td><td>ядро: граница <code>--memory</code></td><td>Docker: сигнал</td></tr>
+        <tr><td>Исправление</td><td>увеличить границу или найти утечку памяти</td><td>обработчик SIGTERM, <code>stop_grace_period</code></td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>--memory</code> и swap</h4><p>При <code>--memory 32m</code> swap тоже разрешён ( <code>--memory-swap</code> = 2×). Для полного ограничения <code>--memory-swap 32m</code> — то же значение.</p></div>
+      <div class="card" data-n="2"><h4><code>docker stats</code> — вживую</h4><p>CPU, память / <code>LIMIT</code>, PIDs. У контейнера без ограничения <code>LIMIT</code> — вся память хоста.</p></div>
+      <div class="card" data-n="3"><h4><code>docker events</code> — журнал daemon</h4><p><code>create</code>, <code>start</code>, <code>die</code>, <code>oom</code>, <code>kill</code>, <code>health_status</code>. Daemon хранит ограниченное число последних событий — записывайте быстро.</p></div>
+      <div class="alert"><b>Внимание:</b> снять ограничение — не решение: один контейнер с утечкой доведёт весь хост до OOM.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Restart loop</div>
+  <h2><code>Restarting (1)</code> — ловим причину изнутри цикла</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker ps -a --filter name=dbg-loop --format '{{.Names}} {{.Status}}'
+dbg-loop Restarting (1) 7 seconds ago
+$ docker logs --tail 4 dbg-loop
+loop: cannot read config
+loop: reading /etc/app/app.conf
+cat: read error: Is a directory
+loop: cannot read config
+$ docker inspect -f 'restarts={{.RestartCount}} policy={{.HostConfig.RestartPolicy.Name}}' \
+    dbg-loop
+restarts=8 policy=always
+$ docker events --since 20s --until 0s --filter container=dbg-loop \
+    --format '{{.Action}} exit={{.Actor.Attributes.exitCode}}'
+start exit=&lt;no value&gt;
+die exit=1
+start exit=&lt;no value&gt;
+die exit=1
+$ ls -l ~/docker-lab/dbg/loop
+drwxr-xr-x 2 root    root    4096 Nov  2 09:14 app.conf      # папка!
+-rw-r--r-- 1 student student   20 Nov  2 09:14 app.config
+$ docker update --restart no dbg-loop   # останавливаем цикл и проверяем
+dbg-loop</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Restart policy скрывает симптом</h4><p>В <code>docker ps</code> на миг виден <code>Up 1 second</code>. Настоящий признак — растущий <code>RestartCount</code> и одна и та же ошибка, повторяющаяся в логах.</p></div>
+      <div class="card" data-n="2"><h4>Ожидание растёт</h4><p>Docker перед каждым перезапуском удваивает ожидание (начиная со 100 ms). Если контейнер проработал минимум 10 s, отсчёт начинается заново.</p></div>
+      <div class="card" data-n="3"><h4>Ловушка <code>-v</code></h4><p>Если в <code>-v ./app.conf:/etc/app/app.conf</code> на host нет файла, Docker (root) создаёт папку с таким именем. А <code>--mount type=bind</code> выдаст ошибку: <code>bind source path does not exist</code>.</p></div>
+      <div class="card" data-n="4"><h4>Остановка цикла</h4><p><code>docker update --restart no X</code> — отключает policy, контейнер не удаляется. Затем спокойно проверяйте через <code>logs</code>, <code>inspect</code>, <code>--entrypoint sh</code>.</p></div>
+      <div class="box"><span class="lbl">В Compose</span><code>docker compose ps -a</code> ( <code>Restarting</code> ), <code>docker compose logs -f api</code> — логи всех перезапусков подряд.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Healthcheck</div>
+  <h2><code>unhealthy</code> — контейнер работает, но нездоров</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker ps --filter health=unhealthy --format '{{.Names}} {{.Status}}'
+dbg-hc Up 14 seconds (unhealthy)
+$ docker exec dbg-hc wget -qO- 127.0.0.1:8080/   # а приложение отвечает
+&lt;h1&gt;dbg ok&lt;/h1&gt;
+$ docker inspect -f '{{.State.Health.Status}} streak={{.State.Health.FailingStreak}}' dbg-hc
+unhealthy streak=6
+$ docker inspect -f '{{json .State.Health}}' dbg-hc | jq '.Log[-1]'
+{
+  "Start": "2026-11-02T09:14:37.254723716Z",
+  "End": "2026-11-02T09:14:37.26642055Z",
+  "ExitCode": 1,
+  "Output": "/bin/sh: curl: not found\n"
+}
+$ docker inspect -f '{{json .Config.Healthcheck}}' dbg-hc
+{"Test":["CMD-SHELL","curl -fs http://localhost:8080/ || exit 1"],
+ "Interval":3000000000,"Timeout":2000000000,"Retries":2}
+$ docker exec dbg-hc which curl wget
+/usr/bin/wget
+# после исправления
+$ docker inspect -f '{{.State.Health.Status}} {{json .Config.Healthcheck.Test}}' dbg-hc
+healthy ["CMD-SHELL","wget -qO- http://127.0.0.1:8080/ || exit 1"]</pre>
+      <div class="alert"><b>Внимание:</b> <code>docker exec -u root dbg-hc apk add curl</code> сделает состояние <code>healthy</code> — но только до следующего <code>rm</code> + <code>run</code>. Исправлять нужно в команде healthcheck или в image.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Параметр</th><th>По умолчанию</th><th>Значение</th></tr>
+        <tr><td><code>--health-cmd</code> / <code>test</code></td><td>—</td><td>выполняется внутри контейнера; <code>0</code> — здоров</td></tr>
+        <tr><td><code>--health-interval</code></td><td>30s</td><td>интервал между проверками</td></tr>
+        <tr><td><code>--health-timeout</code></td><td>30s</td><td>время на одну проверку</td></tr>
+        <tr><td><code>--health-retries</code></td><td>3</td><td>сколько ошибок подряд → <code>unhealthy</code></td></tr>
+        <tr><td><code>--health-start-period</code></td><td>0s</td><td>время запуска — ошибки не считаются</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Состояния</h4><p><code>starting</code> → <code>healthy</code> или <code>unhealthy</code>. <code>FailingStreak</code> — число подряд идущих ошибок, <code>Log</code> — последние 5 результатов: код и вывод.</p></div>
+      <div class="card" data-n="2"><h4>Проверка — инструментами image</h4><p>Healthcheck выполняется внутри контейнера, а не на host. В <code>alpine</code> нет <code>curl</code> — используйте <code>wget</code> или собственную проверку <code>/health</code> приложения.</p></div>
+      <div class="card" data-n="3"><h4><code>unhealthy</code> ≠ перезапуск</h4><p>Обычный Docker сам не перезапускает <code>unhealthy</code>-контейнер. Этим пользуются Compose ( <code>service_healthy</code> ), Swarm и оркестраторы.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Сеть изнутри</div>
+  <h2>Сетевая проблема: DNS → TCP → HTTP</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term" style="font-size:8.5px">
+$ docker logs --tail 2 dbg-front
+front: dbg-back FAIL
+front: dbg-back FAIL
+$ docker exec dbg-front nslookup dbg-back
+Server:    127.0.0.11
+** server can't find dbg-back: NXDOMAIN
+$ docker exec dbg-front wget -qO- -T 2 http://dbg-back:8080/
+wget: bad address 'dbg-back:8080'
+$ docker network inspect dbg-net -f '{{range .Containers}}{{.Name}} {{end}}'
+dbg-front
+$ docker network inspect bridge -f '{{range .Containers}}{{.Name}} {{end}}'
+dbg-back dbg-hc dbg-port dbg-logs
+$ docker network connect dbg-net dbg-back
+$ docker exec dbg-front nslookup dbg-back
+Name:      dbg-back
+Address:   172.18.0.3
+$ docker logs --tail 1 dbg-front
+front: dbg-back OK
+$ docker compose exec proxy wget -qO- -T 2 http://api:8080/
+wget: can't connect to remote host (172.19.0.2): Connection refused
+$ docker run --rm --network dbg-net alpine:3.20 wget -qO- -T 2 http://10.123.0.1:8080/
+wget: download timed out</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Текст ошибки</th><th>Слой</th><th>Обычная причина</th></tr>
+        <tr><td><code>bad address</code> · <code>NXDOMAIN</code></td><td>DNS</td><td>имя неверное или контейнеры в разных сетях; в default bridge нет DNS</td></tr>
+        <tr><td><code>Connection refused</code></td><td>TCP</td><td>IP есть, порт закрыт: процесс упал, слушает другой порт или <code>127.0.0.1</code></td></tr>
+        <tr><td><code>download timed out</code></td><td>IP</td><td>пакет не доходит: неверный IP, <code>--internal</code>, firewall</td></tr>
+        <tr><td><code>Connection reset by peer</code></td><td>TCP</td><td><code>-p</code> есть, но контейнер этот порт не слушает</td></tr>
+        <tr><td><code>502 Bad Gateway</code></td><td>HTTP</td><td>proxy работает, upstream не отвечает</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Проверяйте изнутри</h4><p>То, что <code>curl</code> с host работает, не означает, что контейнеры видят друг друга. Из проблемного контейнера: <code>exec X nslookup</code>, <code>exec X wget</code>.</p></div>
+      <div class="card" data-n="2"><h4>Снизу вверх</h4><p>Сначала имя превращается в IP (DNS), потом подключается к порту (TCP), потом ответ верный (HTTP). Текст ошибки подскажет, на каком вы уровне.</p></div>
+      <div class="card" data-n="3"><h4>Кто в какой сети</h4><p><code>docker network inspect NET</code> — список участников. Для контейнеров не в одной сети нет ни имени, ни IP (Docker · Урок 6).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Цепочка портов</div>
+  <h2>«Порт не открывается» — проверка цепочки в 5 шагов</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Вопрос</th><th>Команда</th><th>На что смотреть</th></tr>
+    <tr><td>1</td><td>Контейнер работает?</td><td><code>docker ps -a</code></td><td><code>Up</code>, а не <code>Restarting</code></td></tr>
+    <tr><td>2</td><td>Порт опубликован и на какой?</td><td><code>docker port dbg-port</code></td><td><code>80/tcp -&gt; 127.0.0.1:8095</code> — со стороны контейнера <code>80</code></td></tr>
+    <tr><td>3</td><td>Host слушает?</td><td><code>ss -ltnp | grep 8095</code></td><td><code>127.0.0.1:8095</code> или <code>0.0.0.0:8095</code></td></tr>
+    <tr><td>4</td><td>Есть правило NAT?</td><td><code>sudo iptables -t nat -S DOCKER | grep 8095</code></td><td><code>DNAT --to-destination 172.17.0.5:80</code></td></tr>
+    <tr><td>5</td><td>Какой порт и адрес слушает процесс?</td><td><code>docker exec dbg-port netstat -ltn</code></td><td><code>:::8080</code> ≠ <code>80</code>; <code>127.0.0.1:8080</code> — только изнутри</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.15">
+$ curl -sS 127.0.0.1:8095/
+curl: (56) Recv failure: Connection reset by peer
+$ docker port dbg-port
+80/tcp -> 127.0.0.1:8095
+$ docker exec dbg-port netstat -ltn
+Proto Recv-Q Send-Q Local Address   Foreign Address   State
+tcp        0      0 :::8080         :::*              LISTEN
+$ sudo iptables -t nat -S DOCKER | grep 8095
+-A DOCKER -d 127.0.0.1/32 ! -i docker0 -p tcp -m tcp --dport 8095
+  -j DNAT --to-destination 172.17.0.5:80
+$ docker inspect -f '{{.Config.ExposedPorts}}' dbg-port
+map[80/tcp:{}]                    # EXPOSE 80 — только документация</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Символ</th><th>Обычная причина</th></tr>
+        <tr><td><code>Connection refused</code> (на host)</td><td>порт не опубликован или другой порт host</td></tr>
+        <tr><td><code>Connection reset by peer</code></td><td><code>-p</code> есть, контейнер не слушает этот порт</td></tr>
+        <tr><td><code>502</code> — от proxy</td><td>upstream на <code>127.0.0.1</code> или упал</td></tr>
+        <tr><td>с другого компьютера не открывается</td><td>опубликован с <code>127.0.0.1:</code> или внешний firewall</td></tr>
+        <tr><td><code>port is already allocated</code></td><td>порт host занят — <code>docker ps</code>, <code>ss -ltnp</code></td></tr>
+      </table>
+      <div class="box"><span class="lbl"><code>EXPOSE</code> ≠ <code>-p</code></span><code>EXPOSE 80</code> — пометка автора image: порт не публикуется и не гарантирует, какой порт процесс реально слушает. Правда — в <code>netstat -ltn</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в debugging</h2>
+  <div class="errs">
+    <div class="err"><h4><code>| grep</code> не видит stderr</h4><div class="bad">docker logs app | grep ERROR</div><div class="good">docker logs app 2&gt;&amp;1 | grep ERROR</div><p>Docker возвращает stdout и stderr раздельно. Ошибки обычно в stderr.</p></div>
+    <div class="err"><h4>Удаление доказательств</h4><div class="bad">docker rm -f app &amp;&amp; docker run …</div><div class="good">docker logs app &gt; app.log 2&gt;&amp;1
+docker inspect app &gt; app.json</div><p><code>rm</code> удаляет и файл логов, и <code>State</code>.</p></div>
+    <div class="err"><h4>Скрытие через restart</h4><div class="bad">--restart always   <span class="uz"># «сам восстановится»</span></div><div class="good">docker update --restart no app
+docker logs --tail 50 app</div><p>Причина остаётся, скрывается только симптом.</p></div>
+    <div class="err"><h4>Нет инструмента в healthcheck</h4><div class="bad">--health-cmd 'curl -f localhost:8080'</div><div class="good">--health-cmd 'wget -qO- 127.0.0.1:8080'</div><p>Проверка выполняется внутри image; в <code>alpine</code> нет <code>curl</code>.</p></div>
+    <div class="err"><h4>Приложение слушает <code>127.0.0.1</code></h4><div class="bad">LISTEN=127.0.0.1:8080</div><div class="good">LISTEN=0.0.0.0:8080</div><p>Loopback внутри контейнера — только для него самого. Не помогут ни <code>-p</code>, ни соседний контейнер.</p></div>
+    <div class="err"><h4><code>chmod 777</code> на volume</h4><div class="bad">chmod 777 ./data</div><div class="good">--user "$(id -u):$(id -g)"</div><p>Проблема — UID. Подгоните владельца, не открывайте папку всем.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars8-lab.zip && cd docker-dars8-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part5-lab.sh --setup T
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars8-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T1–T5</span></div>
+  <h2>Docker · Урок 8 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p><code>dbg-logs</code> написал более 1200 строк, одна из них — <code>ERROR</code>. Найдите её <code>req_id</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T1</code> → <code>T1:</code> в <code>javoblar5.txt</code></div><div class="hint"><code>docker logs</code> возвращает два потока раздельно — <code>2&gt;&amp;1 | grep</code></div></div>
+    <div class="task" data-id="T2"><p><code>dbg-cfg</code> сразу остановился. Запишите код выхода, исправьте причину и запустите его снова под тем же именем ( <code>DB_HOST=db.local</code> ).</p><div class="chk"><code>./docker-part5-lab.sh --check T2</code> → <code>T2:</code> в <code>javoblar5.txt</code></div><div class="hint"><code>docker logs</code> · <code>.State.ExitCode</code> · env нельзя добавить в существующий контейнер: <code>rm</code> + <code>run -e</code></div></div>
+    <div class="task" data-id="T3"><p><code>dbg-job-a</code> и <code>dbg-job-b</code> — оба <code>Exited (137)</code>. Который из них OOM? Запустите его снова под тем же именем с <code>--memory 128m</code> — должен завершиться с <code>0</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T3</code> → <code>T3:</code> в <code>javoblar5.txt</code></div><div class="hint"><code>.State.OOMKilled</code> · <code>docker events --filter container=…</code></div></div>
+    <div class="task" data-id="T4"><p><code>curl 127.0.0.1:8095</code> не работает, а <code>dbg-port</code> в состоянии <code>Up</code>. Проверьте цепочку и пересоздайте <code>dbg-port</code> с правильным портом (только <code>127.0.0.1</code> ).</p><div class="chk"><code>./docker-part5-lab.sh --check T4</code></div><div class="hint"><code>docker port</code> · <code>docker exec dbg-port netstat -ltn</code> · <code>EXPOSE</code> — документация</div></div>
+    <div class="task" data-id="T5"><p><code>dbg-front</code> каждые 3 секунды пишет <code>dbg-back FAIL</code>. Исправьте, не удаляя контейнеры.</p><div class="chk"><code>./docker-part5-lab.sh --check T5</code></div><div class="hint"><code>docker exec dbg-front nslookup dbg-back</code> · <code>docker network inspect dbg-net</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T6–T10</span> ★</div>
+  <h2>Docker · Урок 8 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T6 ★"><p><code>dbg-loop</code> без остановки перезапускается. Исправьте причину: <code>--restart always</code> оставьте, конфигурация — файл в <code>~/docker-lab/dbg/loop/</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T6</code></div><div class="hint"><code>docker logs</code> · <code>{{json .Mounts}}</code> · <code>ls -l ~/docker-lab/dbg/loop</code> — кто создал?</div></div>
+    <div class="task" data-id="T7 ★"><p><code>dbg-web</code>, собранный из <code>~/docker-lab/dbg/web</code>, сразу падает, хотя Dockerfile выглядит правильным. Исправьте и запустите на <code>127.0.0.1:8097</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T7</code></div><div class="hint"><code>docker run --rm -it --entrypoint sh lab5/web:1</code> · <code>head -1 /entrypoint.sh | od -c</code></div></div>
+    <div class="task" data-id="T8 ★"><p><code>dbg-hc</code> отдаёт страницу, но <code>unhealthy</code>. Исправьте healthcheck и приведите его в состояние <code>healthy</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T8</code></div><div class="hint"><code>docker inspect -f '{{json .State.Health}}' dbg-hc</code> — прочитайте <code>Output</code></div></div>
+    <div class="task" data-id="T9 ★"><p><code>dbg-writer</code> падает, не сумев записать отчёт в <code>~/docker-lab/dbg/data</code>. Запустите снова с этой папкой — должен завершиться с <code>0</code>. <code>chmod 777</code> — нельзя.</p><div class="chk"><code>./docker-part5-lab.sh --check T9</code></div><div class="hint"><code>docker run --rm lab5/app:1 id</code> · <code>ls -ln</code> · <code>--user</code></div></div>
+    <div class="task" data-id="T10 ★"><p><code>~/docker-lab/dbg/stack</code>: <code>curl 127.0.0.1:8096</code> → <code>502</code>. Проверьте цепочку от proxy до api и исправьте <code>compose.yaml</code>.</p><div class="chk"><code>./docker-part5-lab.sh --check T10</code></div><div class="hint"><code>docker compose logs proxy</code> · <code>docker compose exec api netstat -ltn</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 8 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">T6–T10</span>: <code>./docker-part5-lab.sh --check T</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="📝"><h4>2. Отчёт об инциденте</h4><p>Напишите короткий postmortem по <span class="lat">T10</span> (пол-страницы): симптом, временная шкала, какая команда какой факт дала, первопричина, исправление, как предотвратить. Не ищите виноватого — описывайте процесс.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: «сломай и поменяйтесь»</h4><ul class="dots">
+      <li>Работайте парами. Поднимите stack <code>cmp</code> из Docker · Урока 7 в <code>~/docker-lab/cmp</code> ( <code>docker-part4-lab.sh --setup C</code> и ваш <code>compose.yaml</code> ).</li>
+      <li>Внесите одну неисправность, о которой напарник не знает: неверный <code>REDIS_HOST</code>, несуществующая команда в healthcheck, слишком маленький <code>--memory</code>, порт не на <code>127.0.0.1</code> и т. п.</li>
+      <li>Напарник находит причину только через <code>ps</code>, <code>logs</code>, <code>inspect</code>, <code>exec</code>, <code>events</code> — не читая код и <code>compose.yaml</code>.</li>
+      <li>Он записывает каждую использованную команду и полученный факт. Затем поменяйтесь ролями.</li>
+      <li>Группе: два инцидента, для каждого — путь диагностики из 3–5 шагов.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: Оптимизация и production — размер image, слои, non-root, registry и версионирование.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 8</div>
+  <h2>Debugging — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Состояние и логи</h5><dl>
+      <dt><code>docker ps -a [--filter status=exited]</code></dt><dd>состояние, код, время</dd>
+      <dt><code>docker logs --tail 50 -t X 2&gt;&amp;1</code></dt><dd>последние строки, два потока</dd>
+      <dt><code>docker logs -f --since 10m X</code></dt><dd>следить</dd>
+      <dt><code>docker events --since 10m --filter container=X</code></dt><dd>start, die, oom, kill</dd>
+      <dt><code>docker stats --no-stream · top X</code></dt><dd>ресурсы, процессы</dd></dl></div>
+    <div class="cs"><h5><code>inspect</code></h5><dl>
+      <dt><code>-f '{{.State.ExitCode}} {{.State.Error}}'</code></dt><dd>как завершился</dd>
+      <dt><code>-f '{{.State.OOMKilled}} {{.RestartCount}}'</code></dt><dd>OOM, restart</dd>
+      <dt><code>-f '{{json .State.Health}}' | jq</code></dt><dd>лог healthcheck</dd>
+      <dt><code>-f '{{json .Mounts}}' · '{{.Config.Env}}'</code></dt><dd>volume, env</dd>
+      <dt><code>-f '{{json .NetworkSettings.Networks}}'</code></dt><dd>сеть, IP</dd></dl></div>
+    <div class="cs"><h5>Вход внутрь</h5><dl>
+      <dt><code>docker exec -it [-u root] X sh</code></dt><dd>работающий контейнер</dd>
+      <dt><code>docker cp X:/path .</code></dt><dd>файл из остановленного контейнера</dd>
+      <dt><code>docker run --rm -it --entrypoint sh IMAGE</code></dt><dd>image, который падает</dd>
+      <dt><code>docker run --rm --network container:X alpine …</code></dt><dd>соседний контейнер</dd>
+      <dt><code>docker update --restart no X</code></dt><dd>остановить restart loop</dd></dl></div>
+    <div class="cs"><h5>Сеть и порт</h5><dl>
+      <dt><code>exec X nslookup NAME · wget -qO- -T 2 URL</code></dt><dd>DNS, HTTP изнутри</dd>
+      <dt><code>docker network inspect NET</code></dt><dd>кто в какой сети</dd>
+      <dt><code>docker port X · ss -ltnp | grep PORT</code></dt><dd>опубликованный порт, host</dd>
+      <dt><code>sudo iptables -t nat -S DOCKER</code></dt><dd>правила DNAT</dd>
+      <dt><code>exec X netstat -ltn</code></dt><dd>что слушает процесс</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 8 · Итоги</div>
+  <h2>Сначала факты, потом исправление</h2>
+  <p class="lead"><code>docker ps -a</code> показывает состояние, <code>docker logs</code> — что сказало приложение, <code>docker inspect</code> — что произошло на самом деле, а <code>exec</code> и <code>--entrypoint sh</code> — что внутри. Сетевые проблемы и порты проверяются снизу вверх: DNS → TCP → HTTP. Каждый раз — одно изменение и проверка.</p>
+  <div class="points"><div><code>2&gt;&amp;1</code> — stdout + stderr</div><div><code>137</code> = 128 + 9</div><div><code>EXPOSE</code> ≠ <code>-p</code></div></div>
+</section>
+
+</body>
+</html>
