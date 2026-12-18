@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 2 — Основы Docker · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): arxitektura (CLI → dockerd → containerd → runc), docker.sock, context, docker info, image qatlamlari, tag/digest,
+     hayot sikli (create, start, stop, kill, restart, pause, rm, exit code), run flaglari (-p oddiy, -e oddiy, --restart, --init),
+     ps --format, logs, exec, attach, inspect -f, top, stats, update, restart policy, system df, prune, images -f dangling=true
+     Kerak boʻladi: Docker · Dars 1 (run -d/--name/--rm/-it, ps, rm, images), Linux · Dars 6 (signallar, kill, ss), Linux · Dars 11 (systemctl) -->
+<body data-modul="Docker" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 2 · 2 часа</div>
+  <h1>Основы Docker</h1>
+  <div class="sub">Архитектура, image и контейнер, жизненный цикл и повседневные команды</div>
+  <div class="goal"><b>Цель блока:</b> знать устройство Docker и уверенно управлять контейнерами: запуск, наблюдение, вход внутрь, остановка и очистка.</div>
+  <div class="chips">Разберём: <span>архитектура</span><span><code>docker.sock</code></span><span>слои image</span><span>жизненный цикл</span><span><code>docker run</code></span><span><code>logs</code>, <code>exec</code></span><span><code>inspect</code></span><span>stop vs kill</span><span>restart policy</span><span>очистка</span><span>лаб</span></div>
+  <div class="date">Docker · Урок 2 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Архитектура</div>
+  <h2>Куда уходит команда</h2>
+  <div>
+    <div class="flow">
+      <div class="nd"><b>docker CLI</b><i>вы</i></div><div class="ar"></div>
+      <div class="nd"><b>REST API</b><i>/var/run/docker.sock</i></div><div class="ar"></div>
+      <div class="nd on"><b>dockerd</b><i>Docker Engine</i></div><div class="ar"></div>
+      <div class="nd"><b>containerd</b><i>image, snapshot</i></div><div class="ar"></div>
+      <div class="nd"><b>runc</b><i>namespaces + cgroups</i></div>
+    </div>
+    <div class="flow-sub" style="margin-top:8px"><span style="flex:2.2"></span><span style="flex:1.6;color:var(--orange);font-weight:600">↓ pull / push<br><span style="display:inline-block;border:1.5px solid var(--orange);border-radius:8px;padding:5px 14px;margin-top:4px;color:var(--orange);font-size:10px">Registry<br><span style="font-size:7.5px;color:var(--muted);font-weight:400">Docker Hub, GitLab</span></span></span><span style="flex:2.2;padding-top:6px">контейнер = обычный процесс,<br>запущенный runc</span></div>
+  </div>
+  <div class="row">
+    <pre class="term">
+$ docker version
+Client:  Version 29.x  API version 1.5x
+Server: Docker Engine - Community
+ Engine:     Version 29.x
+ containerd: Version 2.x
+ runc:       Version 1.x</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Client ≠ server</h4><p>CLI <code>docker</code> только отправляет запрос. Работу делает <code>dockerd</code> — он может быть и на другой машине.</p></div>
+      <div class="card" data-n="2"><h4>Если dockerd упал</h4><p>Контейнеры остановятся, если нет <code>live-restore</code>; <code>docker ps</code> — <code>Cannot connect to the Docker daemon</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Сокет и context</div>
+  <h2>Как CLI общается с dockerd</h2>
+  <div class="row">
+    <pre class="term">
+$ ls -l /var/run/docker.sock
+srw-rw---- 1 root docker 0 … /var/run/docker.sock
+$ curl -s --unix-socket /var/run/docker.sock \
+    http://localhost/version | head -c 80
+{"Platform":{"Name":"Docker Engine - Community"}…
+$ docker context ls
+$ docker -H ssh://admin@srv01 ps       # удалённый</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>REST API</h4><p>Каждая команда <code>docker</code> — HTTP-запрос в сокет. Portainer, GitLab Runner, Traefik тоже используют этот API.</p></div>
+      <div class="card" data-n="2"><h4>Удалённый</h4><p><code>docker context create srv01 --docker host=ssh://admin@srv01</code> — через SSH, безопасно.</p></div>
+    </div>
+  </div>
+  <div class="alert"><code>-H tcp://0.0.0.0:2375</code> (без TLS) — открытый в интернет root. Такие серверы взламывают с криптомайнером за несколько часов.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · docker info</div>
+  <h2>Что смотреть в сведениях о системе</h2>
+  <div class="row">
+    <pre class="term">
+$ docker info
+ Containers: 7  Running: 3  Stopped: 4
+ Images: 12
+ Server Version: 29.x
+ Storage Driver: overlayfs
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Docker Root Dir: /var/lib/docker
+ Registry Mirrors: …</pre>
+    <table class="tbl">
+      <tr><th>Поле</th><th>Почему важно</th></tr>
+      <tr><td>Containers / Images</td><td>что накопилось на сервере</td></tr>
+      <tr><td>Storage Driver</td><td>как хранятся слои image</td></tr>
+      <tr><td>Logging Driver</td><td>куда уходят логи (переполнение диска!)</td></tr>
+      <tr><td>Cgroup Driver/Version</td><td>systemd + <span class="lat">v2</span> — современный стандарт</td></tr>
+      <tr><td>Docker Root Dir</td><td><code>/var/lib/docker</code> — лучше на отдельном диске</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Image и контейнер</div>
+  <h2>Шаблон и его копия</h2>
+  <div class="row">
+    <div class="diagram" style="display:flex;flex-direction:column;justify-content:center;gap:6px">
+      <div class="hrow" style="align-items:center"><div class="blk or" style="flex:2;padding:9px">слой RW (контейнер)</div><div class="muted small" style="flex:1">записывается, пропадает при <code>rm</code></div></div>
+      <div class="hrow" style="align-items:center"><div class="blk o" style="flex:2;padding:9px">файлы приложения · 2 MB</div><div style="flex:1"></div></div>
+      <div class="hrow" style="align-items:center"><div class="blk o" style="flex:2;padding:9px">пакет python3 · 40 MB</div><div class="muted small" style="flex:1">image — read-only</div></div>
+      <div class="hrow" style="align-items:center"><div class="blk" style="flex:2;padding:9px">alpine:3.20 (основа) · 8 MB</div><div style="flex:1"></div></div>
+      <p class="note" style="margin-top:6px">100 контейнеров = один image + 100 тонких слоёв RW</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image</h4><p>Неизменяемый набор слоёв (read-only) + metadata (команда запуска, переменные окружения, порт). Имя: <code>repo:tag</code> → <code>nginx:1.27-alpine</code>.</p></div>
+      <div class="card" data-n="2"><h4>Контейнер</h4><p>Image + тонкий записываемый слой + процесс. При удалении слой RW тоже пропадает.</p></div>
+      <div class="card" data-n="3"><h4>Tag vs digest</h4><p><code>nginx:latest</code> — «плавающее» имя. <code>nginx@sha256:…</code> — точное, неизменное. На prod — точный tag или digest.</p></div>
+    </div>
+  </div>
+  <div class="alert">Установленное внутри контейнера нельзя сохранить — при удалении контейнера пропадёт. Изменения — только сборкой нового image (Docker · Урок 4).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Жизненный цикл</div>
+  <h2>Состояния контейнера</h2>
+  <div>
+    <div class="flow" style="padding-top:14px">
+      <div class="nd pill"><b>created</b></div><div class="ar" style="flex-basis:90px" data-l="start"></div>
+      <div class="nd pill on"><b>running</b></div><div class="ar" style="flex-basis:130px" data-l="stop / kill / exit"></div>
+      <div class="nd pill"><b>exited</b></div><div class="ar" style="flex-basis:90px" data-l="rm"></div>
+      <div class="nd pill"><b>removed</b></div>
+    </div>
+    <div class="flow-sub" style="margin-top:6px">
+      <span style="flex:1">docker create<br>docker run = create + start</span>
+      <span style="flex:1.2"><span class="nd" style="display:inline-block;border:1px dashed var(--line);border-radius:14px;padding:3px 14px;background:#fff;color:var(--navy);font-weight:600">paused</span><br>pause / unpause</span>
+      <span style="flex:1;color:var(--orange);font-weight:600">exited → running:<br>start / restart</span>
+      <span style="flex:.8"></span>
+    </div>
+  </div>
+  <table class="tbl">
+    <tr><th>Exit code</th><th>Значение</th><th>Обычная причина</th></tr>
+    <tr><td><code>0</code></td><td>успешно завершился</td><td>задача выполнена или чистая остановка</td></tr>
+    <tr><td><code>1</code>, <code>2</code>, <code>3</code> …</td><td>ошибка приложения</td><td>нет конфига, exception — <code>docker logs</code></td></tr>
+    <tr><td><code>137</code></td><td>128 + 9 = SIGKILL</td><td><code>docker kill</code>, кончилась память (OOM), таймаут stop</td></tr>
+    <tr><td><code>143</code></td><td>128 + 15 = SIGTERM</td><td><code>docker stop</code>, и процесс откликнулся на сигнал</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · docker run</div>
+  <h2>Самые используемые флаги</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d \
+    --name web \
+    -p 8080:80 \
+    -e TZ=Asia/Tashkent \
+    --restart unless-stopped \
+    nginx:1.27-alpine
+$ curl -I http://localhost:8080
+HTTP/1.1 200 OK</pre>
+    <table class="tbl">
+      <tr><th>Флаг</th><th>Что это</th></tr>
+      <tr><td><code>-d</code></td><td>в фоне (detached) — Урок 1</td></tr>
+      <tr><td><code>--name</code></td><td>имя — иначе случайное ( <code>quirky_turing</code> )</td></tr>
+      <tr><td><code>-p host:konteyner</code></td><td>опубликовать порт</td></tr>
+      <tr><td><code>-e KEY=val</code></td><td>переменная окружения</td></tr>
+      <tr><td><code>--rm</code> / <code>-it</code></td><td>временный / интерактивный — Урок 1</td></tr>
+      <tr><td><code>--restart</code></td><td>политика перезапуска (раздел 10)</td></tr>
+      <tr><td><code>--init</code></td><td>маленький init в PID 1 — для сигналов (раздел 09)</td></tr>
+    </table>
+  </div>
+  <p class="note">Подробно про volume, лимиты ресурсов, port и env — в Docker · Урок 5. Порядок важен: флаги — перед image, а после image — команда внутри контейнера.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · ps, logs, exec</div>
+  <h2>Наблюдение и вход внутрь</h2>
+  <div class="row">
+    <pre class="term">
+$ docker ps -a --format \
+    'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES   STATUS                PORTS
+web     Up 5 minutes          0.0.0.0:8080->80/tcp
+crash   Exited (3) 2 min ago
+$ docker logs -f --tail 20 web
+$ docker logs --since 10m web
+$ docker exec -it web sh
+/ # nginx -t
+$ docker exec web cat /etc/nginx/nginx.conf</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>logs</h4><p>Читает stdout/stderr контейнера. Если приложение пишет в файл — <code>docker logs</code> будет пустым.</p></div>
+      <div class="card" data-n="2"><h4>exec</h4><p>Новый процесс в работающем контейнере. Если контейнер остановлен — не работает.</p></div>
+      <div class="card" data-n="3"><h4>attach</h4><p>Подключается к stdin/stdout PID 1; <kbd>Ctrl+C</kbd> может остановить контейнер. Обычно — <code>exec</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · inspect</div>
+  <h2>Всё о контейнере — в JSON</h2>
+  <div class="row">
+    <pre class="term">
+$ docker inspect web | less
+$ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' crash
+exited 3
+$ docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web
+172.17.0.2
+$ docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' web
+unless-stopped
+$ docker inspect -f '{{json .Config.Env}}' web
+["TZ=Asia/Tashkent","PATH=/usr/local/sbin:…"]</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Путь</th><th>Что это</th></tr>
+        <tr><td><code>.State.Status</code> / <code>.Pid</code></td><td>состояние, PID на host</td></tr>
+        <tr><td><code>.State.ExitCode</code></td><td>почему остановился</td></tr>
+        <tr><td><code>.Config.Env</code> / <code>.Cmd</code></td><td>окружение, команда</td></tr>
+        <tr><td><code>.HostConfig.RestartPolicy</code></td><td>политика restart</td></tr>
+        <tr><td><code>.NetworkSettings.Networks</code></td><td>IP, сети</td></tr>
+      </table>
+      <p class="note">В Docker 29 старый <code>{{.NetworkSettings.IPAddress}}</code> удалён — используйте <code>range .Networks</code>. <code>Pid</code> — короткий путь к <code>pgrep</code> из Урока 1.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · <span class="lat">top, stats, stop, kill</span></div>
+  <h2>Ресурсы и остановка</h2>
+  <div class="row">
+    <pre class="term">
+$ docker top web
+$ docker stats --no-stream
+NAME  CPU %  MEM USAGE / LIMIT    NET I/O
+web   0.01%  9.8MiB / 3.8GiB      1.2kB / 648B
+$ docker run -d --name s1 alpine sleep 300
+$ time docker stop s1          # ~10 с
+$ docker inspect -f '{{.State.ExitCode}}' s1
+137
+$ docker run -d --init --name s2 alpine sleep 300
+$ time docker stop s2          # сразу → 143</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>stop</h4><p>SIGTERM → ожидание 10 секунд → SIGKILL. <code>-t 30</code> — изменить время ожидания.</p></div>
+      <div class="card" data-n="2"><h4>kill</h4><p>Сразу SIGKILL (или <code>-s HUP</code> — другой сигнал, Linux · Урок 6).</p></div>
+      <div class="card" data-n="3"><h4>Проблема PID 1</h4><p>Ядро не отправляет PID 1 сигнал без обработчика: <code>sleep</code> «не слышит» SIGTERM. <code>--init</code> ( <code>tini</code> ) пробрасывает сигнал.</p></div>
+    </div>
+  </div>
+  <p class="note">В столбце <code>LIMIT</code> — вся память host: у контейнера нет лимита (Урок 1, cgroups). Установка ограничений — Docker · Урок 5.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Restart policy</div>
+  <h2>Если контейнер упал или сервер перезагрузился</h2>
+  <div class="row" style="grid-template-columns:1.2fr 1fr">
+    <table class="tbl">
+      <tr><th>Политика</th><th>Упал</th><th>После dockerd / <code>reboot</code></th></tr>
+      <tr><td><code>no</code> (по умолчанию)</td><td>—</td><td>—</td></tr>
+      <tr><td><code>on-failure</code></td><td>если exit ≠ 0</td><td>—</td></tr>
+      <tr><td><code>unless-stopped</code></td><td>да</td><td>да, если вы не делали stop</td></tr>
+      <tr><td><code>always</code></td><td>да</td><td>да, даже если был stop</td></tr>
+    </table>
+    <div class="col">
+      <pre class="term">
+$ docker update --restart unless-stopped web
+$ docker inspect -f \
+  '{{.HostConfig.RestartPolicy.Name}}' web
+unless-stopped
+$ docker ps
+web  Restarting (1) 3 seconds ago  # crash-loop</pre>
+      <div class="alert">Нужен и <code>systemctl enable docker</code> — если сам dockerd не запустился, restart policy тоже не сработает.</div>
+    </div>
+  </div>
+  <p class="note"><code>docker update</code> — меняет настройки контейнера без пересоздания. Число попыток и ожидание (backoff) — Docker · Урок 5.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Очистка</div>
+  <h2>Куда делся диск</h2>
+  <div class="row">
+    <pre class="term">
+$ docker system df
+TYPE         TOTAL  ACTIVE  SIZE    RECLAIMABLE
+Images       12     3       2.1GB   1.6GB (76%)
+Containers   7      3       12MB    4MB
+Build Cache  41     0       850MB   850MB
+$ docker container prune      # остановленные
+$ docker images -f dangling=true
+$ docker image prune          # dangling (&lt;none&gt;)
+$ docker image prune -a       # ВСЕ неиспользуемые image
+$ docker system prune         # всё (без volume)</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>dangling</h4><p>Image без тега ( <code>&lt;none&gt;</code> ) — обычно старые сборки. Удаляются безопасно.</p></div>
+      <div class="card" data-n="2"><h4><code>-a</code> — осторожно</h4><p>Удалит и image только что остановленного контейнера — при следующем запуске скачается снова.</p></div>
+      <div class="card" data-n="3"><h4>Volume</h4><p><code>prune</code> не трогает volume — база данных в безопасности (volume — Docker · Урок 5).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в основах Docker</h2>
+  <div class="errs">
+    <div class="err"><h4>Флаг после image</h4><div class="bad">docker run nginx -p 8080:80</div><div class="good">docker run -p 8080:80 nginx</div><p><code>-p</code> становится аргументом для nginx.</p></div>
+    <div class="err"><h4>Порт занят</h4><div class="bad">docker run -p 80:80 nginx  # in use</div><div class="good">ss -ltnp; -p 8080:80</div><p>Порт 80 на host занят другим сервисом.</p></div>
+    <div class="err"><h4>exec в остановленный контейнер</h4><div class="bad">docker exec crash sh</div><div class="good">docker logs crash</div><p><code>exec</code> — только в running-контейнере.</p></div>
+    <div class="err"><h4>latest на prod</h4><div class="bad">nginx:latest</div><div class="good">nginx:1.27.2-alpine</div><p>Завтра придёт другая версия.</p></div>
+    <div class="err"><h4>Правка внутри контейнера</h4><div class="bad">docker exec web apk add …</div><div class="good"><span class="uz">новый image (Docker · Урок 4)</span></div><p>При пересоздании контейнера пропадёт.</p></div>
+    <div class="err"><h4>--rm + restart</h4><div class="bad">docker run --rm --restart always …</div><div class="good"><span class="uz">выберите что-то одно</span></div><p>Docker выдаёт ошибку: взаимоисключающие.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars2-lab.zip && cd docker-dars2-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part1-lab.sh --setup B
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars2-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">B1–B5</span></div>
+  <h2>Docker · Урок 2 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B1"><p><code>web</code>: <code>nginx</code>, в фоне, <code>-p 8080:80</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B1</code></div><div class="hint"><code>docker run -d --name web -p 8080:80 nginx</code></div></div>
+    <div class="task" data-id="B2"><p>≥5 запросов; число <code>GET</code> в логах → <code>B2:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B2</code></div><div class="hint"><code>docker logs web | grep -c …</code></div></div>
+    <div class="task" data-id="B3"><p>Внутри <code>web</code> файл <code>hello.html</code> = <code>Salom DevOps</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B3</code></div><div class="hint"><code>docker exec web sh -c …</code></div></div>
+    <div class="task" data-id="B4"><p>IP-адрес <code>web</code> → <code>B4:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B4</code></div><div class="hint"><code>docker inspect -f …Networks…</code></div></div>
+    <div class="task" data-id="B5"><p>Остановите и удалите <code>old-web</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B5</code></div><div class="hint"><code>docker stop</code>, <code>docker rm</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">B6–B10</span> ★</div>
+  <h2>Docker · Урок 2 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B6 ★"><p>exit code <code>crash</code> → <code>B6:</code>; причина — из логов.</p><div class="chk"><code>./docker-part1-lab.sh --check B6</code></div><div class="hint"><code>docker inspect</code>, <code>docker logs crash</code></div></div>
+    <div class="task" data-id="B7 ★"><p><code>web</code> → <code>--restart unless-stopped</code>, без пересоздания.</p><div class="chk"><code>./docker-part1-lab.sh --check B7</code></div><div class="hint"><code>docker update</code></div></div>
+    <div class="task" data-id="B8 ★"><p>Остановите <code>s1</code> и <code>s2</code> ( <code>--init</code> ): exit code <code>s1</code> → <code>B8:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check B8</code></div><div class="hint"><code>time docker stop</code></div></div>
+    <div class="task" data-id="B9 ★"><p><code>~/docker-lab/ps.txt</code>: таблица NAMES, IMAGE, STATUS.</p><div class="chk"><code>./docker-part1-lab.sh --check B9</code></div><div class="hint"><code>docker ps -a --format 'table …'</code></div></div>
+    <div class="task" data-id="B10 ★"><p>Удалите только dangling image.</p><div class="chk"><code>./docker-part1-lab.sh --check B10</code></div><div class="hint"><code>docker image prune</code> (без <code>-a</code>)</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 2 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">B6–B10</span>: <code>./docker-part1-lab.sh --check B</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Эксперимент с сигналом</h4><p><code>docker run -d --name t alpine sh -c 'trap "echo bye; exit 0" TERM; sleep 1000 &amp; wait'</code> — что будет с exit code и логом после <code>docker stop t</code>? Почему?</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: статический сайт + runbook</h4><ul class="dots">
+      <li>Контейнер <code>site</code> на <code>nginx:alpine</code>: порт 8081, <code>--restart unless-stopped</code>.</li>
+      <li>Через <code>docker exec</code> положите свой <code>index.html</code> (имя, группа, дата).</li>
+      <li>Докажите, что после перезагрузки сервера ( <code>sudo reboot</code> ) сайт открывается сам.</li>
+      <li><code>runbook.md</code>: команды запуска, просмотра логов, перезапуска, полного удаления.</li>
+      <li>Вопрос: что будет с <code>index.html</code>, если пересоздать контейнер? (ответ — Docker · Урок 5: volume)</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: image и registry — pull, push, слои и кеш, history.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 2</div>
+  <h2>Основы Docker — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Запуск</h5><dl>
+      <dt><code>docker run -d --name n -p 8080:80 im</code></dt><dd>в фоне</dd>
+      <dt><code>-e K=v</code></dt><dd>окружение</dd>
+      <dt><code>--restart unless-stopped</code></dt><dd>авто</dd>
+      <dt><code>--init</code></dt><dd>сигналы</dd>
+      <dt><code>docker create / start</code></dt><dd>два шага</dd>
+      <dt><code>docker update --restart … n</code></dt><dd>политика</dd></dl></div>
+    <div class="cs"><h5>Наблюдение</h5><dl>
+      <dt><code>docker ps -a --format …</code></dt><dd>список с commit</dd>
+      <dt><code>docker logs -f --tail 20 n</code></dt><dd>логи</dd>
+      <dt><code>docker exec -it n sh</code></dt><dd>внутрь</dd>
+      <dt><code>docker top / stats</code></dt><dd>процесс, ресурсы</dd>
+      <dt><code>docker inspect -f '{{…}}' n</code></dt><dd>сведения</dd>
+      <dt><code>docker info</code></dt><dd>система</dd></dl></div>
+    <div class="cs"><h5>Остановка и очистка</h5><dl>
+      <dt><code>docker stop [-t 30] n</code></dt><dd>TERM → KILL</dd>
+      <dt><code>docker kill n</code></dt><dd>SIGKILL</dd>
+      <dt><code>docker restart n</code></dt><dd>заново</dd>
+      <dt><code>docker rm [-f] n</code></dt><dd>удалить</dd>
+      <dt><code>docker system df</code></dt><dd>место</dd>
+      <dt><code>docker container prune</code></dt><dd>остановленные</dd>
+      <dt><code>docker image prune</code></dt><dd>dangling</dd>
+      <dt><code>docker image prune -a</code></dt><dd>⚠ всё</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 2 · Итоги</div>
+  <h2>Image — шаблон, контейнер — процесс</h2>
+  <p class="lead">CLI спрашивает, dockerd выполняет. Image неизменяем, контейнер временный: запускается, наблюдается, останавливается и удаляется. Состояние покажут <code>inspect</code> и <code>logs</code>.</p>
+  <div class="points"><div><code>docker run -d --name -p</code></div><div><code>logs</code> → <code>inspect</code> → <code>exec</code></div><div>exit 137 = SIGKILL</div></div>
+</section>
+
+</body>
+</html>

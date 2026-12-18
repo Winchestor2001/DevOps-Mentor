@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 1 — Введение в контейнеры · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): namespaces, cgroups, oʻrnatish, docker guruhi, docker run (-d, --name, --rm, -it, --hostname), ps, ps -a, rm, images, version, info
+     Kerak boʻladi: Linux · Dars 5 (huquqlar), Dars 6 (jarayonlar: ps, pgrep), Dars 11 (systemd) -->
+<body data-modul="Docker" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 1 · 2 часа</div>
+  <h1>Введение в контейнеры</h1>
+  <div class="sub">Контейнер — обычный изолированный процесс Linux</div>
+  <div class="goal"><b>Цель блока:</b> понять на уровне Linux, что такое контейнер (namespaces, cgroups), отличать его от VM, установить Docker на Ubuntu и Rocky и запустить первые контейнеры.</div>
+  <div class="chips">Разберём: <span>проблема</span><span>namespaces</span><span>cgroups</span><span>VM vs контейнер</span><span>OCI, containerd</span><span>установка</span><span>группа <code>docker</code></span><span><code>docker run</code></span><span>лаб</span></div>
+  <div class="date">Docker · Урок 1 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>«У меня на компьютере работает…»</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Разные окружения</h4><p>У разработчика Python 3.12, на сервере 3.9; <code>libssl</code> другой версии; не хватает одного пакета — ошибка на prod.</p></div>
+      <div class="card" data-n="2"><h4>Битва зависимостей</h4><p>Два приложения на одном сервере: одному нужен <code>nodejs 18</code>, другому <code>nodejs 22</code>.</p></div>
+      <div class="card" data-n="3"><h4>Медленный deploy</h4><p>Новый сервер: ОС + пакеты + конфиг — часы. Каждый шаг вручную — источник ошибок.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>Решение — контейнер</h4><ul class="dots">
+      <li>Приложение упаковывается в один image <b>со всеми зависимостями</b>.</li>
+      <li>Один и тот же image — на ноутбуке, в CI, на prod.</li>
+      <li>Каждое приложение — в своей изоляции, не мешают друг другу.</li>
+      <li>Запуск — за секунды, удаление — без следа.</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Что такое контейнер</div>
+  <h2>Контейнер — это процесс</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d --name web nginx
+$ ps -ef | grep "nginx: master"
+root  48213  48190  0 10:02 ?  nginx: master process …
+$ grep NSpid /proc/48213/status
+NSpid:  48213   1        # на host — 48213, внутри контейнера — 1
+$ sudo ls /proc/48213/root/
+bin  dev  docker-entrypoint.sh  etc  …   # своя файловая система</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Глазами host</h4><p>Обычный процесс: PID 48213, виден в <code>ps</code>, <code>top</code>, <code>kill</code> (Linux · Урок 6).</p></div>
+      <div class="card" data-n="2"><h4>Глазами контейнера</h4><p>Он PID 1, не видит других процессов, у него свой hostname, IP и файловая система.</p></div>
+      <div class="card" data-n="3"><h4>Никакой магии</h4><p>Ядро (kernel) одно — от host. Контейнер = процесс + <b>namespaces</b> (что видит) + <b>cgroups</b> (сколько берёт).</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Пока просто наблюдайте</span><code>docker run</code> мы сами напишем в разделе «10 · Первые контейнеры». Здесь только один факт: контейнер виден на host обычным <code>ps</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Namespaces</div>
+  <h2>Что видит процесс</h2>
+  <div class="row w64">
+    <div class="diagram">
+      <h5>Host: одно ядро Linux</h5>
+      <div class="muted small" style="font-family:var(--mono)">PID 1 systemd · hostname srv01 · eth0 10.0.0.5</div>
+      <div class="grid2" style="margin-top:10px">
+        <pre class="term raw" style="font-size:8.5px"><b style="color:#fff">Konteyner «web»</b>
+<span class="k">PID ns</span>   PID 1 = nginx
+<span class="k">UTS ns</span>   hostname a1b2c3
+<span class="k">NET ns</span>   eth0 172.17.0.2
+<span class="k">MNT ns</span>   oʻz / (image)</pre>
+        <pre class="term raw" style="font-size:8.5px"><b style="color:#fff">Konteyner «db»</b>
+<span class="k">PID ns</span>   PID 1 = nginx
+<span class="k">UTS ns</span>   hostname d4e5f6
+<span class="k">NET ns</span>   eth0 172.17.0.3
+<span class="k">MNT ns</span>   oʻz / (image)</pre>
+      </div>
+    </div>
+    <table class="tbl">
+      <tr><th>Namespace</th><th>Изолирует</th></tr>
+      <tr><td>PID</td><td>список процессов, свой PID 1</td></tr>
+      <tr><td>NET</td><td>интерфейсы, IP, порты</td></tr>
+      <tr><td>MNT</td><td>файловая система ( <code>/</code> )</td></tr>
+      <tr><td>UTS</td><td>hostname</td></tr>
+      <tr><td>IPC</td><td>общая память, семафоры</td></tr>
+      <tr><td>USER</td><td>карта UID (rootless)</td></tr>
+      <tr><td>CGROUP</td><td>вид дерева cgroup</td></tr>
+    </table>
+  </div>
+  <p class="note">Посмотреть: <code>sudo ls -l /proc/PID/ns</code> или <code>sudo lsns -p PID</code> — у каждого namespace свой номер (inode).</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · cgroups</div>
+  <h2>Сколько ресурсов получает процесс</h2>
+  <div class="row">
+    <pre class="term">
+# знакомый сервис — Linux · Урок 11
+$ systemctl status cron | grep CGroup
+     CGroup: /system.slice/cron.service
+$ cat /sys/fs/cgroup/system.slice/cron.service/memory.max
+max                       # ограничений нет
+# контейнер тоже живёт в своём cgroup
+$ cat /proc/48213/cgroup
+0::/system.slice/docker-3f1c9a….scope
+$ systemd-cgls --no-pager | grep -A2 docker-
+├─docker-3f1c9a….scope
+│ ├─48213 nginx: master process …</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Что ограничивается</h4><p>CPU, память, disk I/O, число процессов. У каждого свой файл: <code>memory.max</code>, <code>cpu.max</code>, <code>pids.max</code>.</p></div>
+      <div class="card" data-n="2"><h4>При превышении лимита</h4><p>Память: OOM killer ядра убивает процесс (exit 137). CPU: замедляется, не умирает.</p></div>
+      <div class="card" data-n="3"><h4>Знакомое</h4><p>systemd тоже управляет сервисами через cgroups (Linux · Урок 11: <code>systemd-cgls</code>). Docker создаёт для каждого контейнера отдельный <code>docker-….scope</code>.</p></div>
+    </div>
+  </div>
+  <div class="alert">По умолчанию у контейнера нет лимитов — один контейнер может съесть всю память сервера и уронить соседей. Установка лимитов — Docker · Урок 5.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · VM vs контейнер</div>
+  <h2>Виртуальная машина и контейнер</h2>
+  <div class="row w46" style="grid-template-columns:1.25fr 1fr">
+    <div class="grid2" style="gap:24px">
+      <div class="stack"><h5 style="text-align:center;font-size:9.5px;color:var(--navy);margin-bottom:20px">Virtual Machine</h5>
+        <div class="hrow"><div class="blk">Приложение</div><div class="blk">Приложение</div><div class="blk">Приложение</div></div>
+        <div class="hrow"><div class="blk o">Guest OS</div><div class="blk o">Guest OS</div><div class="blk o">Guest OS</div></div>
+        <div class="blk o">Hypervisor</div><div class="blk o">Сервер (hardware)</div></div>
+      <div class="stack"><h5 style="text-align:center;font-size:9.5px;color:var(--navy);margin-bottom:20px">Контейнер</h5>
+        <div class="hrow"><div class="blk">Приложение</div><div class="blk">Приложение</div><div class="blk">Приложение</div></div>
+        <div class="blk o">Docker Engine</div><div class="blk o">Host OS + одно ядро</div><div class="blk o">Сервер (hardware)</div></div>
+    </div>
+    <table class="tbl">
+      <tr><th></th><th>VM</th><th>Контейнер</th></tr>
+      <tr><td>Изоляция</td><td>на уровне железа, сильная</td><td>на уровне ядра</td></tr>
+      <tr><td>Ядро</td><td>у каждой VM своё</td><td>хоста, общее</td></tr>
+      <tr><td>Запуск</td><td>минуты</td><td>секунды</td></tr>
+      <tr><td>Размер</td><td>ГБ</td><td>МБ</td></tr>
+      <tr><td>Другая ОС</td><td>да (Windows на Linux)</td><td>нет (на Linux — Linux)</td></tr>
+    </table>
+  </div>
+  <p class="note">На практике используются вместе: Docker / Kubernetes внутри облачной VM.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Где применяется</div>
+  <h2>Где Docker нужен — и где нет</h2>
+  <div class="row" style="grid-template-columns:1.1fr 1fr">
+    <div class="grid2">
+      <div class="card" data-n="1"><h4>Prod</h4><p>Микросервисы, API, web: каждый сервис — со своим image и версией.</p></div>
+      <div class="card" data-n="2"><h4>Dev</h4><p>Postgres или Redis — за 10 секунд; ничего не устанавливая на ноутбук.</p></div>
+      <div class="card" data-n="3"><h4>CI/CD</h4><p>Каждый pipeline в чистом контейнере: GitLab Runner, executor <code>docker</code> (следующий блок).</p></div>
+      <div class="card" data-n="4"><h4>Инструменты</h4><p>Запускать Terraform, Trivy и подобное в контейнере, не устанавливая.</p></div>
+    </div>
+    <div class="card big" data-n="!"><h4>Может не понадобиться</h4><ul class="dots">
+      <li>Сильная изоляция (код разных клиентов) — VM или gVisor/Kata.</li>
+      <li>GUI-приложения, модули ядра.</li>
+      <li>Простой статический сайт — хватит и одного пакета <code>nginx</code>.</li>
+      <li>База данных на prod — можно, но понимая volume, backup, tuning.</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Экосистема</div>
+  <h2>Docker, OCI, containerd, runc</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Часть</th><th>Задача</th></tr>
+      <tr><td>Docker CLI</td><td>команда <code>docker</code> — общается с вами</td></tr>
+      <tr><td>dockerd</td><td>Docker Engine: API, build, сеть, volume</td></tr>
+      <tr><td>containerd</td><td>жизненный цикл image и контейнеров</td></tr>
+      <tr><td>runc</td><td>запускает процесс с namespaces + cgroups</td></tr>
+      <tr><td>OCI</td><td>стандарт image и runtime — всё совместимо</td></tr>
+    </table>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Один стандарт — много инструментов</h4><p>Image, собранный в Docker, работает в Podman, Kubernetes (containerd), GitLab CI.</p></div>
+      <div class="card" data-n="2"><h4>Podman</h4><p>Стандарт в Rocky / RHEL: без daemon, rootless. Команды почти те же.</p></div>
+      <div class="card" data-n="3"><h4>В курсе</h4><p>Docker CE — самый распространённый, вместе с GitLab CI и Compose.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Установка</div>
+  <h2>Docker CE — из официального репозитория</h2>
+  <div class="row">
+    <pre class="term cmds" data-title="Ubuntu 24.04">sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+     -o /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release &amp;&amp; echo "$VERSION_CODENAME")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io \
+     docker-buildx-plugin docker-compose-plugin</pre>
+    <div class="col">
+      <pre class="term cmds" data-title="Rocky Linux 9">sudo dnf remove -y podman runc podman-docker
+sudo dnf -y install dnf-plugins-core
+sudo dnf config-manager --add-repo \
+  https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf install -y docker-ce docker-ce-cli \
+  containerd.io docker-buildx-plugin \
+  docker-compose-plugin</pre>
+      <pre class="term">
+$ sudo systemctl enable --now docker
+$ sudo docker version</pre>
+      <p class="note">Источник: docs.docker.com/engine/install (октябрь 2026). Пакет <code>docker.io</code> в Ubuntu — устаревший, в курсе не используем.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Группа docker</div>
+  <h2>Работа без sudo — и её цена</h2>
+  <div class="row">
+    <pre class="term">
+$ docker ps
+permission denied while trying to connect to the docker
+API at unix:///var/run/docker.sock
+$ ls -l /var/run/docker.sock
+srw-rw---- 1 root docker 0 … /var/run/docker.sock
+$ sudo usermod -aG docker $USER
+$ newgrp docker          # или выйдите и войдите снова
+$ docker ps
+CONTAINER ID   IMAGE   …</pre>
+    <div class="col">
+      <div class="alert">Группа <code>docker</code> = права <b>root</b>: участник группы может подключить весь диск host в контейнер и изменить любой файл. В эту группу — только доверенных пользователей.</div>
+      <div class="card" data-n="1"><h4>Почему так</h4><p><code>dockerd</code> работает от root; кто может писать в сокет — может отдавать ему любые команды.</p></div>
+      <div class="card" data-n="2"><h4>Альтернатива</h4><p>Rootless Docker ( <code>dockerd-rootless-setuptool.sh</code> ) или Podman — от имени обычного пользователя.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Первые контейнеры</div>
+  <h2>Что происходит при docker run</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>image</b><i>локально нет</i></div>
+      <div class="ar" style="flex-basis:130px" data-l="tarmoqdan yuklanadi"></div>
+      <div class="nd or"><b>image</b><i>локальная копия</i></div>
+      <div class="ar w" data-l="ishga tushadi"></div>
+      <div class="nd on"><b>контейнер</b><i>процесс</i></div>
+      <div class="ar w" data-l="tugaydi"></div>
+      <div class="nd dash"><b>Exited</b><i>код выхода 0</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <pre class="term">
+$ docker run hello-world
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+Hello from Docker!
+$ docker run --rm -it --hostname lab alpine sh
+/ # cat /etc/os-release
+/ # hostname           # lab
+/ # exit
+$ docker run -d --name k6 alpine sleep 86400
+$ docker ps            # запущенные
+$ docker ps -a         # и остановленные
+$ docker rm old-1      # удалить остановленный контейнер
+$ docker images        # загруженные image</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>pull → create → start</h4><p>Если image нет локально — он загружается с Docker Hub. Сверху готовятся слой RW, namespaces, cgroups. Команда ( <code>sh</code>, <code>nginx</code> ) запускается внутри как PID 1.</p></div>
+      <div class="card" data-n="2"><h4>Флаги</h4><p><code>-it</code> — интерактивный терминал; <code>--rm</code> — удалить при выходе; <code>-d</code> — в фоне; <code>--name</code> — своё имя; <code>--hostname</code> — hostname внутри контейнера (UTS ns).</p></div>
+      <div class="card" data-n="3"><h4>Флаги — перед image</h4><p>То, что написано после image, — команда, выполняемая внутри контейнера.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Своими глазами</div>
+  <h2>Проверяем изоляцию</h2>
+  <div class="row">
+    <pre class="term">
+$ docker run -d --name k6 alpine sleep 86400
+$ pgrep -f "sleep 86400"        # PID на host
+48517
+$ ps -o user=,pid=,cmd= -p 48517
+root  48517 sleep 86400
+$ grep NSpid /proc/48517/status
+NSpid:  48517   1              # внутри — PID 1
+$ sudo readlink /proc/48517/ns/net
+net:[4026532268]
+$ readlink /proc/self/ns/net
+net:[4026531840]               # другой номер</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Результат</h4><p>Один процесс — два «мира». С host видно всё, из контейнера — только своё.</p></div>
+      <div class="card" data-n="2"><h4>Вывод по безопасности</h4><p>Root на host видит и управляет содержимым контейнера. Root внутри контейнера близок к root на host (без USER ns): в <code>ps</code> владелец — <code>root</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок на старте</h2>
+  <div class="errs">
+    <div class="err"><h4>permission denied … docker.sock</h4><div class="bad">docker ps</div><div class="good">sudo usermod -aG docker $USER; <span class="uz">перезайдите</span></div><p>После добавления в группу нужна новая сессия.</p></div>
+    <div class="err"><h4>Устаревший пакет</h4><div class="bad">sudo apt install docker.io</div><div class="good"><span class="uz">официальный repo:</span> docker-ce</div><p>Старая версия, нет плагина Compose v2.</p></div>
+    <div class="err"><h4>podman-docker на Rocky</h4><div class="bad">dnf install docker  # → podman</div><div class="good">dnf remove podman-docker; docker-ce</div><p>Команда <code>docker</code> на самом деле оказывается Podman.</p></div>
+    <div class="err"><h4>Контейнер сразу остановился</h4><div class="bad">docker run -d alpine</div><div class="good">docker run -d alpine sleep infinity</div><p>Если PID 1 завершился — завершается и контейнер.</p></div>
+    <div class="err"><h4>Накопился мусор</h4><div class="bad">docker run alpine …  (<span class="uz">100 раз</span>)</div><div class="good">docker run --rm …</div><p>В <code>docker ps -a</code> сотни Exited.</p></div>
+    <div class="err"><h4>--name и --hostname</h4><div class="bad">docker run -d --name lab-box alpine …</div><div class="good">docker run -d --hostname lab-box …</div><p><code>--name</code> — имя в Docker, <code>--hostname</code> — hostname внутри.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars1-lab.zip && cd docker-dars1-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part1-lab.sh --setup K
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars1-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K1–K5</span></div>
+  <h2>Docker · Урок 1 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p>Docker CE установлен, <code>docker.service</code> — active и enabled.</p><div class="chk"><code>./docker-part1-lab.sh --check K1</code></div><div class="hint">официальный repo, <code>systemctl enable --now docker</code></div></div>
+    <div class="task" data-id="K2"><p><code>docker info</code> работает без <code>sudo</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K2</code></div><div class="hint"><code>usermod -aG docker $USER</code>, перезайти</div></div>
+    <div class="task" data-id="K3"><p><code>hello-world</code>: сколько пронумерованных шагов? → <code>K3:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K3</code></div><div class="hint"><code>docker run hello-world</code></div></div>
+    <div class="task" data-id="K4"><p><code>VERSION_ID</code> в <code>alpine</code> → <code>K4:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K4</code></div><div class="hint"><code>docker run --rm -it alpine sh</code></div></div>
+    <div class="task" data-id="K5"><p>Удалите остановленные контейнеры, <code>keep</code> оставьте.</p><div class="chk"><code>./docker-part1-lab.sh --check K5</code></div><div class="hint"><code>docker ps -a</code> → <code>docker rm old-1 old-2 old-3</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K6–K10</span> ★</div>
+  <h2>Docker · Урок 1 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K6 ★"><p>PID <code>sleep</code> из <code>k6</code> на host → <code>K6:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K6</code></div><div class="hint"><code>pgrep -f "sleep 86400"</code>, <code>ps -ef --forest</code></div></div>
+    <div class="task" data-id="K7 ★"><p>Версия ядра внутри контейнера и на host одинаковая? <code>uname -r</code> внутри → <code>K7:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K7</code></div><div class="hint"><code>docker run --rm alpine uname -r</code> и <code>uname -r</code> на host</div></div>
+    <div class="task" data-id="K8 ★"><p>От имени какого пользователя работает процесс <code>k6</code> на host? → <code>K8:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K8</code></div><div class="hint"><code>ps -o user= -p PID</code> (PID из K6)</div></div>
+    <div class="task" data-id="K9 ★"><p><code>k9</code>: в фоне, hostname <code>lab-box</code> ( <code>alpine sleep infinity</code> ).</p><div class="chk"><code>./docker-part1-lab.sh --check K9</code></div><div class="hint"><code>--hostname</code>, а не имя</div></div>
+    <div class="task" data-id="K10 ★"><p>Номер net namespace у <code>k6</code> → <code>K10:</code>.</p><div class="chk"><code>./docker-part1-lab.sh --check K10</code></div><div class="hint"><code>sudo readlink /proc/PID/ns/net</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 1 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">K6–K10</span>: <code>./docker-part1-lab.sh --check K</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="🐧"><h4>2. Две ОС</h4><p>Установите Docker и на вторую VM (Ubuntu ↔ Rocky). Опишите различия в 3–4 строках.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: отчёт «контейнер — это процесс»</h4><ul class="dots">
+      <li>Запустите <code>docker run -d --name demo nginx</code>.</li>
+      <li>Найдите на host процессы nginx ( <code>ps -ef --forest</code> ), запишите, кто родительский процесс ( <code>containerd-shim</code> ).</li>
+      <li>Сравните namespace контейнера с host через <code>lsns</code> — какие отличаются?</li>
+      <li>Найдите cgroup контейнера в <code>/proc/PID/cgroup</code>; что говорит <code>memory.max</code> и почему?</li>
+      <li>Отчёт: команды + вывод + 3 вывода ( <code>report.md</code> ).</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: основы Docker — архитектура, image и контейнер, жизненный цикл, <code>logs</code>, <code>exec</code>, <code>inspect</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 1</div>
+  <h2>Введение — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Установка</h5><dl>
+      <dt><code>apt/dnf install docker-ce</code></dt><dd>официальный repo</dd>
+      <dt><code>systemctl enable --now docker</code></dt><dd>запуск</dd>
+      <dt><code>usermod -aG docker $USER</code></dt><dd>без sudo</dd>
+      <dt><code>docker version</code></dt><dd>client + server</dd>
+      <dt><code>docker info</code></dt><dd>состояние</dd></dl></div>
+    <div class="cs"><h5>Первые шаги</h5><dl>
+      <dt><code>docker run hello-world</code></dt><dd>проверка</dd>
+      <dt><code>docker run --rm -it alpine sh</code></dt><dd>войти внутрь</dd>
+      <dt><code>docker run -d --name n … sleep …</code></dt><dd>в фоне</dd>
+      <dt><code>docker ps / ps -a</code></dt><dd>список с commit</dd>
+      <dt><code>docker rm nom</code></dt><dd>удалить</dd>
+      <dt><code>docker images</code></dt><dd>image</dd></dl></div>
+    <div class="cs"><h5>Изоляция</h5><dl>
+      <dt><code>pgrep -f "sleep …"</code></dt><dd>PID на host</dd>
+      <dt><code>grep NSpid /proc/PID/status</code></dt><dd>внутренний PID</dd>
+      <dt><code>sudo ls -l /proc/PID/ns</code></dt><dd>namespaces</dd>
+      <dt><code>sudo lsns -p PID</code></dt><dd>namespaces</dd>
+      <dt><code>cat /proc/PID/cgroup</code></dt><dd>cgroup</dd>
+      <dt><code>--hostname nom</code></dt><dd>UTS</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 1 · Итоги</div>
+  <h2>Контейнер — не магия, а Linux</h2>
+  <p class="lead">Контейнер — обычный процесс, изолированный namespaces и ограниченный cgroups. Docker — инструмент, который упрощает создание, распространение и управление такими процессами.</p>
+  <div class="points"><div>namespaces — что видит</div><div>cgroups — сколько берёт</div><div>image — откуда стартует</div></div>
+</section>
+
+</body>
+</html>

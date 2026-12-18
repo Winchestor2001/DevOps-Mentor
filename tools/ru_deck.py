@@ -101,6 +101,7 @@ def units(src: str):
     return sorted(out)
 
 
+UZ = re.compile(r"[ʻʼ‘’]|\b(va|bilan|uchun|yo|qil\w*|bo\w*l\w*|qayta|kerak\w*|faqat|hech|keyin|oldin|ham|emas|ishlat\w*|dagi|ning|ni|da|dan|ga|lar|dars\w*|nima|qanday|bor|yoq|bir|har|oʻz\w*)\b", re.I)
 COMMON = Path(__file__).with_name("ru_common.json")  # uz -> ru: qayta ishlatiladigan birliklar (apply oʻzi toʻldiradi)
 
 
@@ -190,7 +191,7 @@ def main():
     for i, (a, b, k) in enumerate(us):  # tarjimasiz qolgan matnli birliklar
         t = src[a:b]
         rest = re.sub(r"<(code|kbd)[^>]*>.*?</\1>|<[^>]+>|&\w+;", "", t, flags=re.S)
-        if str(i) not in tr and common_get(com, t) is None and LETTER.search(rest) and t.strip() != "Fido-Biznes Academy":
+        if str(i) not in tr and common_get(com, t) is None and LETTER.search(rest) and t.strip() != "Fido-Biznes Academy" and UZ.search(rest):
             print(f"⚠ tarjimasiz id {i}: {t[:90]}")
     print(f"✓ {dst} · {len(us)} birlik, tarjimasiz: {left}")
 
