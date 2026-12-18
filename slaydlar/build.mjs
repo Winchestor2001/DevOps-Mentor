@@ -6,6 +6,8 @@
 //   node build.mjs Docker/docker_dars01.html
 //   node build.mjs Docker --tekshir        # faqat sigʻmagan slaydlarni tekshirish, PDF yozmaydi
 //   node build.mjs Docker --faqat-latn
+//   node build.mjs Docker --ru             # uz (latn+cyrl) + rus nusxalar (<nom>_ru.html → ru/<nom>_ru.pdf)
+//   node build.mjs Docker --faqat-ru       # faqat *_ru.html
 //
 // Natija: slaydlar/<Modul>/<nom>.html → DevOps-UZB/<Modul>/latn/<nom>_latn.pdf va cyrl/<nom>_cyrl.pdf
 //         slaydlar/<nom>.html        → DevOps-UZB/<nom>_latn.pdf (modulsiz deck, masalan devops_intro)
@@ -30,6 +32,9 @@ const walk = (d) => readdirSync(d).flatMap((f) => {
 const decks = (targets.length ? targets : ["."]).flatMap((t) => {
   const p = resolve(ROOT, t);
   return statSync(p).isDirectory() ? walk(p) : [p];
+}).filter((d) => {
+  const ru = d.endsWith("_ru.html");
+  return flags.has("--faqat-ru") ? ru : flags.has("--ru") ? true : !ru;
 }).sort();
 
 const profile = mkdtempSync(join(tmpdir(), "slayd-chrome-"));
@@ -44,7 +49,7 @@ for (const deck of decks) {
   const rel = relative(ROOT, deck);
   const name = basename(deck, ".html");
   const modul = dirname(rel) === "." ? "" : dirname(rel);
-  const yozuvlar = flags.has("--faqat-latn") ? ["latn"] : ["latn", "cyrl"];
+  const yozuvlar = name.endsWith("_ru") ? ["ru"] : flags.has("--faqat-latn") ? ["latn"] : ["latn", "cyrl"];
   for (const y of yozuvlar) {
     const url = pathToFileURL(deck).href + (y === "cyrl" ? "?yozuv=cyrl" : "");
     const dom = chrome(["--dump-dom"], url);
@@ -57,7 +62,7 @@ for (const deck of decks) {
     if (!flags.has("--tekshir")) {
       const dir = modul ? join(OUT, modul, y) : OUT;
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-      const pdf = join(dir, `${name}_${y}.pdf`);
+      const pdf = join(dir, y === "ru" ? `${name}.pdf` : `${name}_${y}.pdf`);
       chrome(["--no-pdf-header-footer", `--print-to-pdf=${pdf}`], url);
       status += ` → ${relative(resolve(ROOT, ".."), pdf)}`;
     }

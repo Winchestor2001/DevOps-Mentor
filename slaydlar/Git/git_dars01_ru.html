@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 1 — Контроль версий и Git · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): VCS, git --version/config/init/status/add/commit/restore/log --oneline/diff, uch zona, status -s holat kodlari, commit --amend
+     Kerak boʻladi: Linux · Dars 1–6 (shell, fayllar, huquqlar) -->
+<body data-modul="Git" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 1 · 2 часа</div>
+  <h1>Контроль версий и Git</h1>
+  <div class="sub">От «final_v2_USE_THIS.zip» до первого commit</div>
+  <div class="goal"><b>Цель блока:</b> понять, зачем нужен VCS, настроить Git и выполнить полный цикл в первом репозитории: init → add → commit.</div>
+  <div class="chips">Разберём: <span>add</span><span>commit</span></div>
+  <div class="date">Git · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Жизнь без VCS</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls ~/project
+project.zip
+project_final.zip
+project_final_v2.zip
+project_final_v2_USE_THIS.zip
+project_final_v2_USE_THIS_fixed (1).zip
+$ diff -r project_final_v2 project_final_v2_USE_THIS | wc -l
+1843</pre>
+    </div>
+    <div class="card big" data-n="★"><h4>VCS (Version Control System)</h4><p>Система, которая записывает каждое изменение файлов и позволяет вернуться к любой версии.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Кто, когда, зачем?</h4><p>Никто не знает, какую строку кто изменил и почему.</p></div>
+    <div class="card" data-n="2"><h4>Страх что-то менять</h4><p>«Сломаю — не смогу откатить» — поэтому рефакторинг не делают.</p></div>
+    <div class="card" data-n="3"><h4>Команда</h4><p>Если двое правят один файл — один перезаписывает работу другого.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Что даёт VCS</div>
+  <h2>Основа для истории, параллельной работы и автоматизации</h2>
+  <div class="row">
+    <div class="card" data-n="4"><h4>История</h4><p>Каждое изменение — с автором, датой и комментарием. Можно вернуться к любому состоянию.</p></div>
+    <div class="card" data-n="5"><h4>Code review</h4><p>Прежде чем изменение попадёт в основной код, его просматривает коллега (Merge Request).</p></div>
+    <div class="card" data-n="6"><h4>Параллельная работа</h4><p>Каждый работает в своей копии, затем изменения объединяются.</p></div>
+  </div>
+  <div class="box">Следующий урок: параллельная работа — branch, Git · Урок 2</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Что даёт VCS (продолжение)</div>
+  <h2>Автоматизация и конфигурация</h2>
+  <div class="row">
+    <div class="card" data-n="7"><h4>Основа CI/CD</h4><p>Каждый commit автоматически запускает тесты, build и deploy (в блоке GitLab CI).</p></div>
+    <div class="card" data-n="8"><h4>Кто написал</h4><p>Кто и в каком commit написал каждую строку. <span class="note">Следующий урок: git blame — Git · Урок 3</span></p></div>
+    <div class="card" data-n="9"><h4>IaC и GitOps</h4><p>Конфиги серверов, Terraform, манифесты Kubernetes тоже хранятся в Git.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Вывод</span>Git в DevOps — не только для разработчиков: скрипты, Dockerfile, pipeline и конфиги тоже живут в Git.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Эволюция</div>
+  <h2>От локальных к распределённым</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1. Локальные</h4><p>RCS — один компьютер, история в файлах: v1..v9.</p></div>
+    <div class="card" data-n="2"><h4>2. Централизованные</h4><p>CVS, SVN — один сервер; сервер упал — работа встала.</p></div>
+    <div class="card big" data-n="3"><h4>3. Распределённые</h4><p>Git, Mercurial — у каждого полная история (<code>.git</code>); сервер нужен только для обмена.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Централизованные (SVN)</span>Сервер — единственная копия. Сервер не работает или нет сети — нет ни commit, ни истории.</div>
+  <div class="box good"><span class="lbl">✓ Распределённые (Git)</span>У каждого полная копия истории. Каждый ноутбук — резервная копия. <span class="note">Следующий урок: git clone — Git · Урок 6</span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Почему Git</div>
+  <h2>Сегодняшний стандарт</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Быстрый</h4><p><code>log</code>, <code>diff</code>, <code>commit</code> — всё локально, без сети, мгновенно.</p></div>
+    <div class="card" data-n="2"><h4>Целостность</h4><p>Каждый объект именуется хешем SHA-1: незаметно изменить историю нельзя.</p></div>
+    <div class="card" data-n="3"><h4>Дешёвые ветки</h4><p>Отдельная линия для каждой задачи — обычное дело. <span class="note">Следующий урок: branch — Git · Урок 2</span></p></div>
+    <div class="card" data-n="4"><h4>Экосистема</h4><p>GitHub, GitLab, Bitbucket; каждая IDE и CI-система работает с Git.</p></div>
+  </div>
+  <pre class="term">
+$ git --version
+git version 2.43.0
+$ sudo apt install -y git
+$ sudo dnf install -y git</pre>
+  <div class="box"><span class="lbl">История</span>2005 год, Линус Торвальдс — написал для ядра Linux. Git — программа; GitHub и GitLab — сервисы, хранящие Git-репозитории.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Git config</div>
+  <h2>Представьтесь</h2>
+  <pre class="term">
+$ git config --global user.name "Ali Valiyev"
+$ git config --global user.email ali@example.com
+$ git config --global init.defaultBranch main
+$ git config --global core.editor nano
+$ git config --list --show-origin
+file:/home/dev/.gitconfig   user.name=Ali Valiyev
+file:/home/dev/.gitconfig   user.email=ali@example.com
+file:.git/config            core.bare=false</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--system</h4><p><code>/etc/gitconfig</code> — все пользователи сервера.</p></div>
+    <div class="card" data-n="2"><h4>--global</h4><p><code>~/.gitconfig</code> — вы (пользователь ОС).</p></div>
+    <div class="card" data-n="3"><h4>--local</h4><p><code>.git/config</code> — только этот репозиторий. <b>приоритет</b></p></div>
+  </div>
+  <div class="box"><span class="lbl">Заметка</span>Имя и email записываются в каждый commit — это не подпись, но ответ на вопрос «кто».</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Три зоны</div>
+  <h2>Поймите, в каком состоянии файл</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Working tree</h4><p>Рабочая папка — файлы, которые вы редактируете.</p></div>
+    <div class="card" data-n="2"><h4>Index (staging)</h4><p><code>git add</code> — что войдёт в следующий commit.</p></div>
+    <div class="card" data-n="3"><h4>Repository (.git)</h4><p>Сохранённые снимки (commit).</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Working tree</b><i>вы редактируете файлы</i></div><div class="ar w" data-l="git add"></div>
+      <div class="nd or"><b>Index</b><i>готовится следующий commit</i></div><div class="ar w" data-l="git commit"></div>
+      <div class="nd on"><b>Repository</b><i>.git — снимок сохранён</i></div>
+    </div>
+  </div>
+  <table class="tbl">
+    <tr><th>Состояние</th><th>Значение</th></tr>
+    <tr><td><code>untracked</code></td><td>Git пока не отслеживает этот файл</td></tr>
+    <tr><td><code>modified</code></td><td>отслеживается и изменён, но не staged</td></tr>
+    <tr><td><code>staged</code></td><td>попадёт в следующий commit</td></tr>
+    <tr><td><code>committed</code></td><td>сохранён в репозитории</td></tr>
+  </table>
+  <div class="box"><span class="lbl">?</span>Зачем промежуточная зона? Чтобы закоммитить из нескольких изменений только нужное: «один commit — одно логическое изменение».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Первый репозиторий</div>
+  <h2>init, status, add, commit</h2>
+  <pre class="term">
+$ mkdir hello && cd hello
+$ git init
+Initialized empty Git repository in /home/dev/hello/.git/
+$ echo "# Hello" > README.md
+$ git status -s
+?? README.md
+$ git add README.md
+$ git status -s
+A README.md
+$ git commit -m "docs: add README"
+[main (root-commit) 3f2a1c9] docs: add README
+1 file changed, 1 insertion(+)</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Команды</div>
+  <h2>init, status, add, commit — что делают</h2>
+  <table class="tbl">
+    <tr><th>Команда</th><th>Что делает</th></tr>
+    <tr><td><code>git init</code></td><td>создаёт <code>.git/</code> в текущей папке</td></tr>
+    <tr><td><code>git status / -s</code></td><td>состояние трёх зон (краткий вид)</td></tr>
+    <tr><td><code>git add fayl</code></td><td>файл в staging</td></tr>
+    <tr><td><code>git add -A</code></td><td>все изменения (включая новые и удалённые)</td></tr>
+    <tr><td><code>git add -p</code></td><td>выбор по фрагментам</td></tr>
+    <tr><td><code>git commit -m "…"</code></td><td>сохранить staged</td></tr>
+    <tr><td><code>git log --oneline</code></td><td>история, кратко</td></tr>
+  </table>
+
+  
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Status -s</div>
+  <h2>Двухбуквенные коды состояния</h2>
+  <pre class="term">
+$ git status -s
+ M app.py
+ M config.yml
+MM README.md
+A  new.py
+ D old.sh
+?? notes.txt</pre>
+  <div class="box"><span class="lbl">Структура</span>1-й столбец — index (staged), 2-й — working tree; пробел — изменений нет. <b>MM</b> — изменён снова после того, как был staged.</div>
+  <table class="tbl">
+    <tr><th>Код</th><th>Значение</th></tr>
+    <tr><td><code>␣M</code></td><td>изменён, не staged</td></tr>
+    <tr><td><code>M␣</code></td><td>изменён и staged</td></tr>
+    <tr><td><code>A␣</code></td><td>новый, staged</td></tr>
+    <tr><td><code>␣D</code></td><td>удалён, не staged</td></tr>
+    <tr><td><code>??</code></td><td>untracked</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Отмена</div>
+  <h2>Исправляем ошибку до commit</h2>
+  <table class="tbl">
+    <tr><th>Ситуация</th><th>Команда</th></tr>
+    <tr><td>Убрать файл из staging (файл остаётся)</td><td><code>git restore --staged fayl</code></td></tr>
+    <tr><td>Отбросить изменения и вернуться к состоянию последнего commit</td><td><code>git restore fayl</code> ⚠</td></tr>
+    <tr><td>Исправить сообщение последнего commit</td><td><code>git commit --amend -m "…"</code></td></tr>
+    <tr><td>Добавить забытый файл в последний commit</td><td><code>git add f &amp;&amp; git commit --amend --no-edit</code></td></tr>
+  </table>
+  <pre class="term">
+$ git add .
+$ git status -s
+A  app.py
+A  secret.env
+$ git restore --staged secret.env
+$ git status -s
+A  app.py
+?? secret.env</pre>
+  <div class="box bad"><span class="lbl">Предупреждение</span><code>--amend</code> — только для commit, который ещё не push: он заменяет commit на новый (SHA меняется).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Хороший commit</div>
+  <h2>Один commit — одно логическое изменение</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Маленький и цельный</h4><p>«Форма логина + цвет CSS + ошибка в README» — 3 отдельных commit.</p></div>
+    <div class="card" data-n="2"><h4>Сообщение — что и зачем</h4><p><code>fix: handle empty email in login</code> — а не «update», «asd», «final».</p></div>
+    <div class="card" data-n="3"><h4>Секреты</h4><p><code>.env</code>, пароли, ключи не должны попадать в commit. Попали — удалить из истории трудно. <span class="note">Следующий урок: .gitignore — Git · Урок 2</span></p></div>
+  </div>
+  <div class="row">
+    <pre class="term good">
+$ git log --oneline
+3f2a1c9 docs: add README
+9b7e2d1 feat(auth): add login form
+c41a0f3 fix(auth): handle empty email</pre>
+    <pre class="term bad">
+$ git log --oneline
+a1 update
+b2 asd
+c3 final fix 2</pre>
+  </div>
+  <div class="box"><span class="lbl">Заметка</span>Сверху — понятная история, снизу — нет. Формат (Conventional Commits) — подробно в следующих уроках.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 типичных ошибок на первых шагах</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>cd ~ &amp;&amp; git init</code></td><td>Вся домашняя папка (даже <code>.ssh</code>!) становится репозиторием.</td><td><code>mkdir proj &amp;&amp; cd proj &amp;&amp; git init</code></td></tr>
+    <tr><td>Нет имени и email</td><td><code>Author identity unknown</code> — Git отказывается делать commit.</td><td><code>git config --global user.email …</code></td></tr>
+    <tr><td><code>git add . &amp;&amp; git commit -m wip</code></td><td><code>.env</code>, логи, <code>node_modules</code> попадают в commit.</td><td><code>git status -s</code>; <code>git add fayl</code></td></tr>
+    <tr><td><code>git commit</code> (без сообщения)</td><td>Открывается редактор — и не выйти из <code>vim</code>: <code>Esc</code>, <code>:wq</code>.</td><td><code>git commit -m "feat: …"</code></td></tr>
+    <tr><td><code>git commit --amend</code> (после push)</td><td>История меняется — конфликт у коллег.</td><td>новый commit</td></tr>
+    <tr><td><code>git restore app.py</code></td><td>Некоммитнутые изменения пропадают полностью.</td><td><code>git diff app.py</code> (сначала)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars1-lab.zip && cd git-dars1-lab
+$ cat README.md        # что делать — написано здесь
+$ ./git-part1-lab.sh --setup G
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars1-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">G1–G5</span></div>
+  <h2>Git · Урок 1 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Git установлен, версия ≥ 2.28.</p><div class="chk"><code>./git-part1-lab.sh --check G1</code></div><div class="hint"><code>git --version</code>; если нет — <code>apt</code> / <code>dnf</code>.</div></div>
+    <div class="task" data-id="G2"><p>Глобальные <code>user.name</code> и <code>user.email</code>.</p><div class="chk"><code>./git-part1-lab.sh --check G2</code></div><div class="hint"><code>git config --global user.name "…"</code></div></div>
+    <div class="task" data-id="G3"><p>Новые репозитории создаются с <code>main</code>.</p><div class="chk"><code>./git-part1-lab.sh --check G3</code></div><div class="hint"><code>git config --global init.defaultBranch main</code></div></div>
+    <div class="task" data-id="G4"><p>Глобальный редактор (<code>nano</code> или <code>vim</code>).</p><div class="chk"><code>./git-part1-lab.sh --check G4</code></div><div class="hint"><code>git config --global core.editor nano</code></div></div>
+    <div class="task" data-id="G5"><p><code>~/git-lab/hello</code>: init, <code>README.md</code>, первый commit; status чистый.</p><div class="chk"><code>./git-part1-lab.sh --check G5</code></div><div class="hint"><code>git init</code>, <code>git add README.md</code>, <code>git commit -m "docs: add README"</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">G6–G10</span> ★</div>
+  <h2>Git · Урок 1 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G6 ★"><p>Только в репозитории <code>hello</code> другой (рабочий) email — глобальный не менять.</p><div class="chk"><code>./git-part1-lab.sh --check G6</code></div><div class="hint"><code>git config --local user.email …</code>; <code>--show-origin</code>.</div></div>
+    <div class="task" data-id="G7 ★"><p>В <code>zones</code> одновременно: <code>a.txt</code> modified, <code>b.txt</code> staged, <code>c.txt</code> untracked.</p><div class="chk"><code>./git-part1-lab.sh --check G7</code></div><div class="hint"><code>git status -s</code> → <code>M</code>, <code>A</code>, <code>??</code>.</div></div>
+    <div class="task" data-id="G8 ★"><p>В <code>oops</code> уберите <code>secret.env</code> из индекса — файл остаётся, <code>app.py</code> остаётся staged.</p><div class="chk"><code>./git-part1-lab.sh --check G8</code></div><div class="hint"><code>git restore --staged secret.env</code></div></div>
+    <div class="task" data-id="G9 ★"><p>В <code>typo</code> исправьте сообщение последнего commit на <code>fix: typo in README</code> — без нового commit.</p><div class="chk"><code>./git-part1-lab.sh --check G9</code></div><div class="hint"><code>git commit --amend -m …</code></div></div>
+    <div class="task" data-id="G10 ★"><p>Сколько commit в <code>history</code>? → <code>G10:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check G10</code></div><div class="hint"><code>git log --oneline | wc -l</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 1 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — G6–G10: <code>./git-part1-lab.sh --check G</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. Знакомство с историей</b> — в <code>hello</code>: <code>git log --oneline | wc -l</code>; затем то же в любом репозитории из домашней папки.</p></div>
+    <div class="task"><p><b>★ 3. Репозиторий dotfiles</b> — <code>~/dotfiles</code>: алиасы из <code>.bashrc</code>, <code>.vimrc</code> или <code>.nanorc</code>, скрипты из Linux. Каждый файл — отдельный commit (<code>feat: add bash aliases</code>). Минимум 5 commit; без паролей, ключей и <code>.env</code> — проверьте <code>git status -s</code>. В <code>README.md</code>: что есть и как установить.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Отчёт</span>Скриншот <code>git log --oneline</code> и <code>git status -s</code> (push в GitLab — в следующих уроках).</div>
+  <div class="box">Следующий урок: .gitignore, HEAD — Git · Урок 2</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 1</div>
+  <h2>Git: первые шаги</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Настройка</h5><dl>
+      <dt><code>git config --global user.name</code></dt><dd>имя</dd>
+      <dt><code>git config --global user.email</code></dt><dd>email</dd>
+      <dt><code>git config --global init.defaultBranch main</code></dt><dd>основная ветка (main)</dd>
+      <dt><code>git config --list --show-origin</code></dt><dd>откуда</dd>
+      <dt><code>git config --local …</code></dt><dd>только этот репозиторий</dd></dl></div>
+    <div class="cs"><h5>Начало</h5><dl>
+      <dt><code>git init</code></dt><dd>новый репозиторий</dd>
+      <dt><code>git status -s</code></dt><dd>состояние</dd>
+      <dt><code>git log --oneline</code></dt><dd>история</dd>
+      <dt><code>git diff</code></dt><dd>разница</dd></dl></div>
+    <div class="cs"><h5>Сохранение</h5><dl>
+      <dt><code>git add fayl</code></dt><dd>в staging</dd>
+      <dt><code>git add -A</code></dt><dd>всё</dd>
+      <dt><code>git add -p</code></dt><dd>по фрагментам</dd>
+      <dt><code>git commit -m "…"</code></dt><dd>сохранить</dd>
+      <dt><code>git restore --staged f</code></dt><dd>убрать из staging</dd>
+      <dt><code>git commit --amend</code></dt><dd>исправить последний commit</dd></dl></div>
+  </div>
+</section>
+
+</body>
+</html>

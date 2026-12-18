@@ -7,10 +7,11 @@
 document.addEventListener("DOMContentLoaded", function () {
   const params = new URLSearchParams(location.search);
   const CYRL = params.get("yozuv") === "cyrl";
+  const RU = document.documentElement.lang === "ru"; // *_ru.html — rus tilidagi nusxa (tools/ru_deck.py)
   const body = document.body;
   const modul = body.dataset.modul || "";
   const dars = body.dataset.dars || "";
-  const footText = body.dataset.foot || ["Fido-Biznes Academy", modul, dars && "Dars " + dars].filter(Boolean).join(" · ");
+  const footText = body.dataset.foot || ["Fido-Biznes Academy", modul, dars && (RU ? "Урок " : "Dars ") + dars].filter(Boolean).join(" · ");
 
   // 1. footer
   const slides = [...document.querySelectorAll(".slide")];
@@ -65,7 +66,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   // 3. lab topshirigʻi
-  document.querySelectorAll(".task .chk").forEach((c) => c.insertBefore(document.createTextNode(CYRL ? "ТЕКШИРИШ " : "TEKSHIRISH "), c.firstChild));
+  document.querySelectorAll(".task .chk").forEach((c) => c.insertBefore(document.createTextNode(RU ? "ПРОВЕРКА " : CYRL ? "ТЕКШИРИШ " : "TEKSHIRISH "), c.firstChild));
 
   // 4. kirill
   if (CYRL) {
