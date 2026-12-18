@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 5 — ELB, Auto Scaling, Route 53, CloudFront · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 2 — EC2 instance, Security Group, teglar; Cloud · Dars 3 — VPC, public/private subnet, route table, IGW, NAT
+     Yangi (shu darsda): Application Load Balancer (listener, target group, health check), Auto Scaling group (min/desired/max), Route 53 (hosted zone, record, health check), CloudFront (origin, cache — tushuncha)
+     Eslatma: LocalStack bepul versiyasida elbv2, autoscaling, cloudfront yo'q — ularning labi faqat --target aws da; Route 53 lokal sinaladi. -->
+<body data-modul="Cloud" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 5 · 2 часа</div>
+  <h1>Нагрузка, DNS и CDN</h1>
+  <div class="sub">ELB, Auto Scaling, Route 53, CloudFront</div>
+  <div class="goal"><b>Цель блока:</b> распределять трафик между несколькими серверами; автоматически управлять числом серверов по нагрузке; подключить доменное имя и приблизить контент к пользователю.</div>
+  <div class="chips">Разберём: <span>ALB</span><span>target group</span><span>Auto Scaling</span><span>Route 53</span><span>health check</span><span>CloudFront</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Балансировка нагрузки</div>
+  <h2>Трафик — на несколько серверов</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ALB</h4><p>Application Load Balancer — HTTP/HTTPS, направляет по пути и заголовку.</p></div>
+    <div class="card" data-n="2"><h4>NLB</h4><p>Network Load Balancer — TCP/UDP, очень быстрый, на уровне IP. В этом уроке ограничимся ALB.</p></div>
+    <div class="card" data-n="3"><h4>Internal</h4><p>Доступен только из VPC — для backend в private subnet.</p></div>
+  </div>
+  <div class="box">ALB должен быть минимум в <b>двух AZ</b>. Поэтому создаётся в двух subnet.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Listener и target group</div>
+  <h2>Кто принимает, кому отправляет</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Listener</td><td>на каком порту (80/443) слушает ALB и что делает</td></tr>
+    <tr><td>Target group</td><td>набор серверов — instance или IP</td></tr>
+    <tr><td>Health check</td><td>запрос <code>/health</code> к target; если ответ плохой — трафик не отправляется</td></tr>
+  </table>
+  <div class="box bad"><b>Типичная ошибка:</b> неверный путь health check — все серверы помечаются «нездоровыми», и сайт не работает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Auto Scaling</div>
+  <h2>Число серверов — по нагрузке</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Launch template</h4><p>Как создаётся новый сервер: AMI, тип, SG, user data (как в Уроке 2).</p></div>
+    <div class="card" data-n="2"><h4>Min / Desired / Max</h4><p>Минимальное, текущее и максимальное число серверов. Desired меняется автоматически.</p></div>
+    <div class="card" data-n="3"><h4>Scaling policy</h4><p>CPU вырос — добавляет, упал — уменьшает.</p></div>
+  </div>
+  <pre class="term">$ aws autoscaling create-auto-scaling-group --auto-scaling-group-name lab-asg \
+    --launch-template LaunchTemplateName=lab-lt,Version=1 \
+    --min-size 1 --max-size 2 --desired-capacity 1 \
+    --vpc-zone-identifier subnet-XXXX --target-group-arns arn:aws:elasticloadbalancing:…</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Route 53</div>
+  <h2>Привязать доменное имя к IP или ALB</h2>
+  <table class="tbl">
+    <tr><th>Тип записи</th><th>Когда используется</th></tr>
+    <tr><td><code>A</code></td><td>домен → адрес IPv4</td></tr>
+    <tr><td><code>CNAME</code></td><td>домен → другой домен (например, DNS-имя ALB)</td></tr>
+    <tr><td>Alias</td><td>на ресурс AWS (ALB, CloudFront) — внутри AWS, запросы бесплатны</td></tr>
+  </table>
+  <pre class="term">$ aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1
+$ aws route53 change-resource-record-sets --hosted-zone-id Z123 --change-batch file://record.json</pre>
+  <div class="box"><span class="lbl">Запомните</span>Hosted zone — контейнер записей для домена. Для настоящего домена записи NS нужно настроить у регистратора.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Health check в Route 53</div>
+  <h2>Исключаем нездоровый адрес</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Health check</h4><p>Route 53 регулярно отправляет запрос на адрес. Если ответ плохой — адрес помечается «нездоровым».</p></div>
+    <div class="card" data-n="2"><h4>TTL</h4><p>Короткий TTL (60s) — изменения распространяются быстро, но запросов больше.</p></div>
+  </div>
+  <pre class="term">$ aws route53 create-health-check --caller-reference hc-1 \
+    --health-check-config Type=HTTP,FullyQualifiedDomainName=www.lab.example.test,Port=80,ResourcePath=/health</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · CloudFront</div>
+  <h2>CDN — контент ближе к пользователю</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Edge location</h4><p>Кеш-серверы по всему миру. Пользователь получает с ближайшего.</p></div>
+    <div class="card" data-n="2"><h4>Origin</h4><p>Исходный источник: ALB, S3 bucket или другой сервер.</p></div>
+    <div class="card bad" data-n="3"><h4>S3 не открыт</h4><p>Подключайте S3 bucket через CloudFront (OAC), bucket открытым не делайте (Урок 4).</p></div>
+  </div>
+  <div class="box">CloudFront в этом лаб не проверяем: в бесплатном LocalStack его нет, и он требует создания распространения (distribution) в настоящем AWS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Локальная граница</div>
+  <h2>Чего LocalStack не проверяет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Route 53: hosted zone, запись (CNAME), health check.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>ALB, target group, Auto Scaling, CloudFront — только в настоящем AWS (<code>--target aws</code>).</p></div>
+  </div>
+  <div class="box">Поэтому лаб разделён на две части: L1–L3 локально, L4–L5 только в AWS. Локально L4–L5 показываются как «пропущено».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">L1–L5</span></div>
+  <h2>Cloud · Урок 5 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p>Создайте hosted zone <code>lab.example.test</code>.</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L1</code></div><div class="hint"><code>aws route53 create-hosted-zone --name lab.example.test --caller-reference lab-1</code></div></div>
+    <div class="task" data-id="L2"><p><code>www.lab.example.test</code> — CNAME, TTL 60, значение — DNS-имя ALB (<code>…elb.amazonaws.com</code>).</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L2</code></div><div class="hint"><code>change-resource-record-sets</code>, UPSERT</div></div>
+    <div class="task" data-id="L3"><p>HTTP health check для <code>www.lab.example.test</code>: путь <code>/health</code>, порт 80.</p><div class="chk"><code>./cloud-part5-lab.sh --target local --check L3</code></div><div class="hint"><code>create-health-check --health-check-config Type=HTTP,…</code></div></div>
+    <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — в subnet <code>lab-public</code> и <code>lab-private</code> (в AWS).</p><div class="chk"><code>./cloud-part5-lab.sh --target aws --check L4</code></div><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></div>
+    <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, подключён к target group <code>lab-tg</code> (в AWS).</p><div class="chk"><code>./cloud-part5-lab.sh --target aws --check L5</code></div><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 5 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте для <code>lab-asg</code> scaling policy по CPU (target 50%). Проверьте в настоящем AWS.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — зачем нужен health check? Что будет без load balancer? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: RDS, DynamoDB, Secrets Manager, CloudWatch.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Урок 5 · Итоги</div>
+  <h2>Трафик — распределяется, расширяется, находится</h2>
+  <div class="box">ALB — две AZ, listener, target group, health check. Auto Scaling — min/desired/max и policy. Route 53 — записи домена и health check. CloudFront — кеш и origin.</div>
+</section>
+
+</body>
+</html>
