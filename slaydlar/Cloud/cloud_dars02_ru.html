@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 2 — EC2: серверы, ключ, группа безопасности · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — aws configure, region, IAM user, aws sts get-caller-identity; Linux · Dars 1–2 — terminal, fayl, chmod
+     Yangi (shu darsda): EC2 instance (run/describe/terminate), AMI, instance turi, key pair, Security Group, user data, EBS volume (create/attach), SSH ulanish (qisqa)
+     Eslatma: SSH va chmod tushunchasi qisqa blokda beriladi; to'liq SSH kursi — Linux modulida (keyinroq). -->
+<body data-modul="Cloud" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 2 · 2 часа</div>
+  <h1>EC2 — серверы</h1>
+  <div class="sub">AMI, тип instance, key pair, Security Group, user data, EBS</div>
+  <div class="goal"><b>Цель блока:</b> создать в AWS виртуальный сервер (EC2), безопасно входить на него и задавать начальную настройку, подключить диск.</div>
+  <div class="chips">Разберём: <span>EC2</span><span>AMI</span><span>key pair</span><span>Security Group</span><span>user data</span><span>EBS</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое EC2</div>
+  <h2>Виртуальный сервер — за несколько минут</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Instance</h4><p>Работающая виртуальная машина. У каждой свой IP-адрес и ID (<code>i-…</code>).</p></div>
+    <div class="card" data-n="2"><h4>AMI</h4><p>Образ начального диска: ОС и предустановленные программы. Instance копируется из него.</p></div>
+    <div class="card" data-n="3"><h4>Тип instance</h4><p>Объём CPU и RAM, например <code>t3.micro</code>. Почасовая цена зависит от типа.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Запомните</span>Думайте о сервере как об «аренде»: пока он работает, деньги списываются. Не нужен — остановите или удалите.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Жизненный цикл</div>
+  <h2>Состояния instance</h2>
+  <table class="tbl">
+    <tr><th>Состояние</th><th>Значение</th><th>Деньги</th></tr>
+    <tr><td>pending / running</td><td>запускается / работает</td><td>да</td></tr>
+    <tr><td>stopped</td><td>остановлен, диск сохранён</td><td>только за диск</td></tr>
+    <tr><td>terminated</td><td>удалён полностью, вернуть нельзя</td><td>нет</td></tr>
+  </table>
+  <div class="box bad"><b>Типичная ошибка:</b> думаете, что «остановили», а на деле сделали <code>terminate</code> — данные пропали.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Key pair и SSH</div>
+  <h2>Вход на сервер по ключу</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Public key</h4><p>AWS кладёт внутрь instance. Используется вместо пароля.</p></div>
+    <div class="card" data-n="2"><h4>Private key (.pem)</h4><p>Остаётся только у вас. Скачивается один раз — повторно получить нельзя.</p></div>
+    <div class="card bad" data-n="3"><h4>Риск</h4><p>Не отправляйте <code>.pem</code> в git или в чат.</p></div>
+  </div>
+  <pre class="term">$ chmod 400 ~/cloud-lab/keys/lab-key.pem
+$ ssh -i ~/cloud-lab/keys/lab-key.pem ec2-user@&lt;PUBLIC_IP&gt;</pre>
+  <div class="box"><span class="lbl">Коротко</span><code>chmod 400</code> — читать может только владелец. SSH-подключение — глубокая тема: она полностью изучается в модуле Linux.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Security Group</div>
+  <h2>Виртуальный firewall</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Inbound</h4><p>Кто может войти внутрь. По умолчанию: никто — только разрешённые.</p></div>
+    <div class="card" data-n="2"><h4>Outbound</h4><p>Выход наружу. По умолчанию: всё разрешено.</p></div>
+    <div class="card" data-n="3"><h4>Stateful</h4><p>Ответ на разрешённое соединение проходит автоматически.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 authorize-security-group-ingress --group-id sg-XXXX --protocol tcp --port 22 --cidr 203.0.113.10/32</pre>
+  <div class="box bad"><b>Ошибка:</b> открыть порт 22 для <code>0.0.0.0/0</code> — весь интернет пытается подключиться по SSH. Указывайте только свой IP.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Команды instance</div>
+  <h2>Создать, посмотреть, удалить</h2>
+  <pre class="term">$ aws ec2 run-instances --image-id ami-XXXX --instance-type t3.micro \
+    --key-name lab-key --security-group-ids sg-XXXX --count 1 \
+    --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=lab-web}]'
+$ aws ec2 describe-instances --filters Name=tag:Name,Values=lab-web \
+    --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+$ aws ec2 terminate-instances --instance-ids i-XXXX</pre>
+  <div class="box"><span class="lbl">Правило</span>Называйте через <code>--tag-specifications</code>: потом легко найти в <code>describe-instances</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · User data</div>
+  <h2>Скрипт автоматически при первом запуске</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что это</h4><p>Скрипт, выполняемый один раз при первом включении instance (с правами root).</p></div>
+    <div class="card bad" data-n="2"><h4>Предупреждение</h4><p>User data может прочитать любой изнутри instance. Не записывайте в неё пароль и ключ.</p></div>
+  </div>
+  <pre class="term">$ cat boot.sh
+#!/bin/bash
+echo "salom" &gt; /home/ec2-user/salom.txt
+$ aws ec2 run-instances ... --user-data file://boot.sh</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · EBS</div>
+  <h2>Диск — отдельно от instance</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>EBS volume</h4><p>Блочный диск. Сохраняется, даже если instance удалён (если не задано удаление).</p></div>
+    <div class="card bad" data-n="2"><h4>Правило AZ</h4><p>Volume и instance должны быть в одной Availability Zone. Иначе подключить нельзя.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 create-volume --availability-zone eu-central-1a --size 1 \
+    --tag-specifications 'ResourceType=volume,Tags=[{Key=Name,Value=lab-data}]'
+$ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/sdf</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Расходы</div>
+  <h2>Какие ресурсы списывают деньги</h2>
+  <table class="tbl">
+    <tr><th>Ресурсы</th><th>Когда списываются деньги</th></tr>
+    <tr><td>Instance (running)</td><td>почасово, по типу</td></tr>
+    <tr><td>EBS volume</td><td>с момента создания, даже если остановлен</td></tr>
+    <tr><td>Public IP</td><td>в некоторых тарифах — за постоянно используемый IP</td></tr>
+  </table>
+  <div class="box good"><span class="lbl">Правило</span>После лаб: <code>terminate-instances</code> и <code>delete-volume</code>. Предупреждение бюджета (Урок 1) продолжает работать.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная граница</div>
+  <h2>Чего LocalStack не проверяет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Instance, key pair, правила Security Group, теги, сохранение user data, подключение volume.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Настоящее SSH-подключение, реальное выполнение user data, список AMI (в LocalStack имена отличаются от настоящих).</p></div>
+  </div>
+  <div class="box">Поэтому лаб проверяет только <b>состояние API</b>. Подключение к настоящему серверу пробуйте вручную в AWS (<code>--target aws</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">E1–E5</span></div>
+  <h2>Cloud · Урок 2 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="E1"><p>Создайте key pair <code>lab-key</code>. Сохраните private key в <code>~/cloud-lab/keys/lab-key.pem</code>.</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E1</code></div><div class="hint"><code>aws ec2 create-key-pair --key-name lab-key</code></div></div>
+    <div class="task" data-id="E2"><p>Security Group <code>lab-sg</code>: порт 22 открыт только с <code>203.0.113.10/32</code> (не <code>0.0.0.0/0</code>).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E2</code></div><div class="hint"><code>aws ec2 create-security-group</code>, затем <code>authorize-security-group-ingress</code></div></div>
+    <div class="task" data-id="E3"><p>Запустите instance <code>lab-web</code> (<code>lab-key</code>, <code>lab-sg</code>, <code>t3.micro</code>).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E3</code></div><div class="hint">Name=lab-web через <code>--tag-specifications</code></div></div>
+    <div class="task" data-id="E4"><p>Создайте instance <code>lab-boot</code> и передайте ему <code>~/cloud-lab/e4/boot.sh</code> как user data.</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E4</code></div><div class="hint"><code>--user-data file://…/boot.sh</code></div></div>
+    <div class="task" data-id="E5"><p>Создайте EBS volume <code>lab-data</code> на 1 GiB и подключите к <code>lab-web</code> как <code>/dev/sdf</code> (в одной AZ).</p><div class="chk"><code>./cloud-part2-lab.sh --target local --check E5</code></div><div class="hint"><code>create-volume</code>, затем <code>attach-volume</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 2 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в <code>boot.sh</code> команду установки <code>nginx</code>. Запустите в настоящем AWS и проверьте в браузере.</p></div>
+    <div class="task"><p><b>2. Риск</b> — почему опасно открывать порт 22 для <code>0.0.0.0/0</code>? Напишите одним предложением.</p></div>
+  </div>
+  <div class="box">Следующий урок: VPC — subnet, route table, Internet Gateway, NAT gateway.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Урок 2 · Итоги</div>
+  <h2>Сервер — ключ, firewall, диск</h2>
+  <div class="box">Instance создаётся из AMI. Вход — по key pair, SSH-порт только с вашего IP. User data — скрипт первого запуска. EBS — отдельный диск, в одной AZ. После лаб — удалите ресурсы.</div>
+</section>
+
+</body>
+</html>
