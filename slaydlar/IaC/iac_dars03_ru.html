@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 3 — State: remote backend, lock, import, drift · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1 — resource (VM), init/plan/apply/destroy; IaC · Dars 2 — variable, locals, output; GitLab · Dars 2 (Omnibus VM, GitLab manzili), Dars 3 (loyiha yaratish, glpat- token); Linux — curl
+     Yangi (shu darsda): state fayl, local va remote state (backend "http" — GitLab), state lock (lock_address), terraform state list/show/rm, terraform import (VM), migrate-state, force-unlock, TF_HTTP_USERNAME / TF_HTTP_PASSWORD, drift (plan orqali)
+     Eslatma: modullar va workspaces 4-darsda. -->
+<body data-modul="IaC" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 3 · 2 часа</div>
+  <h1>State — память Terraform</h1>
+  <div class="sub">local и remote state, lock, import, drift</div>
+  <div class="goal"><b>Цель блока:</b> понимать, что такое state; хранить его в GitLab и блокировать; взять вручную созданную VM под управление Terraform и обнаружить расхождение (drift).</div>
+  <div class="chips">Разберём: <span>state</span><span>backend http</span><span>lock</span><span>import</span><span>drift</span><span>лаб</span></div>
+  <div class="date">IaC · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · State</div>
+  <h2>Что «помнит» Terraform</h2>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>Код</h4><p>Состояние, которое вы хотите (<span class="lat">desired</span> state).</p></div>
+    <div class="card" data-n="2"><h4>State</h4><p>Созданные ресурсы и их ID (<span class="lat">VMID</span>): <code>terraform.tfstate</code>.</p></div>
+    <div class="card" data-n="3"><h4>Реальность</h4><p>Текущее состояние в <span class="lat">Proxmox</span>.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Вариант</th><th>Где</th><th>Проблема</th></tr>
+    <tr><td>Local</td><td><code>terraform.tfstate</code> — на компьютере</td><td>у команды нет единого state</td></tr>
+    <tr><td>Remote (GitLab)</td><td>в проекте GitLab — один для всех</td><td>двое могут одновременно сделать apply → нужен lock</td></tr>
+  </table>
+  <div class="box bad"><b>Ошибка:</b> править state-файл вручную или добавлять в git — внутри данные, храните в безопасном месте. И remote state, и lock — на нашем Omnibus GitLab (GitLab · Урок 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Remote state и lock</div>
+  <h2>Remote state: <code>backend "http"</code> — GitLab</h2>
+  <div class="row">
+    <pre class="term">terraform {
+  backend "http" {
+    address        = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3"
+    lock_address   = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    unlock_address = "http://&lt;GitLab IP&gt;/api/v4/projects/&lt;ID&gt;/terraform/state/t3/lock"
+    lock_method    = "POST"
+    unlock_method  = "DELETE"
+  }
+}
+
+export TF_HTTP_USERNAME="&lt;GitLab foydalanuvchi&gt;"
+export TF_HTTP_PASSWORD="glpat-..."</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Миграция</h4><p><code>terraform init -migrate-state</code> — local state переезжает в GitLab. В блоке backend <code>var.*</code> не работают; <code>t3</code> — имя state.</p></div>
+      <div class="card bad" data-n="2"><h4>Token — в env</h4><p>Token из GitLab · Урока 3 (scope <code>api</code>, не используйте для другого). Не пишите в блок backend — <code>.tf</code> попадает в git.</p></div>
+      <div class="card" data-n="3"><h4>Lock</h4><p>Второй <code>apply</code> отклоняется: <i>Error acquiring the state lock</i>. Если завис — <code>terraform force-unlock &lt;ID&gt;</code>, только убедившись, что больше никто не работает. <code>Who</code>/<code>Created</code> — сначала спросите этого человека.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Команды state, import, drift</div>
+  <h2>Просмотр state, import, drift</h2>
+  <div class="row">
+    <pre class="term">$ terraform state list
+proxmox_virtual_environment_vm.app
+$ terraform state show proxmox_virtual_environment_vm.app
+$ terraform state rm proxmox_virtual_environment_vm.app
+
+# import: 1) в коде resource
+resource "proxmox_virtual_environment_vm" "legacy" {
+  name      = "iac-legacy"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9109
+  memory {
+    dedicated = 1536
+  }
+}
+# 2) добавить в state: node/VMID
+$ terraform import proxmox_virtual_environment_vm.legacy pve1/9109</pre>
+    <div class="col">
+      <div class="card bad" data-n="1"><h4>state rm</h4><p>Только убирает из state — VM в <span class="lat">Proxmox</span> продолжает работать.</p></div>
+      <div class="card" data-n="2"><h4>import</h4><p>Только пишет в state. Код должен соответствовать реальным настройкам VM: если в <code>plan</code> появился <code>-</code> или «<span class="lat">replace</span>», не делайте <code>apply</code> — исправьте код.</p></div>
+      <div class="card" data-n="3"><h4>Drift</h4><p>Кто-то изменил память VM в <span class="lat">Proxmox</span>. <code>terraform plan -detailed-exitcode</code>: 0 — разницы нет, 2 — есть (<code>~ memory</code>). Исправление: обновить код или вернуть через <code>apply</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T11–T13</span></div>
+  <h2>IaC · Урок 3 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Среда</span>В <code>~/.fba-iac.env</code>: <code>GITLAB_URL</code>, <code>GITLAB_PROJECT_ID</code>, <code>TF_HTTP_USERNAME</code>, <code>TF_HTTP_PASSWORD</code>; <code>source ~/.fba-iac.env</code>. <code>./iac-part3-lab.sh --setup T</code> — <code>~/iac-lab/t3</code>, VM app и «созданная вручную» <code>iac-legacy</code>; печатает адрес backend. Для state создайте в GitLab отдельный проект — ID на странице проекта (<code>GITLAB_PROJECT_ID</code>). Лаб работает только с <span class="lat">Proxmox</span> + GitLab.</div>
+  <div class="tasks">
+    <div class="task" data-id="T11"><p>Пока local state: <code>init</code> и <code>apply</code> — пусть создастся VM app. В <code>terraform state list</code> должен быть виден app.</p><div class="chk"><code>./iac-part3-lab.sh --check T11</code></div><div class="hint"><code>terraform init</code> → <code>terraform apply</code> → <code>terraform state list</code></div></div>
+    <div class="task" data-id="T12"><p>Напишите <code>backend "http"</code> (имя state <code>t3</code>) и выполните <code>terraform init -migrate-state</code>.</p><div class="chk"><code>./iac-part3-lab.sh --check T12</code></div><div class="hint">адрес: напечатан <code>--setup</code>; <code>source ~/.fba-iac.env</code></div></div>
+    <div class="task" data-id="T13"><p>State теперь в GitLab: <code>terraform state list</code> показывает app.</p><div class="chk"><code>./iac-part3-lab.sh --check T13</code></div><div class="hint"><code>terraform state show proxmox_virtual_environment_vm.app</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T14–T15</span></div>
+  <h2>IaC · Урок 3 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T14"><p>Импортируйте «созданную вручную» VM <code>iac-legacy</code>: resource <code>legacy</code> + <code>terraform import</code>.</p><div class="chk"><code>./iac-part3-lab.sh --check T14</code></div><div class="hint"><code>terraform import proxmox_virtual_environment_vm.legacy &lt;node&gt;/&lt;VMID&gt;</code></div></div>
+    <div class="task" data-id="T15"><p>Drift: измените память VM в <span class="lat">Proxmox</span>, <code>plan</code> покажет разницу, <code>apply</code> вернёт. Код и память VM совпадают.</p><div class="chk"><code>./iac-part3-lab.sh --check T15</code></div><div class="hint"><span class="lat">Proxmox</span>: VM → Hardware → Memory; затем <code>plan</code>, <code>apply</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>terraform destroy</code> — удалятся <code>app</code> и <code>legacy</code>. <code>web</code>/<code>db</code> из Урока 2 не затрагиваются (другая папка и state).</div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Одновременно сделайте <code>apply</code> в двух терминалах: второй должен показать ошибку блокировки, запишите <code>ID</code>. <b>2.</b> Почему опасно добавлять local state в git? Одним предложением.</div>
+  <div class="box">Следующий урок: модули, окружения (dev/stage), <span class="lat">workspaces</span>, Terraform в CI.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 3 · Итоги</div>
+  <h2>State — память команды</h2>
+  <div class="box">State — карта ресурсов. Remote GitLab — для команды; token в env. Lock — останавливает параллельный apply (<code>force-unlock</code> — крайняя мера). Import — взять существующую VM в state. Drift — определяется через <code>plan</code>.</div>
+</section>
+
+
+</body>
+</html>
