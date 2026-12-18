@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 6 — Roles, templates, handlers, Vault, Terraform + Ansible · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 5 — inventory, ad-hoc, playbook, module (file, copy), idempotency; IaC · Dars 2 — output, ipv4_addresses (VM IP si), local_file (Dars 1); IaC · Dars 4 — module (Terraform), CI tushunchasi
+     Yangi (shu darsda): role (tuzilishi), templates (Jinja2 o'zgaruvchi, {{ }}), handlers (notify), group_vars, Ansible Vault (ansible-vault), Terraform + Ansible birga: templatefile → inventory.ini -->
+<body data-modul="IaC" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 6 · 2 часа</div>
+  <h1>Роли, шаблоны и секреты</h1>
+  <div class="sub"><span class="lat">roles</span>, templates (Jinja2), <span class="lat">handlers</span>, <span class="lat">Ansible</span> Vault, Terraform + <span class="lat">Ansible</span></div>
+  <div class="goal"><b>Цель блока:</b> разделить playbook на переиспользуемые роли; создавать конфигурацию из шаблона; хранить секреты в зашифрованном виде; использовать Terraform и <span class="lat">Ansible</span> вместе.</div>
+  <div class="chips">Разберём: <span><span class="lat">roles</span></span><span>templates</span><span><span class="lat">handlers</span></span><span>group_vars</span><span>Vault</span><span>лаб</span></div>
+  <div class="date">IaC · Урок 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · <span class="lat">Role</span>, template, <span class="lat">handler</span></div>
+  <h2>Playbook — на переиспользуемые части</h2>
+  <div class="row">
+    <pre class="term">roles/webapp/
+  tasks/main.yml        vazifalar
+  templates/app.conf.j2 shablon
+  handlers/main.yml     handler (notify bilan)
+  defaults/main.yml     standart o'zgaruvchilar
+
+# templates/app.conf.j2
+app={{ app_name }}
+host={{ inventory_hostname }}
+port={{ app_port | default(8080) }}</pre>
+    <pre class="term"># tasks/main.yml
+- name: Konfiguratsiya
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /tmp/fido-app.conf
+  notify: yozuv yangilandi
+
+# handlers/main.yml
+- name: yozuv yangilandi
+  ansible.builtin.copy:
+    content: "handler ran\n"
+    dest: /tmp/fido-handler.log</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Role и Jinja2</h4><p>В site.yml только <code>roles: [webapp]</code>. <code>{{ }}</code> — переменная, <code>inventory_hostname</code> — имя из <span class="lat">inventory</span>, <code>default(…)</code> — запасное значение.</p></div>
+    <div class="card" data-n="2"><h4>Handler</h4><p>Срабатывает только при <code>changed</code>, один раз за запуск. Для перезагрузки службы здесь module <code>service</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Variables и Vault</div>
+  <h2>Источники переменных и секреты</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Место</th><th>Приоритет</th></tr>
+      <tr><td><code>defaults/main.yml</code></td><td>самый низкий — по умолчанию</td></tr>
+      <tr><td><code>group_vars/web/</code></td><td>для группы <span class="lat">inventory</span></td></tr>
+      <tr><td><code>-e</code> (extra vars)</td><td>самый высокий — в командной строке</td></tr>
+    </table>
+    <pre class="term">$ ansible-vault create group_vars/web/vault.yml
+vault_app_secret: "..."
+
+$ ansible-vault view group_vars/web/vault.yml</pre>
+  </div>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Ошибка</h4><p>Хранить пароль в обычном текстовом файле или в git.</p></div>
+    <div class="card" data-n="2"><h4>Vault</h4><p>Файл шифруется <span class="lat">AES-256</span>; пароль — <code>.vault_pass</code> (не в git). Именование: зашифрованное — <code>vault_*</code>, используемое — <code>app_secret: "{{ vault_app_secret }}"</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Terraform + <span class="lat">Ansible</span></div>
+  <h2>Одна цепочка: создание → настройка — IP не переписывается вручную</h2>
+  <div class="row">
+    <pre class="term"># inventory.tftpl
+[web]
+academy1 ansible_host=${web_ip} ansible_user=ubuntu
+
+[db]
+academy2 ansible_host=${db_ip} ansible_user=ubuntu
+
+# main.tf (в папке Урока 2)
+resource "local_file" "inventory" {
+  filename = "${path.module}/inventory.ini"
+  content = templatefile("${path.module}/inventory.tftpl", {
+    web_ip = proxmox_virtual_environment_vm.vm["web"].ipv4_addresses[1][0]
+    db_ip  = proxmox_virtual_environment_vm.vm["db"].ipv4_addresses[1][0]
+  })
+}</pre>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Шаг</th><th>Инструмент</th><th>Что это</th></tr>
+        <tr><td>1</td><td>Terraform</td><td>создаёт VM; выводит IP (Урок 2)</td></tr>
+        <tr><td>2</td><td><span class="lat">inventory</span></td><td>IP записывается сюда (в Уроке 5 — вручную; теперь Terraform)</td></tr>
+        <tr><td>3</td><td><span class="lat">Ansible</span></td><td>настраивает сервер (<span class="lat">role</span>, template)</td></tr>
+      </table>
+      <div class="box"><code>templatefile</code> — шаблон + значения. После <code>apply</code> <code>inventory.ini</code> готов; если VM пересоздана, IP меняется — файл тоже обновляется. Оба шага могут быть в одном CI pipeline (IaC · Урок 4).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A6–A8</span></div>
+  <h2>IaC · Урок 6 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Лаб</span>Проверяется: структура роли, результат template, <span class="lat">handler</span>, Vault, <code>ping</code> по <span class="lat">inventory</span>, записанному Terraform. Условие: VM из Урока 2 работают, и <code>inventory.ini</code> (Урок 5) готов. Пароль Vault создаёт лаб (<code>~/ansible-lab/.vault_pass</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="A6"><p>Структура <code>roles/webapp/</code>: <code>tasks/main.yml</code>, <code>templates/app.conf.j2</code>, <code>handlers/main.yml</code>.</p><div class="chk"><code>./ansible-part2-lab.sh --check A6</code></div><div class="hint"><code>ansible-galaxy role init webapp</code> или вручную</div></div>
+    <div class="task" data-id="A7"><p>Шаблон записывается на сервер в <code>/tmp/fido-app.conf</code>: <code>app=fido</code>, <code>host=&lt;имя в inventory&gt;</code>.</p><div class="chk"><code>./ansible-part2-lab.sh --check A7</code></div><div class="hint">module template, <code>inventory_hostname</code></div></div>
+    <div class="task" data-id="A8"><p><span class="lat">Handler</span> сработал: на сервере есть <code>/tmp/fido-handler.log</code> с текстом <code>handler ran</code> (notify при изменении конфигурации).</p><div class="chk"><code>./ansible-part2-lab.sh --check A8</code></div><div class="hint"><code>notify:</code> и <code>handlers/main.yml</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A9–A11</span></div>
+  <h2>IaC · Урок 6 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A9"><p>В <code>site.yml</code> вызвана роль <code>webapp</code>, и playbook проходит без ошибок.</p><div class="chk"><code>./ansible-part2-lab.sh --check A9</code></div><div class="hint"><code>hosts: web</code>, <code>roles: [webapp]</code></div></div>
+    <div class="task" data-id="A10"><p><code>group_vars/web/vault.yml</code> зашифрован: есть <code>vault_app_secret</code>, открывается через <code>.vault_pass</code>.</p><div class="chk"><code>./ansible-part2-lab.sh --check A10</code></div><div class="hint"><code>ansible-vault create group_vars/web/vault.yml</code></div></div>
+    <div class="task" data-id="A11"><p>Пусть Terraform в <code>~/iac-lab/t2</code> сам записывает <code>inventory.ini</code> (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>); <code>ping</code> через <code>ansible -i</code> с этим файлом должен проходить.</p><div class="chk"><code>./ansible-part2-lab.sh --check A11</code></div><div class="hint"><code>terraform apply</code>, затем <code>ansible -i ~/iac-lab/t2/inventory.ini web -m ping</code></div></div>
+  </div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Установите <code>nginx</code> через <code>apt</code>, создайте из <code>app.conf.j2</code> конфигурацию nginx; при изменении перезагружайте через <span class="lat">handler</span>. <b>2.</b> Что делать, если <code>vault_app_secret</code> попал в git? Двумя предложениями.</div>
+  <div class="box">Следующий урок: шаблон VM в <span class="lat">Proxmox</span>, статический IP, OpenTofu и итоговый лаб.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 6 · Итоги</div>
+  <h2>Роль — переиспользование, шаблон — настройка, vault — секрет</h2>
+  <div class="box"><span class="lat">Role</span> — структура папок. Template — файл, подогнанный под сервер через Jinja2. <span class="lat">Handler</span> — только при изменении. Vault — шифрование секретов. Terraform создаёт и записывает <span class="lat">inventory</span>, <span class="lat">Ansible</span> настраивает.</div>
+</section>
+
+
+</body>
+</html>
