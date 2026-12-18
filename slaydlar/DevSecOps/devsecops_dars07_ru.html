@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Урок 7 — DAST, заголовки, audit и compliance · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 (OWASP, zaiflik turlari), Dars 2 (sirlar), Dars 3 (gate, false positive, asta qat’iylashtirish), Dars 5 (policy as code, istisno sabab bilan), Dars 6 (RBAC, kube-bench tushuncha); Docker · Dars 7 (compose); Monitoring · Dars 6 (Loki — loglarni yigʻish)
+     Yangi (shu darsda): DAST (black-box), ZAP baseline (zap-baseline.py: -t, -J, -m, -c, -I; WARN/FAIL/IGNORE; chiqish kodlari 0/1/2), xavfsizlik sarlavhalari (Content-Security-Policy + fallback yoʻq direktivalar, X-Content-Type-Options, X-Frame-Options, Strict-Transport-Security, Permissions-Policy, Cache-Control: no-store), middleware, DAST gate (zap.conf), audit trail (JSON hodisa), compliance (SOC 2, ISO 27001, CIS, nazorat → dalil)
+     Eslatma: modul yakuni — keyingi dars yoʻq; insident labi alohida. -->
+<body data-modul="DevSecOps" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Урок 7 · 2 часа</div>
+  <h1>DAST, заголовки, audit и compliance</h1>
+  <div class="sub">Проверьте работающее приложение снаружи и покажите аудитору доказательства</div>
+  <div class="goal"><b>Цель блока:</b> сканировать работающее приложение через ZAP baseline, добавлять заголовки безопасности и строить DAST gate; вести audit trail; связывать контроли со стандартами (SOC 2, ISO 27001, CIS) с доказательствами.</div>
+  <div class="chips">Разберём: <span>DAST</span><span>ZAP baseline</span><span>CSP и заголовки</span><span>DAST gate</span><span>audit trail</span><span>SOC 2 · ISO 27001 · CIS</span><span>лаб</span></div>
+  <div class="date">DevSecOps · Урок 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем</div>
+  <h2>Код чист — а приложение безопасно?</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Инструмент</th><th>На что смотрит</th><th>Где</th></tr>
+    <tr><td>SAST и SCA (Урок 3)</td><td>исходный код, библиотеки</td><td>в MR, приложение не запущено</td></tr>
+    <tr><td>trivy (Урок 4)</td><td>состав image</td><td>при build</td></tr>
+    <tr><td>checkov, conftest (Урок 5)</td><td>файлы IaC и манифестов</td><td>в MR</td></tr>
+    <tr><td><b>DAST</b></td><td><b>работающее</b> приложение — снаружи</td><td>в тестовой среде (staging)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Зачем</span>Некоторые ошибки видны <b>только при работе</b>: заголовки в ответе, неверно настроенный сервер, открытый endpoint. Код и image могут быть чисты, а настройка — нет.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · DAST</div>
+  <h2>DAST — глазами атакующего (black-box)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Код не видит</h4><p>Только HTTP: отправляет запрос, анализирует ответ — как атакующий. Язык и framework не важны.</p></div>
+    <div class="card" data-n="2"><h4>Пассивный и активный</h4><p><b>Пассивный</b> — читает ответы на обычные запросы (безвредно). <b>Активный</b> — отправляет атакующие запросы (может изменить данные).</p></div>
+    <div class="card bad" data-n="3"><h4>Только своё</h4><p>Сканировать чужой сайт — правонарушение. Активный скан — только <b>в тестовой среде</b> и с разрешения.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Связь с OWASP</span>DAST чаще находит «неверную настройку» (A05 из Урока 1) и слабые заголовки ответа; логические ошибки (IDOR) не находит — для них code review и тесты.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · ZAP baseline</div>
+  <h2>ZAP — baseline-скан</h2>
+  <pre class="term">$ docker compose run --rm zap zap-baseline.py -t http://app:8000 -J reports/zap-before.json -m 1
+WARN-NEW: Missing Anti-clickjacking Header [10020] x 1
+WARN-NEW: X-Content-Type-Options Header Missing [10021] x 3
+WARN-NEW: Content Security Policy (CSP) Header Not Set [10038] x 1
+FAIL-NEW: 0	FAIL-INPROG: 0	WARN-NEW: 6	WARN-INPROG: 0	INFO: 0	IGNORE: 0	PASS: 62</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Baseline = spider + пассивный</h4><p>ZAP обходит сайт (spider) и проверяет ответы <b>пассивными</b> правилами. Атак не отправляет — безопасно и быстро для CI (~1 минута).</p></div>
+    <div class="card" data-n="2"><h4>ZAP — в контейнере</h4><p><code>http://app:8000</code> — адрес внутри сети compose: контейнер ZAP обращается к приложению по имени сервиса.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Флаги и код выхода</div>
+  <h2>zap-baseline.py: чем управляем</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Флаг</th><th>Задача</th></tr>
+    <tr><td><code>-t URL</code></td><td>цель (только своё приложение)</td></tr>
+    <tr><td><code>-J fayl</code></td><td>отчёт JSON (читает машина)</td></tr>
+    <tr><td><code>-m N</code></td><td>максимум минут для spider</td></tr>
+    <tr><td><code>-c zap.conf</code></td><td>настройка правил: каждое правило <code>IGNORE</code> / <code>WARN</code> / <code>FAIL</code></td></tr>
+    <tr><td><code>-I</code></td><td>чтобы WARN не нарушал код выхода (нарушает только FAIL)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Код выхода</span><b>0</b> — чисто · <b>1</b> — есть FAIL · <b>2</b> — есть только WARN (с <code>-I</code> — 0). CI читает именно этот код — та же идея, что gate из Урока 3.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Чтение результата</div>
+  <h2>Находка в отчёте</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Поле (JSON)</th><th>Смысл</th></tr>
+    <tr><td><code>pluginid</code> (<code>10038</code>)</td><td>номер правила — используется в <code>zap.conf</code> и в исключении (как ID checkov, Урок 5)</td></tr>
+    <tr><td><code>riskcode</code> 0–3</td><td>info / low / medium / high</td></tr>
+    <tr><td><code>instances</code></td><td>на каких URL встретилось</td></tr>
+    <tr><td><code>solution</code></td><td>рекомендация ZAP по исправлению</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">False positive</span>Не каждый WARN — ошибка (Урок 3). Решение: исправляем или <code>IGNORE</code> — <b>с причиной</b> (правило исключения из Урока 5). Отключение без причины — «молчаливое отключение».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Заголовки безопасности</div>
+  <h2>Заголовки ответа — бесплатная защита</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Заголовок</th><th>От чего защищает</th></tr>
+    <tr><td><code>Content-Security-Policy</code></td><td>XSS: браузер знает, из каких источников разрешена загрузка</td></tr>
+    <tr><td><code>X-Content-Type-Options: nosniff</code></td><td>браузер не «угадывает» тип файла</td></tr>
+    <tr><td><code>X-Frame-Options: DENY</code></td><td>clickjacking: страницу нельзя вставить в <code>iframe</code></td></tr>
+    <tr><td><code>Strict-Transport-Security</code></td><td>браузер заходит на сайт только по HTTPS</td></tr>
+    <tr><td><code>Permissions-Policy</code></td><td>отключает возможности вроде камеры, геолокации</td></tr>
+    <tr><td><code>Cache-Control: no-store</code></td><td>персональный ответ не остаётся в proxy и кэше браузера</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Запомните</span><code>Strict-Transport-Security</code> работает только на <b>HTTPS</b>: перед приложением должен быть TLS (proxy). В лаб HTTP — заголовок всё равно добавляем и проверяем.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · CSP</div>
+  <h2>CSP: <code>default-src</code> закрывает не всё</h2>
+  <pre class="term">Content-Security-Policy: default-src 'self';
+                         frame-ancestors 'none';
+                         form-action 'self';
+                         base-uri 'self'</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>default-src</h4><p>«Запасной вариант» для загрузок скриптов, изображений, стилей: только свой домен (<code>'self'</code>).</p></div>
+    <div class="card bad" data-n="2"><h4>Директивы без запасного варианта</h4><p><code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code> — не наследуют <code>default-src</code>. Если не написаны — «разрешено всё». ZAP находит это как <code>10055</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · В FastAPI</div>
+  <h2>Один middleware — на все ответы</h2>
+  <pre class="term" data-title="app/main.py">@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Cache-Control"] = "no-store"
+    # ... CSP, Strict-Transport-Security, Permissions-Policy — в лаб
+    return resp</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>В одном месте</h4><p>Не пишется вручную для каждого endpoint. Middleware добавляет и к ответам с ошибкой (404, 500) — ZAP проверяет именно и их.</p></div>
+    <div class="card" data-n="2"><h4>Или в proxy</h4><p>Многие команды добавляют заголовки не в приложении, а в proxy перед ним — в одном месте для всех сервисов.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · DAST gate</div>
+  <h2>zap.conf и скрипт gate</h2>
+  <pre class="term" data-title="zap.conf">10038	FAIL	CSP yo'q
+10020	FAIL	clickjacking
+10021	FAIL	nosniff
+90004	IGNORE	COEP: bu servis tashqi resurs ishlatmaydi</pre>
+  <pre class="term" data-title="dast-gate.sh">docker compose run --rm -T zap zap-baseline.py -t "$URL" -c zap.conf -I -m 1
+exit $?</pre>
+  <div class="box"><span class="lbl">Стратегия</span>Как в Уроке 3: сначала <b>ядро</b> правил <code>FAIL</code> (заголовки), остальные <code>WARN</code>; затем ужесточайте постепенно. <code>IGNORE</code> — только с причиной, в <code>zap.conf</code>, чтобы было видно на review.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · В pipeline</div>
+  <h2>Где запускается DAST</h2>
+  <pre class="term">MR     → SAST · SCA · IaC · image (Dars 3–5)     ← ilova ishlamaydi
+merge  → build → staging ga deploy
+         └─ ZAP baseline (dast-gate.sh)           ← ilova ishlayapti
+hammasi ✓ → production</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Staging, не prod</h4><p>Для DAST приложение должно работать: в тестовой среде. Активный скан — только там.</p></div>
+    <div class="card" data-n="2"><h4>Два этапа</h4><p>На каждое изменение — быстрый <b>baseline</b>. Ночью или перед релизом — глубокий (активный) скан.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Audit trail</div>
+  <h2>Audit trail — кто, что, когда</h2>
+  <pre class="term">{"ts":"2026-12-18T09:41:07Z","event":"login_fail","user":"alice","ip":"172.18.0.1","outcome":"fail"}
+{"ts":"2026-12-18T09:41:09Z","event":"login_ok","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:15Z","event":"order_created","user":"alice","ip":"172.18.0.1","outcome":"ok"}
+{"ts":"2026-12-18T09:41:20Z","event":"admin_denied","user":"alice","ip":"172.18.0.1","outcome":"fail"}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Пять вопросов</h4><p><b>Когда</b> (<code>ts</code>), <b>что</b> (<code>event</code>), <b>кто</b> (<code>user</code>), <b>откуда</b> (<code>ip</code>), <b>результат</b> (<code>outcome</code>).</p></div>
+    <div class="card" data-n="2"><h4>Отличие от лога приложения</h4><p>Лог приложения — «что сломалось». Audit — «кто что сделал» (ответственность): login, отказ в правах, заказ, запросы admin.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Правила audit</div>
+  <h2>Что не писать, где хранить</h2>
+  <div class="row">
+    <div class="col bad"><h4>Не должно попадать в лог</h4><p>Пароль, token, номер карты, личные данные. Лог — тоже поверхность атаки (правило секретов из Урока 2 действует и здесь).</p></div>
+    <div class="col good"><h4>Надёжное хранение</h4><p>Вне контейнера приложения, в центральном месте (как Loki в Monitoring · Уроке 6), неизменяемое и со сроком хранения.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Польза</span>При инциденте: «alice ввела пароль неверно, потом вошла, потом попыталась зайти в admin» — восстанавливается из этих строк. Аудитору показывают именно это доказательство.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Compliance</div>
+  <h2>Compliance — доказать соответствие стандарту</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Стандарт</th><th>Что это</th></tr>
+    <tr><td><b>SOC 2</b></td><td>независимый аудитор оценивает контроли компании-поставщика услуг (спрашивают клиенты); коды: <code>CC6.1</code>, <code>CC7.2</code> ...</td></tr>
+    <tr><td><b>ISO 27001</b></td><td>система управления информационной безопасностью; контроли Annex A: <code>A.8.15</code> (logging) ...</td></tr>
+    <tr><td><b>CIS</b> Controls / Benchmarks</td><td>практический список; Benchmark — конкретная настройка (<code>kube-bench</code> из Урока 6 проверяет именно это для кластера)</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Что спрашивает аудитор</span>Не «вы в безопасности?», а «<b>докажите</b>». Для каждого контроля: требование → наша практика → <b>доказательство</b> (файл, отчёт, результат команды).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Контроль → доказательство</div>
+  <h2>Что мы построили в модуле — становится доказательством</h2>
+  <div class="tw"><table class="tbl">
+    <tr><th>Контроль</th><th>Практика (урок)</th><th>Доказательство</th></tr>
+    <tr><td>Контроль доступа</td><td>роли, RBAC (Уроки 1, 6)</td><td>код, манифест, лог <code>admin_denied</code></td></tr>
+    <tr><td>Выявление уязвимостей</td><td>SCA, trivy, DAST (Уроки 3, 4, 7)</td><td>отчёты сканеров, <code>zap-after.json</code></td></tr>
+    <tr><td>Секреты</td><td>Vault, gitleaks (Урок 2)</td><td>результат gate, policy Vault</td></tr>
+    <tr><td>Audit-лог</td><td>события JSON (Урок 7)</td><td>строки лога</td></tr>
+    <tr><td>Контроль изменений</td><td>MR + gate (Уроки 3, 5, 7)</td><td>история pipeline</td></tr>
+  </table></div>
+  <div class="box"><span class="lbl">Compliance as code</span>Доказательства собираются <b>автоматически</b>: каждый pipeline сохраняет отчёт, таблица (<code>compliance.md</code>) в git — изменения проходят review. Не за день до аудита, а каждый день.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Лаб-среда</div>
+  <h2>shop-api, ZAP и таблица compliance</h2>
+  <pre class="term">$ unzip 7-dast-compliance.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/7-dast-compliance
+$ docker compose up -d --build --wait</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>app</code> — shop-api из Урока 1, уязвимости исправлены, но заголовков и audit нет. <code>zap</code> — контейнер-инструмент (image ~2 GB: первая загрузка долгая). <code>app-bad</code> — неизменная копия без заголовков (для проверки gate). ZAP направляется <b>только</b> на эти сервисы.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>D1</b> <b>до</b> исправления <code>app/main.py</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D1–D3</span></div>
+  <h2>DevSecOps · Урок 7 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p>Просканируйте <code>http://app:8000</code> через ZAP baseline; результат <code>reports/zap-before.json</code> (есть находки 10038, 10020, 10021).</p><div class="chk"><code>./lab.sh --check D1</code></div><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></div>
+    <div class="task" data-id="D2"><p>В <code>app/main.py</code> добавьте middleware: в <b>каждый</b> ответ (и в 404) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk"><code>./lab.sh --check D2</code></div><div class="hint"><code>@app.middleware("http")</code>, затем <code>docker compose up -d --build --wait</code></div></div>
+    <div class="task" data-id="D3"><p>Запустите ZAP снова на исправленном приложении: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 остаться не должны.</p><div class="chk"><code>./lab.sh --check D3</code></div><div class="hint"><code>-J reports/zap-after.json</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D4–D6</span></div>
+  <h2>DevSecOps · Урок 7 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D4"><p><b>DAST gate:</b> в <code>zap.conf</code> 10038, 10020, 10021 — <code>FAIL</code>; дополните <code>dast-gate.sh</code>: <code>./dast-gate.sh http://app:8000</code> → 0; для <code>http://app-bad:8000</code> без заголовков → не 0.</p><div class="chk"><code>./lab.sh --check D4</code></div><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (проверка ~2 минуты)</div></div>
+    <div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — строка JSON (<code>ts, event, user, ip, outcome</code>). События: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Пароля и token нет.</p><div class="chk"><code>./lab.sh --check D5</code></div><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></div>
+    <div class="task" data-id="D6"><p><b>Compliance:</b> в <code>compliance.md</code> для 6 контролей — практика (из какого урока) и доказательство; среди доказательств — <code>reports/zap-after.json</code> и audit-лог.</p><div class="chk"><code>./lab.sh --check D6</code></div><div class="hint">доказательство — файл или <code>docker compose logs app | grep …</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>DevSecOps · Урок 7 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — для <code>90004</code> (Cross-Origin-Embedder-Policy) добавьте заголовки <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> или поставьте <code>IGNORE</code> в <code>zap.conf</code> — с причиной. Что вы выбрали и почему?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему DAST не заменяет SAST? Приведите по два примера уязвимостей, которые находит каждый.</p></div>
+    <div class="task"><p><b>3. Понятие</b> — что не записывается в audit-лог и почему? Как по логу восстановить атаку на аккаунт Alice?</p></div>
+  </div>
+  <p class="later">Модуль завершён. Следующий этап — лаб с инцидентом: сломанный stack, ваша задача — найти и исправить.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · DevSecOps 7</div>
+  <h2>DAST и compliance — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>ZAP baseline</h5><dl>
+      <dt><code>zap-baseline.py -t URL</code></dt><dd>пассивный скан</dd>
+      <dt><code>-J fayl</code></dt><dd>отчёт JSON</dd>
+      <dt><code>-m N</code></dt><dd>минуты spider</dd>
+      <dt><code>-c zap.conf</code></dt><dd>IGNORE / WARN / FAIL</dd>
+      <dt><code>-I</code></dt><dd>нарушает только FAIL</dd>
+      <dt>выход</dt><dd>0 чисто · 1 FAIL · 2 WARN</dd></dl></div>
+    <div class="cs"><h5>Заголовки</h5><dl>
+      <dt>CSP</dt><dd><code>default-src</code> + <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code></dd>
+      <dt><code>X-Content-Type-Options</code></dt><dd><code>nosniff</code></dd>
+      <dt><code>X-Frame-Options</code></dt><dd><code>DENY</code></dd>
+      <dt><code>Strict-Transport-Security</code></dt><dd>на HTTPS</dd>
+      <dt><code>Permissions-Policy</code></dt><dd>отключение возможностей</dd>
+      <dt><code>Cache-Control</code></dt><dd><code>no-store</code></dd></dl></div>
+    <div class="cs"><h5>Audit trail</h5><dl>
+      <dt>поля</dt><dd><code>ts, event, user, ip, outcome</code></dd>
+      <dt>не записывается</dt><dd>пароль, token, личные данные</dd>
+      <dt>сохранить</dt><dd>центральный, неизменяемый, со сроком</dd></dl></div>
+    <div class="cs"><h5>Compliance</h5><dl>
+      <dt>SOC 2</dt><dd>отчёт, который запрашивают клиенты</dd>
+      <dt>ISO 27001</dt><dd>система управления + Annex A</dd>
+      <dt>CIS</dt><dd>Controls и Benchmark</dd>
+      <dt>формула</dt><dd>контроль → практика → доказательство</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Урок 7 · Итоги</div>
+  <h2>Проверяйте работающее приложение, доказывайте</h2>
+  <div class="box">DAST (ZAP baseline) проверяет работающее приложение снаружи; заголовки — бесплатная защита; <code>zap.conf</code> + gate останавливают опасное изменение. Audit trail хранит «кто что сделал», а compliance связывает контроль с <b>доказательством</b>. По модулю: код (Уроки 1–3), image и IaC (Уроки 4–5), кластер (Урок 6) и работающее приложение (Урок 7) — всё проверяйте в MR, автоматически.</div>
+</section>
+
+</body>
+</html>
