@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 11 — GitOps (ArgoCD) и troubleshooting · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — kubectl describe/logs/exec; Dars 3 — Deployment; Dars 8 — probes; Dars 9 — RBAC; Dars 10 — Helm (manifest manbai sifatida)
+     Yangi (shu darsda): GitOps gʻoyasi, ArgoCD (argocd-server, repo-server, application-controller, redis), Application (source, destination, syncPolicy), Synced/OutOfSync, Healthy/Progressing/Degraded, automated (selfHeal, prune); troubleshooting metodikasi, ImagePullBackOff/ErrImagePull, CrashLoopBackOff, logs --previous
+     Eslatma: ArgoCD v3.6.1 (manifest bilan). Lab ommaviy GitHub repo (argoproj/argocd-example-apps) ga bogʻliq. Yakuniy lab alohida: k8s-final-lab.sh (F1–F4). -->
+<body data-modul="Kubernetes" data-dars="11">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 11 · 2 часа</div>
+  <h1>GitOps (ArgoCD) и устранение проблем</h1>
+  <div class="sub">Git — источник истины; если ошибка — методичная проверка</div>
+  <div class="goal"><b>Цель блока:</b> связать состояние кластера с Git (ArgoCD Application); читать состояния sync; быстро диагностировать основные ошибки (ImagePullBackOff, CrashLoopBackOff).</div>
+  <div class="chips">Разберём: <span>GitOps</span><span>ArgoCD</span><span>Application</span><span>Sync</span><span>troubleshooting</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 11 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · GitOps</div>
+  <h2>Состояние кластера — в Git</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Ручной kubectl apply</h4><p>Неизвестно, кто и когда изменил. Истории нет, вернуть трудно.</p></div>
+    <div class="card" data-n="2"><h4>GitOps</h4><p>Git — единый источник истины. Controller сравнивает кластер с Git и приводит в соответствие.</p></div>
+  </div>
+  <div class="box">Commit в Git = deploy. Revert в Git = откат. Кто что изменил — в истории Git.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ArgoCD</div>
+  <h2>Компоненты</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>argocd-server</h4><p>UI и API. Пользователь видит отсюда свои Application.</p></div>
+    <div class="card" data-n="2"><h4>repo-server</h4><p>Берёт код из Git и превращает в манифест (Helm, Kustomize, обычный YAML).</p></div>
+    <div class="card" data-n="3"><h4>application-controller</h4><p>Сравнивает состояние в Git с кластером и делает sync.</p></div>
+  </div>
+  <div class="box">Два направления: Git → кластер (sync). Если в кластере изменили вручную — это drift, ArgoCD показывает его как OutOfSync.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Application</div>
+  <h2>Что, откуда, куда</h2>
+  <pre class="term">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: guestbook
+  namespace: argocd
+spec:
+  project: default
+  source:                          # ИСТОЧНИК: Git
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    path: guestbook
+    targetRevision: HEAD
+  destination:                     # НАЗНАЧЕНИЕ: кластер и namespace
+    server: https://kubernetes.default.svc
+    namespace: guestbook
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Состояния</div>
+  <h2>Два измерения: Sync и Health</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Sync</h4><p><code>Synced</code> — Git и кластер одинаковы. <code>OutOfSync</code> — есть разница.</p></div>
+    <div class="card" data-n="2"><h4>Health</h4><p><code>Healthy</code> — ресурсы работают. <code>Progressing</code> — ещё не готово. <code>Degraded</code> — ошибка.</p></div>
+  </div>
+  <pre class="term">$ kubectl get application guestbook -n argocd
+NAME        SYNC STATUS   HEALTH STATUS
+guestbook   Synced        Healthy</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Automated sync</div>
+  <h2>Автоматическая синхронизация</h2>
+  <pre class="term">spec:
+  syncPolicy:
+    automated:
+      prune: true        # Ресурс, удалённый из Git, удаляется и из кластера
+      selfHeal: true     # ручное изменение в кластере — откатывается</pre>
+  <div class="box bad"><b>Осторожно:</b> <code>prune: true</code> — если файл в Git случайно удалён, удалится и ресурс в кластере. На production предусмотрите окно sync и review.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Установка ArgoCD, состояние Synced/Healthy у Application, automated sync, диагностика ImagePullBackOff и CrashLoopBackOff.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Подключение к частному Git-репозиторию (SSH/token), много кластеров, SSO и RBAC в ArgoCD, ApplicationSet.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Troubleshooting</div>
+  <h2>Методика: get → describe → logs → events</h2>
+  <pre class="term">$ kubectl get pods -n ns            # состояние: STATUS, RESTARTS
+$ kubectl describe pod X -n ns    # Events: что за ошибка, на каком этапе
+$ kubectl logs X -n ns            # что сказало приложение
+$ kubectl logs X -n ns --previous # ✱ лог предыдущего (упавшего) контейнера
+$ kubectl get events -n ns --sort-by=.lastTimestamp</pre>
+  <div class="box">Порядок важен: сначала состояние, потом причина (describe), потом само приложение (logs). Не гадайте — всё написано в Events и logs.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Ошибки</div>
+  <h2>Основные состояния и их смысл</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>ImagePullBackOff / ErrImagePull</h4><p>Image не найден: неверный tag, нет доступа к registry или нет Secret для частного image.</p></div>
+    <div class="card bad" data-n="2"><h4>CrashLoopBackOff</h4><p>Контейнер завершается, и время ожидания растёт. Причина: ошибка приложения, неверная command, нет конфигурации.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="3"><h4>Pending</h4><p>Pod ещё не попал на node: не хватает ресурсов, taint или PVC не Bound (Урок 7).</p></div>
+    <div class="card" data-n="4"><h4>OOMKilled</h4><p>Память превысила limit (Урок 8). Проверьте <code>limits.memory</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · CrashLoopBackOff</div>
+  <h2>Лог упавшего контейнера — <code>--previous</code></h2>
+  <pre class="term">$ kubectl get pod crash-demo -n ts-lab
+NAME         READY   STATUS             RESTARTS
+crash-demo   0/1     CrashLoopBackOff   4
+
+$ kubectl logs crash-demo -n ts-lab --previous
+...xato matni...</pre>
+  <div class="box">Текущий контейнер может ещё не успеть запуститься — поэтому лог предыдущего контейнера (<code>--previous</code>) — важнейший источник.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K54–K56</span></div>
+  <h2>Kubernetes · Урок 11 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K54"><p>ArgoCD установлен в namespace <code>argocd</code>; <code>argocd-server</code> готов (манифест v3.6.1).</p><div class="chk"><code>./k8s-part11-lab.sh --check K54</code></div><div class="hint"><code>kubectl apply -n argocd --server-side -f …/argo-cd/v3.6.1/manifests/install.yaml</code></div></div>
+    <div class="task" data-id="K55"><p>Application <code>guestbook</code> (argocd): repo <code>argocd-example-apps</code>, path <code>guestbook</code>, destination ns <code>guestbook</code>. Должен быть Synced и Healthy.</p><div class="chk"><code>./k8s-part11-lab.sh --check K55</code></div><div class="hint"><code>syncOptions: CreateNamespace=true</code></div></div>
+    <div class="task" data-id="K56"><p>В <code>guestbook</code> включён <code>syncPolicy.automated</code>.</p><div class="chk"><code>./k8s-part11-lab.sh --check K56</code></div><div class="hint"><code>automated: {}</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K57–K60</span></div>
+  <h2>Kubernetes · Урок 11 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K57"><p>Namespace ts-lab: pod <code>img-demo</code> (busybox:nosuchtag) — найдите его состояние: ImagePullBackOff или ErrImagePull.</p><div class="chk"><code>./k8s-part11-lab.sh --check K57</code></div><div class="hint"><code>kubectl describe pod img-demo -n ts-lab</code></div></div>
+    <div class="task" data-id="K58"><p>Pod <code>crash-demo</code> (busybox, <code>sh -c 'exit 1'</code>): restartCount ≥ 2.</p><div class="chk"><code>./k8s-part11-lab.sh --check K58</code></div><div class="hint"><code>restartPolicy: Always (standart)</code></div></div>
+    <div class="task" data-id="K59"><p><code>~/k8s-lab/diagnosis.txt</code>: названия обоих состояний (ImagePullBackOff, CrashLoopBackOff) и команда диагностики (<code>kubectl describe</code> или <code>kubectl logs</code>).</p><div class="chk"><code>./k8s-part11-lab.sh --check K59</code></div><div class="hint"><code>kubectl logs --previous crash-demo -n ts-lab</code></div></div>
+    <div class="task" data-id="K60"><p>С правильным image <code>img-fixed</code> (busybox:1.36, <code>sleep 3600</code>) должен быть Running. Image у pod не меняется — создайте новый pod.</p><div class="chk"><code>./k8s-part11-lab.sh --check K60</code></div><div class="hint"><code>kubectl run img-fixed --image=busybox:1.36 …</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete namespace ts-lab</code>; <code>kubectl delete application guestbook -n argocd</code>; <code>kubectl delete namespace guestbook argocd</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Итоги модуля · Итоговый лаб</div>
+  <h2>Kubernetes — итоговый лаб (F1–F4)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Deployment <code>final-app</code> (final-lab): 2 replica, readiness probe (<code>/tmp/ready</code>), requests memory 32Mi.</p><div class="chk"><code>./k8s-final-lab.sh --check F1</code></div><div class="hint"><code>readinessProbe.exec, resources.requests</code></div></div>
+    <div class="task" data-id="F2"><p>ConfigMap <code>final-cfg</code> (MSG=salom-final); внутри pod <code>echo $MSG</code> → salom-final.</p><div class="chk"><code>./k8s-final-lab.sh --check F2</code></div><div class="hint"><code>envFrom: configMapRef</code></div></div>
+    <div class="task" data-id="F3"><p>Service <code>final-svc</code>: ClusterIP, selector <code>app=final-app</code>, port 80 → targetPort 8080.</p><div class="chk"><code>./k8s-final-lab.sh --check F3</code></div><div class="hint"><code>ports: port, targetPort</code></div></div>
+    <div class="task" data-id="F4"><p>HPA <code>final-hpa</code>: <code>final-app</code>, minReplicas 2, maxReplicas 4.</p><div class="chk"><code>./k8s-final-lab.sh --check F4</code></div><div class="hint"><code>autoscaling/v2</code></div></div>
+  </div>
+  <div class="box">Итоговый лаб: <code>kubectl delete namespace final-lab</code>. Все проверки — через <code>--check all</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Модуль Kubernetes — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в Application <code>guestbook</code> <code>selfHeal: true</code>. Что произойдёт, если в кластере изменить replica через <code>kubectl scale</code>? Напишите одним предложением.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему в GitOps нельзя записывать секреты (Secret) прямо в Git? Напишите двумя предложениями (опирайтесь на Уроки 5 и 9).</p></div>
+  </div>
+  <div class="box">Модуль Kubernetes завершён. Следующий модуль — по roadmap (KURS-REJASI.md).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Итоги модуля</div>
+  <h2>Git — истина, ArgoCD — синхронизация, методика — диагностика</h2>
+  <div class="box">Application связывает состояние кластера с Git; Sync и Health отвечают на два вопроса. Если проблема: get → describe → logs (--previous) → events. Весь модуль: Pod, Deployment, Service, Ingress/Gateway, хранение, probe, виды работ, RBAC, Helm и GitOps.</div>
+</section>
+
+</body>
+</html>
