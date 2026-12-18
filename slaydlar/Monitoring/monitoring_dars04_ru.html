@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 4 — Grafana: datasource и dashboard · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 3 — PromQL (rate, sum by, nisbat, histogram_quantile, label matcher); Dars 2 — Prometheus URL, target; Docker · Dars 7 (docker compose, volume); YAML (K8s · Dars 2)
+     Yangi (shu darsda): Grafana, datasource, dashboard va panel, RED va USE, oʻzgaruvchi (label_values), $__rate_interval, provisioning (datasource va dashboard fayl sifatida), dashboard JSON export
+     Eslatma: alert qoidalari va Alertmanager keyingi darsda; bu darsda dashboard faqat koʻrsatadi. -->
+<body data-modul="Monitoring" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 4 · 2 часа</div>
+  <h1>Grafana: dashboard</h1>
+  <div class="sub">Datasource, panel, RED, переменная, provisioning</div>
+  <div class="goal"><b>Цель блока:</b> подключить Grafana к Prometheus; собрать panel по правилам «хорошего dashboard»; хранить dashboard как файл (код).</div>
+  <div class="chips">Разберём: <span>Grafana</span><span>datasource</span><span>panel</span><span>RED</span><span>USE</span><span>переменная</span><span>$__rate_interval</span><span>provisioning</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Grafana</div>
+  <h2>Grafana не хранит данные — она показывает</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Prometheus</h4><p><b>Хранит</b> метрики и отвечает на PromQL.</p></div>
+    <div class="card" data-n="2"><h4>Grafana</h4><p><b>Отправляет</b> запрос в Prometheus, показывает результат графиком/числом.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Идея</span>Grafana сама метрики не собирает. Если datasource <b>отключён</b>, panel остаются пустыми — увидели «No data», сначала проверьте datasource и <code>up</code> (Урок 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Datasource</div>
+  <h2>Подключение Prometheus к Grafana</h2>
+  <pre class="term"># provisioning/datasources/prometheus.yml
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>url</h4><p>В сети Compose — имя сервиса (<code>prometheus</code>), а не <code>localhost</code>.</p></div>
+    <div class="card" data-n="2"><h4>access: proxy</h4><p>Запрос отправляет сервер Grafana, а не браузер.</p></div>
+    <div class="card" data-n="3"><h4>uid</h4><p>Стабильный идентификатор: JSON dashboard ссылается на него.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Panel</div>
+  <h2>Dashboard — набор panel</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Panel</h4><p>Один запрос + визуализация: <b>Time series</b> (по времени), <b>Stat</b> (одно число), <b>Gauge</b>, <b>Table</b>.</p></div>
+    <div class="card" data-n="2"><h4>Запрос</h4><p>PromQL из Урока 3: <code>sum(rate(http_requests_total[5m]))</code>.</p></div>
+    <div class="card" data-n="3"><h4>Единица</h4><p><code>req/s</code>, <code>percent (0.0-1.0)</code>, <code>seconds</code> — так проще читать.</p></div>
+  </div>
+  <div class="box">UI: <b>Dashboards → New → Add visualization</b> → datasource → запрос → заголовок и единица → <b>Save</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · RED и USE</div>
+  <h2>Что показывать: RED и USE</h2>
+  <table class="tbl">
+    <tr><th>Метод</th><th>Зачем</th><th>Три вопроса</th></tr>
+    <tr><td><b>RED</b></td><td>Сервис (API, приложение)</td><td><b>R</b>ate — запросов/с · <b>E</b>rrors — доля ошибок · <b>D</b>uration — задержка (p95)</td></tr>
+    <tr><td><b>USE</b></td><td>Ресурс (CPU, диск, сеть)</td><td><b>U</b>tilization — загрузка · <b>S</b>aturation — очередь · <b>E</b>rrors — ошибки</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Связь</span>RED — что чувствует пользователь; SLI из Урока 1 (доля ошибок, задержка) берётся именно из этих panel. USE — поиск причины: метрики node-exporter (Урок 2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Хороший dashboard</div>
+  <h2>Dashboard отвечает на один вопрос</h2>
+  <div class="row">
+    <div class="col good"><h4>Хорошо</h4><p>Самое важное сверху (SLI, доля ошибок). У каждой panel заголовок и единица. Один dashboard — один сервис/вопрос. Одинаковый интервал времени.</p></div>
+    <div class="col bad"><h4>Плохо</h4><p>40 panel «всё в одном месте». Числа без единиц. Цвет без пояснения. Panel, на которые никто не смотрит.</p></div>
+  </div>
+  <div class="box">Проверка: сможет ли новый человек, глядя на dashboard, <b>за 10 секунд</b> ответить на вопрос «всё ли в порядке?»</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Переменные</div>
+  <h2>Переменная: один dashboard — много срезов</h2>
+  <pre class="term">Variable: route
+Query:    label_values(http_requests_total, route)
+
+Panel:    sum(rate(http_requests_total{route=~"$route"}[$__rate_interval]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>label_values</h4><p>Строит список из значений label в Prometheus.</p></div>
+    <div class="card" data-n="2"><h4>$route</h4><p>Выбранное значение подставляется в запрос. Для множественного выбора — <code>=~</code> (Урок 3).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · $__rate_interval</div>
+  <h2>Окно выбирает Grafana</h2>
+  <pre class="term">rate(http_requests_total[5m])               # вручную, жёстко
+rate(http_requests_total[$__rate_interval]) # Grafana считает</pre>
+  <div class="box"><span class="lbl">Почему</span>В Уроке 3 мы сказали, что окно должно быть минимум в 4 раза больше интервала scrape. <code>$__rate_interval</code> сам это обеспечивает: короткое окно для ближнего графика, длинное — для долгого периода. В panel используйте его вместо ручного <code>[5m]</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Provisioning</div>
+  <h2>Dashboard — код: файл и git</h2>
+  <pre class="term"># provisioning/dashboards/dashboards.yml
+apiVersion: 1
+providers:
+  - name: shop
+    type: file
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Из файла</h4><p><code>dashboards/*.json</code> автоматически загружаются в Grafana. Без ручных кликов, сохраняется и после перезапуска.</p></div>
+    <div class="card" data-n="2"><h4>Export</h4><p>Создайте в UI: <b>Export → Export as JSON → Save to file</b>; положите файл в <code>dashboards/</code>.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> dashboard, созданный только в UI, пропадёт, если пропадёт контейнер/volume. Важный dashboard — в репозитории.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Лаб-среда</div>
+  <h2>shop-api + Prometheus + Grafana</h2>
+  <pre class="term">$ unzip 4-grafana.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/4-grafana
+$ docker compose up -d --build</pre>
+  <div class="box"><span class="lbl">Запомните</span>Grafana: <code>http://127.0.0.1:3000</code>. В лаб логин не нужен — <b>только для лаб</b>. <code>loadgen</code> сам создаёт трафик. Файл datasource <b>пишете вы</b>; dashboard <code>shop.json</code> в начале пустой.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">G1–G3</span></div>
+  <h2>Monitoring · Урок 4 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Поднимите stack: <code>docker compose up -d --build</code>. Grafana должна открыться на <code>http://127.0.0.1:3000</code>.</p><div class="chk"><code>./lab.sh --check G1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: datasource Prometheus (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Затем <code>docker compose restart grafana</code>.</p><div class="chk"><code>./lab.sh --check G2</code></div><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></div>
+    <div class="task" data-id="G3"><p>В dashboard «Shop API» (<code>uid shop-api</code>) panel «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk"><code>./lab.sh --check G3</code></div><div class="hint">Не включайте «Export for sharing externally»</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">G4–G6</span></div>
+  <h2>Monitoring · Урок 4 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G4"><p><b>RED</b>: ещё 2 panel в <code>shop.json</code> — Errors (доля 5xx, <code>status=~"5.."</code>) и Duration (<code>histogram_quantile</code>). Всего минимум 3 panel.</p><div class="chk"><code>./lab.sh --check G4</code></div><div class="hint">Запросы Q2 и Q4 из Урока 3</div></div>
+    <div class="task" data-id="G5"><p>Добавьте переменную <code>route</code> (<code>label_values(http_requests_total, route)</code>), используйте <code>$route</code> хотя бы в одной panel.</p><div class="chk"><code>./lab.sh --check G5</code></div><div class="hint">Dashboard settings → Variables → Add variable</div></div>
+    <div class="task" data-id="G6"><p>Во всех <code>rate(...)</code> вместо ручного <code>[5m]</code> используйте <code>$__rate_interval</code>. Сохраните JSON заново.</p><div class="chk"><code>./lab.sh --check G6</code></div><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 4 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в dashboard panel <b>Stat</b>: «Availability (SLI)» = <code>1 - (доля 5xx)</code>, единица percent, ниже 99.9% — красный.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — какие два места вы проверите, если в dashboard «No data»?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — почему опасно оставлять dashboard только в UI? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Alertmanager — не сидеть перед dashboard: о проблеме сообщат сами.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 4 · Итоги</div>
+  <h2>Prometheus хранит, Grafana показывает</h2>
+  <div class="box">Datasource — подключение Grafana к Prometheus (<code>uid</code>, <code>url</code>). RED для сервиса, USE для ресурса. Dashboard отвечает на один вопрос. <code>$route</code> — переменная; <code>$__rate_interval</code> — окно. Datasource и dashboard — файлы: <code>provisioning</code> + <code>shop.json</code> в репозитории.</div>
+</section>
+
+</body>
+</html>
