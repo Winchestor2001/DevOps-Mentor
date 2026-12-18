@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 8 — Архитектура облака: сборка системы из сервисов · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 2 — EC2; Cloud · Dars 3 — VPC, public/private subnet; Cloud · Dars 4 — S3, snapshot; Cloud · Dars 5 — ALB, Auto Scaling, Route 53, CloudFront; Cloud · Dars 6 — RDS Multi-AZ, DynamoDB, Secrets Manager, CloudWatch; Cloud · Dars 7 — Lambda, SQS, SNS, Well-Architected, xarajat
+     Yangi (shu darsda): servis spektri (boshqaruv darajasi), stateless qatlam, HA va DR farqi, RPO/RTO, DR strategiyalari (backup & restore, pilot light, warm standby, active-active), uch qatlamli andoza, asinxron andoza, trade-off, multi-region va vendor lock-in, ADR
+     Eslatma: bu dars lab siz — faqat deck + sayt boʻlimi (CLAUDE.md 1.7 istisno). Yangi buyruq yoʻq: hamma narsa avvalgi darslardagi servislardan yigʻiladi. K8s va IaC ga faqat «Keyingi modul: IaC» matn havolasi. -->
+<body data-modul="Cloud" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 8 · 2 часа</div>
+  <h1>Архитектура облака</h1>
+  <div class="sub">Собираем устойчивую систему из отдельных сервисов</div>
+  <div class="goal"><b>Цель блока:</b> собрать сервисы Уроков 1–7 в одну систему; обоснованно выбирать, какой сервис нужен на каком уровне, компромисс между устойчивостью (HA, DR) и расходами и записывать принятое решение.</div>
+  <div class="chips">Разберём: <span>спектр сервисов</span><span>stateless</span><span>HA</span><span>DR: RPO/RTO</span><span>шаблоны</span><span>trade-off</span><span>ADR</span></div>
+  <div class="date">Cloud · Урок 8 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Спектр сервисов</div>
+  <h2>Уровень управления: сколько вы, сколько AWS</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>EC2</b><i>и ОС, и приложение ваши</i></div><div class="ar w" data-l="kamroq ish"></div>
+      <div class="nd"><b>RDS</b><i>ОС — AWS, приложение — вы</i></div><div class="ar w" data-l="kamroq ish"></div>
+      <div class="nd or"><b>Lambda · DynamoDB</b><i>только код и данные</i></div><div class="ar w" data-l="kamroq ish"></div>
+      <div class="nd dash"><b>SaaS</b><i>готовый продукт (как Gmail)</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Влево — контроль</h4><p>Все настройки у вас, но patch, backup и масштабирование — тоже ваша работа.</p></div>
+    <div class="card" data-n="2"><h4>Вправо — удобство</h4><p>Меньше операций, но больше ограничений и сильнее привязка к сервису.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Напоминание из Урока 6</span>Таблица «Кто чем управляет» была для RDS/DynamoDB — теперь применяем её ко всей системе: для каждого уровня выбираем одну точку на спектре.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Stateless-уровень</div>
+  <h2>Выносим состояние с сервера</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Состояние на сервере</h4><p>Сессия, загруженный файл, кеш — на собственном диске instance. Instance погиб — вместе с ним уходят сессия пользователя и файл; ASG заменил instance — состояние потеряно.</p></div>
+    <div class="card good" data-n="2"><h4>Stateless-сервер</h4><p>Все instance одинаковы и заменяемы. Состояние снаружи: файл — S3 (Урок 4), данные — RDS/DynamoDB (Урок 6), секрет — Secrets Manager.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Какой уровень</th><th>Есть ли состояние</th><th>Масштабирование</th></tr>
+    <tr><td>Web / API instance</td><td>нет (stateless)</td><td>сколько угодно через Auto Scaling (Урок 5)</td></tr>
+    <tr><td>База, хранилище объектов</td><td>есть</td><td>управляемый сервис: Multi-AZ, реплика, backup</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Правило</span>Если можно в любой момент удалить instance и ничего не потеряется — уровень stateless.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Высокая доступность (HA)</div>
+  <h2>Система работает, даже если откажет одна AZ</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>ALB</b><i>2 public subnet</i></div><div class="ar w" data-l="ikkalasiga"></div>
+      <div class="nd"><b>EC2 · AZ-a</b><i>private subnet</i></div><div class="ar" style="flex-basis:18px"></div>
+      <div class="nd"><b>EC2 · AZ-b</b><i>private subnet</i></div><div class="ar w" data-l="ikkalasi → baza"></div>
+      <div class="nd or"><b>RDS основной</b><i>AZ-a</i></div><div class="ar" style="flex-basis:18px"></div>
+      <div class="nd dash"><b>RDS резервный</b><i>AZ-b · failover</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Каждый уровень — минимум в 2 AZ</h4><p>ALB (Урок 5), ASG min ≥ 2 (Урок 5), RDS Multi-AZ (Урок 6). Одной AZ недостаточно.</p></div>
+    <div class="card" data-n="2"><h4>Единая точка отказа (SPOF)</h4><p>Один instance, один NAT, база в одной AZ — откажет эта «единая точка», и остановится всё. Ищите её на диаграмме.</p></div>
+  </div>
+  <div class="box">HA — «чтобы небольшой сбой был незаметен». Защищает от неисправности <b>внутри одного региона</b>; для отказа всего региона или случайно удалённой базы — следующий слайд.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · DR: RPO и RTO</div>
+  <h2>После катастрофы: сколько теряем, сколько ждём</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>RPO — <span class="lat">Recovery Point Objective</span></h4><p>За какой максимум <b>времени</b> мы готовы потерять данные. RPO = 15 минут → могут пропасть последние 15 минут.</p></div>
+    <div class="card" data-n="2"><h4>RTO — <span class="lat">Recovery Time Objective</span></h4><p>За какое время система обязана снова заработать. RTO = 1 час → в течение часа после катастрофы сервис должен быть восстановлен.</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>последний backup</b><i>данные есть до этого момента</i></div><div class="ar w" data-l="RPO"></div>
+      <div class="nd or"><b>катастрофа</b><i>t = 0</i></div><div class="ar w" data-l="RTO"></div>
+      <div class="nd"><b>восстановлено</b><i>сервис вернулся</i></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Важно</span>RPO и RTO — не техническое, а решение <b>руководства</b>: вытекает из ответа на вопрос «сколько стоит час простоя?». Чем меньше значение, тем дороже.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Стратегии DR</div>
+  <h2>Четыре ступени: от дешёвой и медленной к дорогой и быстрой</h2>
+  <table class="tbl">
+    <tr><th>Стратегия</th><th>Что стоит во втором регионе</th><th>RTO / RPO</th><th>Цена</th></tr>
+    <tr><td>Backup &amp; restore</td><td>только копии: snapshot и копия в S3 (Урок 4)</td><td>часы / часы</td><td>самая дешёвая</td></tr>
+    <tr><td>Pilot light</td><td>работает репликация базы, серверы выключены (только готовый AMI)</td><td>десятки минут / минуты</td><td>дешёвая</td></tr>
+    <tr><td>Warm standby</td><td>уменьшенная, но работающая полная копия</td><td>минуты / секунды</td><td>средняя</td></tr>
+    <tr><td>Active-active</td><td>оба региона принимают трафик</td><td>≈ 0 / ≈ 0</td><td>самая дорогая, самая сложная</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Выбор</span>Сначала получите RPO/RTO от руководства компании, затем выбирайте <b>самую дешёвую ступень, которая выполняет условие</b>. Для внутреннего сервиса часто хватает Backup &amp; restore.</div>
+  <div class="box bad"><span class="lbl">Ошибка</span>Backup делается, но никогда не проверяется восстановлением. Невосстановленный backup — не backup: периодически проверяйте DR.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Шаблон 1: трёхуровневый</div>
+  <h2>Классическая веб-система (shop-api)</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Route 53</b><i>DNS</i></div><div class="ar"></div>
+      <div class="nd"><b>CloudFront</b><i>CDN, статика</i></div><div class="ar"></div>
+      <div class="nd on"><b>ALB</b><i>public subnet</i></div><div class="ar"></div>
+      <div class="nd or"><b>ASG · EC2</b><i>private · stateless</i></div><div class="ar"></div>
+      <div class="nd"><b>RDS Multi-AZ</b><i>private</i></div>
+    </div>
+  </div>
+  <table class="tbl">
+    <tr><th>Слой</th><th>Сервис</th><th>Вспомогательное</th></tr>
+    <tr><td>Вход</td><td>Route 53, CloudFront, ALB</td><td>S3 — статические файлы</td></tr>
+    <tr><td>Приложение</td><td>EC2 + Auto Scaling</td><td>IAM role, Secrets Manager</td></tr>
+    <tr><td>Данные</td><td>RDS Multi-AZ</td><td>snapshot, alarm CloudWatch</td></tr>
+  </table>
+  <div class="box good"><span class="lbl">Когда</span>Текущее приложение написано как сервер, трафик ровный, команда знакома с традиционным подходом. Самый простой и понятный путь.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Шаблон 2: асинхронный</div>
+  <h2>Уровни, разделённые очередью</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>API</b><i>принимает заказ</i></div><div class="ar" data-l="yozadi"></div>
+      <div class="nd on"><b>SQS</b><i>очередь</i></div><div class="ar" data-l="trigger"></div>
+      <div class="nd or"><b>Lambda</b><i>обрабатывает</i></div><div class="ar"></div>
+      <div class="nd"><b>DynamoDB</b><i>результат</i></div><div class="ar" data-l="SNS"></div>
+      <div class="nd dash"><b>email · другая очередь</b><i>fan-out</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Нагрузка резко скачет</h4><p>Очередь — «амортизатор»: API отвечает быстро, обработка идёт в своём темпе. Lambda запускается триггером по сообщению в очереди (Урок 7).</p></div>
+    <div class="card bad" data-n="2"><h4>Цена</h4><p>Результат не мгновенный; сообщение может прийти дважды (в стандартной очереди SQS; обработка должна быть безопасной при повторе); ошибки сложнее отслеживать.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Trade-off</div>
+  <h2>Правильного ответа нет — есть компромисс</h2>
+  <table class="tbl">
+    <tr><th>Столп</th><th>Трёхуровневый (EC2)</th><th>Асинхронный (SQS + Lambda)</th></tr>
+    <tr><td>Сложность</td><td>низкая — знакомая модель</td><td>высокая — много сервисов, трудно наблюдать</td></tr>
+    <tr><td>Скачок нагрузки</td><td>ASG добавляет медленно (минуты)</td><td>очередь поглощает, Lambda быстро подключается</td></tr>
+    <tr><td>Цена при постоянной нагрузке</td><td>низкая: сервер постоянно занят, цена предсказуема</td><td>может быть большой (каждый вызов)</td></tr>
+    <tr><td>Цена при малой нагрузке</td><td>пустой сервер тоже стоит денег</td><td>не работает — денег нет</td></tr>
+    <tr><td>Контроль</td><td>полный (ОС, kernel)</td><td>ограничения: timeout, память</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Напоминание из Урока 7</span>Проверяйте решение по 6 столпам (Well-Architected), следите за расходами по тегам — новый шаблон значит новую строку расходов.</div>
+  <div class="box">Шаблоны смешиваются: основной API — EC2, побочные задачи (уменьшение картинок, email) — очередь + Lambda.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Привязка</div>
+  <h2><span class="lat">Multi-region</span> и <span class="lat">vendor lock-in</span></h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4><span class="lat">Multi-region</span></h4><p>Только если этого требует регулятор, очень жёсткий RTO или глобальные пользователи. Цена и сложность резко растут: репликация данных, маршрутизация DNS.</p></div>
+    <div class="card" data-n="2"><h4><span class="lat">Vendor lock-in</span></h4><p>Чем «специфичнее» сервис (DynamoDB, Lambda), тем дороже уход с него. Стандартная технология (PostgreSQL, контейнер) — уйти легко.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Подход</th><th>Польза</th><th>Цена</th></tr>
+    <tr><td>Только собственные сервисы AWS</td><td>быстро, мало операций</td><td>сильная привязка</td></tr>
+    <tr><td>Стандартная технология + AWS</td><td>можно перенести</td><td>часть операций — на вас</td></tr>
+    <tr><td>Гибрид: свои серверы + AWS</td><td>данные в стране, нагрузка в облаке</td><td>две среды в эксплуатации</td></tr>
+  </table>
+  <div class="box"><span class="lbl">На практике</span>Чтобы избежать <span class="lat">lock-in</span>, не делайте всё универсальным: привязывайтесь намеренно, где нужно, но это решение должно быть <b>записано</b> (следующий слайд).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · ADR</div>
+  <h2>Запишите решение</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th colspan="2">ADR-003 — обработка отчётов через очередь <span class="muted">· 2026-12-17 · принято</span></th></tr>
+        <tr><td>Контекст</td><td>Ежедневный отчёт занимает 5 минут, API отдаёт timeout</td></tr>
+        <tr><td>Решение</td><td>API пишет сообщение в SQS, Lambda формирует отчёт</td></tr>
+        <tr><td>Варианты</td><td>1) увеличить Auto Scaling — дорого; 2) выполнять отчёт синхронно в API — timeout</td></tr>
+        <tr><td>Последствие</td><td>+ API отвечает быстро; − результат не мгновенный; для сообщений с ошибкой нужна dead-letter очередь (Урок 7)</td></tr>
+        <tr><td>Пересмотр</td><td>когда нагрузка вырастет в 10 раз</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>ADR — <span class="lat">Architecture Decision Record</span></h4><p>Одно решение — один короткий файл (в repo, рядом с кодом). Что, почему, какие варианты отклонены.</p></div>
+      <div class="card" data-n="2"><h4>Зачем нужен</h4><p>Через полгода на вопрос «почему SQS?» команда не вспомнит. ADR — память архитектуры.</p></div>
+      <div class="card" data-n="3"><h4>Последствие — двустороннее</h4><p>Записывайте не только пользу, но и цену. Тогда ADR честный.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Чек-лист</div>
+  <h2>Покритикуйте свою схему архитектуры сами</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Есть ли единая точка отказа?</h4><p>Одна AZ, один NAT, один instance, вручную созданный ресурс — задайте вопрос по каждому.</p></div>
+    <div class="card" data-n="2"><h4>Где состояние?</h4><p>На диске сервера ничего не должно оставаться (stateless).</p></div>
+    <div class="card" data-n="3"><h4>Записаны ли RPO/RTO?</h4><p>Выбранная ступень DR удовлетворяет этим цифрам? Когда вы в последний раз проверяли восстановление?</p></div>
+    <div class="card" data-n="4"><h4>Кто на что получает разрешение?</h4><p>У каждого уровня своя IAM role, минимальное разрешение (Уроки 1, 7).</p></div>
+    <div class="card" data-n="5"><h4>На кого относятся расходы?</h4><p>На всех ресурсах есть тег, бюджет и alarm (Уроки 1, 7).</p></div>
+    <div class="card" data-n="6"><h4>Записано ли решение?</h4><p>Для важного выбора есть ADR.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 8 — домашнее задание (без лаб, письменно)</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Схема.</b> Нарисуйте архитектуру небольшого интернет-магазина (на бумаге или в любом инструменте): уровни, subnet, AZ. В каждом блоке подпишите сервис (из Уроков 1–7).</p></div>
+    <div class="task"><p><b>2. SPOF.</b> Найдите на своей схеме единые точки отказа и напишите, как их устранить.</p></div>
+    <div class="task"><p><b>3. RPO/RTO.</b> Для магазина сами задайте RPO и RTO, обоснуйте, почему так, и выберите подходящую ступень DR.</p></div>
+    <div class="task"><p><b>4. ★ ADR.</b> Напишите ADR для одного самого важного решения (контекст, решение, отклонённый вариант, последствие). По желанию: сравните со вторым (асинхронным) шаблоном.</p></div>
+  </div>
+  <div class="box">В этом уроке лаб нет: результат — схема и 1 страница текста. Положите их в repo как <code>README.md</code> — это станет основой для работ в следующем модуле.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка</div>
+  <h2>Cloud · Урок 8 — краткая памятка</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Устойчивость</h5><dl>
+      <dt><code>HA</code></dt><dd>внутри одного региона, 2+ AZ</dd>
+      <dt><code>DR</code></dt><dd>восстановление после катастрофы</dd>
+      <dt><code>RPO</code></dt><dd>сколько данных можно потерять</dd>
+      <dt><code>RTO</code></dt><dd>за какое время нужно восстановить</dd>
+      <dt><code>SPOF</code></dt><dd>единая точка отказа</dd></dl></div>
+    <div class="cs"><h5>Ступени DR (дёшево → дорого)</h5><dl>
+      <dt><code>backup &amp; restore</code></dt><dd>только копии</dd>
+      <dt><code>pilot light</code></dt><dd>база работает, серверы выключены</dd>
+      <dt><code>warm standby</code></dt><dd>уменьшенная работающая копия</dd>
+      <dt><code>active-active</code></dt><dd>оба региона работают</dd></dl></div>
+    <div class="cs"><h5>Шаблоны</h5><dl>
+      <dt><code>uch qatlamli</code></dt><dd>ALB → ASG → RDS</dd>
+      <dt><code>asinxron</code></dt><dd>API → SQS → Lambda → DB</dd>
+      <dt><code>stateless</code></dt><dd>состояние — в S3 / DB / Secrets</dd></dl></div>
+    <div class="cs"><h5>Решение</h5><dl>
+      <dt><code>trade-off</code></dt><dd>сложность · цена · устойчивость</dd>
+      <dt><code>lock-in</code></dt><dd>привязывайтесь намеренно и записывайте</dd>
+      <dt><code>ADR</code></dt><dd>контекст · решение · варианты · последствие</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Итоги модуля</div>
+  <h2>IAM → EC2 → VPC → S3 → Нагрузка → Данные → Сообщения → Архитектура</h2>
+  <div class="box">Cloud 1–8: аккаунт и разрешения, сервер, сеть, хранилище, нагрузка и DNS, управляемая база, serverless и сообщения, сборка всего в устойчивую систему. Перед выбором сервиса получите RPO/RTO от руководства, записывайте решение в ADR, не забывайте удалять ресурсы лаб.</div>
+  <div class="box">Следующий модуль: IaC — Infrastructure as Code.</div>
+</section>
+
+</body>
+</html>
