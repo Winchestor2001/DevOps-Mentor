@@ -101,6 +101,24 @@ def units(src: str):
     return sorted(out)
 
 
+COMMON = Path(__file__).with_name("ru_common.json")  # uz -> ru: qayta ishlatiladigan birliklar (apply oʻzi toʻldiradi)
+
+
+def _mask(t: str):
+    z = re.findall(r"<code>[\w.-]+\.zip</code>", t)
+    return re.sub(r"<code>[\w.-]+\.zip</code>", "<code>@ZIP@</code>", t), z
+
+
+def common_get(com, t):
+    k, z = _mask(t)
+    v = com.get(k)
+    if v is None:
+        return None
+    for x in z:
+        v = v.replace("<code>@ZIP@</code>", x, 1)
+    return v
+
+
 def inline_sig(s: str):
     return re.findall(r"</?[a-zA-Z0-9]+[^>]*>", s)
 
@@ -113,6 +131,14 @@ def main():
     cmd, deck = sys.argv[1], Path(sys.argv[2])
     src = deck.read_text(encoding="utf-8")
     us = units(src)
+    com = json.loads(COMMON.read_text(encoding="utf-8")) if COMMON.exists() else {}
+    if cmd == "list":  # ixcham: faqat tarjima kerak boʻlganlar, «id| matn»
+        for i, (a, b, k) in enumerate(us):
+            t = src[a:b]
+            rest = re.sub(r"<(code|kbd)[^>]*>.*?</\\1>|<[^>]+>|&\\w+;", "", t, flags=re.S)
+            if LETTER.search(rest) and t.strip() != "Fido-Biznes Academy" and common_get(com, t) is None:
+                print(f"{i}| " + t.replace("\n", "\\n"))
+        return
     if cmd == "extract":
         json.dump([{"id": i, "t": src[a:b]} for i, (a, b, k) in enumerate(us)], sys.stdout, ensure_ascii=False, indent=0)
         print()
@@ -129,12 +155,17 @@ def main():
     res, last, bad = [], 0, 0
     for i, (a, b, k) in enumerate(us):
         res.append(src[last:a])
-        new = tr.get(str(i))
         old = src[a:b]
+        new = tr.get(str(i))
+        if new is None:
+            new = common_get(com, old)
         if new is None:
             res.append(old)
         else:
-            if k == "run" and (inline_sig(new) != inline_sig(old) or protected(new) != protected(old)):
+            force = new.startswith("!")  # «!» — tekshiruvni oʻtkazib yuborish (kod ichidagi oʻrinbosar, masalan fayl→файл)
+            if force:
+                new = new[1:].lstrip()
+            if k == "run" and not force and (sorted(inline_sig(new)) != sorted(inline_sig(old)) or sorted(protected(new)) != sorted(protected(old))):
                 print(f"✗ id {i}: inline teglar/code mos emas\n   asl: {old}\n   tr : {new}", file=sys.stderr)
                 bad += 1
                 res.append(old)
@@ -149,6 +180,10 @@ def main():
         print(f"{bad} ta birlik rad etildi — {dst.name} yozilmadi", file=sys.stderr)
         sys.exit(1)
     dst.write_text(out, encoding="utf-8")
+    for i, (a, b, k) in enumerate(us):  # oʻrganish: qisqa, kodsiz juftliklar
+        if str(i) in tr and k == "run" and len(src[a:b]) < 220 and tr[str(i)] != src[a:b]:
+            com[_mask(src[a:b])[0]] = _mask(tr[str(i)])[0]
+    COMMON.write_text(json.dumps(com, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
     left = sum(1 for i in range(len(us)) if str(i) not in tr)
     print(f"✓ {dst} · {len(us)} birlik, tarjimasiz: {left}")
 

@@ -185,3 +185,6 @@ kbd{font-family:var(--mono);font-size:.92em}
 /* ikki ustunli shpargalka: <div class="cheat wide"> — uzun buyruqlar kesilmasin */
 .cheat.wide{grid-template-columns:1fr 1fr}
 .cheat.wide .cs dt code{max-width:290px}
+
+/* rus tilidagi nusxa (*_ru.html): kirill soʻzlar kengroq — shpargalka sarlavhasi tor ustunga sigʻsin */
+html[lang="ru"] section.cheat>h2{font-size:21px;line-height:1.15}

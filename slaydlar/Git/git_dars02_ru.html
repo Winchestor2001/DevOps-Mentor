@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 2 — Git изнутри · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): snapshot, obyektlar (blob/tree/commit/tag), SHA, .git/ tuzilishi, HEAD va branch, detached HEAD, switch, plumbing buyruqlar, .gitignore, .gitattributes, LFS
+     Kerak boʻladi: Git · Dars 1 (add, commit, status, restore, log --oneline) -->
+<body data-modul="Git" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 2 · 2 часа</div>
+  <h1>Git изнутри</h1>
+  <div class="sub">Объекты, папка <code>.git/</code>, HEAD и branch «на самом деле»</div>
+  <div class="goal"><b>Цель блока:</b> понять, как Git хранит данные: snapshot, четыре типа объектов, SHA, HEAD и branch. Исключать ненужные файлы через <code>.gitignore</code>.</div>
+  <div class="chips">Разберём: <span>snapshot</span><span>blob, tree, commit, tag</span><span>SHA-1</span><span><code>.git/</code></span><span>HEAD, branch</span><span>plumbing</span><span><code>.gitignore</code></span><span><code>.gitattributes</code></span><span>LFS</span><span>лаб</span></div>
+  <div class="date">Git · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Snapshot</div>
+  <h2>Git хранит не разницу, а снимок</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Delta (SVN)</h4><p>Базовый файл + список изменений для каждой версии. Чтобы получить старую версию, нужно последовательно применить все дельты.</p></div>
+    <div class="card big" data-n="2"><h4>Snapshot (Git)</h4><p>Каждый commit — снимок всего проекта. Неизменённый файл не сохраняется заново: на него ставится ссылка на прежнюю копию.</p></div>
+    <div class="card" data-n="3"><h4>Результат</h4><p>Переключение branch, <code>diff</code>, открытие старой версии — мгновенно и без сети.</p></div>
+  </div>
+  <pre class="term">
+$ git log --oneline
+c3 feat: v3
+b2 feat: v2
+a1 feat: v1
+$ git cat-file -p a1:app.py      # старая версия — сразу
+print('v1')
+$ du -sh .git
+92K .git</pre>
+  <div class="box">На диске Git позже сжимает похожие объекты в pack-файлы (<code>git gc</code>) — но логически каждый commit — полный снимок.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Объекты</div>
+  <h2>Четыре типа объектов — все именуются по SHA</h2>
+  <table class="tbl">
+    <tr><th>Объект</th><th>Что внутри</th></tr>
+    <tr><td><code>blob</code></td><td>только содержимое файла (ни имени, ни прав)</td></tr>
+    <tr><td><code>tree</code></td><td>папка: имена, права, SHA для blob / tree</td></tr>
+    <tr><td><code>commit</code></td><td>корневой tree + parent + автор + дата + сообщение</td></tr>
+    <tr><td><code>tag</code></td><td>аннотированный тег: имя для commit, автор, сообщение (релизы)</td></tr>
+  </table>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>commit a1b2c3d</b><i>автор · дата · сообщение</i></div><div class="ar w" data-l="ildiz tree"></div>
+      <div class="nd or"><b>tree 9f8e7d6</b><i>имена + права</i></div><div class="ar w" data-l="fayl mazmuni"></div>
+      <div class="nd"><b>blob ce01362</b><i>README.md</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1">parent → commit <span class="lat">4d5e6f7</span> (предыдущий снимок)</span></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="c"><h4>commit a1b2c3d</h4><p>автор, дата, сообщение, <b>parent</b> — предыдущий commit (<code>4d5e6f7</code>)</p></div>
+    <div class="card" data-n="t"><h4>tree 9f8e7d6</h4><p>корневая папка: имена + права; <code>src/</code> — вложенный tree</p></div>
+    <div class="card" data-n="b"><h4>blob ce01362</h4><p>содержимое <code>README.md</code>; <code>77aa88b</code> — содержимое <code>app.py</code></p></div>
+  </div>
+  <div class="box">Одинаковое содержимое — одинаковый SHA. У 100 одинаковых файлов будет один blob (<code>e69de29</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SHA</div>
+  <h2>Содержимое — это адрес</h2>
+  <pre class="term">
+$ echo hello | git hash-object --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+$ echo hello > a.txt &amp;&amp; git hash-object a.txt
+ce013625030ba8dba906f756967f9e9ca394464a
+$ git cat-file -t ce01362
+blob
+$ git cat-file -p HEAD
+tree 4d5e6f7…
+parent 9f8e7d6…
+author Ali Valiyev &lt;ali@example.com&gt; 1761206400 +0500
+committer Ali Valiyev &lt;ali@example.com&gt; 1761206400 +0500
+feat: v3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Целостность</h4><p>Изменится один байт файла — SHA станет совсем другим. SHA commit включает и parent.</p></div>
+    <div class="card" data-n="2"><h4>Короткий SHA</h4><p>Обычно хватает первых 7 символов: <code>git cat-file -p 3f2a1c9</code>.</p></div>
+    <div class="card" data-n="3"><h4>SHA-256</h4><p>Новые версии Git поддерживают (<code>git init --object-format=sha256</code>), но пока почти везде SHA-1.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · .git/</div>
+  <h2>Сам репозиторий — одна папка</h2>
+  <table class="tbl">
+    <tr><th>Путь</th><th>Что это</th></tr>
+    <tr><td><code>.git/objects/</code></td><td>все объекты (сжатые, по SHA)</td></tr>
+    <tr><td><code>.git/refs/heads/</code></td><td>локальные branch — у каждого файл с SHA commit</td></tr>
+    <tr><td><code>.git/refs/tags/</code></td><td>теги</td></tr>
+    <tr><td><code>.git/HEAD</code></td><td>на каком вы сейчас branch</td></tr>
+    <tr><td><code>.git/index</code></td><td>зона staging (бинарный файл)</td></tr>
+    <tr><td><code>.git/config</code></td><td>настройки именно этого репозитория (<code>--local</code>)</td></tr>
+    <tr><td><code>.git/hooks/</code></td><td>автоматические скрипты (<code>pre-commit</code> …)</td></tr>
+    <tr><td><code>.git/logs/</code></td><td>история перемещений HEAD — для reflog</td></tr>
+  </table>
+  <pre class="term">
+$ cat .git/refs/heads/main
+3f2a1c9e8d…
+</pre>
+  <div class="box bad">Если удалить <code>.git/</code> — вся история пропадёт, а файлы станут обычной папкой.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · HEAD и branch</div>
+  <h2>Branch — не копия, а указатель</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>HEAD → main</h4><p><code>ref: refs/heads/main</code> — HEAD указывает на branch, а branch — на SHA последнего commit (<code>d4…</code>).</p></div>
+    <div class="card bad" data-n="2"><h4>detached HEAD</h4><p>HEAD указывает прямо на SHA commit — branch нет.</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>HEAD</b><i>где я</i></div><div class="ar w" data-l="ref"></div>
+      <div class="nd or"><b>main</b><i>branch = указатель</i></div><div class="ar w" data-l="oxirgi commit"></div>
+      <div class="nd"><b>d4e5f6a</b><i>feat: v3</i></div><div class="ar w" data-l="parent"></div>
+      <div class="nd"><b>b2c3d4e</b><i>feat: v2</i></div><div class="ar w" data-l="parent"></div>
+      <div class="nd"><b>a1b2c3d</b><i>feat: v1</i></div>
+    </div>
+  </div>
+  <pre class="term">
+$ cat .git/HEAD
+ref: refs/heads/main
+$ git switch -c feature/login
+$ cat .git/HEAD
+ref: refs/heads/feature/login
+$ git switch --detach a1
+HEAD is now at a1 feat: v1
+$ cat .git/HEAD
+a1b2c3d4…                  # не branch — SHA</pre>
+  <div class="box">Commit указывают на родителя; branch — указатель на последний commit. Commit, сделанные в detached HEAD, не принадлежат ни одному branch. Сохраните их до ухода: <code>git switch -c rescue</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Plumbing</div>
+  <h2>Что происходит внутри porcelain-команд</h2>
+  <pre class="term">
+$ echo "hi" > f.txt
+$ git hash-object -w f.txt          # запись blob
+45b983be36b73c0788dc9cbcb76cbb80fc7bb057
+$ git update-index --add f.txt      # в index
+$ T=$(git write-tree)               # tree
+$ C=$(echo "msg" | git commit-tree $T -p HEAD)
+$ git update-ref refs/heads/main $C # двигает branch
+$ git log --oneline -1
+5e6f7a8 msg</pre>
+  <table class="tbl">
+    <tr><th>Porcelain</th><th>= plumbing</th></tr>
+    <tr><td><code>git add f</code></td><td><code>hash-object -w</code> + <code>update-index</code></td></tr>
+    <tr><td><code>git commit</code></td><td><code>write-tree</code> + <code>commit-tree</code> + <code>update-ref</code></td></tr>
+    <tr><td><code>git switch b</code></td><td><code>symbolic-ref HEAD</code> + обновление файлов</td></tr>
+    <tr><td><code>git cat-file -p X</code></td><td>содержимое объекта</td></tr>
+  </table>
+  <div class="box">Plumbing — для скриптов и понимания. В повседневной работе используются porcelain-команды.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · .gitignore</div>
+  <h2>Исключаем ненужные файлы</h2>
+  <pre class="term">
+# .gitignore
+# логи и результаты build
+*.log
+build/
+dist/
+node_modules/
+__pycache__/
+# секреты
+.env
+*.pem
+# исключение: этот файл отслеживаем
+!keep.log
+
+$ git check-ignore -v app.log
+.gitignore:2:*.log	app.log
+$ git check-ignore -v keep.log
+$ git status --ignored -s
+!! app.log
+!! build/</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · .gitignore (продолжение)</div>
+  <h2>Где живут файлы ignore</h2>
+  <table class="tbl">
+    <tr><th>Файл</th><th>Для кого</th></tr>
+    <tr><td><code>.gitignore</code> (repoda)</td><td>вся команда — коммитится</td></tr>
+    <tr><td><code>.git/info/exclude</code></td><td>только эта копия, вы</td></tr>
+    <tr><td><code>~/.config/git/ignore</code></td><td>вы, все репозитории (<code>.DS_Store</code>, <code>.idea/</code>)</td></tr>
+  </table>
+  <div class="box"><code>.gitignore</code> действует только на неотслеживаемые файлы. Если уже закоммитили: <code>git rm --cached файл</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · .gitattributes</div>
+  <h2>Концы строк и бинарные файлы</h2>
+  <pre class="term">
+# .gitattributes
+* text=auto
+*.sh      text eol=lf
+*.bat     text eol=crlf
+*.png     binary
+*.jpg     binary
+package-lock.json  -diff
+
+$ git check-attr -a deploy.sh logo.png</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проблема CRLF</h4><p>Скрипт, написанный в Windows, в Linux: <code>/bin/bash^M: bad interpreter</code>. <code>*.sh text eol=lf</code> — Git всегда хранит с LF.</p></div>
+    <div class="card" data-n="2"><h4>binary</h4><p>Картинки и архивы не сравниваются как текст и концы строк не меняются.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git LFS</div>
+  <h2>Для больших файлов — общее представление</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проблема</h4><p>Каждая версия хранится целиком: видео на 200 МБ изменили 10 раз — репозиторий 2 ГБ, получение репозитория медленное.</p></div>
+    <div class="card" data-n="2"><h4>Решение</h4><p>Вместо файла LFS хранит маленький текстовый указатель; содержимое — на отдельном LFS-сервере.</p></div>
+    <div class="card" data-n="3"><h4>Ограничения</h4><p>На GitHub / GitLab есть квоты на объём и трафик; в CI нужен <code>git lfs pull</code>.</p></div>
+  </div>
+  <pre class="term">
+$ sudo apt install -y git-lfs     # Rocky: dnf
+$ git lfs install
+$ git lfs track "*.psd"
+$ git add .gitattributes design.psd
+$ git commit -m "chore: track psd with LFS"
+$ git lfs ls-files</pre>
+  <div class="box">В DevOps встречается редко: обычно большие файлы (build, image, dump) вообще не кладут в Git — а в artifact registry или S3.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Типичные ошибки</div>
+  <h2>6 типичных ошибок во внутреннем устройстве Git</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>echo .env &gt;&gt; .gitignore</code> — <code>.env</code> уже в commit</td><td>Секрет остался в истории</td><td><code>git rm --cached .env</code>; commit; заменить ключ (rotate)</td></tr>
+    <tr><td><code>git switch --detach a1</code>; …commit; <code>git switch main</code></td><td>Commit не в каком-либо branch — может потеряться.</td><td><code>git switch -c rescue</code></td></tr>
+    <tr><td><code>cp -r project/.git other/</code></td><td>Две папки делят одно внутреннее состояние — путаница.</td><td>Следующий урок: git clone — Git · Урок 6</td></tr>
+    <tr><td><code>git add backup.sql</code> (2 GB)</td><td>Репозиторий навсегда раздувается, clone замедляется.</td><td>artifact / S3; или LFS</td></tr>
+    <tr><td><code>bash: ./deploy.sh: /bin/bash^M</code></td><td>Концы строк Windows не работают в Linux.</td><td><code>*.sh text eol=lf</code></td></tr>
+    <tr><td><code>git rm .env &amp;&amp; git commit</code></td><td>В старом commit <code>.env</code> всё ещё есть — смените пароль.</td><td><code>.gitignore</code> не действует на уже отслеживаемый файл.</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars2-lab.zip && cd git-dars2-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
+$ ./git-part1-lab.sh --setup I
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars2-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">I1–I5</span></div>
+  <h2>Git · Урок 2 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I1"><p>Содержимое <code>.git/HEAD</code> в <code>core</code> → <code>I1:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I1</code></div><div class="hint"><code>cat .git/HEAD</code></div></div>
+    <div class="task" data-id="I2"><p>SHA blob для текста <code>hello</code> → <code>I2:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I2</code></div><div class="hint"><code>echo hello | git hash-object --stdin</code></div></div>
+    <div class="task" data-id="I3"><p>SHA tree текущего commit → <code>I3:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I3</code></div><div class="hint"><code>git cat-file -p HEAD</code> → строка <code>tree</code></div></div>
+    <div class="task" data-id="I4"><p><code>.gitignore</code>: <code>*.log</code> и <code>build/</code> исключены, <code>keep.log</code> — нет.</p><div class="chk"><code>./git-part1-lab.sh --check I4</code></div><div class="hint"><code>!keep.log</code>; проверка <code>git check-ignore -v .</code></div></div>
+    <div class="task" data-id="I5"><p>Измените <code>README.md</code> и сделайте <code>git add</code>; SHA blob в индексе → <code>I5:</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I5</code></div><div class="hint"><code>git ls-files -s README.md</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">I6–I10</span> ★</div>
+  <h2>Git · Урок 2 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="I6 ★"><p>Commit без <code>git commit</code>: <code>write-tree</code> → <code>commit-tree</code> (сообщение plumbing commit) → <code>update-ref</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I6</code></div><div class="hint"><code>C=$(echo 'plumbing commit' | git commit-tree $(git write-tree) -p HEAD)</code></div></div>
+    <div class="task" data-id="I7 ★"><p>Перейдите на первый commit через detached HEAD, сделайте commit, сохраните в branch <code>rescue</code> и вернитесь на <code>main</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I7</code></div><div class="hint"><code>git switch --detach …</code>, <code>git switch -c rescue</code>, <code>git switch main</code></div></div>
+    <div class="task" data-id="I8 ★"><p><code>.gitattributes</code>: <code>*.sh</code> — <code>eol=lf</code>, <code>*.png</code> — <code>binary</code>; сделайте commit.</p><div class="chk"><code>./git-part1-lab.sh --check I8</code></div><div class="hint"><code>git check-attr -a deploy.sh logo.png</code></div></div>
+    <div class="task" data-id="I9 ★"><p>Глобальный ignore: <code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code>.</p><div class="chk"><code>./git-part1-lab.sh --check I9</code></div><div class="hint"><code>~/.config/git/ignore</code></div></div>
+    <div class="task" data-id="I10 ★"><p>В <code>core</code> не должно остаться loose-объектов.</p><div class="chk"><code>./git-part1-lab.sh --check I10</code></div><div class="hint"><code>git count-objects -v</code>, <code>git gc</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 2 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — I6–I10: <code>./git-part1-lab.sh --check I</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. Путешествие по объектам</b> — в репозитории dotfiles: последний commit → tree → blob откройте через <code>git cat-file -p</code>. Запишите цепочку SHA.</p></div>
+    <div class="task"><p><b>★ 3. Шаблон проекта</b> — репозиторий <code>~/templates/python-service</code>. <code>.gitignore</code>: <code>__pycache__/</code>, <code>.venv/</code>, <code>.env</code>, <code>*.log</code>, <code>dist/</code>, <code>.idea/</code>, <code>.vscode/</code>. <code>.gitattributes</code>: <code>* text=auto</code>, <code>*.sh text eol=lf</code>, <code>*.png binary</code>. <code>.env.example</code> коммитится, <code>.env</code> — нет (<code>git status --ignored</code>).</p></div>
+  </div>
+  <div class="box">Доказательство: <code>git check-ignore -v .env app.log</code> и <code>git check-attr -a deploy.sh</code>.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 2</div>
+  <h2>Внутреннее устройство Git — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Объекты</h5><dl>
+      <dt><code>git hash-object f</code></dt><dd>SHA blob</dd>
+      <dt><code>git cat-file -t SHA</code></dt><dd>тип</dd>
+      <dt><code>git cat-file -p SHA</code></dt><dd>содержимое</dd>
+      </dl></div>
+    <div class="cs"><h5>HEAD и ref</h5><dl>
+      <dt><code>cat .git/HEAD</code></dt><dd>где вы</dd>
+      <dt><code>cat .git/refs/heads/main</code></dt><dd>SHA branch</dd>
+      <dt><code>git switch --detach SHA</code></dt><dd>detached</dd>
+      <dt><code>git switch -c nom</code></dt><dd>создать branch</dd>
+      <dt><code>git cat-file -p HEAD</code></dt><dd>tree commit</dd></dl></div>
+    <div class="cs"><h5>Ignore и атрибуты</h5><dl>
+      <dt><code>.gitignore</code></dt><dd>*.log build/ !keep.log</dd>
+      <dt><code>git check-ignore -v f</code></dt><dd>почему игнорируется</dd>
+      <dt><code>~/.config/git/ignore</code></dt><dd>глобально</dd>
+      <dt><code>.gitattributes</code></dt><dd>*.sh text eol=lf</dd>
+      <dt><code>git check-attr -a f</code></dt><dd>атрибуты</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Урок 2 · Итоги</div>
+  <h2>Commit — снимок, branch — указатель</h2>
+  <div class="box">Следующий урок: работа с историей — log, diff, show, Conventional Commits.</div>
+  <div class="box">Git — хранилище объектов, именуемых по SHA: blob, tree, commit, tag. Branch — указатель на commit, HEAD — указатель на текущий branch. Ненужные и секретные файлы — в <code>.gitignore</code>, до commit.</div>
+</section>
+
+</body>
+</html>

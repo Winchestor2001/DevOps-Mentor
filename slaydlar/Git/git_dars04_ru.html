@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 4 — Отмена ошибок · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): reset (--soft/--mixed/--hard), revert, reflog, restore --source, clean, branch (-v, -m, --merged, -d/-D), switch vs checkout, branch nomlash
+     Kerak boʻladi: Git · Dars 1 (add, commit, restore, amend), Git · Dars 2 (branch, switch), Git · Dars 3 (log, show, diff, SHA) -->
+<body data-modul="Git" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 4 · 2 часа</div>
+  <h1>Отмена ошибок</h1>
+  <div class="sub"><code>reset</code>, <code>revert</code>, <code>reflog</code> и работа с branch</div>
+  <div class="goal"><b>Цель блока:</b> безопасно вернуться после любой ошибки: правильный инструмент для незакоммиченных, закоммиченных и запушенных изменений. Создавать, именовать и чистить branch.</div>
+  <div class="chips">Разберём: <span>карта решений</span><span><code>reset --soft/--mixed/--hard</code></span><span><code>revert</code></span><span><code>reflog</code></span><span><code>restore --source</code></span><span><code>git branch</code></span><span>именование</span><span>reset vs revert</span><span>лаб</span></div>
+  <div class="date">Git · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Карта решений</div>
+  <h2>Что вы отменяете?</h2>
+  <table class="tbl">
+    <tr><th>Состояние</th><th>Инструмент</th><th>Меняется ли история?</th></tr>
+    <tr><td>Несохранённое изменение в файле</td><td><code>git restore файл</code> ⚠</td><td>нет · изменение пропадёт</td></tr>
+    <tr><td>Сделали <code>git add</code>, но не нужно</td><td><code>git restore --staged f</code></td><td>нет</td></tr>
+    <tr><td>Ошибка в сообщении / файлах последнего commit (не push)</td><td><code>git commit --amend</code></td><td>да — только локально</td></tr>
+    <tr><td>Последние N commit не нужны или их надо объединить</td><td><code>git reset --soft HEAD~N</code></td><td>да — только локально</td></tr>
+    <tr><td>Commit запушен (другие тоже получили)</td><td><code>git revert SHA</code></td><td>нет — новый commit</td></tr>
+    <tr><td>Нужна старая версия файла</td><td><code>git restore --source=REV файл</code></td><td>нет</td></tr>
+  </table>
+  <div class="box bad"><span class="lbl">Золотое правило</span>запушенная история не переписывается — только revert.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Git reset</div>
+  <h2>Три режима — три глубины</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>a1b2c3d</b><i>feat: v1</i></div><div class="ar w"></div>
+      <div class="nd on"><b>b2c3d4e</b><i>после reset HEAD~1: main · HEAD</i></div><div class="ar w" data-l="keyingi"></div>
+      <div class="nd dash"><b>d4e5f6a</b><i>раньше HEAD был здесь · в branch нет · в reflog есть</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1"><span class="lat">--soft</span>: только HEAD · <span class="lat">--mixed</span>: HEAD + Index · <span class="lat">--hard</span>: HEAD + Index + Working tree</span></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Режим</th><th>HEAD</th><th>Index</th><th>Working tree</th></tr>
+    <tr><td><code>--soft</code></td><td>меняется</td><td>сохраняется</td><td>сохраняется</td></tr>
+    <tr><td><code>--mixed</code></td><td>меняется</td><td>меняется</td><td>сохраняется</td></tr>
+    <tr><td><code>--hard</code></td><td>меняется</td><td>меняется</td><td>пропадает ⚠</td></tr>
+  </table>
+  <pre class="term">
+$ git reset --soft HEAD~1     # staged сохраняется
+$ git reset HEAD~1            # = --mixed
+$ git reset --hard HEAD~1     # ⚠
+$ git reset fayl.txt          # unstage</pre>
+  <div class="box"><code>git reset &lt;commit&gt;</code> — HEAD (и branch) сдвигается на указанный commit: «следующие» commit остаются ни в одном branch, но в reflog они ещё есть.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Reset на практике</div>
+  <h2>Squash и «раскоммит»</h2>
+  <pre class="term">
+$ git log --oneline
+d4 wip 3
+c3 wip 2
+b2 wip 1
+a1 feat: base
+$ git reset --soft HEAD~3
+$ git status -s
+A  search.py
+ M README.md
+$ git commit -m "feat: search"
+$ git log --oneline
+e5 feat: search
+a1 feat: base</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--soft — squash</h4><p>Собрать «wip», «fix typo», «asd» в один осмысленный commit.</p></div>
+    <div class="card" data-n="2"><h4>--mixed — разбить заново</h4><p>Разделить один большой commit на несколько маленьких логичных: <code>reset HEAD~1</code>, затем <code>add -p</code>.</p></div>
+    <div class="card bad" data-n="3"><h4>Только локально</h4><p>Эти commit обязательно ещё не должны быть запушены. Иначе — revert.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · --hard</div>
+  <h2>Самый опасный режим</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Что пропадает</h4><p>Все незакоммиченные изменения в отслеживаемых файлах. В Git они никогда не сохранялись — reflog тоже не вернёт.</p></div>
+    <div class="card" data-n="2"><h4>Что остаётся</h4><p>Untracked-файлы (<code>??</code>). Их удаляет <code>git clean -fd</code> — сначала <code>git clean -n</code> (пробный запуск).</p></div>
+    <div class="card" data-n="3"><h4>Когда можно</h4><p>«Эксперимент не удался — выбрасываю всё» или привести папку deploy на сервере к чистому состоянию.</p></div>
+  </div>
+  <pre class="term">
+$ git status -s                 # сначала
+ M app.py
+ M config.env
+?? local.txt
+$ git diff &gt; /tmp/backup.patch   # резервная копия
+$ git reset --hard HEAD
+$ git status -s
+?? local.txt</pre>
+  <div class="box bad"><code>git reset --hard origin/main</code> на сервере deploy — молча удалит «быстрые правки», сделанные вручную. Сначала <code>git status</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Git revert</div>
+  <h2>Отмена — новым commit</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Обычный</h4><p><code>reset --hard HEAD~1</code> — <code>c</code> ушёл из истории. А <code>revert</code> добавляет обратное изменение к <code>c</code> новым commit.</p></div>
+    <div class="card" data-n="2"><h4>Commit в середине</h4><p>Revert может отменить и commit в середине — не трогая последующие. При конфликте Git остановится (конфликты — в Уроке 5).</p></div>
+  </div>
+  <pre class="term">
+$ git revert 3f2a1c9 --no-edit
+[main 7c1d…] Revert "fix: bad timeout"
+$ git revert --no-commit HEAD~1 HEAD~2
+$ git commit -m "revert: parser (incident 42)"
+$ git revert --abort          # при конфликте</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Reset vs revert</div>
+  <h2>Что выбрать</h2>
+  <table class="tbl">
+    <tr><th></th><th><code>reset</code></th><th><code>revert</code></th></tr>
+    <tr><td>Что делает</td><td>двигает branch назад</td><td>добавляет новый commit с обратным изменением</td></tr>
+    <tr><td>История</td><td>переписывается (SHA пропадают)</td><td>сохраняется — видно, кто и почему отменил</td></tr>
+    <tr><td>Запушенный commit</td><td>❌ конфликт истории у коллег, и последующие commit тоже уйдут</td><td>✅ обычное дело</td></tr>
+    <tr><td>Commit в середине</td><td>❌ нужен force push</td><td>✅ только этот commit</td></tr>
+    <tr><td>Когда</td><td>локальная чистка, squash, «раскоммит»</td><td>ошибка в main / prod, инцидент</td></tr>
+  </table>
+  <div class="box good">Инцидент на prod: сначала revert (быстро, безопасно) → сервис восстановлен → затем спокойное исправление.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Git reflog</div>
+  <h2>«Чёрный ящик» Git</h2>
+  <pre class="term">
+$ git reset --hard HEAD~2          # ой!
+$ git reflog
+3c4d5e6 HEAD@{0}: reset: moving to HEAD~2
+9f8e7d6 HEAD@{1}: commit: feat: payment webhook
+1a2b3c4 HEAD@{2}: commit: feat: refunds
+3c4d5e6 HEAD@{3}: commit: feat: payment
+$ git reset --hard HEAD@{1}        # вернулось
+$ git reflog show feature/pay      # журнал branch</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что записывается</h4><p>Каждое движение HEAD: commit, reset, switch, rebase, merge. Только локально — на remote нет.</p></div>
+    <div class="card" data-n="2"><h4>Сколько хранится</h4><p>Обычно 90 дней (<code>gc.reflogExpire</code>), недостижимые из branch — 30 дней.</p></div>
+    <div class="card" data-n="3"><h4>Удалённый branch</h4><p>После <code>git branch -D</code>: последний SHA из reflog → <code>git branch имя SHA</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Старая версия</div>
+  <h2>Достать один файл из прошлого</h2>
+  <pre class="term">
+$ git log --oneline -- nginx.conf
+$ git restore --source=HEAD~3 nginx.conf
+$ git diff --staged             # пусто: restore пишет в WD
+$ git diff nginx.conf
+$ git commit -am "fix: restore nginx.conf"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--source</h4><p>Любая revision: <code>HEAD~3</code>, <code>v1.0</code>, SHA, другой branch.</p></div>
+    <div class="card" data-n="2"><h4>--staged --worktree</h4><p>Вернуть файл и в индекс, и в WD одновременно.</p></div>
+    <div class="card" data-n="3"><h4>Удалённый файл</h4><p><code>git log --oneline -- eski.py</code> → удаливший commit; <code>git restore --source=SHA^ eski.py</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git branch</div>
+  <h2>Повседневные действия с branch</h2>
+  <pre class="term">
+$ git branch -v
+  feature/search 41ab0c2 feat: search
+* main           9c2e94e fix: negative qty
+$ git branch -m Feature-Login feature/login
+$ git branch --merged main
+  fix/typo
+* main
+$ git branch -d feature/search
+error: the branch 'feature/search' is not fully merged.
+$ git branch -D feature/search     # ⚠ принудительно</pre>
+  <table class="tbl">
+    <tr><th>Команда</th><th>Что это</th></tr>
+    <tr><td><code>git branch</code> / <code>-v</code></td><td>список / с последним commit</td></tr>
+    <tr><td><code>git branch -m eski yangi</code></td><td>переименовать</td></tr>
+    <tr><td><code>--merged</code> / <code>--no-merged</code></td><td>влитые / не влитые</td></tr>
+    <tr><td><code>-d</code> / <code>-D</code></td><td>безопасное / принудительное удаление</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Именование</div>
+  <h2>Имя branch — договорённость команды</h2>
+  <table class="tbl">
+    <tr><th>Префикс</th><th>Когда</th><th>Пример</th></tr>
+    <tr><td><code>feature/</code></td><td>задача</td><td><code>feature/payment-webhook</code></td></tr>
+    <tr><td><code>fix/</code></td><td>обычная ошибка</td><td><code>fix/login-timeout</code></td></tr>
+    <tr><td><code>hotfix/</code></td><td>срочная ошибка на prod</td><td><code>hotfix/1.4.1-db-pool</code></td></tr>
+    <tr><td><code>chore/</code>, <code>docs/</code></td><td>инфраструктура, документация</td><td><code>chore/ci-cache</code></td></tr>
+    <tr><td><code>release/</code></td><td>подготовка релиза</td><td><code>release/2.0</code></td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Правила</h4><p>Строчные буквы, через <code>-</code>; без пробелов, заглавных и кириллицы. Номер задачи: <code>feature/SHOP-42-cart</code>.</p></div>
+    <div class="card" data-n="2"><h4>Короткая жизнь</h4><p>Branch — 1–3 дня. Долгоживущий branch = большой конфликт.</p></div>
+    <div class="card" data-n="3"><h4>Чистота</h4><p>Удаляйте влитые branch: <code>git branch --merged main</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Switch vs checkout</div>
+  <h2>Одна команда — одна задача</h2>
+  <table class="tbl">
+    <tr><th>Задача</th><th>Современно (Git 2.23+)</th><th>Старый способ</th></tr>
+    <tr><td>Перейти на branch</td><td><code>git switch main</code></td><td><code>git checkout main</code></td></tr>
+    <tr><td>Создать и перейти</td><td><code>git switch -c fix/x</code></td><td><code>git checkout -b fix/x</code></td></tr>
+    <tr><td>На commit (detached)</td><td><code>git switch --detach a1b2</code></td><td><code>git checkout a1b2</code></td></tr>
+    <tr><td>Отбросить изменение файла</td><td><code>git restore f</code></td><td><code>git checkout -- f</code></td></tr>
+    <tr><td>Файл из другой revision</td><td><code>git restore --source=v1.0 f</code></td><td><code>git checkout v1.0 -- f</code></td></tr>
+  </table>
+  <div class="box"><code>checkout</code> ещё работает и часто встречается в старых руководствах — но одна команда работает и с branch, и с файлами, поэтому легко ошибиться. На уроке — <code>switch</code> / <code>restore</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок при отмене</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git reset --hard HEAD~1</code>; majburiy yuborish</td><td>У коллег ломается история.</td><td><code>git revert HEAD</code>; keyin yuborish</td></tr>
+    <tr><td><code>git reset --hard HEAD~3</code></td><td>Пропадает и работа в 3 commit.</td><td><code>git reset --soft HEAD~3</code></td></tr>
+    <tr><td><code>git reset --hard</code> (# <code>local.txt</code> ketadi deb)</td><td>Невлитая работа пропадает.</td><td><code>git clean -n</code>; <code>git clean -fd</code> — reset не трогает untracked</td></tr>
+    <tr><td><code>git revert HEAD~2 HEAD~1</code> (konflikt)</td><td>Отменять от нового к старому безопаснее.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
+    <tr><td><code>git branch -D $(git branch)</code></td><td>Branch пропадают.</td><td><code>git branch --merged main</code> | …-d</td></tr>
+    <tr><td>Забыли про reflog: <code>rm -rf repo</code>; начинать заново</td><td>«Потерянный» commit ещё 90 дней жив.</td><td><code>git reflog</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars4-lab.zip && cd git-dars4-lab
+$ cat README.md        # nima qilish kerakligi shu yerda
+$ ./git-part2-lab.sh --setup R
+$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars4-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">R1–R5</span></div>
+  <h2>Git · Урок 4 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="R1"><p><code>unstage</code>: уберите <code>b.txt</code> из индекса через <code>git reset</code>, <code>a.txt</code> остаётся staged.</p><div class="chk"><code>./git-part2-lab.sh --check R1</code></div><div class="hint"><code>git reset b.txt</code></div></div>
+    <div class="task" data-id="R2"><p><code>squash</code>: 3 wip → один <code>feat: search</code>, содержимое не меняется.</p><div class="chk"><code>./git-part2-lab.sh --check R2</code></div><div class="hint"><code>git reset --soft HEAD~3</code></div></div>
+    <div class="task" data-id="R3"><p><code>dirty</code>: отбросьте все изменения, <code>local.txt</code> остаётся.</p><div class="chk"><code>./git-part2-lab.sh --check R3</code></div><div class="hint"><code>git reset --hard HEAD</code></div></div>
+    <div class="task" data-id="R4"><p><code>revert</code>: отмените <code>fix: bad timeout</code> в середине.</p><div class="chk"><code>./git-part2-lab.sh --check R4</code></div><div class="hint"><code>git revert SHA --no-edit</code></div></div>
+    <div class="task" data-id="R5"><p><code>oldver</code>: <code>nginx.conf</code> ← <code>HEAD~3</code>, commit <code>fix: restore nginx.conf</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R5</code></div><div class="hint"><code>git restore --source=HEAD~3 …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">R6–R10</span> ★</div>
+  <h2>Git · Урок 4 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="R6 ★"><p><code>lost</code>: верните <code>main</code> на <code>feat: payment webhook</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R6</code></div><div class="hint"><code>git reflog</code>, <code>git reset --hard HEAD@{n}</code></div></div>
+    <div class="task" data-id="R7 ★"><p><code>branches</code>: восстановите удалённый <code>feature/pay</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R7</code></div><div class="hint">в reflog <code>feat: refund</code> → <code>git branch feature/pay SHA</code></div></div>
+    <div class="task" data-id="R8 ★"><p><code>branches</code>: удалите branch, влитые в <code>main</code>, остальные оставьте.</p><div class="chk"><code>./git-part2-lab.sh --check R8</code></div><div class="hint"><code>git branch --merged main</code>, <code>-d</code></div></div>
+    <div class="task" data-id="R9 ★"><p><code>Feature-Login</code> → <code>feature/login</code>.</p><div class="chk"><code>./git-part2-lab.sh --check R9</code></div><div class="hint"><code>git branch -m</code></div></div>
+    <div class="task" data-id="R10 ★"><p><code>incident</code>: отмените 2 commit парсера одним commit.</p><div class="chk"><code>./git-part2-lab.sh --check R10</code></div><div class="hint"><code>git revert --no-commit …</code>, <code>git commit</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 4 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — R6–R10: <code>./git-part2-lab.sh --check R</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. Проверьте себя</b> — в dotfiles: сделайте 3 commit → <code>reset --hard HEAD~3</code> → верните через reflog. Сохраните команды и вывод <code>git reflog</code>. Почему не <code>reset</code>?</p></div>
+    <div class="task"><p><b>★ 3. Runbook «инцидент»</b> — ситуация: <code>feat: new cache</code>, отправленный в <code>main</code>, замедлил prod. Напишите <code>runbook-rollback.md</code>: какие команды, в каком порядке. Выполните на практике в репозитории <code>shop</code>: сделайте revert <code>feat(basket): save for later</code>, добавьте причину в сообщение. Добавьте в runbook вывод <code>git log --oneline -5</code> и <code>git show --stat HEAD</code>.</p></div>
+  </div>
+  <div class="box">Бонус: скрипт <code>rollback.sh "сообщение"</code>, который находит нужный commit через <code>git log --grep</code> и делает <code>git revert</code>.</div>
+  <div class="box">Следующий урок: объединение branch — merge, конфликты, stash, cherry-pick, bisect.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 4</div>
+  <h2>Отмена и branch — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Reset</h5><dl>
+      <dt><code>git reset --soft HEAD~3</code></dt><dd>squash</dd>
+      <dt><code>git reset HEAD~1</code></dt><dd>commit → WD</dd>
+      <dt><code>git reset --hard HEAD</code></dt><dd>отбросить WD ⚠</dd>
+      <dt><code>git clean -n / -fd</code></dt><dd>untracked</dd></dl></div>
+    <div class="cs"><h5>Revert va reflog</h5><dl>
+      <dt><code>git revert SHA</code></dt><dd>безопасная отмена</dd>
+      <dt><code>git revert --abort</code></dt><dd>прервать</dd>
+      <dt><code>git reflog</code></dt><dd>журнал HEAD</dd>
+      </dl></div>
+    <div class="cs"><h5>Файлы</h5><dl>
+      <dt><code>git restore f</code></dt><dd>отбросить WD ⚠</dd>
+      <dt><code>git restore --staged f</code></dt><dd>unstage</dd>
+      <dt><code>git restore --source=REV f</code></dt><dd>старая версия</dd>
+      <dt><code>git commit --amend</code></dt><dd>последний commit</dd></dl></div>
+    <div class="cs"><h5>Branch</h5><dl>
+      <dt><code>git branch -v</code></dt><dd>список с commit</dd>
+      <dt><code>git switch -c nom</code></dt><dd>создать</dd>
+      <dt><code>git branch -m a b</code></dt><dd>переименовать</dd>
+      <dt><code>git branch --merged main</code></dt><dd>влитые</dd>
+      <dt><code>git branch -d / -D</code></dt><dd>удалить</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Урок 4 · Итоги</div>
+  <h2>В Git почти ничего не пропадает навсегда</h2>
+  <div class="box">Локальную историю приводите в порядок через <code>reset</code>, запушенную отменяйте только через <code>revert</code>. <code>reflog</code> — первый шаг после любой ошибки. Branch дешёвые: пусть живут недолго, называются понятно и удаляются после влития.</div>
+  <div class="box">локально → reset · запушено → revert · ой! → reflog</div>
+</section>
+
+</body>
+</html>

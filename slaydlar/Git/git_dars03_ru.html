@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 3 — Чтение истории · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): HEAD~N / HEAD^ / main~N, git log (flaglar, filtrlar, -S, -G, --format), git diff (v1.0 main, --stat, --name-only, --word-diff), git show, git blame, git tag (-a, -l), git describe, git shortlog, git format-patch / apply / am, Conventional Commits
+     Kerak boʻladi: Git · Dars 1 (log --oneline, diff, add, commit), Git · Dars 2 (SHA, obyektlar, branch, cat-file) -->
+<body data-modul="Git" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 3 · 2 часа</div>
+  <h1>Чтение истории</h1>
+  <div class="sub"><code>log</code>, <code>diff</code>, <code>show</code>, <code>blame</code>, теги и Conventional Commits</div>
+  <div class="goal"><b>Цель блока:</b> быстро находить в истории Git нужное: кто, когда, что и зачем изменил. Ставить теги на релизы и сравнивать их.</div>
+  <div class="chips">Разберём: <span><code>git log</code></span><span><code>git diff</code></span><span><code>git show</code></span><span><code>git blame</code></span><span>pickaxe <code>-S</code></span><span>теги</span><span>Conventional Commits</span><span>patch</span><span>лаб</span></div>
+  <div class="date">Git · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Revision</div>
+  <h2>Как обратиться к commit</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>HEAD</b><i>текущий commit</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~1</b><i>= HEAD^ (родитель)</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~2</b><i>—</i></div><div class="ar w" data-l="ota"></div>
+      <div class="nd"><b>HEAD~3</b><i>на 3 поколения назад</i></div>
+    </div>
+  </div>
+  <table class="tbl">
+    <tr><th>Запись</th><th>Значение</th></tr>
+    <tr><td><code>HEAD</code></td><td>текущий commit (<code>@</code> — короче)</td></tr>
+    <tr><td><code>HEAD~3</code> / <code>HEAD^</code></td><td>на 3 поколения назад / родитель (= <code>HEAD~1</code>)</td></tr>
+    <tr><td><code>main</code>, <code>v1.0</code></td><td>branch / тег — имя для commit</td></tr>
+    <tr><td><code>3f2a1c9</code></td><td>короткий SHA (минимум 4, обычно 7 символов)</td></tr>
+  </table>
+  <pre class="term">
+$ git show HEAD~2 --stat
+$ git diff v1.0 main
+$ git log --oneline main~5..main
+$ git rev-parse HEAD~1
+9b7e2d1c0a…</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Git log — вид</div>
+  <h2>Удобный просмотр истории</h2>
+  <pre class="term">
+$ git log --oneline --graph --decorate --all
+* 9c2e94e (HEAD -&gt; main) fix(basket): negative qty
+* 9e20c4c feat(basket): save for later
+* 3075f74 (tag: v1.1) docs: changelog
+| * 41ab0c2 (feature/search) feat: search
+|/
+* 1ac6ec5 (tag: v1.0) chore: add Makefile
+$ git log -3 --stat</pre>
+  <table class="tbl">
+    <tr><th>Flag</th><th>Что делает</th></tr>
+    <tr><td><code>--oneline</code></td><td>в одну строку: короткий SHA + сообщение</td></tr>
+    <tr><td><code>--graph</code></td><td>дерево branch (ASCII)</td></tr>
+    <tr><td><code>--decorate</code></td><td>имена branch / тегов</td></tr>
+    <tr><td><code>--all</code></td><td>все branch</td></tr>
+    <tr><td><code>--stat</code></td><td>какие файлы, сколько строк</td></tr>
+    <tr><td><code>-p</code></td><td>полный patch (diff)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Git log — фильтры</div>
+  <h2>Выбираем нужные commit</h2>
+  <pre class="term">
+$ git log --author="Dilnoza" --oneline
+$ git log --since="2 weeks ago" --until=yesterday
+$ git log --grep="^fix" -E --oneline
+$ git log --oneline -- config.env
+$ git log --follow --oneline -- basket.py
+$ git log --oneline v1.0..v1.1</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--author, --since</h4><p>Кто и когда. Дата: <code>2026-09-01</code>, <code>"3 days ago"</code>, <code>yesterday</code>.</p></div>
+    <div class="card" data-n="2"><h4>-- путь</h4><p>Только commit, затронувшие этот файл / папку. Если переименовывали — <code>--follow</code>.</p></div>
+    <div class="card" data-n="3"><h4>--grep</h4><p>Поиск по сообщению commit; <code>-E</code> — расширенный regex, <code>-i</code> — без учёта регистра.</p></div>
+    <div class="card" data-n="4"><h4>A..B</h4><p>Commit, которые есть в B, но нет в A: «что добавилось после v1.0».</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Pickaxe</div>
+  <h2>Когда появилась эта строка?</h2>
+  <pre class="term">
+$ git log -S 'DEBUG=true' --oneline
+7d1e0a4 chore: enable debug on staging
+$ git log -S 'DB_PASSWORD' --all --oneline
+$ git log -G 'timeout\s*=' --oneline</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>-S текст</h4><p>Commit, где число вхождений текста изменилось — место добавления или удаления.</p></div>
+    <div class="card" data-n="2"><h4>-G regex</h4><p>Commit, где в diff есть строка по regex (включая изменённые строки).</p></div>
+    <div class="card big" data-n="3"><h4>Случай из DevOps</h4><p>«Когда prod перешёл на порт 8081 и кто?» — за 2 секунды, без истории в Slack.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Формат и alias</div>
+  <h2>Свой формат — для отчётов и release notes</h2>
+  <pre class="term">
+$ git log --pretty=format:'%h|%an|%ad|%s' --date=short -3
+9c2e94e|Sardor Tursunov|2026-09-17|fix(basket): negative qty
+9e20c4c|Ali Valiyev|2026-09-16|feat(basket): save for later
+$ git config --global alias.lg "log --oneline --graph --decorate --all"
+$ git lg
+$ git shortlog -sn      # кто сколько commit
+7 Ali Valiyev
+5 Dilnoza Karimova</pre>
+  <table class="tbl">
+    <tr><th>Символ</th><th>Значение</th></tr>
+    <tr><td><code>%h</code> / <code>%H</code></td><td>короткий / полный SHA</td></tr>
+    <tr><td><code>%an</code> / <code>%ae</code></td><td>имя автора / email</td></tr>
+    <tr><td><code>%ad</code>, <code>%ar</code></td><td>дата / «2 days ago»</td></tr>
+    <tr><td><code>%s</code> / <code>%d</code></td><td>первая строка сообщения / branch, теги</td></tr>
+  </table>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Git diff</div>
+  <h2>Четыре основных сравнения</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Working tree</h4><p><code>git diff</code> — WD ↔ index</p></div>
+    <div class="card" data-n="2"><h4>Index</h4><p><code>git diff --staged</code> — index ↔ HEAD</p></div>
+    <div class="card" data-n="3"><h4>HEAD</h4><p><code>git diff HEAD</code> — WD ↔ последний commit</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Working tree</b><i>WD</i></div><div class="ar w" data-l="git diff"></div>
+      <div class="nd or"><b>Index</b><i>staged</i></div><div class="ar" style="flex-basis:120px" data-l="git diff --staged"></div>
+      <div class="nd on"><b>HEAD</b><i>последний commit</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1"><span class="lat">git diff HEAD</span> — Working tree ↔ HEAD (минуя Index)</span></div>
+  </div>
+  <pre class="term">
+$ git diff v1.0 v1.1 --stat     # два commit
+$ git diff main -- config.env</pre>
+  <table class="tbl">
+    <tr><th>Flag</th><th>Что это</th></tr>
+    <tr><td><code>--stat</code></td><td>число файлов и строк</td></tr>
+    <tr><td><code>--name-only</code></td><td>только имена файлов (для скриптов)</td></tr>
+    <tr><td><code>--word-diff</code></td><td>разница по словам внутри строки (конфиги)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Git show</div>
+  <h2>Просмотр одного объекта</h2>
+  <pre class="term">
+$ git show --stat HEAD
+commit 9c2e94e…
+Author: Sardor Tursunov &lt;sardor@shop.uz&gt;
+    fix(basket): negative qty
+ basket.py | 2 +-
+$ git show v1.0:config.env      # без checkout
+PORT=8080
+DB_HOST=localhost
+$ git show v1.0                 # тег + commit</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>show COMMIT</h4><p>Сообщение, автор и patch — для code review.</p></div>
+    <div class="card" data-n="2"><h4>show REV:путь</h4><p>Старая версия файла. Сохранить: <code>git show v1.0:nginx.conf &gt; /tmp/old.conf</code>.</p></div>
+    <div class="card" data-n="3"><h4>Случай из DevOps</h4><p>Инцидент: «какой был конфиг в последнем рабочем релизе?» — <code>git show v1.4.2:deploy/values.yaml</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Git blame</div>
+  <h2>Каждая строка — из какого commit</h2>
+  <pre class="term">
+$ git blame -L 1,4 nginx.conf
+a41c9e02 (Ali      2026-08-01 1) worker_processes auto;
+a41c9e02 (Ali      2026-08-01 2) events {
+5be7f310 (Sardor   2026-08-20 3)   worker_connections 4096;
+a41c9e02 (Ali      2026-08-01 4) }
+$ git show 5be7f310            # почему?</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Цель — «почему»</h4><p>Blame — не поиск виноватого: по сообщению commit и MR найти причину решения.</p></div>
+    <div class="card" data-n="2"><h4>-L</h4><p>Только нужные строки: <code>-L 13,13</code> или <code>-L '/def health/,+3'</code>.</p></div>
+    <div class="card" data-n="3"><h4>Commit с форматированием</h4><p>Форматирование всего файла «ломает» blame; помогает <code>--ignore-rev SHA</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Conventional Commits</div>
+  <h2>Сообщение commit, понятное машине</h2>
+  <pre class="term">
+&lt;type&gt;(&lt;scope&gt;)!: &lt;qisqa tavsif&gt;
+[tana — nima va nega]
+[footer: BREAKING CHANGE: …, Refs: #42]
+
+docs: add install guide
+fix(cart): round total to 2 decimals
+feat(api)!: drop v1 endpoints
+BREAKING CHANGE: /v1/* removed, use /v2</pre>
+  <table class="tbl">
+    <tr><th>Type</th><th>SemVer</th><th>Когда</th></tr>
+    <tr><td><code>feat</code></td><td>MINOR</td><td>новая возможность</td></tr>
+    <tr><td><code>fix</code></td><td>PATCH</td><td>ошибка исправлена</td></tr>
+    <tr><td><code>!</code>, <code>BREAKING CHANGE</code></td><td>MAJOR</td><td>обратно несовместимо</td></tr>
+    <tr><td><code>docs</code>, <code>chore</code>, <code>test</code>, <code>ci</code></td><td>—</td><td>не влияют на релиз</td></tr>
+  </table>
+  <div class="box">Польза: CHANGELOG и следующая версия автоматически (<code>semantic-release</code>, <code>release-please</code>); в CI проверяет <code>commitlint</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Теги</div>
+  <h2>Постоянное имя для релиза</h2>
+  <pre class="term">
+$ git tag v1.2.0                       # lightweight
+$ git tag -a v1.2.0 -m "release 1.2.0" # annotated
+$ git tag -a v1.1.1 3075f74 -m "hotfix"
+$ git tag -l 'v1.*'
+$ git describe --tags
+v1.1-7-g9c2e94e
+$ git diff --stat v1.0 v1.1
+# отправка тега — Следующий урок: git push, Git · Урок 6</pre>
+  <table class="tbl">
+    <tr><th></th><th>lightweight</th><th>annotated (<code>-a</code>)</th></tr>
+    <tr><td>Что это</td><td>только ref (файл)</td><td>отдельный объект tag</td></tr>
+    <tr><td>Автор, дата, сообщение</td><td>нет</td><td>есть</td></tr>
+    <tr><td>Подпись (GPG)</td><td>нет</td><td>можно (<code>-s</code>)</td></tr>
+    <tr><td>Когда</td><td>личная отметка</td><td>релизы — всегда он</td></tr>
+  </table>
+  <div class="box">SemVer: <code>vMAJOR.MINOR.PATCH</code>. <code>git describe</code> → «7 commit после v1.1» — удобно для версии build.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Patch</div>
+  <h2>Передаём изменение как файл</h2>
+  <pre class="term">
+$ git format-patch -1 HEAD
+0001-fix-basket-negative-qty.patch
+$ git diff &gt; hotfix.diff              # без commit
+$ git apply --check hotfix.diff     # проверка
+$ git apply hotfix.diff
+$ git am 0001-fix-basket-negative-qty.patch</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Когда нужно</h4><p>Сервер в закрытой сети, remote нет; отправка исправления вендору; быстрый «временный» fix.</p></div>
+    <div class="card" data-n="2"><h4>apply vs am</h4><p><code>apply</code> — только файлы; <code>am</code> — commit из format-patch (с автором, сообщением).</p></div>
+  </div>
+  <div class="box">В обычной работе вместо patch — branch + MR. Здесь — для общего представления.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок при работе с историей</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git log -- basket.py</code></td><td>Commit до переименования не видны.</td><td><code>git log --follow -- basket.py</code></td></tr>
+    <tr><td><code>git log v1.1..v1.0</code></td><td>A..B — есть в B, нет в A. Наоборот — пусто.</td><td><code>git log v1.0..v1.1</code></td></tr>
+    <tr><td><code>git add .; git diff</code></td><td>Staged-изменения не видны.</td><td><code>git diff --staged</code></td></tr>
+    <tr><td><code>git tag v2.0</code></td><td>Легковесный тег на релиз; кто и когда — не сохраняется.</td><td><code>git tag -a v2.0 -m …</code></td></tr>
+    <tr><td><code>git log --grep 'feat|fix'</code></td><td>Без -E символ | обычный; в истории ничего не найти.</td><td><code>git log -E --grep 'feat|fix'</code></td></tr>
+    <tr><td><code>git commit -m update</code></td><td>Сообщения «update» — историю не прочитать.</td><td><code>git commit -m 'fix(api): …'</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars3-lab.zip && cd git-dars3-lab
+$ cat README.md        # что делать — написано здесь
+$ ./git-part2-lab.sh --setup H
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars3-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">H1–H5</span></div>
+  <h2>Git · Урок 3 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="H1"><p>Сколько commit сделала Dilnoza Karimova? → <code>H1:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H1</code></div><div class="hint"><code>git log --author=… --oneline | wc -l</code></div></div>
+    <div class="task" data-id="H2"><p>В каком commit добавлен <code>PORT=8081</code>? SHA → <code>H2:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H2</code></div><div class="hint"><code>git log -S '…' --oneline</code></div></div>
+    <div class="task" data-id="H3"><p>Сколько commit между <code>v1.0</code> и <code>v1.1</code>? → <code>H3:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H3</code></div><div class="hint"><code>git log --oneline v1.0..v1.1</code></div></div>
+    <div class="task" data-id="H4"><p>Чему равен <code>PORT</code> в <code>config.env</code> на <code>v1.0</code>? → <code>H4:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H4</code></div><div class="hint"><code>git show v1.0:config.env</code></div></div>
+    <div class="task" data-id="H5"><p>Commit, последним изменивший 13-ю строку <code>app.py</code> → <code>H5:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H5</code></div><div class="hint"><code>git blame -L 13,13 app.py</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">H6–H10</span> ★</div>
+  <h2>Git · Урок 3 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="H6 ★"><p>Глобальный alias <code>lg</code> = <code>log --oneline --graph --decorate --all</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H6</code></div><div class="hint"><code>git config --global alias.lg "…"</code></div></div>
+    <div class="task" data-id="H7 ★"><p>Annotated-тег <code>v1.2.0</code> на <code>feat(api)!: drop v1 endpoints</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H7</code></div><div class="hint"><code>git tag -a v1.2.0 SHA -m …</code>; <code>git cat-file -t v1.2.0</code></div></div>
+    <div class="task" data-id="H8 ★"><p>Commit после <code>v1.1</code> → <code>~/git-lab/report.txt</code>: <code>%h|%an|%s</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H8</code></div><div class="hint"><code>git log --pretty=format:'…' v1.1..main</code></div></div>
+    <div class="task" data-id="H9 ★"><p>Сколько <code>feat</code> (со scope, с <code>!</code>) после <code>v1.1</code> → <code>H9:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H9</code></div><div class="hint"><code>--format=%s</code> + <code>grep -cE</code></div></div>
+    <div class="task" data-id="H10 ★"><p>Commit, создавший <code>basket.py</code> (под старым именем) → <code>H10:</code>.</p><div class="chk"><code>./git-part2-lab.sh --check H10</code></div><div class="hint"><code>git log --follow -- basket.py</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 3 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — H6–H10: <code>./git-part2-lab.sh --check H</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. Свой репозиторий</b> — приведите сообщения commit в dotfiles к Conventional Commits; следующие commit пишите в этом формате.</p></div>
+    <div class="task"><p><b>★ 3. Генератор CHANGELOG</b> — <code>changelog.sh TEG1 TEG2</code> строит Markdown из commit между двумя тегами. Разделы: <code>### Features</code> (feat), <code>### Fixes</code> (fix), <code>### Breaking</code> (!). Строка: <code>- описание (короткий_SHA, автор)</code>; docs / chore / test — не выводятся. Проверьте в <code>shop</code>: <code>./changelog.sh v1.1 main &gt; CHANGELOGnext.md</code>. Бонус: без тегов — от последнего тега до HEAD (<code>git describe --tags --abbrev=0</code>).</p></div>
+  </div>
+  <div class="box">Следующий урок: отмена ошибок — reset, revert, reflog; работа с branch.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 3</div>
+  <h2>История — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Обращение</h5><dl>
+      <dt><code>HEAD~3</code></dt><dd>на 3 назад</dd>
+      <dt><code>HEAD^</code></dt><dd>родитель</dd>
+      <dt><code>v1.0..main</code></dt><dd>после v1.0</dd>
+      <dt><code>git rev-parse REV</code></dt><dd>полный SHA</dd>
+      <dt><code>git describe --tags</code></dt><dd>ближайший тег</dd></dl></div>
+    <div class="cs"><h5>Git log</h5><dl>
+      <dt><code>--oneline --graph --all</code></dt><dd>дерево</dd>
+      <dt><code>--author= --since=</code></dt><dd>кто, когда</dd>
+      <dt><code>--grep -E</code></dt><dd>по сообщению</dd>
+      <dt><code>-S 'matn'</code></dt><dd>pickaxe</dd></dl></div>
+    <div class="cs"><h5>Diff / show / blame</h5><dl>
+      <dt><code>git diff</code></dt><dd>WD ↔ index</dd>
+      <dt><code>git diff --staged</code></dt><dd>index ↔ HEAD</dd>
+      <dt><code>git show REV:fayl</code></dt><dd>старая версия</dd>
+      <dt><code>git blame -L 5,9 f</code></dt><dd>автор строки</dd>
+      <dt><code>--follow -- f</code></dt><dd>история файла</dd></dl></div>
+    <div class="cs"><h5>Теги и patch</h5><dl>
+      <dt><code>git tag -a v1.2.0 -m</code></dt><dd>annotated</dd>
+      <dt><code>git tag -l 'v1.*'</code></dt><dd>список</dd>
+      <dt><code>git shortlog -sn</code></dt><dd>авторы</dd>
+      <dt><code>git format-patch -1</code></dt><dd>файл patch</dd>
+      <dt><code>git apply --check</code></dt><dd>проверка</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Урок 3 · Итоги</div>
+  <h2>Хорошая история — готовая документация</h2>
+  <div class="box">Фильтры log, pickaxe и blame помогают найти автора и причину любого изменения. Conventional Commits и annotated-теги превращают историю в CHANGELOG и релизы.</div>
+  <div class="box"><code>git log -S</code> — когда появилось · <code>git show REV:файл</code> — старая версия · feat / fix / <code>!</code> → SemVer</div>
+</section>
+
+</body>
+</html>
