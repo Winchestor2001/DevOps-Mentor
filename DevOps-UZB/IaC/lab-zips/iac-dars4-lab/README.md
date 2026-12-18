@@ -32,7 +32,7 @@ chmod +x *.sh
 
 ## E’tibor
 
-State GitLab da (3-dars) — `GITLAB_*` / `TF_HTTP_*` qiymatlari `~/.fba-iac.env` da boʻlsin.
+Faqat Proxmox. State — local (backend yozilmaydi; T20 da `init -backend=false`).
 
 ## 3. Tekshirish
 

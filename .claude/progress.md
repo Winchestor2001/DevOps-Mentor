@@ -34,7 +34,7 @@
 ### Lab zip lar: GitLab → IaC → Kubernetes (23 ta yangi) — in progress
 - Goal: GitLab 2/3/5/6, IaC 1–7, Kubernetes 1–11+final uchun lab zip (README + skript + check.sh), site/<modul>/files + #fayllar (uz+ru). Foydalanuvchi tasdiqladi (2026-12-18). Lab *.sh ga tegilmaydi.
 - Steps: [x] GitLab (Dars 2/3/5/6; Ubuntu konteynerida sinaldi: toza ✗; C qismi uchun python3-yaml kerak) / [x] IaC (7 zip; .env.example zipda, check.sh `--target` ni faqat iac-part1/2 ga uzatadi; Ubuntu konteynerida --task/--check sinaldi, terraform/Proxmox bilan sinalmagan) / [x] Kubernetes (12 zip: dars 1–11 + `kubernetes-final-lab.zip`; Ubuntu konteynerida --task/check toza ✗ sinaldi; klasterda to‘liq sinalmagan) / [ ] reviewer, push
-- Next: reviewer (diff) → fixlar → push (foydalanuvchi aytgan: commit va push)
+- Next: yo‘q — reviewer tuzatildi (IaC Dars 4 README: state local), push qilindi
 - Files: tools/{make_lab_zips,site_lab_files,site_lab_files_ru}.py, DevOps-UZB/<M>/lab-zips/, site/<m>/files, site/ru/<m>
 - Notes: macOS bash 3.2 da lab skriptlar ishlamaydi (`${x^^}`) — Docker (ubuntu:24.04, DOCKER_CONFIG=/Users/bexruzsayfiddinov/.docker) da sina; Proxmox/GitLab VM/ArgoCD haqiqiy muhitda sinalmaydi
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — paused (Monitoring/DevSecOps materiali kutilmoqda)
