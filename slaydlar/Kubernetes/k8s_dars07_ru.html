@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 7 — Хранение: PV, PVC, StatefulSet · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, manifest, kubectl exec/delete; Dars 3 — Deployment, replicas; Dars 4 — Service (ClusterIP), DNS; Dars 5 — Namespace
+     Yangi (shu darsda): Volume (volumes/volumeMounts, emptyDir), PersistentVolume, PersistentVolumeClaim, StorageClass (default, WaitForFirstConsumer), StatefulSet, headless Service (clusterIP: None), volumeClaimTemplates
+     Eslatma: Pod oʻchsa emptyDir ma'lumoti ham yoʻqoladi; PVC pod oʻchgandan keyin qoladi. Lab: default StorageClass standard (kind, local-path). -->
+<body data-modul="Kubernetes" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 7 · 2 часа</div>
+  <h1>Хранение: PV, PVC и StatefulSet</h1>
+  <div class="sub">Пусть данные остаются, даже если pod пропал</div>
+  <div class="goal"><b>Цель блока:</b> понять хранение вне жизненного цикла pod; подключить PVC к pod; использовать StatefulSet для приложений с данными (например, база данных).</div>
+  <div class="chips">Разберём: <span>Volume</span><span>PV</span><span>PVC</span><span>StorageClass</span><span>StatefulSet</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Pod пропал — файлы внутри тоже пропали</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Файл внутри pod</h4><p>Если контейнер перезапустился, записанные файлы начинаются заново. Pod пропал — всё потеряно.</p></div>
+    <div class="card" data-n="2"><h4>Volume</h4><p>Данные хранятся вне жизни pod. Подключается к pod через <code>volumes</code> и <code>volumeMounts</code>.</p></div>
+  </div>
+  <div class="box">Pod — временный. Данные должны жить дольше. Эта разница — основа урока.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Понятия</div>
+  <h2>PV, PVC, StorageClass — три слоя</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>PersistentVolume (PV)</h4><p>Реальное хранилище в кластере (диск). Обычно создаёт администратор или provisioner.</p></div>
+    <div class="card" data-n="2"><h4>PersistentVolumeClaim (PVC)</h4><p>Запрос приложения: «мне нужно 100Mi, запись с одного node». Pod знает только PVC.</p></div>
+    <div class="card" data-n="3"><h4>StorageClass</h4><p>Правило автоматического создания PV (provisioner, reclaim policy). У нас по умолчанию: <code>standard</code>.</p></div>
+  </div>
+  <div class="box">Приложение не знает PV, оно только запрашивает PVC. Тип хранилища изменился — меняете StorageClass, а не манифест приложения.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · PVC</div>
+  <h2>PersistentVolumeClaim — запрос</h2>
+  <pre class="term">apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: st-lab
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ReadWriteOnce</h4><p>Чтение-запись с одного node за раз. Запись с многих node (RWX) требует другого типа хранилища.</p></div>
+    <div class="card bad" data-n="2"><h4>Pending</h4><p>Default StorageClass <code>WaitForFirstConsumer</code>: пока pod не использует PVC, он стоит в <code>Pending</code>. Это не ошибка.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Подключение к pod</div>
+  <h2>volumes и volumeMounts</h2>
+  <pre class="term">spec:
+  containers:
+  - name: app
+    image: busybox:1.36
+    volumeMounts:
+    - name: data          # путь внутри контейнера
+      mountPath: /data
+  volumes:
+  - name: data            # на уровне pod
+    persistentVolumeClaim:
+      claimName: data-pvc</pre>
+  <div class="box"><code>volumes</code> — что подключается к pod. <code>volumeMounts</code> — где это видно внутри контейнера. Два имени должны совпадать.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · StorageClass</div>
+  <h2>Default class — работает, даже если имя в PVC не указано</h2>
+  <pre class="term">$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Reclaim: Delete</h4><p>Если PVC удалён, удаляются PV и данные в нём. Для важных данных лучше <code>Retain</code>.</p></div>
+    <div class="card" data-n="2"><h4>Provisioner</h4><p>В лаб — local-path: данные на диске node. В облаке — provisioner вроде EBS, Persistent Disk.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · StatefulSet</div>
+  <h2>Deployment и StatefulSet — разница</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Deployment</h4><p>Pod похожи друг на друга и взаимозаменяемы: имя случайное (web-7f9c…). Один PVC трудно разделить.</p></div>
+    <div class="card" data-n="2"><h4>StatefulSet</h4><p>У pod точные имена: <code>db-0</code>, <code>db-1</code>. Каждый получает свой PVC. Если pod пересоздан — имя и PVC те же.</p></div>
+  </div>
+  <div class="box">Для приложений с данными (DB, Kafka, Redis-cluster): стабильное имя + свой диск для каждого pod. Для stateless-приложений достаточно Deployment.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Headless Service</div>
+  <h2>У каждого pod своё DNS-имя</h2>
+  <pre class="term">apiVersion: v1
+kind: Service
+metadata:
+  name: db-hl
+spec:
+  clusterIP: None          # headless: IP нет
+  selector:
+    app: db
+  ports:
+  - port: 80</pre>
+  <div class="box"><code>clusterIP: None</code> — Service сам нагрузку не распределяет; каждый pod находится по своему имени, например <code>db-0.db-hl</code>, <code>db-1.db-hl</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · StatefulSet</div>
+  <h2>Манифест StatefulSet</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db-hl       # имя Service выше
+  replicas: 2
+  selector:
+    matchLabels:
+      app: db
+  template: ...            # как в Deployment; с volumeMounts
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources:
+        requests:
+          storage: 50Mi</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · volumeClaimTemplates</div>
+  <h2>Свой PVC для каждого pod</h2>
+  <pre class="term">$ kubectl get pods,pvc -n st-lab
+pod/db-0   Running
+pod/db-1   Running
+persistentvolumeclaim/data-db-0   Bound
+persistentvolumeclaim/data-db-1   Bound</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Именование</h4><p>Имя PVC: <code>&lt;template&gt;-&lt;statefulset&gt;-&lt;ordinal&gt;</code>, например <code>data-db-0</code>.</p></div>
+    <div class="card bad" data-n="2"><h4>Осторожно</h4><p>При удалении StatefulSet PVC автоматически не удаляются. Данные нужно очищать намеренно.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Пересоздание</div>
+  <h2>Pod пропал — данные остались</h2>
+  <pre class="term">$ kubectl delete pod db-1 -n st-lab
+pod "db-1" deleted
+$ kubectl get pods -n st-lab      # db-1 появляется снова
+db-1   Running
+$ kubectl get pvc data-db-1 -n st-lab
+data-db-1   Bound                  # PVC тот же</pre>
+  <div class="box">StatefulSet пересоздаёт pod с тем же именем и подключает к нему тот же PVC. UID pod меняется, а данные сохраняются.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Параметры PVC, mount в pod и сохранность данных, pod StatefulSet и их PVC.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>RWX с многих node, backup и расширение диска, provisioner с реальным диском в облаке.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K32–K34</span></div>
+  <h2>Kubernetes · Урок 7 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K32"><p>PVC <code>data-pvc</code> (st-lab): <code>ReadWriteOnce</code>, 100Mi. Пока pod его не использует, Pending — это нормально.</p><div class="chk"><code>./k8s-part7-lab.sh --check K32</code></div><div class="hint"><code>kind: PersistentVolumeClaim</code>, <code>accessModes</code>, <code>requests.storage</code></div></div>
+    <div class="task" data-id="K33"><p>Pod <code>vol-demo</code> (st-lab, busybox:1.36): смонтируйте <code>data-pvc</code> в <code>/data</code>; запишите в <code>/data/hello.txt</code> строку <code>saqlandi</code>. Запишите UID pod в <code>~/k8s-lab/vol-uid.txt</code>.</p><div class="chk"><code>./k8s-part7-lab.sh --check K33</code></div><div class="hint"><code>kubectl get pod vol-demo -n st-lab -o jsonpath='{.metadata.uid}' &gt; ~/k8s-lab/vol-uid.txt</code></div></div>
+    <div class="task" data-id="K34"><p>Удалите <code>vol-demo</code> и создайте заново (новый UID). В <code>/data/hello.txt</code> всё ещё должно быть <code>saqlandi</code>.</p><div class="chk"><code>./k8s-part7-lab.sh --check K34</code></div><div class="hint"><code>kubectl delete pod vol-demo -n st-lab</code>, затем снова apply манифеста</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K35–K36</span></div>
+  <h2>Kubernetes · Урок 7 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K35"><p>StatefulSet <code>db</code> (st-lab): replicas 2, <code>serviceName: db-hl</code>; headless Service <code>db-hl</code> (<code>clusterIP: None</code>); <code>volumeClaimTemplates</code> — <code>data</code>, 50Mi. <code>db-0</code> и <code>db-1</code> должны быть Running.</p><div class="chk"><code>./k8s-part7-lab.sh --check K35</code></div><div class="hint"><code>clusterIP: None</code>; в <code>volumeClaimTemplates</code> — <code>metadata.name: data</code></div></div>
+    <div class="task" data-id="K36"><p>PVC <code>data-db-0</code> и <code>data-db-1</code> должны быть в состоянии Bound.</p><div class="chk"><code>./k8s-part7-lab.sh --check K36</code></div><div class="hint"><code>kubectl get pvc -n st-lab</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete namespace st-lab</code> — удалятся pod, PVC и PV (reclaim: Delete).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 7 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — увеличьте StatefulSet до <code>replicas: 3</code>. Какой PVC появился для <code>db-2</code>? Запишите результат.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему для приложения с данными выбирают StatefulSet, а не Deployment? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Probes (liveness, readiness, startup), requests/limits и HorizontalPodAutoscaler.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 7 · Итоги</div>
+  <h2>PVC — запрос, PV — место, StatefulSet — стабильный pod и диск</h2>
+  <div class="box">Данные хранятся вне жизненного цикла pod. Pod получает PVC через <code>volumes</code>. StorageClass автоматически создаёт PV. StatefulSet даёт каждому pod стабильное имя и свой PVC.</div>
+</section>
+
+</body>
+</html>
