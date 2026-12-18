@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 1 — GitLab через Docker · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): gitlab/gitlab-ce image, 19.5.3-ce.0, GITLAB_OMNIBUS_CONFIG, external_url, shm_size, hostname, initial_root_password, gitlab-ctl status/tail,
+     birinchi kirish, Admin Area; Omnibus ichidagi servislar (nginx, workhorse, puma, sidekiq, gitaly, postgresql, redis)
+     Kerak boʻladi: Docker · Dars 2 (run, exec, logs, ps, healthy), Dars 5 (volume, port); Linux · Dars 10 (ssh, scp); amaliyot — akademiya Proxmox VM ida (Docker Engine oʻrnatilgan, VM-A), Dars 7 (compose.yaml, up/down/ps/logs, healthcheck);
+     Linux (RAM va diskni koʻrish: free, df) -->
+<body data-modul="GitLab" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 1 · 2 часа</div>
+  <h1>GitLab через Docker</h1>
+  <div class="sub" style="max-width:620px">Единая платформа для кода, merge request и CI/CD на своём сервере — в одном compose-файле</div>
+  <div class="goal"><b>Цель блока:</b> знать, из чего состоит GitLab, поднять его через <code>compose.yaml</code>, впервые войти под root и видеть состояние сервисов внутри. Этот стенд — основа всего модуля GitLab.</div>
+  <div class="chips">Разберём: <span>GitLab CE</span><span>Omnibus</span><span><code>compose.yaml</code></span><span><code>external_url</code></span><span><code>shm_size</code></span><span><code>GITLAB_OMNIBUS_CONFIG</code></span><span>пароль root</span><span><code>gitlab-ctl status</code></span><span>Admin Area</span><span>лаб</span></div>
+  <div class="date">GitLab · Урок 1 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое GitLab</div>
+  <h2>Одно приложение — код, review и CI/CD</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Возможность</th><th>Что даёт</th></tr>
+        <tr><td>Git-репозиторий</td><td>код, branch, теги; <code>clone</code> / <code>push</code> по HTTP и SSH</td></tr>
+        <tr><td>Merge request</td><td>code review, обсуждение, правила объединения</td></tr>
+        <tr><td>CI/CD</td><td>автоматическая сборка, проверка, выпуск при каждом изменении (с Урока 4)</td></tr>
+        <tr><td>Registry и пакеты</td><td>хранение image и пакетов (Урок 6)</td></tr>
+        <tr><td>Issue, board</td><td>задачи и их связь с кодом</td></tr>
+        <tr><td>Пользователи и права</td><td>группа, проект, роли (Урок 3)</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Сравнение</span>Git — <i>инструмент</i> хранения кода (модуль Git). GitLab — <i>сервер</i> над ним: здесь люди, права, review и автоматизация.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>GitLab.com и self-managed</h4><p>Один продукт в двух видах: готовый облачный сервис или копия, установленная на вашем сервере. Мы изучаем второй.</p></div>
+      <div class="card" data-n="2"><h4>Зачем свой сервер</h4><p>Код остаётся внутри компании, сеть и хранилище под вашим контролем, runner можно поставить где угодно. Взамен — обновление, резервные копии и ресурсы на вас.</p></div>
+      <div class="card" data-n="3"><h4>Редакция CE</h4><p><code>gitlab-ce</code> — открытая бесплатная редакция. В ней есть всё нужное курсу (MR, CI/CD, registry, environments).</p></div>
+      <div class="alert"><b>Запомните:</b> self-managed GitLab — реальный сервис. Кто его установил, отвечает и за его работу.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Внутреннее устройство</div>
+  <h2>Omnibus: GitLab собран в один пакет</h2>
+  <div class="row w64">
+    <div class="col">
+      <div class="diagram">
+        <h5>Браузер или git → контейнер GitLab</h5>
+        <div class="flow">
+          <div class="nd"><b>клиент</b><i style="white-space:nowrap">браузер · git</i></div><div class="ar w" data-l="8929 · 22"></div>
+          <div class="nd on"><b>nginx</b><i>точка входа</i></div><div class="ar"></div>
+          <div class="nd on"><b>workhorse</b><i>быстрая маршрутизация</i></div><div class="ar"></div>
+          <div class="nd or"><b>puma</b><i>приложение Rails</i></div>
+        </div>
+        <div class="flow-sub" style="justify-content:center;margin:8px 0 4px">puma и sidekiq обращаются к</div>
+        <div class="flow" style="gap:6px">
+          <div class="nd or"><b>sidekiq</b><i>фоновый обработчик</i></div>
+          <div class="nd"><b>redis</b><i>очередь, кеш</i></div>
+          <div class="nd"><b>postgresql</b><i>база данных</i></div>
+          <div class="nd"><b>gitaly</b><i>git-репозитории</i></div>
+        </div>
+      </div>
+      <div class="box"><span class="lbl">Omnibus</span>Все сервисы, их библиотеки и скрипты управления приходят в одном пакете. PostgreSQL или Redis отдельно ставить не нужно.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Сервис</th><th>Задача</th></tr>
+        <tr><td><code>nginx</code></td><td>веб-сервер, принимает внешние запросы</td></tr>
+        <tr><td><code>gitlab-workhorse</code></td><td>быстро пропускает большие запросы (загрузка, <code>git push</code>)</td></tr>
+        <tr><td><code>puma</code></td><td>приложение Rails: страницы, API</td></tr>
+        <tr><td><code>sidekiq</code></td><td>фоновые задачи: почта, создание pipeline</td></tr>
+        <tr><td><code>gitaly</code></td><td>работает с git-репозиториями на диске</td></tr>
+        <tr><td><code>postgresql</code></td><td>записи пользователей, проектов, MR, pipeline</td></tr>
+        <tr><td><code>redis</code></td><td>сессии, кеш, очередь sidekiq</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Почему это важно</h4><p>Когда не хватает памяти или всё медленно, вы сможете спросить точно: «какой сервис?». Диагностика начинается с этой карты.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Архитектура стенда</div>
+  <h2>Наш стенд: один контейнер, три volume</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <h5>Docker host (ваша VM в Proxmox)</h5>
+        <div class="flow">
+          <div class="nd"><b>браузер</b><i>&lt;VM IP&gt;:8929</i></div><div class="ar w"></div>
+          <div class="nd on"><b>gitlab</b><i>gitlab-ce:19.5.3-ce.0</i></div><div class="ar w" data-l="volume"></div>
+          <div class="nd or"><b>3 volume</b><i>config · logs · data</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd"><b>git</b><i>ssh -p 2222</i></div><div class="ar w"></div>
+          <div class="nd on"><b>gitlab</b><i>контейнер :22</i></div>
+        </div>
+      </div>
+      <table class="tbl">
+        <tr><th>Volume</th><th>Что внутри</th></tr>
+        <tr><td><code>/etc/gitlab</code></td><td>настройки, файл секретов</td></tr>
+        <tr><td><code>/var/log/gitlab</code></td><td>логи всех сервисов</td></tr>
+        <tr><td><code>/var/opt/gitlab</code></td><td>репозитории, база, загруженные файлы</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Данные — вне контейнера</h4><p>Правило Docker · Урока 5: контейнер удалён, volume остаётся. В GitLab все три пути обязаны быть в volume — иначе при обновлении image всё пропадёт.</p></div>
+      <div class="card" data-n="2"><h4>Порты — на IP VM</h4><p>Ваш браузер на другом компьютере, поэтому <code>127.0.0.1:</code> из Docker · Урока 5 мы не пишем: VM в закрытой сети академии. Web — <code>8929</code>, git по SSH — <code>2222</code> (внутри контейнера 22). На реальном сервере порт так не открывают.</p></div>
+      <div class="card" data-n="3"><h4>Версия — точная</h4><p>С тегом <code>19.5.3-ce.0</code>. Если написать <code>latest</code>, при следующем <code>pull</code> GitLab сам перескочит на новую major-версию, и миграция базы может сломаться.</p></div>
+      <div class="box"><span class="lbl">Следующие уроки</span>Этот стенд — только чтобы научиться поднимать через Docker. С Урока 2 GitLab работает без Docker, на обычном Linux-сервере: настройка (Урок 2), проект и резервная копия (Урок 3), pipeline (Уроки 4–6) — на том же сервере.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Ресурсы</div>
+  <h2>GitLab не «лёгкий»: сначала проверьте ресурсы</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# Из модуля Linux: память и диск
+$ free -h
+               total        used        free      available
+Mem:           7.7Gi       1.2Gi       4.9Gi        6.1Gi
+$ df -h /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        80G   21G   55G  28% /
+# Ресурсы VM — выдаются в Proxmox: 4 vCPU, 8 GB RAM
+$ docker info --format '{{.MemTotal}}'
+8203649024
+$ docker system df
+TYPE            TOTAL   ACTIVE   SIZE
+Images          6       0        1.9GB</pre>
+      <table class="tbl">
+        <tr><th></th><th>Стенд (этот курс)</th><th>Production</th></tr>
+        <tr><td>RAM</td><td>минимум 6 GB, рекомендуется 8 GB</td><td>по числу пользователей</td></tr>
+        <tr><td>Диск</td><td>≈ 10 GB свободно</td><td>по размеру репозиториев</td></tr>
+        <tr><td>Первый старт</td><td>3–5 минут</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image — около 2,5 GB</h4><p>Перед уроком сделайте <code>docker pull gitlab/gitlab-ce:19.5.3-ce.0</code> — во время урока интернет может быть медленным.</p></div>
+      <div class="card" data-n="2"><h4>В VM — граница по самой VM</h4><p>Контейнер видит память, выданную VM в Proxmox (8 GB). Посмотрите <code>MemTotal</code> в <code>docker info</code>.</p></div>
+      <div class="card" data-n="3"><h4>Что будет, если не хватит</h4><p>Сервисы случайно отключаются (<code>OOM</code>), страницы отдают <code>502</code>. Неприятная диагностика — поэтому сначала проверяем.</p></div>
+      <div class="alert"><b>Внимание:</b> в VM должен работать только стенд: удалите лишние контейнеры. Для Урока 2 дадут отдельную VM — на эту VM Omnibus не ставить.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · compose.yaml</div>
+  <h2>Весь стенд — один файл</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="~/gitlab-lab/stand/compose.yaml" style="font-size:9.5px">
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:19.5.3-ce.0
+    container_name: gitlab
+    hostname: localhost
+    restart: unless-stopped
+    shm_size: 256m
+    ports:
+      - "8929:8929"
+      - "2222:22"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://&lt;VM IP&gt;:8929'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+volumes:
+  gitlab-config: {}
+  gitlab-logs: {}
+  gitlab-data: {}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Та же форма, что в Docker · Уроке 7</h4><p>Новое только имя <code>image</code>, <code>shm_size</code> и <code>GITLAB_OMNIBUS_CONFIG</code>. Остальное — <code>ports</code>, <code>volumes</code>, <code>restart</code> — знакомо.</p></div>
+      <div class="card" data-n="2"><h4><code>GITLAB_OMNIBUS_CONFIG</code></h4><p>Настройки GitLab — один многострочный текст (<code>|</code>). При первом запуске контейнера GitLab читает его и настраивает себя.</p></div>
+      <div class="card" data-n="3"><h4>Почему 3 отдельных named volume</h4><p>Настройки, логи и данные «живут» по-разному: логи можно чистить, а <code>data</code> — самое дорогое.</p></div>
+      <div class="box"><span class="lbl">Проверка</span><code>docker compose config -q</code> — читается ли файл без ошибок. Если нет — привычка из Docker · Урока 7: смотрите на строки и пробелы.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Основные настройки</div>
+  <h2>Зачем нужна каждая строка</h2>
+  <table class="tbl">
+    <tr><th>Строка</th><th>Что делает</th><th>Если ошибиться</th></tr>
+    <tr><td><code>image: …:19.5.3-ce.0</code></td><td>точная версия — повторяемый стенд</td><td><code>latest</code> — неожиданное обновление</td></tr>
+    <tr><td><code>hostname: localhost</code></td><td>внутреннее имя контейнера</td><td>на основные настройки не влияет, но видно в логах</td></tr>
+    <tr><td><code>external_url 'http://&lt;VM IP&gt;:8929'</code></td><td>GitLab считает <i>этот адрес</i> своим: ссылки, URL для <code>clone</code>, порт nginx</td><td>URL и порт не совпадают — ссылки неверные, страница не открывается</td></tr>
+    <tr><td><code>ports: 8929:8929</code></td><td>порт host = порт контейнера</td><td>если <code>8080:8929</code> — не совпадает с <code>external_url</code></td></tr>
+    <tr><td><code>gitlab_shell_ssh_port = 2222</code></td><td>порт SSH в URL <code>git clone</code></td><td>в UI пишется <code>22</code>, но он не работает</td></tr>
+    <tr><td><code>shm_size: 256m</code></td><td>размер <code>/dev/shm</code> (в Docker по умолчанию — 64 MB)</td><td>Puma / метрикам не хватает памяти</td></tr>
+    <tr><td><code>restart: unless-stopped</code></td><td>когда host перезагружается, GitLab тоже поднимается</td><td>нужно вручную делать <code>up -d</code></td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Самая частая ошибка:</b> порт в <code>external_url</code> в одном месте, а <code>ports:</code> в другом. Внутри GitLab nginx слушает именно порт из <code>external_url</code> — поэтому и порт контейнера <code>8929</code>.</div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">07 · Экономия памяти</div>
+  <h2>Три настройки для стенда — и почему не для prod</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Настройка</th><th>Эффект</th></tr>
+        <tr><td><code>puma['worker_processes'] = 0</code></td><td>Rails работает одним процессом вместо отдельных worker — экономит RAM</td></tr>
+        <tr><td><code>sidekiq['concurrency'] = 10</code></td><td>уменьшается параллельность фоновых задач (по умолчанию — больше)</td></tr>
+        <tr><td><code>prometheus_monitoring['enable'] = false</code></td><td>отключаются внутренние сервисы мониторинга</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Цена</span>С такими настройками GitLab хватает на нескольких пользователей, но он медленнее. Для учебного стенда хорошо, для рабочего сервера — нет.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Стенд ≠ production</h4><p>На production эти три строки убирают, а ресурсы увеличивают по числу пользователей. Об этом — в Уроке 2.</p></div>
+      <div class="card" data-n="2"><h4>Где живёт</h4><p>Сейчас настройки живут в <code>compose.yaml</code>. Но внутри GitLab есть и его основной файл настроек — где он и как связан с текстом в <code>compose.yaml</code> — в Уроке 2.</p></div>
+      <div class="alert"><b>Запомните:</b> «памяти мало — всё медленно» — типичный признак учебного стенда. Не проблема, а компромисс.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Запуск</div>
+  <h2><code>up -d</code> и ожидание «healthy»</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ cd ~/gitlab-lab/stand
+$ docker compose up -d
+ Container gitlab  Started
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 20 seconds (health: starting)
+# через 3–5 минут
+$ docker ps --format 'table {{.Names}}\t{{.Status}}'
+NAMES    STATUS
+gitlab   Up 4 minutes (healthy)
+$ docker compose logs -f --tail 20 gitlab
+gitlab  | Running handlers:
+gitlab  | Running handlers complete
+gitlab  | Infra Phase complete, 438/1202 resources updated in 01 minutes 50 seconds
+$ curl -sI http://127.0.0.1:8929/users/sign_in | head -1
+HTTP/1.1 200 OK</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Первый старт — долгий</h4><p>GitLab внутри контейнера впервые настраивает себя (его работа — в Уроке 2), создаёт базу, включает сервисы. Это 3–5 минут; <code>health: starting</code> — нормально.</p></div>
+      <div class="card" data-n="2"><h4>В image есть healthcheck</h4><p>Из Docker · Урока 7: <code>healthy</code> — приложение действительно отвечает. Мы не писали его в <code>compose.yaml</code>: в image GitLab он уже есть.</p></div>
+      <div class="card" data-n="3"><h4>Следите за логом</h4><p><code>logs -f</code> — видите процесс и первым замечаете ошибку. Выход — <code>Ctrl+C</code> (контейнер продолжает работать).</p></div>
+      <div class="alert"><b>Терпение:</b> <code>502</code> или «GitLab is not responding» в первые 2–3 минуты — нормально. Пока не <code>healthy</code>, обновлять браузер бесполезно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Первый вход</div>
+  <h2>Пароль <code>root</code> и Admin Area</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ docker exec gitlab cat /etc/gitlab/initial_root_password
+# WARNING: This password is only valid if ALL of the following are true:
+#          • You set it manually via the GITLAB_ROOT_PASSWORD environment variable
+#          • You set it BEFORE the initial database setup
+#          • You have NOT changed the password since then
+Password: Zq3...kP9=
+# → браузер: http://&lt;VM IP&gt;:8929  ·  login: root</pre>
+      <table class="tbl">
+        <tr><th>Откуда</th><th>Когда</th></tr>
+        <tr><td>файл <code>initial_root_password</code></td><td>если пароль не задан — GitLab создаёт сам</td></tr>
+        <tr><td><code>GITLAB_ROOT_PASSWORD</code> (окружение)</td><td>начать с вашим паролем</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Файл удаляется через 24 часа</h4><p>GitLab удаляет его ради безопасности. Смените пароль при первом же входе: <b>Профиль → Password</b>.</p></div>
+      <div class="card" data-n="2"><h4>Admin Area</h4><p>В левой панели внизу <b>Admin</b>. Там: <b>Overview</b> (число пользователей, групп, проектов), <b>Monitoring</b> (состояние сервисов), <b>Settings</b> (настройки всего сервера).</p></div>
+      <div class="card" data-n="3"><h4>Первая гигиена</h4><p><b>Settings → General → Sign-up restrictions</b>: отключите открытую регистрацию — иначе <i>любой человек</i> заведёт аккаунт на вашем сервере.</p></div>
+      <div class="alert"><b>Безопасность:</b> не публикуйте пароль в git, чате, скриншотах. <code>root</code> — хозяин всего сервера.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Взгляд изнутри</div>
+  <h2><code>gitlab-ctl status</code> и логи</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ docker exec gitlab gitlab-ctl status
+run: gitaly: (pid 502) 412s; run: log: (pid 501) 412s
+run: gitlab-kas: (pid 530) 410s; run: log: (pid 529) 410s
+run: gitlab-workhorse: (pid 540) 408s; run: log: (pid 539) 408s
+run: logrotate: (pid 321) 3401s; run: log: (pid 320) 3401s
+run: nginx: (pid 560) 405s; run: log: (pid 559) 405s
+run: postgresql: (pid 445) 417s; run: log: (pid 444) 417s
+run: puma: (pid 612) 400s; run: log: (pid 611) 400s
+run: redis: (pid 420) 420s; run: log: (pid 419) 420s
+run: sidekiq: (pid 628) 398s; run: log: (pid 627) 398s
+run: sshd: (pid 301) 3405s; run: log: (pid 300) 3405s
+$ docker exec gitlab gitlab-ctl tail puma
+==> /var/log/gitlab/puma/puma_stdout.log <==
+=== puma startup: 2026-11-30 09:27:49 +0000 ===
+$ docker exec gitlab ls /var/log/gitlab | grep -E "nginx|postgres|puma|redis|sidekiq"
+nginx
+postgresql
+puma
+redis
+sidekiq</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>run:</code> или <code>down:</code></h4><p>В каждой строке состояние сервиса и сколько секунд он работает. <code>down:</code> — сервис упал: диагностика начинается именно отсюда. Таблица совпадает с картой на слайде 02.</p></div>
+      <div class="card" data-n="2"><h4><code>gitlab-ctl tail [servis]</code></h4><p>Показывает логи сервисов вживую: <code>nginx</code> (вход), <code>puma</code> (ошибки приложения), <code>gitaly</code> (git). Если имя сервиса не указано — все.</p></div>
+      <div class="card" data-n="3"><h4>Логи — в volume</h4><p>Даже при удалении контейнера <code>/var/log/gitlab</code> остаётся — для разбора постфактум.</p></div>
+      <div class="box"><span class="lbl">Порядок диагностики</span><code>docker ps</code> (healthy?) → <code>gitlab-ctl status</code> (какой сервис down?) → <code>gitlab-ctl tail</code> (почему?).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 ошибок при запуске GitLab</h2>
+  <div class="errs">
+    <div class="err"><h4><code>external_url</code> и порт не совпадают</h4><div class="bad">external_url '…:8929'
+ports: ["8080:8929"]</div><div class="good">external_url '…:8929'
+ports: ["8929:8929"]</div><p>Ссылки и URL <code>clone</code> получаются неверными; вход ломается.</p></div>
+    <div class="err"><h4>image <code>latest</code></h4><div class="bad">image: gitlab/gitlab-ce:latest</div><div class="good">image: gitlab/gitlab-ce:19.5.3-ce.0</div><p>При следующем <code>pull</code> скачок на новую major-версию — риск поломки базы.</p></div>
+    <div class="err"><h4>Без volume</h4><div class="bad">volumes: нет</div><div class="good">3 named volume</div><p>После <code>down</code> + <code>up</code> пропадают все проекты и пользователи.</p></div>
+    <div class="err"><h4>Не хватает памяти</h4><div class="bad">VM: 2 GB RAM</div><div class="good">минимум 6 GB, рекомендуется 8 GB</div><p>Сервисы отключаются из-за <code>OOM</code>, страница — <code>502</code>.</p></div>
+    <div class="err"><h4>Хочется войти побыстрее</h4><div class="bad">через 2 минуты: 502 → <code>down</code></div><div class="good">дождитесь <code>healthy</code></div><p>Первый старт 3–5 минут. Поспешно пересоздавать — снова с нуля.</p></div>
+    <div class="err"><h4>Файл с паролем удалён</h4><div class="bad"><span class="uz">на следующий день: файла нет</span></div><div class="good"><span class="uz">смените пароль при первом входе</span></div><p><code>initial_root_password</code> удаляется через 24 часа.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip gitlab-dars1-lab.zip && cd gitlab-dars1-lab
+$ cat README.md        # что делать — написано здесь
+$ ./gitlab-part1-lab.sh --setup A
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>gitlab-dars1-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">A1</span></div>
+  <h2>GitLab · Урок 1 — базовое задание (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p>Напишите <code>~/gitlab-lab/stand/compose.yaml</code> и запустите. Один сервис <code>gitlab</code>: <code>gitlab/gitlab-ce:19.5.3-ce.0</code> (точная версия), <code>external_url 'http://&lt;VM IP&gt;:8929'</code> (адрес вашей VM), порт SSH <code>2222</code>, порты <code>8929→8929</code>, <code>2222→22</code>, три volume (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>), <code>shm_size: 256m</code>, настройки экономии памяти. GitLab должен стать <code>healthy</code>.</p><div class="chk"><code>./gitlab-part1-lab.sh --check A1</code></div><div class="hint">В <code>GITLAB_OMNIBUS_CONFIG: |</code>: <code>external_url</code>, <code>gitlab_shell_ssh_port</code>, <code>puma</code>, <code>sidekiq</code>, <code>prometheus_monitoring</code>; <code>docker compose up -d</code>; пароль — <code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Затем</span>В браузере зайдите на <code>http://&lt;VM IP&gt;:8929</code> под <code>root</code>, смените пароль, откройте <b>Admin</b> и отключите открытую регистрацию. В конце <code>docker exec gitlab gitlab-ctl status</code> — все сервисы <code>run:</code>?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 1 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Докажите, что стенд работает</h4><p><code>./gitlab-part1-lab.sh --check A1</code> — отправьте результат группе. В <code>docker ps</code> должно быть видно <code>(healthy)</code>.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Измерьте ресурсы</h4><p>В <code>docker stats --no-stream</code> запишите, сколько памяти использует контейнер <code>gitlab</code>, и в 3 предложениях: почему для стенда рекомендуем 6 GB?</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Изучите внутренности</h4><ul class="dots">
+      <li>Перепишите в тетрадь вывод <code>docker exec gitlab gitlab-ctl status</code>; для каждого сервиса напишите, что он делает, сверяясь со слайдом 02.</li>
+      <li>Откройте <code>docker exec gitlab gitlab-ctl tail nginx</code>, обновите страницу в браузере — какая строка появилась в логе?</li>
+      <li>Сделайте <code>docker compose down</code> и <code>up -d</code>: пароль <code>root</code> и настройки на месте благодаря volume? Почему?</li>
+      <li>Измените порт в <code>external_url</code> с <code>8929</code> на <code>8080</code>, не меняя <code>ports:</code>: что перестанет работать? Затем верните.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: установка GitLab без Docker и изменение его файла настроек — на стенде.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 1</div>
+  <h2>GitLab через Docker — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Сервисы</h5><dl>
+      <dt><code>nginx</code></dt><dd>точка входа</dd>
+      <dt><code>puma</code> · <code>workhorse</code></dt><dd>приложение · быстрая маршрутизация</dd>
+      <dt><code>sidekiq</code></dt><dd>фоновые задачи</dd>
+      <dt><code>gitaly</code></dt><dd>git-репозитории</dd>
+      <dt><code>postgresql</code> · <code>redis</code></dt><dd>база · очередь</dd></dl></div>
+    <div class="cs"><h5>Compose</h5><dl>
+      <dt><code>image: gitlab/gitlab-ce:19.5.3-ce.0</code></dt><dd>точная версия</dd>
+      <dt><code>shm_size: 256m</code></dt><dd>размер <code>/dev/shm</code></dd>
+      <dt><code>GITLAB_OMNIBUS_CONFIG: |</code></dt><dd>текст настроек</dd>
+      <dt><code>external_url 'http://&lt;VM IP&gt;:8929'</code></dt><dd>адрес = порт</dd>
+      <dt><code>volumes: /etc/gitlab · /var/log/gitlab · /var/opt/gitlab</code></dt><dd>три volume</dd></dl></div>
+    <div class="cs"><h5>Запуск</h5><dl>
+      <dt><code>docker compose up -d</code></dt><dd>поднять</dd>
+      <dt><code>docker ps</code> → <code>(healthy)</code></dt><dd>3–5 минут</dd>
+      <dt><code>docker compose logs -f gitlab</code></dt><dd>процесс</dd>
+      <dt><code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></dt><dd>пароль root</dd>
+      <dt><code>http://&lt;VM IP&gt;:8929</code></dt><dd>браузер</dd></dl></div>
+    <div class="cs"><h5>Диагностика</h5><dl>
+      <dt><code>docker exec gitlab gitlab-ctl status</code></dt><dd><code>run:</code> / <code>down:</code></dd>
+      <dt><code>docker exec gitlab gitlab-ctl tail puma</code></dt><dd>лог сервиса</dd>
+      <dt><code>docker stats --no-stream</code></dt><dd>память</dd>
+      <dt><code>docker info --format '{{.MemTotal}}'</code></dt><dd>RAM Docker</dd>
+      <dt>Admin → Settings → Sign-up</dt><dd>закрыть открытую регистрацию</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 1 · Итоги</div>
+  <h2>GitLab — реальный сервис, стенд — его маленькая копия</h2>
+  <p class="lead">В одном пакете GitLab семь сервисов: вход — nginx, работа — puma и sidekiq, репозитории — gitaly, данные — postgresql и redis. Мы подняли его с точной версией, тремя volume и согласованным <code>external_url</code> — а в следующих уроках установим этот же GitLab на обычный Linux-сервер без Docker.</p>
+  <div class="points"><div><code>external_url</code> = <code>ports</code></div><div>точная версия, не <code>latest</code></div><div>сначала <code>healthy</code>, потом вход</div></div>
+</section>
+
+</body>
+</html>
