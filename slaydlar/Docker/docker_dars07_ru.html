@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 7 — Docker Compose · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker compose up/down/ps/ls/logs/stop/start/restart/build/pull/images/config/exec/run/port/top, -p/-f, --build, --force-recreate,
+     --scale, --wait, --profile, COMPOSE_PROFILES, down -v, run --rm/--service-ports; compose.yaml: services/image/build(context,dockerfile,args)/ports/
+     environment/env_file/volumes/networks(internal)/secrets/configs/depends_on(condition)/healthcheck/profiles/command/entrypoint/container_name/name/
+     external/stop_grace_period; .env, ${VAR}, ${VAR:-d}, ${VAR:?err}, compose.override.yaml, _FILE andozasi
+     Kerak boʻladi: Docker · Dars 2 (run -d --name, exec, logs, inspect -f, ps -a, -p), Dars 3–4 (image, build, Dockerfile, kesh), Dars 5 (named volume,
+     bind mount :ro, -p 127.0.0.1:, --env-file, --user/UID), Dars 6 (network create, user-defined bridge, DNS 127.0.0.11, nslookup, --internal, uch qatlam);
+     Linux · Dars 5 (chmod, UID, fayl ruxsatlari) -->
+<body data-modul="Docker" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 7 · 2 часа</div>
+  <h1>Docker Compose</h1>
+  <div class="sub" style="max-width:600px">Описываем приложение из нескольких контейнеров в одном файле и управляем одной командой</div>
+  <div class="goal"><b>Цель блока:</b> писать <code>compose.yaml</code>, связывать сервисы по имени, хранить данные в volume, отделять настройки и secrets от кода — и запускать stack в правильном порядке.</div>
+  <div class="chips">Разберём: <span><code>compose.yaml</code></span><span><code>up</code> / <code>down</code></span><span><code>build</code></span><span>DNS</span><span><code>volumes</code></span><span><code>.env</code></span><span><code>secrets</code></span><span><code>healthcheck</code></span><span><code>profiles</code></span><span>override</span><span><code>scale</code></span><span>лаб</span></div>
+  <div class="date">Docker · Урок 7 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем Compose</div>
+  <h2>Один stack — пять команд или один файл</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# Стиль Docker · Урока 6 — каждый раз вручную
+$ docker network create cmp_default
+$ docker volume create cmp_redis-data
+$ docker run -d --name redis --network cmp_default \
+    -v cmp_redis-data:/data redis:7-alpine
+$ docker build -t cmp-web ./app
+$ docker run -d --name web --network cmp_default \
+    -e REDIS_HOST=redis -p 127.0.0.1:8091:8080 cmp-web
+# Compose — всё в compose.yaml
+$ docker compose up -d
+ Container cmp-redis-1  Started
+ Container cmp-web-1    Started</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>docker run</code></th><th><code>docker compose</code></th></tr>
+        <tr><td>Где записано</td><td>история терминала, wiki</td><td><code>compose.yaml</code> — в git</td></tr>
+        <tr><td>Порядок</td><td>помните сами</td><td><code>depends_on</code> + <code>healthcheck</code></td></tr>
+        <tr><td>Изменение</td><td><code>rm -f</code> + новый <code>run</code></td><td><code>up -d</code> — только изменившееся</td></tr>
+        <tr><td>Очистка</td><td>каждый объект отдельно</td><td><code>down</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Декларативно</h4><p>Вы пишете не «как сделать», а «что должно быть». <code>up</code> сравнивает текущее состояние с файлом и исправляет разницу.</p></div>
+      <div class="card" data-n="2"><h4>Проект — единое целое</h4><p>Все контейнеры, сети и volume — под одним именем проекта. Поднимается одной командой, убирается одной командой.</p></div>
+      <div class="card" data-n="3"><h4>Где применяется</h4><p>Локальная разработка, тестовые окружения, CI, небольшие prod-серверы. Несколько серверов и автоматическое восстановление — Kubernetes (следующий модуль).</p></div>
+      <div class="box"><span class="lbl">Версия</span>Сегодня — Compose <span class="lat">v2</span>: <code>docker compose</code> (через пробел), плагин Docker CLI. Старый <code>docker-compose</code> (Python, через дефис) прекращён в 2023 году.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Структура файла</div>
+  <h2>Анатомия <code>compose.yaml</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:                       # контейнеры
+  web:
+    build: ./app
+    ports: ["127.0.0.1:8091:8080"]
+    environment:
+      REDIS_HOST: redis
+  redis:
+    image: redis:7-alpine
+    volumes: [redis-data:/data]
+volumes:                        # named volume
+  redis-data: {}
+networks: {}                    # необязательно — есть default
+secrets: {}                     # секретные файлы
+configs: {}                     # файлы конфигурации</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose config -q
+level=warning msg="compose.yaml: the attribute `version` is obsolete,
+it will be ignored, please remove it to avoid potential confusion"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Раздел</th><th>Что это</th><th>Объект Docker</th></tr>
+        <tr><td><code>services</code></td><td>каждый сервис — один или несколько контейнеров</td><td>container</td></tr>
+        <tr><td><code>networks</code></td><td>сети проекта; если не указано — <code>default</code></td><td>network</td></tr>
+        <tr><td><code>volumes</code></td><td>named volume</td><td>volume</td></tr>
+        <tr><td><code>secrets</code></td><td>пароль, ключ — файл в <code>/run/secrets/</code></td><td>—</td></tr>
+        <tr><td><code>configs</code></td><td>файлы конфигурации (например, <code>nginx.conf</code>)</td><td>—</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Имя файла</h4><p><code>compose.yaml</code> — рекомендуется. <code>docker-compose.yml</code> тоже читается. Compose ищет его в текущей папке (и в папках выше).</p></div>
+      <div class="card" data-n="2"><h4>Не пишите <code>version:</code></h4><p>В Compose Specification версии нет. <code>version: "3.8"</code> из старых руководств даст только предупреждение.</p></div>
+      <div class="card" data-n="3"><h4>YAML чувствителен к пробелам</h4><p>Только пробелы, не табы. При ошибке <code>docker compose config</code> покажет строку.</p></div>
+      <div class="box"><span class="lbl">Привычка</span>После каждого изменения — <code>docker compose config</code>: видно, как Compose понял файл.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Жизненный цикл</div>
+  <h2><code>up</code>, <code>ps</code>, <code>logs</code>, <code>stop</code>, <code>down</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d
+ Container cmp-redis-1  Created
+ Container cmp-web-1    Created
+ Container cmp-redis-1  Started
+ Container cmp-web-1    Started
+$ docker compose ps
+NAME         IMAGE           SERVICE  STATUS      PORTS
+cmp-redis-1  redis:7-alpine  redis    Up 5 sec    6379/tcp
+cmp-web-1    cmp-web         web      Up 1 sec    127.0.0.1:8091->8080/tcp
+$ cd ~ &amp;&amp; docker compose ps
+no configuration file provided: not found
+$ docker compose ls
+NAME   STATUS       CONFIG FILES
+cmp    running(2)   /home/student/docker-lab/cmp/compose.yaml</pre>
+      <table class="tbl">
+        <tr><th>Команда</th><th>Контейнер</th><th>Сеть</th><th>Volume</th></tr>
+        <tr><td><code>stop</code> / <code>start</code></td><td>остановится, остаётся</td><td>остаётся</td><td>остаётся</td></tr>
+        <tr><td><code>down</code></td><td>удаляется</td><td>удаляется</td><td>остаётся</td></tr>
+        <tr><td><code>down -v</code></td><td>удаляется</td><td>удаляется</td><td>удаляется</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Имя проекта = имя папки</h4><p><code>~/docker-lab/cmp</code> → проект <code>cmp</code>. Из него: контейнер <code>cmp-web-1</code>, сеть <code>cmp_default</code>, volume <code>cmp_redis-data</code>, image <code>cmp-web</code>.</p></div>
+      <div class="card" data-n="2"><h4>Смена имени</h4><p><code>docker compose -p shop up -d</code> или <code>name: shop</code> в файле. Есть и <code>container_name:</code>, но с ним <code>--scale</code> не работает.</p></div>
+      <div class="card" data-n="3"><h4>При повторном <code>up</code></h4><p>Неизменившийся сервис — <code>Running</code>, изменившийся пересоздаётся. <code>--force-recreate</code> — все.</p></div>
+      <div class="alert"><b>Внимание:</b> команды Compose читают файл в текущей папке. Из другого места: <code>docker compose -f ~/docker-lab/cmp/compose.yaml ps</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Image и build</div>
+  <h2>Готовый image или свой Dockerfile</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  redis:
+    image: redis:7-alpine           # из registry
+  web:
+    build: ./app                    # из ./app/Dockerfile
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.prod
+      args: {PY: "3.12"}
+    image: registry.local/api:1.4   # имя результата build</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d --build
+ Image cmp-web Building
+#7 [web 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#7 CACHED
+ Image cmp-web Built
+$ docker compose images
+CONTAINER     REPOSITORY   TAG        SIZE
+cmp-redis-1   redis        7-alpine   58.2MB
+cmp-web-1     cmp-web      latest     239MB</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>docker compose build</code></td><td>собирает только сервисы с <code>build:</code></td></tr>
+        <tr><td><code>docker compose up -d --build</code></td><td>собирает и пересоздаёт изменившиеся</td></tr>
+        <tr><td><code>docker compose pull</code></td><td>берёт новые версии <code>image:</code></td></tr>
+        <tr><td><code>command:</code> · <code>entrypoint:</code></td><td>заменяет <code>CMD</code> / <code>ENTRYPOINT</code> из image</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Имя image</h4><p>Есть <code>build:</code>, нет <code>image:</code> → имя <code>&lt;проект&gt;-&lt;сервис&gt;</code>: <code>cmp-web</code>. Если есть оба — собранный image получает этот tag.</p></div>
+      <div class="card" data-n="2"><h4>Не забывайте <code>--build</code></h4><p>Код изменился, но <code>up -d</code> использует старый image: image есть — собирать не нужно. Если код менялся — <code>up -d --build</code>.</p></div>
+      <div class="card" data-n="3"><h4>Один Dockerfile — два сервиса</h4><p>В лабе <code>web</code> и <code>worker</code> собираются из одного <code>./app</code>, различается только <code>command:</code>.</p></div>
+      <div class="box"><span class="lbl">Связь</span>Dockerfile, кеш и слои — Docker · Урок 3–4. Compose их не меняет, а лишь вызывает <code>docker build</code> за вас.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Сеть и DNS</div>
+  <h2>Имя сервиса — это DNS-имя</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>клиент</b><i>curl 127.0.0.1:8091</i></div><div class="ar w"></div>
+          <div class="nd on"><b>web</b><i>cmp-web-1 :8080</i></div><div class="ar w" data-l="redis:6379"></div>
+          <div class="nd or"><b>redis</b><i>порт не опубликован</i></div>
+        </div>
+        <div class="flow-sub" style="margin-top:6px"><span style="flex:1"></span><span style="flex:2.4">web и redis — оба в <b>cmp_default</b> (bridge, созданный Compose)</span></div>
+      </div>
+      <pre class="term">
+$ docker compose run --rm tools nslookup redis
+Server:    127.0.0.11
+Name:      redis
+Address:   172.19.0.2
+$ docker compose port web 8080
+127.0.0.1:8091
+# Если REDIS_HOST не указан — приложение подключается к localhost
+$ curl -s 127.0.0.1:8091/hits
+{"error": "Redis (localhost:6379): Error ... Connect call failed"}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Сеть автоматически</h4><p>Compose создаёт для каждого проекта bridge <code>&lt;проект&gt;_default</code> и подключает к нему все сервисы — без <code>docker network create</code> из Docker · Урока 6.</p></div>
+      <div class="card" data-n="2"><h4>Обращение по имени сервиса</h4><p>Из <code>web</code> — <code>redis:6379</code>. Имя контейнера ( <code>cmp-redis-1</code> ) тоже работает, но имя сервиса стабильно и корректно при <code>--scale</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>localhost</code> — сам контейнер</h4><p>Внутри <code>web</code> <code>localhost</code> = <code>web</code>. Redis в другом контейнере — поэтому <code>REDIS_HOST=redis</code>.</p></div>
+      <div class="card" data-n="4"><h4>Порт — только на точке входа</h4><p><code>redis</code> не нужен <code>ports:</code> — <code>web</code> видит его во внутренней сети. Наружу выходит только <code>web</code>.</p></div>
+      <div class="box"><span class="lbl">Свои сети</span><code>networks: {front: {}, back: {internal: true}}</code> и в сервисе <code>networks: [back]</code> — три уровня из Docker · Урока 6 теперь в одном файле.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Volume</div>
+  <h2>Пусть данные живут дольше контейнера</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data        # named volume
+  web:
+    volumes:
+      - ./app:/app:ro           # bind mount
+volumes:
+  redis-data: {}                # объявлять обязательно</pre>
+      <pre class="term">
+$ docker volume ls --format '{{.Name}}'
+cmp_redis-data
+$ docker compose down
+ Container cmp-redis-1  Removed
+ Network cmp_default    Removed    # volume на месте
+$ docker compose down -v
+ Volume cmp_redis-data  Removed    # данных нет</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>named: <code>redis-data:/data</code></th><th>bind: <code>./app:/app</code></th></tr>
+        <tr><td>Где</td><td>управляет Docker ( <code>/var/lib/docker/volumes</code> )</td><td>в папке проекта, относительный путь</td></tr>
+        <tr><td>Зачем</td><td>база, кеш — данные сервиса</td><td>код, конфигурация — в dev</td></tr>
+        <tr><td>Объявление выше</td><td>нужно (раздел <code>volumes:</code>)</td><td>не нужно</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Относительный путь — от места файла</h4><p><code>./app</code> — относительно папки, где лежит <code>compose.yaml</code>. <code>docker compose config</code> покажет полный путь.</p></div>
+      <div class="card" data-n="2"><h4><code>:ro</code> — только чтение</h4><p>Контейнер не сможет менять примонтированный код. Так же поступайте и с файлами конфигурации.</p></div>
+      <div class="card" data-n="3"><h4>Префикс имени</h4><p><code>redis-data</code> → <code>cmp_redis-data</code>. Использовать volume другого проекта: <code>external: true</code>.</p></div>
+      <div class="alert"><b>Опасная привычка:</b> <code>down -v</code> удобен для «чистого старта», но удаляет и базу. На prod — только намеренно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Переменные</div>
+  <h2><code>.env</code>, <code>environment</code> и <code>env_file</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ cat .env
+APP_TITLE=FBA Compose
+$ grep -A3 environment compose.yaml
+    environment:
+      REDIS_HOST: redis
+      APP_TITLE: ${APP_TITLE}
+$ docker compose exec web env | grep -E 'APP|REDIS'
+APP_TITLE=FBA Compose
+REDIS_HOST=redis
+$ mv .env env.bak; docker compose config --services
+level=warning msg="The "APP_TITLE" variable is not set.
+Defaulting to a blank string."</pre>
+      <table class="tbl">
+        <tr><th>Где</th><th>Кто читает</th><th>Зачем</th></tr>
+        <tr><td><code>.env</code> (loyiha papkasi)</td><td>Compose — при чтении файла</td><td>интерполяция <code>${VAR}</code></td></tr>
+        <tr><td><code>environment:</code></td><td>контейнер</td><td>конкретные значения, с <code>${VAR}</code></td></tr>
+        <tr><td><code>env_file: [app.env]</code></td><td>контейнер</td><td>много переменных — в отдельном файле</td></tr>
+        <tr><td>shell: <code>APP_TITLE=x docker compose up</code></td><td>Compose</td><td>приоритетнее <code>.env</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>.env</code> ≠ окружение контейнера</h4><p>Значение из <code>.env</code> попадает в контейнер только через <code>${APP_TITLE}</code> в <code>environment:</code>. А <code>env_file:</code> передаёт файл прямо в контейнер.</p></div>
+      <div class="card" data-n="2"><h4>Значение по умолчанию и обязательность</h4><p><code>${PORT:-8080}</code> — если пусто, <code>8080</code>. <code>${DB_PASS:?нужен DB_PASS}</code> — если пусто, Compose останавливается с ошибкой.</p></div>
+      <div class="card" data-n="3"><h4>Смотрите результат</h4><p><code>docker compose config</code> — итоговый файл со всеми подставленными <code>${}</code>. Ошибку найдёте здесь.</p></div>
+      <div class="box"><span class="lbl">Git</span>Не добавляйте <code>.env</code> в git — положите <code>.env.example</code>. Предупреждение — не ошибка: Compose продолжит с пустой строкой.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Secrets</div>
+  <h2>Пароль — не в переменной окружения, а в файле</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  web:
+    secrets: [api_key]
+secrets:
+  api_key:
+    file: ./secrets/api_key.txt</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose exec web ls -l /run/secrets
+-rw-r--r-- 1 1000 1000 14 Nov  2 07:33 api_key
+$ docker compose exec web id
+uid=10001(app) gid=999(app) groups=999(app)
+$ curl -s 127.0.0.1:8091/secret
+{"api_key": "set", "length": 13}
+# на хосте chmod 600 secrets/api_key.txt
+$ curl -s 127.0.0.1:8091/secret
+{"api_key": "unreadable", "error": "Permission denied", "uid": 10001}</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>environment:</code></th><th><code>secrets:</code></th></tr>
+        <tr><td>в <code>docker inspect</code></td><td>видна</td><td>нет</td></tr>
+        <tr><td>Дочерние процессы, crash log</td><td>наследуется, может утечь</td><td>только тот, кто прочитал файл</td></tr>
+        <tr><td><code>compose.yaml</code> в git</td><td>значение или в <code>.env</code></td><td>только путь к файлу</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Как работает</h4><p>Compose (без Swarm) делает bind mount secret-файла в контейнер как <code>/run/secrets/&lt;имя&gt;</code>. Приложение читает его как файл.</p></div>
+      <div class="card" data-n="2"><h4>Права тоже передаются</h4><p>Владелец файла на хосте — <code>1000</code>, а приложение работает как <code>10001</code>. Поставите <code>600</code> — получите <code>Permission denied</code>. Решение: <code>644</code> или подогнать владельца файла под UID приложения.</p></div>
+      <div class="card" data-n="3"><h4>Шаблон <code>_FILE</code></h4><p>Официальные image: <code>POSTGRES_PASSWORD_FILE=/run/secrets/db_pass</code> — пароль читается из файла.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Папка <code>secrets/</code> — в <code>.gitignore</code>. В Git попадают только <code>compose.yaml</code> и <code>secrets/README</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Порядок запуска</div>
+  <h2><code>depends_on</code> и <code>healthcheck</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title="compose.yaml">
+services:
+  web:
+    depends_on:
+      redis:
+        condition: service_healthy
+  redis:
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5</pre>
+      <pre class="term">
+$ docker compose up -d
+ Container cmp-redis-1  Started
+ Container cmp-redis-1  Waiting
+ Container cmp-redis-1  Healthy
+ Container cmp-web-1    Starting
+ Container cmp-web-1    Started
+$ docker inspect -f '{{.State.Health.Status}}' cmp-redis-1
+healthy</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>condition</code></th><th>когда запустится <code>web</code></th></tr>
+        <tr><td><code>service_started</code> (короткая форма)</td><td>сразу после старта контейнера <code>redis</code> — Redis внутри может быть ещё не готов</td></tr>
+        <tr><td><code>service_healthy</code></td><td>когда healthcheck <code>redis</code> станет <code>healthy</code></td></tr>
+        <tr><td><code>service_completed_successfully</code></td><td>когда одноразовый сервис (миграция) завершится с кодом 0</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Короткой формы недостаточно</h4><p><code>depends_on: [redis]</code> задаёт только порядок. Процесс Redis или Postgres может ещё не открыть порт — приложение упадёт на первом запросе.</p></div>
+      <div class="card" data-n="2"><h4>Healthcheck — на языке сервиса</h4><p><code>redis-cli ping</code>, <code>pg_isready</code>, <code>curl -f localhost/health</code>. После <code>retries</code> состояние — <code>unhealthy</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>up --wait</code></h4><p>Ждёт, пока все сервисы станут <code>running</code> / <code>healthy</code>. Удобно для CI и скриптов.</p></div>
+      <div class="alert"><b>Только при старте:</b> <code>depends_on</code> не гарантирует переподключения во время работы: если Redis перезапустится, приложение должно переподключиться само.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Profiles и override</div>
+  <h2>Один проект — разные окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ grep -A3 '  tools:' compose.yaml
+  tools:
+    image: alpine:3.20
+    command: ["sleep", "1d"]
+    profiles: [debug]
+$ docker compose config --services
+redis
+web
+worker
+$ COMPOSE_PROFILES=debug docker compose config --services
+redis
+tools
+web
+worker
+$ docker compose down
+ Network cmp_default  Resource is still in use
+$ docker compose --profile debug down
+ Container cmp-tools-1  Removed
+ Network cmp_default    Removed</pre>
+      <pre class="term yml" data-title="compose.override.yaml" style="font-size:8.5px">
+services:
+  web:
+    environment:
+      APP_ENV: dev
+    volumes:
+      - ./app:/app:ro</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Profile — необязательный сервис</h4><p>Сервис с <code>profiles:</code> не стартует при обычном <code>up</code>. Только с <code>--profile debug</code> или <code>COMPOSE_PROFILES=debug</code>. Для admin-панели, debug-инструментов, миграций.</p></div>
+      <div class="card" data-n="2"><h4><code>down</code> тоже учитывает profile</h4><p><code>down</code> без profile не трогает <code>tools</code>, и сеть остаётся «занятой». Убрать всё: <code>--profile debug down</code>.</p></div>
+      <div class="card" data-n="3"><h4>Override — автоматически</h4><p>Если есть <code>compose.override.yaml</code>, Compose накладывает его на <code>compose.yaml</code>. Настройки dev не ломают основной файл.</p></div>
+      <div class="card" data-n="4"><h4>Другой файл для prod</h4><p><code>docker compose -f compose.yaml -f compose.prod.yaml up -d</code>. Если задан <code>-f</code>, override автоматически не читается.</p></div>
+      <pre class="term" style="font-size:8.5px">
+$ docker compose ls
+NAME   STATUS       CONFIG FILES
+cmp    running(1)   …/compose.yaml,…/compose.override.yaml</pre>
+      <div class="box"><span class="lbl">Правило слияния</span>Простые значения заменяются, списки вроде <code>environment</code> и <code>ports</code> дополняются. Результат — <code>docker compose config</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Scale, exec, run</div>
+  <h2>Копии, вход внутрь и одноразовые команды</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker compose up -d --scale worker=3
+ Container cmp-worker-2  Started
+ Container cmp-worker-3  Started
+$ docker compose logs --tail 1 worker
+worker-1  | f210641ca45d: job 122
+worker-3  | caecde84f484: job 124
+worker-2  | 65132925b826: job 123
+$ docker compose up -d --scale web=2
+ Container cmp-web-2  Starting
+Error response from daemon: failed to set up container networking:
+driver failed programming external connectivity on endpoint cmp-web-2
+$ docker compose stop
+$ docker compose ps -a --format '{{.Name}} {{.Status}}'
+cmp-web-1 Exited (0) 10 seconds ago
+cmp-worker-1 Exited (137) Less than a second ago</pre>
+      <table class="tbl">
+        <tr><th>Команда</th><th>Контейнер</th></tr>
+        <tr><td><code>exec web sh</code></td><td>внутри работающего <code>web</code></td></tr>
+        <tr><td><code>run --rm tools nslookup redis</code></td><td>новый, одноразовый, потом удаляется</td></tr>
+        <tr><td><code>run --rm web python -m pytest</code></td><td>тест с настройками сервиса</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>--scale</code> — одинаковые копии</h4><p>Идеально для <code>worker</code>, берущих задачи из очереди. В DNS имя <code>worker</code> возвращает все копии.</p></div>
+      <div class="card" data-n="2"><h4>Жёсткий порт + scale = ошибка</h4><p><code>127.0.0.1:8091</code> занимает только один контейнер. Масштабируемому сервису не давайте порт или поставьте перед ним proxy.</p></div>
+      <div class="card" data-n="3"><h4><code>137</code> — <code>SIGKILL</code></h4><p><code>worker</code> не ловит <code>SIGTERM</code>, Compose ждёт 10 s и убивает. В приложении нужен обработчик сигнала или <code>stop_grace_period</code>.</p></div>
+      <div class="box"><span class="lbl"><code>run</code> и <code>ports</code></span><code>docker compose run</code> по умолчанию не публикует порты сервиса — конфликта занятых портов нет. Если нужно — <code>--service-ports</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Диагностика</div>
+  <h2>Проект Compose не работает — 5 шагов</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Вопрос</th><th>Команда</th><th>На что смотреть</th></tr>
+    <tr><td>1</td><td>Как Compose понял файл?</td><td><code>docker compose config</code></td><td>значения <code>${}</code>, пути, объединённый override</td></tr>
+    <tr><td>2</td><td>Какой сервис не работает?</td><td><code>docker compose ps -a</code></td><td><code>Exited (1)</code>, <code>Restarting</code>, <code>unhealthy</code></td></tr>
+    <tr><td>3</td><td>Почему упал?</td><td><code>docker compose logs --tail 50 web</code></td><td>traceback, <code>connection refused</code>, ошибка ключа</td></tr>
+    <tr><td>4</td><td>Что внутри?</td><td><code>docker compose exec web env</code> · <code>run --rm tools nslookup redis</code></td><td>переменные, DNS, файлы</td></tr>
+    <tr><td>5</td><td>Открывается снаружи?</td><td><code>docker compose port web 8080</code> · <code>curl -s 127.0.0.1:8091/</code></td><td>порт, <code>127.0.0.1</code> и <code>0.0.0.0</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.25">
+$ docker compose top redis
+SERVICE  #  UID  PID    CMD
+redis    1  999  26092  redis-server *:6379
+$ docker compose logs --tail 3 web
+web-1  | web: REDIS_HOST=redis APP_ENV=dev
+web-1  | ======== Running on http://0.0.0.0:8080 ========
+web-1  | (Press CTRL+C to quit)
+$ docker inspect -f '{{index .Config.Labels "com.docker.compose.depends_on"}}' \
+    cmp-web-1
+redis:service_healthy:false</pre>
+    <table class="tbl">
+      <tr><th>Символ</th><th>Обычная причина</th></tr>
+      <tr><td><code>no configuration file provided</code></td><td>не та папка или нужен <code>-f</code></td></tr>
+      <tr><td><code>variable is not set</code></td><td>нет <code>.env</code> или ошибка в имени</td></tr>
+      <tr><td><code>port is already allocated</code></td><td>порт занят или <code>--scale</code> с жёстким портом</td></tr>
+      <tr><td><code>Resource is still in use</code></td><td>остался сервис с profile: <code>--profile … down</code></td></tr>
+      <tr><td>изменение не подействовало</td><td>нужен <code>--build</code> или <code>--force-recreate</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в Compose</h2>
+  <div class="errs">
+    <div class="err"><h4>Устаревший <code>version:</code></h4><div class="bad">version: "3.8"
+services: …</div><div class="good">services: …</div><p>В Compose Spec такого поля нет: <code>the attribute version is obsolete</code>. Удалите.</p></div>
+    <div class="err"><h4><code>localhost</code> внутри</h4><div class="bad">REDIS_HOST: localhost</div><div class="good">REDIS_HOST: redis</div><p><code>localhost</code> — сам контейнер. Имя сервиса — DNS-имя.</p></div>
+    <div class="err"><h4><code>down -v</code> вошёл в привычку</h4><div class="bad">docker compose down -v</div><div class="good">docker compose down</div><p><code>-v</code> удаляет и named volume — база пропадёт.</p></div>
+    <div class="err"><h4>Пароль в открытом виде в файле</h4><div class="bad">environment:
+  API_KEY: s3cr3t</div><div class="good">secrets: [api_key]</div><p>Значение попадает в git и в <code>docker inspect</code>. Secret или файл вне git.</p></div>
+    <div class="err"><h4>Scale + жёсткий порт</h4><div class="bad">ports: ["8091:8080"]
+--scale web=2</div><div class="good"><span class="uz">proxy</span> :8091 → web:8080</div><p>Вторая копия не сможет занять порт. Порт — только на proxy.</p></div>
+    <div class="err"><h4>Только <code>depends_on: [db]</code></h4><div class="bad">depends_on: [db]</div><div class="good">condition: service_healthy</div><p>Контейнер запущен ≠ база готова. Добавьте healthcheck.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars7-lab.zip && cd docker-dars7-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part4-lab.sh --setup C
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars7-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C1–C5</span></div>
+  <h2>Docker · Урок 7 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p><code>compose.yaml</code>: сервис <code>web</code> собирается из <code>./app</code>, порт 8080 публикуется только на <code>127.0.0.1:8091</code>. <code>version:</code> не пишите.</p><div class="chk"><code>./docker-part4-lab.sh --check C1</code></div><div class="hint"><code>build: ./app</code> ; <code>ports: ["127.0.0.1:8091:8080"]</code> ; <code>docker compose up -d</code></div></div>
+    <div class="task" data-id="C2"><p>Сервис <code>redis</code> ( <code>redis:7-alpine</code> ). <code>web</code> подключается к нему через <code>REDIS_HOST</code> — <code>curl 127.0.0.1:8091/hits</code> растёт при каждом вызове.</p><div class="chk"><code>./docker-part4-lab.sh --check C2</code></div><div class="hint"><code>environment: REDIS_HOST: redis</code> — не <code>localhost</code></div></div>
+    <div class="task" data-id="C3"><p>Папка <code>/data</code> у <code>redis</code> — в named volume <code>redis-data</code>. После <code>docker compose down</code> и <code>up -d</code> <code>hits</code> не должен пропасть.</p><div class="chk"><code>./docker-part4-lab.sh --check C3</code></div><div class="hint"><code>volumes: [redis-data:/data]</code> + <code>volumes:</code> верхнего уровня; <code>down</code> — без <code>-v</code></div></div>
+    <div class="task" data-id="C4"><p><code>APP_TITLE</code> в <code>web</code> берётся из файла <code>.env</code>. Текст заголовка в <code>compose.yaml</code> не писать.</p><div class="chk"><code>./docker-part4-lab.sh --check C4</code></div><div class="hint"><code>APP_TITLE: ${APP_TITLE}</code>; результат — <code>docker compose config</code></div></div>
+    <div class="task" data-id="C5"><p>К какой сети Compose подключил <code>web</code>? Впишите имя в <code>C5:</code> в <code>javoblar4.txt</code>.</p><div class="chk"><code>./docker-part4-lab.sh --check C5</code></div><div class="hint"><code>docker network ls</code> · <code>docker inspect cmp-web-1</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C6–C10</span> ★</div>
+  <h2>Docker · Урок 7 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C6 ★"><p>Healthcheck для <code>redis</code> ( <code>redis-cli ping</code> ). <code>web</code> стартует только когда <code>redis</code> healthy.</p><div class="chk"><code>./docker-part4-lab.sh --check C6</code></div><div class="hint"><code>healthcheck: test: ["CMD", "redis-cli", "ping"]</code> ; <code>depends_on: redis: condition: service_healthy</code></div></div>
+    <div class="task" data-id="C7 ★"><p>Передайте <code>secrets/api_key.txt</code> в <code>web</code> как secret. Ключа в переменных окружения быть не должно; <code>/secret</code> → <code>"api_key": "set"</code>.</p><div class="chk"><code>./docker-part4-lab.sh --check C7</code></div><div class="hint">выше <code>secrets: api_key: file: …</code>; в <code>web</code> <code>secrets: [api_key]</code>; права файла!</div></div>
+    <div class="task" data-id="C8 ★"><p><code>tools</code> ( <code>alpine:3.20</code>, <code>sleep 1d</code> ) — только в profile <code>debug</code>: при обычном <code>up</code> не запускается. Запустите его с profile.</p><div class="chk"><code>./docker-part4-lab.sh --check C8</code></div><div class="hint"><code>profiles: [debug]</code> ; <code>docker compose --profile debug up -d</code></div></div>
+    <div class="task" data-id="C9 ★"><p><code>worker</code>: тот же build, что у <code>web</code>, команда <code>python worker.py</code>, подключается к Redis, без порта. Запустите 3 копии.</p><div class="chk"><code>./docker-part4-lab.sh --check C9</code></div><div class="hint"><code>command: ["python", "worker.py"]</code> ; <code>up -d --scale worker=3</code></div></div>
+    <div class="task" data-id="C10 ★"><p><code>compose.override.yaml</code>: для <code>web</code> — <code>APP_ENV=dev</code> и <code>./app</code> → <code>/app</code> только для чтения. <code>compose.yaml</code> не менять.</p><div class="chk"><code>./docker-part4-lab.sh --check C10</code></div><div class="hint"><code>volumes: [./app:/app:ro]</code>; результат смотрите в <code>docker compose config</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 7 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">C6–C10</span>: <code>./docker-part4-lab.sh --check C</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Почувствуйте порядок</h4><p>Временно замените <code>condition: service_healthy</code> из <span class="lat">C6</span> на короткое <code>depends_on: [redis]</code>, сделайте <code>down</code> и <code>up -d</code>. Как изменились строки <code>Waiting</code> / <code>Healthy</code> в выводе <code>docker compose up</code>? Объясните в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: стек из Docker · Урока 6 — в Compose</h4><ul class="dots">
+      <li>Перенесите proxy + notes + db из домашнего задания прошлого урока в один <code>compose.yaml</code>.</li>
+      <li>Сети: <code>front</code> и <code>back</code> ( <code>internal: true</code> ). proxy — только <code>front</code>, db — только <code>back</code>.</li>
+      <li>db ( <code>postgres:17-alpine</code> ): volume <code>pgdata</code>, пароль — secret и <code>POSTGRES_PASSWORD_FILE</code>, healthcheck — <code>pg_isready</code>.</li>
+      <li>notes стартует только когда db <code>healthy</code>; adminer — в profile <code>debug</code>.</li>
+      <li>Докажите: после <code>down</code> + <code>up -d</code> данные на месте; в <code>docker inspect</code> пароля нет; <code>docker compose config -q</code> чистый.</li>
+      <li><code>README.md</code>: запуск, <code>.env.example</code>, <code>.gitignore</code> ( <code>secrets/</code>, <code>.env</code> ).</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: Debugging и troubleshooting — логи, exit-коды, unhealthy-контейнеры и цепочка «порт не открывается».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 7</div>
+  <h2>Docker Compose — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Жизненный цикл</h5><dl>
+      <dt><code>docker compose up -d [--build]</code></dt><dd>создать / обновить</dd>
+      <dt><code>docker compose ps [-a] · ls</code></dt><dd>состояние · проекты</dd>
+      <dt><code>docker compose stop · start · restart</code></dt><dd>остановить, оставить</dd>
+      <dt><code>docker compose down [-v]</code></dt><dd>удалить [+ volume]</dd>
+      <dt><code>docker compose -p NAME · -f FILE</code></dt><dd>имя проекта · файл</dd></dl></div>
+    <div class="cs"><h5>Заглянуть внутрь</h5><dl>
+      <dt><code>docker compose config [--services]</code></dt><dd>итоговый файл</dd>
+      <dt><code>docker compose logs -f --tail 50 web</code></dt><dd>логи</dd>
+      <dt><code>docker compose exec web sh</code></dt><dd>работающий контейнер</dd>
+      <dt><code>docker compose run --rm tools CMD</code></dt><dd>одноразовый контейнер</dd>
+      <dt><code>docker compose top · port web 8080 · images</code></dt><dd>процессы, порты, image</dd></dl></div>
+    <div class="cs"><h5>Ключи <code>compose.yaml</code></h5><dl>
+      <dt><code>build: ./app · image: redis:7-alpine</code></dt><dd>источник</dd>
+      <dt><code>ports: ["127.0.0.1:8091:8080"]</code></dt><dd>наружу</dd>
+      <dt><code>environment: {A: ${A}} · env_file</code></dt><dd>настройка</dd>
+      <dt><code>volumes: [data:/data, ./app:/app:ro]</code></dt><dd>данные, код</dd>
+      <dt><code>secrets: [api_key]</code></dt><dd><code>/run/secrets/api_key</code></dd></dl></div>
+    <div class="cs"><h5>Порядок и окружения</h5><dl>
+      <dt><code>depends_on: {db: {condition: service_healthy}}</code></dt><dd>когда будет готов</dd>
+      <dt><code>healthcheck: {test: [CMD, redis-cli, ping]}</code></dt><dd>здоровье</dd>
+      <dt><code>profiles: [debug] · --profile debug</code></dt><dd>необязательный сервис</dd>
+      <dt><code>compose.override.yaml</code></dt><dd>добавляется автоматически</dd>
+      <dt><code>up -d --scale worker=3 · --wait</code></dt><dd>копии · ожидание</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 7 · Итоги</div>
+  <h2>Весь stack — в одном файле, одной командой</h2>
+  <p class="lead"><code>compose.yaml</code> — одновременно документация и код инфраструктуры. Сервисы связываются по имени, данные живут в volume, настройки и secrets — вне кода, а порядок запуска гарантируется healthcheck.</p>
+  <div class="points"><div>имя сервиса = DNS-имя</div><div><code>down</code> ≠ <code>down -v</code></div><div>всегда — <code>docker compose config</code></div></div>
+</section>
+
+</body>
+</html>

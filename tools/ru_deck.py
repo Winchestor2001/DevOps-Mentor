@@ -160,6 +160,8 @@ def main():
         new = tr.get(str(i))
         if new is None:
             new = common_get(com, old)
+            if new is not None:
+                new = "!" + new  # umumiy lugʻatdan — oldin tekshirilgan
         if new is None:
             res.append(old)
         else:
@@ -172,6 +174,10 @@ def main():
                 res.append(old)
             else:
                 res.append(new)
+                tok = lambda t: set(x.rstrip(".") for x in re.findall(r"[A-Za-z]*\d[\w.]*", re.sub(r"<[^>]+>", " ", t)))
+                miss = tok(old) - tok(new)
+                if miss:
+                    print(f"⚠ id {i}: tarjimada yoʻq: {sorted(miss)[:4]} — id ni tekshiring")
         last = b
     res.append(src[last:])
     out = "".join(res)
