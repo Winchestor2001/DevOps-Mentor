@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 7 — Serverless, сообщения, контейнеры, Well-Architected · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — IAM role, policy, budjet; Cloud · Dars 2 — EC2, teglar; Cloud · Dars 3 — VPC, subnet; Cloud · Dars 5 — ALB, Auto Scaling; Cloud · Dars 6 — DynamoDB, CloudWatch logs
+     Yangi (shu darsda): Lambda (function, trigger, runtime, role), SQS (queue, visibility timeout), SNS (topic, subscription, fan-out), ECS va EKS (faqat tanishtirish), Well-Architected (6 ustun), xarajat boshqaruvi (Cost Explorer, tag)
+     Eslatma: ECS va EKS LocalStack da yo'q — labga kiritilmagan, faqat tanishtirish. Lambda LocalStack da ishga tushmaydi — faqat --target aws. -->
+<body data-modul="Cloud" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 7 · 2 часа</div>
+  <h1>Serverless, сообщения и расходы</h1>
+  <div class="sub">Lambda, SQS/SNS, ECS/EKS (знакомство), Well-Architected, расходы</div>
+  <div class="goal"><b>Цель блока:</b> запускать код без серверов, связывать сервисы через сообщения; оценивать архитектуру по столпам Well-Architected и контролировать расходы.</div>
+  <div class="chips">Разберём: <span>Lambda</span><span>SQS</span><span>SNS</span><span>ECS/EKS</span><span>Well-Architected</span><span>расходы</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Lambda</div>
+  <h2>Сервера нет — только функция</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Function</h4><p>Код для одной задачи (Python, Node…). Запускается при каждом вызове.</p></div>
+    <div class="card" data-n="2"><h4>Trigger</h4><p>Что вызывает: API Gateway, загрузка в S3, сообщение SQS, расписание cron.</p></div>
+    <div class="card" data-n="3"><h4>Цена</h4><p>За число вызовов и время работы (ms). Код не работает — денег нет.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Ограничение</span>Timeout (до 15 минут) и память (MB) настраиваются. Для долгого процесса — не Lambda, а EC2 или ECS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Role Lambda</div>
+  <h2>Как функция получает разрешения</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Execution role</h4><p>IAM role, под которой работает функция (как в Уроке 1). Минимальное разрешение — запись в лог.</p></div>
+    <div class="card bad" data-n="2"><h4>Ошибка</h4><p>Выдать role разрешение <code>*</code> — если функцию взломают, аккаунт будет полностью открыт.</p></div>
+  </div>
+  <pre class="term">$ aws lambda create-function --function-name lab-fn --runtime python3.12 \
+    --role arn:aws:iam::123456789012:role/lab-lambda-role \
+    --handler h.handler --zip-file fileb://h.zip</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SQS</div>
+  <h2>Очередь — сообщения обрабатываются неспешно</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Queue</td><td>очередь сообщений. Отправитель и получатель не знают друг о друге</td></tr>
+    <tr><td>Visibility timeout</td><td>пока сообщение обрабатывается, другим оно не видно</td></tr>
+    <tr><td>Dead-letter queue</td><td>сюда — после стольких ошибок</td></tr>
+  </table>
+  <pre class="term">$ aws sqs create-queue --queue-name lab-jobs
+$ aws sqs send-message --queue-url https://…/lab-jobs --message-body "hello"</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · SNS</div>
+  <h2>Одно сообщение — много подписчиков (fan-out)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Topic</h4><p>Канал, в который публикуются сообщения. Подписчики — SQS, Lambda, email, HTTP.</p></div>
+    <div class="card" data-n="2"><h4>Fan-out</h4><p>Один topic → несколько очередей SQS. Каждая работает в своём темпе.</p></div>
+  </div>
+  <pre class="term">$ aws sns create-topic --name lab-alerts
+$ aws sns subscribe --topic-arn arn:aws:sns:…:lab-alerts --protocol sqs \
+    --notification-endpoint arn:aws:sqs:…:lab-jobs</pre>
+  <div class="box">SNS не хранит сообщение — если подписчиков нет, оно пропадает. Для важных сообщений используйте связку SNS → SQS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · ECS и EKS</div>
+  <h2>Запуск контейнеров в AWS (знакомство)</h2>
+  <table class="tbl">
+    <tr><th>Сервис</th><th>Что это</th><th>Когда</th></tr>
+    <tr><td>ECS</td><td>собственный оркестратор контейнеров AWS</td><td>проще, внутри AWS</td></tr>
+    <tr><td>EKS</td><td>управляемый Kubernetes</td><td>если нужна работа с K8s</td></tr>
+  </table>
+  <div class="box">В этом уроке только знакомство. Контейнеры — в модуле Docker, Kubernetes — глубоко в следующих модулях. ECS/EKS в лаб не проверить (в бесплатном LocalStack их нет).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Well-Architected</div>
+  <h2>Оценка архитектуры — 6 столпов</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Operational excellence</h4><p>Управление через код, логи и мониторинг.</p></div>
+    <div class="card" data-n="2"><h4>Security</h4><p>IAM, шифрование, минимум привилегий (Уроки 1, 4).</p></div>
+    <div class="card" data-n="3"><h4>Reliability</h4><p>Multi-AZ, backup, health check (Уроки 3, 5, 6).</p></div>
+    <div class="card" data-n="4"><h4>Performance</h4><p>Ресурс правильного типа, CDN, кеш (Урок 5).</p></div>
+    <div class="card" data-n="5"><h4>Cost optimization</h4><p>Удалять неиспользуемые ресурсы, правильный тип.</p></div>
+    <div class="card" data-n="6"><h4>Sustainability</h4><p>Меньше использовать ресурсы — энергия и расходы.</p></div>
+  </div>
+  <div class="box">AWS Well-Architected Tool — бесплатно в консоли. Ответьте на 2–3 вопроса по каждому столпу.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Расходы</div>
+  <h2>Где смотреть расходы и как их снижать</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Cost Explorer</h4><p>Расходы по сервису и тегу. Месячная динамика.</p></div>
+    <div class="card" data-n="2"><h4>Tag</h4><p><code>Name</code>, <code>Env</code>, <code>Owner</code> — чтобы знать, на кого относить расходы.</p></div>
+    <div class="card" data-n="3"><h4>Бюджет</h4><p>Урок 1 и C4: предупреждение — первая защита.</p></div>
+  </div>
+  <div class="box good"><span class="lbl">Правило</span>После лаб: EC2, EBS, NAT, RDS, snapshot — удалите всё. Чистый аккаунт — контроль расходов.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Локальная граница</div>
+  <h2>Чего LocalStack не проверяет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Очередь SQS, topic SNS и подписка на SQS, доставка сообщения из topic в очередь.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Lambda (функция не запускается), ECS и EKS (нет совсем), Well-Architected и Cost Explorer.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">F1–F4</span></div>
+  <h2>Cloud · Урок 7 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Создайте очередь SQS <code>lab-jobs</code>.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F1</code></div><div class="hint"><code>aws sqs create-queue --queue-name lab-jobs</code></div></div>
+    <div class="task" data-id="F2"><p>Создайте topic SNS <code>lab-alerts</code> и подпишите на него очередь <code>lab-jobs</code>.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F2</code></div><div class="hint"><code>aws sns create-topic</code>, затем <code>subscribe --protocol sqs</code></div></div>
+    <div class="task" data-id="F3"><p>Отправьте сообщение в SNS — в <code>lab-jobs</code> должно появиться минимум 1 сообщение.</p><div class="chk"><code>./cloud-part7-lab.sh --target local --check F3</code></div><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></div>
+    <div class="task" data-id="F4"><p>Создайте Lambda <code>lab-fn</code> (python3.12) (в AWS).</p><div class="chk"><code>./cloud-part7-lab.sh --target aws --check F4</code></div><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 7 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Well-Architected</b> — оцените архитектуру lab-web / lab-db / lab-vpc из Уроков 1–6 по 6 столпам: по каждому одна сильная и одна слабая сторона.</p></div>
+    <div class="task"><p><b>2. Итоговое</b> — перечислите все ресурсы <code>lab-*</code> в своём аккаунте и напишите команду удаления для каждого.</p></div>
+  </div>
+  <div class="box">Следующий урок: архитектура облака — сборка устойчивой системы из этих сервисов (без лаб).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Итоги Урока 7</div>
+  <h2>IAM → EC2 → VPC → S3 → Нагрузка → Данные → Сообщения</h2>
+  <div class="box">Cloud 1–7: аккаунт и разрешения, сервер, сеть, хранилище, нагрузка и DNS, управляемая база, serverless и сообщения. Не забывайте удалять каждый ресурс.</div>
+</section>
+
+</body>
+</html>
