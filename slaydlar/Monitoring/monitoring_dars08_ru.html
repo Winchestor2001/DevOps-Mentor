@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 8 — Incident response, postmortem, chaos · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — SLO, error budget; Dars 5 — alert, on-call, annotations; Dars 6–7 — log va treys (sabab izlash); Kubernetes · Dars 8 (HPA, probe), Docker · Dars 7 (compose)
+     Yangi (shu darsda): incident (bosqichlar, rollar, SEV darajalari), MTTD/MTTA/MTTR, runbook, postmortem (blameless), capacity planning (prognoz, headroom, N+1), chaos engineering (gipoteza, blast radius, toxiproxy, stress-ng)
+     Eslatma: Dars 7 (Q) bu darsga kerak emas. -->
+<body data-modul="Monitoring" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 8 · 2 часа</div>
+  <h1>Incident, postmortem и chaos</h1>
+  <div class="sub">Сбой неизбежен — быть готовым и учиться на нём</div>
+  <div class="goal"><b>Цель блока:</b> упорядоченно управлять incident; писать blameless postmortem и runbook; считать capacity; проводить chaos-эксперимент.</div>
+  <div class="chips">Разберём: <span>incident</span><span>SEV</span><span>MTTR</span><span>runbook</span><span>postmortem</span><span>capacity planning</span><span>chaos</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 8 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Incident</div>
+  <h2>Этапы incident</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Обнаружение</h4><p>Alert или жалоба пользователя (Урок 5).</p></div>
+    <div class="card" data-n="2"><h4>Оценка</h4><p>Насколько серьёзно? Кого затронуло? Уровень SEV.</p></div>
+    <div class="card" data-n="3"><h4>Смягчение</h4><p><b>Сначала остановите влияние</b> (rollback, restart, перенаправление трафика), потом ищите причину.</p></div>
+    <div class="card" data-n="4"><h4>Восстановление и анализ</h4><p>Исправление первопричины; postmortem.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> тратить время на «найду причину», не смягчив. Для пользователя важнее быстрее восстановиться.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Роли и SEV</div>
+  <h2>Кто что делает</h2>
+  <table class="tbl">
+    <tr><th>Роль</th><th>Задача</th></tr>
+    <tr><td><b>Incident commander</b></td><td>Принимает решения, распределяет работу (сам не чинит)</td></tr>
+    <tr><td><b>Исполнитель (ops)</b></td><td>Диагностика и исправление</td></tr>
+    <tr><td><b>Связь (comms)</b></td><td>Обновления для команды и клиентов</td></tr>
+  </table>
+  <table class="tbl">
+    <tr><th>Уровень</th><th>Пример</th></tr>
+    <tr><td><b>SEV1</b></td><td>Сервис не работает совсем; просыпаются все</td></tr>
+    <tr><td><b>SEV2</b></td><td>Сломана большая часть или горит SLO</td></tr>
+    <tr><td><b>SEV3</b></td><td>Малое влияние; решается в рабочее время</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Метрики</div>
+  <h2>MTTD, MTTA, MTTR</h2>
+  <pre class="term">09:55  muammo boshlandi
+10:02  alert yondi          → MTTD = 7 daq
+10:05  on-call qabul qildi  → MTTA = 3 daq (alertdan)
+10:55  hodisa yopildi       → MTTR = 60 daq (boshlanishdan)</pre>
+  <div class="box"><span class="lbl">Правило</span>MTTD сокращает <b>monitoring</b> (Уроки 2–5), MTTR — <b>runbook</b>, трейс/лог (Уроки 6–7) и тренировки. Улучшение одного не улучшает другое.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Runbook</div>
+  <h2>Runbook — инструкция, идущая вместе с alert</h2>
+  <pre class="term">annotations:
+  summary: "5xx ulushi 5% dan yuqori"
+  runbook_url: "https://wiki.example/runbooks/higherrorrate"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Симптом</h4><p>Что означает alert, что чувствует пользователь.</p></div>
+    <div class="card" data-n="2"><h4>Проверка</h4><p>Конкретные команды и panel.</p></div>
+    <div class="card" data-n="3"><h4>Исправление / Эскалация</h4><p>Самые частые причины и действия; если не решилось — кому.</p></div>
+  </div>
+  <div class="box">Человек, проснувшийся посреди ночи, не думает — он <b>выполняет шаги</b>. Для этого runbook. Не пишите alert (Урок 5) без runbook.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Postmortem</div>
+  <h2>Blameless postmortem</h2>
+  <div class="row">
+    <div class="col good"><h4>Хорошо</h4><p>«Почему система это пропустила?» Факты, время, влияние. Люди говорят открыто.</p></div>
+    <div class="col bad"><h4>Плохо</h4><p>«Кто виноват?» Люди скрывают — в следующий раз та же ошибка.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Раздел</th><th>Содержание</th></tr>
+    <tr><td>Итог и влияние</td><td>Что произошло, сколько, у кого; влияние на SLO (Урок 1)</td></tr>
+    <tr><td>Хронология и причина</td><td>По времени; «5 почему» → первопричина</td></tr>
+    <tr><td>Что прошло хорошо / плохо</td><td>Что сработало, что нет</td></tr>
+    <tr><td><b>Action items</b></td><td>Владелец + срок; иначе ничего не изменится</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Capacity planning</div>
+  <h2>Какая мощность понадобится</h2>
+  <pre class="term">prognoz   = hozirgi cho‘qqi × (1 + o‘sish)
+pod uchun = limit × maqsadli bandlik      (40 × 0.7 = 28 req/s)
+pod soni  = ceil(prognoz / pod uchun)  + 1 (N+1)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Headroom</h4><p>Мощность не грузим на 100%: запас на колебания и релиз.</p></div>
+    <div class="card" data-n="2"><h4>N+1</h4><p>Если упадёт один pod, сервис работает.</p></div>
+    <div class="card" data-n="3"><h4>Данные</h4><p>Пиковая нагрузка — из Prometheus (Урок 3: <code>rate</code>, история). Нагрузочный тест определяет предел.</p></div>
+  </div>
+  <div class="box"><b>HPA</b> из Kubernetes · Урока 8 сам добавляет pod по нагрузке, но границы минимума/максимума задаёт расчёт capacity.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Chaos engineering</div>
+  <h2>Ломаем намеренно, под контролем</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Устойчивое состояние</h4><p>Что такое «норма»? (SLI, Урок 1.)</p></div>
+    <div class="card" data-n="2"><h4>Гипотеза</h4><p>«Если сломать X, загорится Y и за Z секунд».</p></div>
+    <div class="card" data-n="3"><h4>Эксперимент</h4><p>Малый <b>blast radius</b>: один сервис, короткое время.</p></div>
+    <div class="card" data-n="4"><h4>Выводы</h4><p>Загорелся ли alert? Достаточно ли runbook? Исправление.</p></div>
+  </div>
+  <div class="box bad"><b>Правило:</b> не в production, сначала в staging/лаб; кнопка остановки (rollback) должна быть готова; заранее предупредите команду.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Инструменты</div>
+  <h2>Toxiproxy и stress-ng</h2>
+  <pre class="term">$ curl -s -X POST http://127.0.0.1:8474/proxies/payments/toxics \
+    -d '{"type":"latency","attributes":{"latency":800}}'
+$ curl -s -X DELETE http://127.0.0.1:8474/proxies/payments/toxics/latency_downstream</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Toxiproxy</h4><p>Ставит proxy между сервисами; <b>toxic</b> — задержка, обрыв, медленная сеть. Добавляется/убирается через API.</p></div>
+    <div class="card" data-n="2"><h4>stress-ng</h4><p>Нагружает на host CPU/память/диск: «что будет, если ресурс закончится?» (USE из Урока 4).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Лаб-среда</div>
+  <h2>Сломать, наблюдать, задокументировать</h2>
+  <pre class="term">$ unzip 8-incident-chaos.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/8-incident-chaos
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:8474/proxies</pre>
+  <div class="box"><span class="lbl">Запомните</span>Правила alert и Alertmanager (Урок 5) готовы. Вы: chaos-эксперимент (C2), отчёт и postmortem (C3–C4), runbook (C5), MTTD/MTTR и capacity (C6–C7). Замените <code>TODO:</code> в документах своим текстом.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C1–C4</span></div>
+  <h2>Monitoring · Урок 8 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p>Поднимите stack: <code>docker compose up -d --build</code>. Prometheus, приложение и toxiproxy (<code>:8474</code>) должны работать.</p><div class="chk"><code>./lab.sh --check C1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="C2"><p><b>Chaos:</b> через toxiproxy добавьте в <code>payments</code> toxic <code>latency</code> +800 ms; подождите, пока загорится <code>LatencyHigh</code>; затем уберите toxic.</p><div class="chk"><code>./lab.sh --check C2</code></div><div class="hint">POST …/toxics → ждите (~1 мин) → DELETE …/toxics/latency_downstream</div></div>
+    <div class="task" data-id="C3"><p><code>experiment.md</code>: заполните разделы Гипотеза, Эксперимент, Результат, Вывод.</p><div class="chk"><code>./lab.sh --check C3</code></div><div class="hint">TODO не должно остаться</div></div>
+    <div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): примите C2 за событие; минимум 3 action item (с владельцем и сроком).</p><div class="chk"><code>./lab.sh --check C4</code></div><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">C5–C7</span></div>
+  <h2>Monitoring · Урок 8 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C5"><p><code>runbook.md</code> (в разделе Проверка минимум 2 конкретные команды) и <code>runbook_url</code> у <code>HighErrorRate</code> в <code>rules/alerts.yml</code>; перезапустите Prometheus.</p><div class="chk"><code>./lab.sh --check C5</code></div><div class="hint"><code>docker compose restart prometheus</code></div></div>
+    <div class="task" data-id="C6"><p>По <code>timeline.csv</code> посчитайте <b>MTTD</b> и <b>MTTR</b> в минутах: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk"><code>./lab.sh --check C6</code></div><div class="hint">MTTD — до alert; MTTR — до закрытия (оба от начала)</div></div>
+    <div class="task" data-id="C7"><p><b>Capacity:</b> по условиям из README (120 req/s, +50%, 40 req/s на pod, 70%, N+1) посчитайте нужное число pod: <code>pods.txt</code>.</p><div class="chk"><code>./lab.sh --check C7</code></div><div class="hint">Формула со слайда 6; если получилась дробь, округлите вверх</div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 8 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — второй chaos-эксперимент: остановите сервис платежей через <code>docker compose stop payments</code>. Какой alert загорится? До какой доли вырастут ошибки? Напишите отчёт.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему самый важный раздел postmortem — «Action items»? Что будет без них?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — что должно быть готово перед chaos-экспериментом в production? Напишите три условия.</p></div>
+  </div>
+  <div class="box">Итог модуля: <code>incident.zip</code> — сломанный monitoring stack и задания к нему (отдельно).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 8 · Итоги</div>
+  <h2>Подготовься, проверь, учись</h2>
+  <div class="box">Incident: обнаружение → оценка (SEV) → <b>сначала смягчение</b> → восстановление → анализ. MTTD/MTTR — показатели работы monitoring и runbook. Blameless postmortem: факты, причина, <b>action items</b> (владелец + срок). Capacity: прогноз, headroom, N+1. Chaos: гипотеза → малый эксперимент → выводы.</div>
+</section>
+
+</body>
+</html>
