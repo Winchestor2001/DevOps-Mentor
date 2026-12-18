@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 10 — Helm · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — manifest, apply; Dars 3 — Deployment, replicas, rollout undo; Dars 5 — Namespace; Dars 9 — RBAC (chart o'rnatish huquqi)
+     Yangi (shu darsda): Helm chart tuzilmasi (Chart.yaml, values.yaml, templates/), Go template ({{ .Values }}, {{ .Release }}), helm install/upgrade/rollback/history/list/template, --set, release revision
+     Eslatma: Helm 4 CLI. Lab: qo'lda yozilgan hello-chart (helm create emas). -->
+<body data-modul="Kubernetes" data-dars="10">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 10 · 2 часа</div>
+  <h1>Helm — менеджер пакетов Kubernetes</h1>
+  <div class="sub">Один манифест, разные окружения: chart, values, release</div>
+  <div class="goal"><b>Цель блока:</b> читать и писать структуру chart; подстраивать под окружение через values; делать install, upgrade и rollback release.</div>
+  <div class="chips">Разберём: <span>Chart</span><span>values.yaml</span><span>templates</span><span>release</span><span>rollback</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 10 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Для dev, test, prod — по отдельному YAML?</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Копирование</h4><p>10 YAML на каждое окружение: replicas, image, домен — изменили в одном месте, в другом забыли.</p></div>
+    <div class="card" data-n="2"><h4>Helm</h4><p>Манифесты становятся шаблонами (template), различия — в файле values. Один chart — много окружений.</p></div>
+  </div>
+  <div class="box">Helm — менеджер пакетов для Kubernetes (похож на apt, npm). Пакет = chart, установленная копия = release.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Структура chart</div>
+  <h2>Chart — папка</h2>
+  <pre class="term">hello-chart/
+├── Chart.yaml          # имя и версия chart
+├── values.yaml         # значения по умолчанию
+└── templates/
+    └── deployment.yaml # шаблон манифеста Kubernetes</pre>
+  <div class="box">Все файлы в одной папке. Каждый файл внутри <code>templates/</code> — шаблон Go; Helm заполняет его значениями из values и получает обычный YAML.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Chart.yaml и values.yaml</div>
+  <h2>Metadata и значения по умолчанию</h2>
+  <pre class="term"># Chart.yaml
+apiVersion: v2
+name: hello-chart
+version: 0.1.0              # версия chart
+appVersion: "1.0"
+
+# values.yaml
+replicaCount: 1
+image: busybox:1.36</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Chart.yaml</h4><p><code>name</code> и <code>version</code> — идентичность chart. При изменении chart <code>version</code> увеличивают.</p></div>
+    <div class="card" data-n="2"><h4>values.yaml</h4><p>Настройки по умолчанию. Значения для конкретного окружения передаются при install через <code>-f</code> или <code>--set</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · templates</div>
+  <h2>{{ .Values }} и {{ .Release }}</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-app       # hello-app
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-app
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-app
+    spec:
+      containers:
+      - name: app
+        image: {{ .Values.image }}</pre>
+  <div class="box"><code>.Values</code> — из values.yaml, <code>.Release.Name</code> — имя, заданное при install. Из одного chart можно создать несколько release (hello, hello2).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Install</div>
+  <h2>helm install — создание release</h2>
+  <pre class="term">$ helm install hello ./hello-chart -n helm-lab --create-namespace
+NAME: hello
+STATUS: deployed
+REVISION: 1
+
+$ helm list -n helm-lab
+NAME    NAMESPACE   REVISION   STATUS
+hello   helm-lab    1          deployed</pre>
+  <div class="box"><code>hello</code> — имя release. Нужны две копии одного chart — делайте install с другим именем.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Upgrade</div>
+  <h2>Изменить значение — новая revision</h2>
+  <pre class="term">$ helm upgrade hello ./hello-chart -n helm-lab --set replicaCount=2
+REVISION: 2
+
+$ kubectl get deploy hello-app -n helm-lab
+hello-app   2/2</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--set</h4><p>Одно значение: <code>--set replicaCount=2</code>. Для многих значений — <code>-f prod-values.yaml</code>.</p></div>
+    <div class="card" data-n="2"><h4>Revision</h4><p>Каждый install/upgrade создаёт новую revision. Старые revision сохраняются в истории.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Rollback</div>
+  <h2>Возврат — из истории</h2>
+  <pre class="term">$ helm history hello -n helm-lab
+REVISION   STATUS       DESCRIPTION
+1          superseded   Install complete
+2          superseded   Upgrade complete
+3          deployed     Rollback to 1
+
+$ helm rollback hello 1 -n helm-lab</pre>
+  <div class="box bad"><b>Запомните:</b> rollback создаёт новую revision (третью), а не возвращает старый номер. История не стирается — поэтому и rollback виден в истории.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · template</div>
+  <h2>helm template — смотрим, не трогая кластер</h2>
+  <pre class="term">$ helm template hello ./hello-chart --set replicaCount=3 &gt; rendered.yaml
+$ grep replicas rendered.yaml
+  replicas: 3</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Преимущество</h4><p>Проверка результата render, lint в CI, хранение в git. Кластер не нужен.</p></div>
+    <div class="card bad" data-n="2"><h4>Ограничение</h4><p>Render создаёт только YAML. Для сравнения с состоянием в кластере нужен <code>helm diff</code> (в этом уроке его нет).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Файлы chart и helm lint, состояние install (deployed), upgrade (replicaCount=2 в revision 2), rollback (история, replicas), результат helm template.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Готовые репозитории chart (интернет), hooks, упаковка и загрузка chart (helm package/push), хранение секретных значений в chart.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K49–K50</span></div>
+  <h2>Kubernetes · Урок 10 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K49"><p><code>~/k8s-lab/hello-chart</code>: <code>Chart.yaml</code> (name: hello-chart), <code>values.yaml</code> (replicaCount: 1, image: busybox:1.36), <code>templates/deployment.yaml</code> (Deployment <code>{{ .Release.Name }}-app</code>). <code>helm lint</code> должен проходить.</p><div class="chk"><code>./k8s-part10-lab.sh --check K49</code></div><div class="hint"><code>helm lint ~/k8s-lab/hello-chart</code></div></div>
+    <div class="task" data-id="K50"><p>Установите chart с именем release <code>hello</code> в namespace <code>helm-lab</code>. Статус: deployed.</p><div class="chk"><code>./k8s-part10-lab.sh --check K50</code></div><div class="hint"><code>helm install hello ~/k8s-lab/hello-chart -n helm-lab --create-namespace --kube-context kind-fido</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K51–K53</span></div>
+  <h2>Kubernetes · Урок 10 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K51"><p>Через <code>helm upgrade</code> задайте <code>replicaCount=2</code> — это значение должно сохраниться в revision 2.</p><div class="chk"><code>./k8s-part10-lab.sh --check K51</code></div><div class="hint"><code>helm upgrade hello ~/k8s-lab/hello-chart -n helm-lab --set replicaCount=2 --kube-context kind-fido</code></div></div>
+    <div class="task" data-id="K52"><p>Через <code>helm rollback</code> вернитесь к revision 1: у <code>hello-app</code> 1 replica, в истории минимум 3 записи.</p><div class="chk"><code>./k8s-part10-lab.sh --check K52</code></div><div class="hint"><code>helm rollback hello 1 -n helm-lab --kube-context kind-fido</code></div></div>
+    <div class="task" data-id="K53"><p>Не трогая кластер: запишите результат <code>helm template</code> в <code>~/k8s-lab/rendered.yaml</code> (внутри должно быть <code>kind: Deployment</code>).</p><div class="chk"><code>./k8s-part10-lab.sh --check K53</code></div><div class="hint"><code>helm template hello ~/k8s-lab/hello-chart &gt; ~/k8s-lab/rendered.yaml</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>helm uninstall hello -n helm-lab</code>, <code>kubectl delete namespace helm-lab</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 10 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в <code>values.yaml</code> <code>message: salom</code> и передайте в <code>env</code> контейнера (<code>{{ .Values.message }}</code>).</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему rollback создаёт новую revision, а не использует старый номер? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: GitOps (ArgoCD), ресурс Application и устранение проблем Kubernetes (CrashLoopBackOff, ImagePullBackOff).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 10 · Итоги</div>
+  <h2>Chart — шаблон, values — настройка, release — установленная копия</h2>
+  <div class="box">Helm использует один chart в разных окружениях. install, upgrade и rollback каждый раз записывают revision. helm template — способ увидеть результат, не трогая кластер.</div>
+</section>
+
+</body>
+</html>
