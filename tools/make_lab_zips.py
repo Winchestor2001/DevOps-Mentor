@@ -45,6 +45,17 @@ add("IaC", "IaC", 5, "Ansible asoslari", [("ansible-part1-lab.sh", "A", rng("A",
 add("IaC", "IaC", 6, "roles, templates, handlers, Vault, Terraform → inventory", [("ansible-part2-lab.sh", "A", rng("A", 6, 11), "all")], "Ansible, Terraform; 5-dars muhiti (`~/ansible-lab`) va Proxmox VM.", "Vault paroli `~/ansible-lab/.vault_pass` da — gitga qoʻshmang.")
 add("IaC", "IaC", 7, "yakuniy lab: Terraform + GitLab state + Ansible", [("iac-part5-lab.sh", "F", rng("F", 1, 4), "all")], IAC + " Ansible ham kerak.", "Zanjir: Terraform 2 VM (state — GitLab) → inventory.ini → Ansible nginx roli → tekshiruv → destroy. Tartib: F1 → F2 → F3 → F4 (destroy eng oxirida).")
 
+K8 = "Docker, `kind`, `kubectl`; lokal klaster `kind-fido` (1-dars yaratadi: `kind create cluster --name fido`). Fayllar `~/k8s-lab` papkasida."
+kt = [("Klaster va kubectl", 1, 3, "Klaster 1-dars topshiriqlarida yaratiladi — keyingi darslar shu `kind-fido` klasteriga tayanadi."),
+      ("Pod va manifest", 4, 8, ""), ("Deployment, rolling update, rollback", 9, 13, ""), ("Services va DNS", 14, 18, ""),
+      ("Namespace, ConfigMap, Secret", 19, 23, ""), ("Gateway API, TLS", 24, 31, "Gateway API CRD va NGINX Gateway Fabric klasterga oʻrnatiladi (internet kerak); tozalash — topshiriq matnida."),
+      ("PV/PVC, StatefulSet", 32, 36, ""), ("Probes, resources, HPA", 37, 42, "`metrics-server` yoʻq — HPA uchun faqat manifest tekshiriladi."),
+      ("DaemonSet, Job, CronJob, RBAC", 43, 48, ""), ("Helm", 49, 53, "`helm` oʻrnatilgan boʻlishi kerak."),
+      ("GitOps (ArgoCD), troubleshooting", 54, 60, "ArgoCD ommaviy GitHub repo ga va tashqi image larga bogʻliq (internet kerak).")]
+for n, (t, a, b, nt) in enumerate(kt, 1):
+    add("Kubernetes", "Kubernetes", n, t, [(f"k8s-part{n}-lab.sh", "K", rng("K", a, b), "all")], K8, nt)
+add("Kubernetes", "Kubernetes", "final", "barcha dars tushunchalari bir joyda", [("k8s-final-lab.sh", "K", rng("F", 1, 4), "all")], K8 + " Barcha dars tushunchalari birlashadi.", "Modulni yakunlovchi lab: Deployment + probe + resources, ConfigMap, Service va boshqalar.")
+
 
 lx = "Linux (Ubuntu/Debian) terminali; ba’zi topshiriqlar `sudo` talab qiladi. Skriptni **o‘z serveringizda/VM da** ishlating, ish kompyuteringizda emas."
 for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"), ("linux-part1-lab.sh", "", "D", "Fayl tizimi va paketlar"), ("linux-part1-lab.sh", "", "F", "Fayllar va oqimlar"),
@@ -54,10 +65,10 @@ for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"
     add(LX, "Linux", n, t, [(s, a, rng(b, 1, 10), b)], lx, "")
 
 def readme(mod, folder, n, title, parts, pre, note):
-    name = f"{folder.lower()}-dars{n}-lab"
+    name = f"{folder.lower()}-dars{n}-lab" if n != "final" else f"{folder.lower()}-final-lab"
     sc = [p[0] for p in parts]
     first = parts[0]
-    lines = [f"# {mod} · Dars {n} — {title}: lab", "",
+    lines = [f"# {mod} · Dars {n} — {title}: lab" if n != "final" else f"# {mod} · Yakuniy lab — {title}", "",
              "Bu papka — shu darsning lab muhiti. Slaydga qaytmasdan, shu fayl bo‘yicha ishlang: muhit tayyorlanadi, topshiriqlarni bajarasiz, natijani o‘zingiz tekshirasiz.", "",
              "## Kerak", "", f"- {pre}", "", "## 1. Tayyorlash", "", "```bash",
              f"unzip {name}.zip && cd {name}", "chmod +x *.sh"]

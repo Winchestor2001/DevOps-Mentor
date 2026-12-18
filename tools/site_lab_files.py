@@ -13,11 +13,11 @@ for mod, items in by.items():
     fd = os.path.join(R, "site", folder, "files"); os.makedirs(fd, exist_ok=True)
     cards = []
     for f, n, title, parts in items:
-        name = f"{f.lower()}-dars{n}-lab.zip"
+        name = f"{f.lower()}-dars{n}-lab.zip" if n != "final" else f"{f.lower()}-final-lab.zip"
         shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab-zips", name), fd)
         ids = ", ".join(f"{p[2][0]}–{p[2][-1]}" if len(p[2]) > 1 else p[2][0] for p in parts)
         cards.append(f'<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>{name}</b>'
-                     f'<span>Dars {n} — {title}. Topshiriqlar: <code>{ids}</code>. Ichida: README, lab skript, <code>check.sh</code>.</span>'
+                     f'<span>{"Dars " + str(n) if n != "final" else "Yakuniy lab"} — {title}. Topshiriqlar: <code>{ids}</code>. Ichida: README, lab skript, <code>check.sh</code>.</span>'
                      f'<small>{size(os.path.getsize(os.path.join(fd, name)))} · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div>'
                      f'<a class="dl-btn" href="files/{name}" download>⬇ Yuklab olish</a></div>')
     block = (f'{START}\n<div class="files" id="fayllar">\n<h3>Fayllar — lab loyihalari</h3>\n'

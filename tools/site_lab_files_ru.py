@@ -12,7 +12,7 @@ TITLES_RU = {
          4: "модули, окружения, workspaces, CI", 5: "основы Ansible", 6: "roles, templates, handlers, Vault, Terraform → inventory", 7: "итоговая лаба"},
  "kubernetes": {1: "кластер и kubectl", 2: "Pod и манифест", 3: "Deployment, rolling update, rollback", 4: "Services и DNS", 5: "Namespace, ConfigMap, Secret",
                 6: "Gateway API, TLS", 7: "PV/PVC, StatefulSet", 8: "Probes, resources, HPA", 9: "DaemonSet, Job, CronJob, RBAC", 10: "Helm",
-                11: "GitOps (ArgoCD), troubleshooting", "final": "итоговая лаба"},
+                11: "GitOps (ArgoCD), troubleshooting", "final": "все темы модуля в одном"},
 }
 START, END = "<!--fayllar-->", "<!--/fayllar-->"
 want = set(sys.argv[1:]) or set(TITLES_RU)
@@ -25,7 +25,7 @@ for folder, items in by.items():
     for n, parts in items:
         name = f"{folder}-dars{n}-lab.zip" if n != "final" else f"{folder}-final-lab.zip"
         ids = ", ".join(f"{p[2][0]}–{p[2][-1]}" if len(p[2]) > 1 else p[2][0] for p in parts)
-        lbl = f"Урок {n}" if n != "final" else "Итог"
+        lbl = f"Урок {n}" if n != "final" else "Итоговая лаба"
         cards.append(f'<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>{name}</b>'
                      f'<span>{lbl} — {TITLES_RU[folder][n]}. Задания: <code>{ids}</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span>'
                      f'<small>{size(os.path.getsize(os.path.join(fd, name)))} · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div>'
