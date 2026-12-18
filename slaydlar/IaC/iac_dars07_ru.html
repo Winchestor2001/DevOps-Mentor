@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 7 — Шаблон VM, статический IP, OpenTofu, итоговый лаб · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): IaC · Dars 1–4 — provider (bpg/proxmox), resource (VM clone), variable, output, for_each, initialization, backend "http" (GitLab state), module; IaC · Dars 5–6 — inventory, role, template, handler, templatefile (Terraform → inventory)
+     Yangi (shu darsda): shablon VM yaratish (proxmox_download_file, template = true), statik IP (gateway), OpenTofu (tofu), Packer (faqat matn), yakuniy lab (Terraform + GitLab state + Ansible)
+     Eslatma: Dars 1–6 mavzulari qayta oʻqitilmaydi — yakuniy labda ishlatiladi. -->
+<body data-modul="IaC" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 7 · 2 часа</div>
+  <h1>Шаблон, статический IP и итоговый лаб</h1>
+  <div class="sub">шаблон VM, gateway, OpenTofu, Terraform + GitLab state + <span class="lat">Ansible</span></div>
+  <div class="goal"><b>Цель блока:</b> знать, откуда берётся шаблон VM; задавать VM статический IP; уметь использовать OpenTofu вместо Terraform; выполнить всю цепочку — создание, настройка, очистка — вместе.</div>
+  <div class="chips">Разберём: <span>шаблон</span><span>статический IP</span><span>OpenTofu</span><span>итоговый лаб</span></div>
+  <div class="date">IaC · Урок 7 · 2026</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Шаблон VM и статический IP</div>
+  <h2>Откуда берётся шаблон, точный адрес вместо DHCP</h2>
+  <div class="row">
+    <pre class="term">resource "proxmox_download_file" "ubuntu" {
+  content_type = "import"
+  datastore_id = "local"
+  node_name    = "pve1"
+  url          = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+  file_name    = "noble-server-cloudimg-amd64.qcow2"
+}
+
+resource "proxmox_virtual_environment_vm" "template" {
+  name      = "ubuntu-template"
+  node_name = "pve1"
+  vm_id     = 9000
+  template  = true
+  started   = false
+
+  disk {
+    datastore_id = "local-lvm"
+    import_from  = proxmox_download_file.ubuntu.id
+    interface    = "scsi0"
+  }
+}</pre>
+    <div class="col">
+      <pre class="term">  initialization {
+    ip_config {
+      ipv4 {
+        address = "192.168.10.51/24"
+        gateway = "192.168.10.1"
+      }
+    }
+    user_account {
+      username = "ubuntu"
+      keys     = [trimspace(data.local_file.ssh_key.content)]
+    }
+  }</pre>
+      <div class="card bad" data-n="1"><h4>address / gateway</h4><p>IP/маска и шлюз. В <code>for_each</code> у каждой VM свой адрес (<code>.51</code>, <code>.52</code>).</p></div>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Запомните</span>шаблон дал ментор; код нужен, чтобы показать, как он создаётся (<span class="lat">datastore</span>/права зависят от стенда). Собирается и через <span class="lat">Packer</span> — в курсе не проходим.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Выбор и OpenTofu</div>
+  <h2>DHCP или статический; открытая альтернатива Terraform</h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th></th><th>DHCP</th><th>Статический</th></tr>
+      <tr><td>Удобство</td><td>управлять адресами не нужно</td><td><span class="lat">inventory</span> и DNS заранее готовы</td></tr>
+      <tr><td>IP</td><td>после включения VM; узнаётся через agent</td><td>записан в коде</td></tr>
+      <tr><td>Риск</td><td>при пересоздании VM IP меняется</td><td>конфликты адресов, ручной учёт</td></tr>
+    </table>
+    <table class="tbl">
+      <tr><th></th><th>Terraform</th><th>OpenTofu</th></tr>
+      <tr><td>Команда</td><td><code>terraform</code></td><td><code>tofu</code></td></tr>
+      <tr><td>Код</td><td><code>.tf</code> (<span class="lat">HCL</span>)</td><td>те же <code>.tf</code></td></tr>
+      <tr><td><span class="lat">Provider</span></td><td><code>bpg/proxmox</code></td><td>тот же <span class="lat">provider</span></td></tr>
+      <tr><td>Лицензия</td><td><span class="lat">BSL</span> (<span class="lat">HashiCorp</span>)</td><td><span class="lat">MPL</span>, Linux <span class="lat">Foundation</span></td></tr>
+    </table>
+  </div>
+  <div class="box">В лаб — DHCP: IP берём из <code>output</code>, <code>inventory.ini</code> записывает Terraform. Статический IP — для prod. Переход на OpenTofu: <code>tofu init</code> → <code>tofu plan</code> → <code>tofu apply</code>, код не меняется; state должен вести один инструмент — не смешивайте.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">F1–F2</span></div>
+  <h2>IaC · Урок 7 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Итоговый лаб</span>F1 Terraform: 2 VM, state — GitLab · F2 <code>inventory.ini</code> · F3 <span class="lat">Ansible</span> <code>nginx</code> · F4 <code>destroy</code>. <code>./iac-part5-lab.sh --setup F</code> — <code>~/iac-lab/final</code> (<code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>, <code>ansible.cfg</code>), печатает <span class="lat">VMID</span> и адрес backend. Env: <code>~/.fba-iac.env</code> (<span class="lat">Proxmox</span>, <code>GITLAB_URL</code>, <code>TF_HTTP_*</code>); имя state — <code>final</code>. VM из Урока 2 удалять через <code>destroy</code> не обязательно (<span class="lat">VMID</span> другие) — в pool должно хватать места.</div>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Terraform: две VM (<code>web1</code>, <code>web2</code>), state — GitLab (<code>backend "http"</code>, имя <code>final</code>), <code>output</code> <code>web1_ip</code> и <code>web2_ip</code>. <code>apply</code>.</p><div class="chk"><code>./iac-part5-lab.sh --check F1</code></div><div class="hint"><code>for_each</code>, <code>vm_id = var.vmid_base + each.value</code> (20 и 21); agent + <code>initialization</code></div></div>
+    <div class="task" data-id="F2"><p>Пусть Terraform записывает <code>inventory.ini</code> (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>): обе VM в <code>[web]</code>; <code>ansible web -m ping</code> проходит для обеих.</p><div class="chk"><code>./iac-part5-lab.sh --check F2</code></div><div class="hint">похоже на слайд <code>templatefile</code> из Урока 6</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">F3–F4</span></div>
+  <h2>IaC · Урок 7 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="F3"><p><span class="lat">Ansible</span>: роль <code>nginx</code> (<code>apt</code>, <code>template</code> <code>index.html.j2</code> с <code>{{ inventory_hostname }}</code>, <span class="lat">handler</span>) и <code>site.yml</code>. Страница открывается на обеих VM; при повторном запуске <code>changed=0</code>.</p><div class="chk"><code>./iac-part5-lab.sh --check F3</code></div><div class="hint">сначала один раз запустите playbook (<code>become: true</code>); проверьте и через <code>curl http://&lt;IP&gt;/</code></div></div>
+    <div class="task" data-id="F4"><p>Очистка: <code>terraform destroy</code> — обе VM удалены, в state GitLab VM не осталось.</p><div class="chk"><code>./iac-part5-lab.sh --check F4</code></div><div class="hint"><code>terraform destroy</code> (только после F1–F3)</div></div>
+  </div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Запустите <code>tofu init</code> и <code>tofu plan</code> на коде F1 (если <code>apply</code> делали через Terraform — «No <span class="lat">changes</span>»); если есть разница, запишите. <b>2.</b> Почему лучше получать <code>inventory.ini</code> из Terraform, а не вручную? Двумя предложениями.</div>
+  <div class="box">Следующий модуль: Kubernetes.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 7 · Итоги</div>
+  <h2>Итоги модуля: код → VM → настройка → очистка</h2>
+  <div class="box">Terraform (<span class="lat">provider</span>, resource, variable, output, for_each, module) создаёт VM; state — в GitLab, с lock; <span class="lat">Ansible</span> (<span class="lat">inventory</span>, <span class="lat">role</span>, template, <span class="lat">handler</span>, Vault) настраивает внутри; Terraform сам записывает <span class="lat">inventory</span>. Шаблон — от ментора или кодом; OpenTofu — альтернативный инструмент для этого же кода. Всё — в git, повторяемо.</div>
+</section>
+
+
+</body>
+</html>
