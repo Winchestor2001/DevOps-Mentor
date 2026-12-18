@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 4 — Services и DNS кластера · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, label, manifest; K8s · Dars 3 — Deployment, selector, pod lar soni; Cloud · Dars 5 — ALB / load balancer (tushuncha)
+     Yangi (shu darsda): Service (selector, port, targetPort), ClusterIP, NodePort, LoadBalancer, endpoints, klaster DNS (svc.namespace.svc.cluster.local)
+     Eslatma: kube-proxy tafsilotlari — tushuncha; Ingress 6-darsda. LoadBalancer kind da tashqi IP bermaydi (pending) — bu normal. -->
+<body data-modul="Kubernetes" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 4 · 2 часа</div>
+  <h1>Service — постоянный адрес</h1>
+  <div class="sub">ClusterIP, NodePort, LoadBalancer, DNS кластера</div>
+  <div class="goal"><b>Цель блока:</b> давать постоянный адрес, даже когда pod меняются; обращаться к приложению внутри кластера и снаружи; использовать DNS-имя.</div>
+  <div class="chips">Разберём: <span>Service</span><span>selector</span><span>ClusterIP</span><span>NodePort</span><span>LoadBalancer</span><span>DNS</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>IP pod меняется</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>IP pod</h4><p>Если pod пересоздан — новый IP. Обращение напрямую к нему не работает.</p></div>
+    <div class="card" data-n="2"><h4>Service</h4><p>Постоянный IP и DNS-имя. За ним pod — находятся по label.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Манифест Service</div>
+  <h2>selector — какие pod</h2>
+  <pre class="term">apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web          # pod с этим label
+  ports:
+  - port: 80          # Порт Service
+    targetPort: 80    # порт контейнера pod</pre>
+  <div class="box"><code>selector</code> должен совпадать с label в Deployment. Service сам pod не создаёт, только выбирает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Endpoints</div>
+  <h2>Реальные pod за Service</h2>
+  <pre class="term">$ kubectl get endpoints web
+NAME  ENDPOINTS
+web   10.244.0.31:80,10.244.0.32:80</pre>
+  <div class="box">Если pod пропал — убирается из списка endpoint, пришёл новый pod — добавляется. Трафик идёт только на готовые (Ready) pod.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · ClusterIP</div>
+  <h2>Только внутри кластера</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Тип по умолчанию</h4><p>IP внутри кластера. Другие pod используют его по этому имени.</p></div>
+    <div class="card bad" data-n="2"><h4>Снаружи</h4><p>Из интернета не виден — для внешнего доступа нужен NodePort или LoadBalancer.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · DNS</div>
+  <h2>Обращение по имени</h2>
+  <pre class="term">web                              # в одном namespace
+web.default.svc.cluster.local    # полное имя
+
+$ kubectl run t --rm -it --image=busybox:1.36 -- wget -qO- http://web</pre>
+  <div class="box">DNS кластера (CoreDNS) даёт имя каждому Service. Помнить IP не нужно.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · NodePort</div>
+  <h2>Порт на каждом node</h2>
+  <pre class="term">spec:
+  type: NodePort
+  ports:
+  - port: 80
+    targetPort: 80
+    nodePort: 30080      # в диапазоне 30000–32767</pre>
+  <div class="box bad"><b>Ошибка:</b> использовать NodePort на node, открытом в интернет, — без защиты. На production обычно используют Ingress (Урок 6).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · LoadBalancer</div>
+  <h2>Балансировщик нагрузки облака</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>В облаке</h4><p>Облако создаёт LoadBalancer, выдаёт внешний IP (AWS ALB/NLB — Cloud · Урок 5).</p></div>
+    <div class="card" data-n="2"><h4>В kind</h4><p>Внешнего IP нет — состояние <code>&lt;pending&gt;</code>. Это не ошибка, а ограничение локальной среды.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Выбор типа</div>
+  <h2>Какой тип когда</h2>
+  <table class="tbl">
+    <tr><th>Тип</th><th>Кто подключается</th><th>Когда</th></tr>
+    <tr><td>ClusterIP</td><td>pod внутри кластера</td><td>внутренние сервисы, БД</td></tr>
+    <tr><td>NodePort</td><td>через node IP:port</td><td>тест, особый случай</td></tr>
+    <tr><td>LoadBalancer</td><td>через LB облака</td><td>внешний трафик (в облаке)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>endpoint ClusterIP, ответ через DNS кластера, номер NodePort, тип LoadBalancer.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Внешний IP LoadBalancer (в kind нет), вход на порт node из браузера.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K14–K16</span></div>
+  <h2>Kubernetes · Урок 4 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K14"><p><code>~/k8s-lab/svc.yaml</code>: Deployment <code>web</code> (2 replica, app=web) и ClusterIP Service <code>web</code> (порт 80). Сделайте apply.</p><div class="chk"><code>./k8s-part4-lab.sh --check K14</code></div><div class="hint">два документа через <code>---</code>; selector Service: app: web</div></div>
+    <div class="task" data-id="K15"><p>Изнутри кластера по имени <code>http://web</code> должен приходить ответ (DNS работает).</p><div class="chk"><code>./k8s-part4-lab.sh --check K15</code></div><div class="hint"><code>kubectl run t --rm -it --image=busybox:1.36 -- wget -qO- http://web</code></div></div>
+    <div class="task" data-id="K16"><p>NodePort Service <code>web-np</code>: порт 80, nodePort <code>30080</code>.</p><div class="chk"><code>./k8s-part4-lab.sh --check K16</code></div><div class="hint"><code>type: NodePort, nodePort: 30080</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K17–K18</span></div>
+  <h2>Kubernetes · Урок 4 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K17"><p>Создайте LoadBalancer Service <code>web-lb</code>. В kind внешний IP <code>&lt;pending&gt;</code> — это нормально.</p><div class="chk"><code>./k8s-part4-lab.sh --check K17</code></div><div class="hint"><code>type: LoadBalancer</code></div></div>
+    <div class="task" data-id="K18"><p>У Service <code>web</code> должно быть 2 endpoint (2 pod Ready).</p><div class="chk"><code>./k8s-part4-lab.sh --check K18</code></div><div class="hint"><code>kubectl get endpoints web</code></div></div>
+  </div>
+  <div class="box">После лаб можно удалить <code>web</code>, <code>web-np</code>, <code>web-lb</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 4 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — зайдите в Service <code>web</code> из браузера через <code>kubectl port-forward svc/web 8080:80</code>; запишите результат.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — что будет, если указать в selector Service неверный label? Что покажут Endpoints? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: ConfigMaps, Secrets и Namespaces.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 4 · Итоги</div>
+  <h2>Service — постоянное имя, pod — по label</h2>
+  <div class="box">Service — pod через selector, постоянный IP и DNS-имя. ClusterIP — внутренний. NodePort — на порту node. LoadBalancer — внешний IP облака. Endpoints — реальные адреса.</div>
+</section>
+
+</body>
+</html>
