@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 4 — CI/CD, Runner и первый pipeline · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): CI / Continuous Delivery / Continuous Deployment, pipeline/stage/job/runner/artifact lugʻati, DORA, gitlab-runner (register), glrt- token, config.toml,
+     executor (shell), runner ni apt paketidan oʻrnatish (systemd xizmati, gitlab-runner foydalanuvchisi), url, concurrent, .gitlab-ci.yml, stages/script/tags/default/artifacts(paths, expire_in), Pipeline editor / CI Lint, --plan simulyatori
+     Kerak boʻladi: GitLab · Dars 2 (Omnibus VM, repo skripti, apt install), Dars 3 (loyiha fba/hello, push); Linux · Dars 2 (apt), Dars 7 (curl), Dars 10 (ssh), Dars 11 (systemctl, journalctl); Git (branch, MR).
+     Amaliyot — ikki VM: GitLab VM (Dars 2–3) va alohida runner VM (ustozdan). Docker yoʻq -->
+<body data-modul="GitLab" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 4 · 2 часа</div>
+  <h1>CI/CD, Runner и первый pipeline</h1>
+  <div class="sub" style="max-width:620px">От «у меня работает» до системы, где каждый push проверяется автоматически — наш сервер GitLab теперь запускает код</div>
+  <div class="goal"><b>Цель блока:</b> понимать разницу между CI, Delivery и Deployment, освоить словарь pipeline, измерять команду по DORA, установить runner на отдельную VM и зарегистрировать его, написать для <code>hello</code> первый трёхэтапный pipeline.</div>
+  <div class="chips">Разберём: <span>CI · CD</span><span>pipeline · stage · job</span><span>DORA</span><span><code>gitlab-runner</code></span><span><code>glrt-</code></span><span><code>config.toml</code></span><span>executor · <code>shell</code></span><span><code>.gitlab-ci.yml</code></span><span><code>artifacts</code></span><span>лаб</span></div>
+  <div class="date">GitLab · Урок 4 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Без CI/CD: релиз в пятницу вечером</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ад интеграции</h4><p>Каждый неделями работает в своём branch. В день объединения — сотни конфликтов и вопрос «кто сломал?».</p></div>
+      <div class="card" data-n="2"><h4>Релиз вручную</h4><p>SSH, <code>git pull</code>, <code>pip install</code>, перезапуск — каждый раз немного по-разному. Забыли один шаг — prod упал.</p></div>
+      <div class="card" data-n="3"><h4>Поздняя обратная связь</h4><p>Ошибка находится через две недели после commit, у тестировщиков. Кто, когда, почему — никто не помнит.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Символ</th><th>Результат</th></tr>
+        <tr><td>«У меня работает»</td><td>в каждой среде результат разный</td></tr>
+        <tr><td>Релиз — раз в месяц</td><td>большие, рискованные изменения</td></tr>
+        <tr><td>Тесты — «если будет время»</td><td>ошибка находится на prod</td></tr>
+        <tr><td>Откат — «как мы это делали?»</td><td>долгий простой</td></tr>
+      </table>
+      <div class="box"><span class="lbl">Идея</span>Собирать, проверять и выпускать каждое изменение сразу, автоматически и одинаково. Тогда ошибка маленькая и дешёвая.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Три уровня</div>
+  <h2>CI → Continuous Delivery → Continuous Deployment</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>commit</b><i>git push</i></div><div class="ar w"></div>
+      <div class="nd on"><b>build</b><i>сборка</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>автоматически</i></div><div class="ar w"></div>
+      <div class="nd on"><b>artifact</b><i>пакет, отчёт</i></div><div class="ar w"></div>
+      <div class="nd or"><b>staging</b><i>автоматически</i></div><div class="ar w"></div>
+      <div class="nd dash"><b>production</b><i>?</i></div>
+    </div>
+  </div>
+  <table class="tbl" style="margin-top:8px">
+    <tr><th>Уровень</th><th>Что автоматизировано</th><th>Выход на prod</th></tr>
+    <tr><td><b>CI</b> — Continuous Integration</td><td>build и test при каждом push; объединение в <code>main</code> несколько раз в день</td><td>—</td></tr>
+    <tr><td><b>CD</b> — Continuous Delivery</td><td>CI + каждое изменение — готовый к релизу artifact; на staging автоматически</td><td>человек нажимает кнопку</td></tr>
+    <tr><td><b>CD</b> — Continuous Deployment</td><td>всё вышеперечисленное + автоматически и на prod</td><td>если тесты прошли — сразу</td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Важно:</b> Continuous Deployment — не цель, а выбор. В банках и медицине часто хватает Delivery: выход на prod подтверждает человек.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Pipeline</div>
+  <h2>Pipeline — путь изменения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+build:
+  stage: build
+  script: ["make build"]
+
+unit:                       # stage test — параллельно
+  stage: test
+  script: ["make test"]
+lint:
+  stage: test
+  script: ["make lint"]
+
+deploy:
+  stage: deploy
+  script: ["./deploy.sh staging"]</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Stage — по очереди</h4><p>Пока не закончится <code>build</code>, <code>test</code> не начнётся. Если один stage завершился с ошибкой, следующие не выполняются.</p></div>
+      <div class="card" data-n="2"><h4>Job — параллельно внутри stage</h4><p><code>unit</code> и <code>lint</code> могут идти одновременно — если на runner есть место для нескольких job (<code>concurrent</code>, слайд 10).</p></div>
+      <div class="card" data-n="3"><h4>Fail fast</h4><p>Быстрые и дешёвые проверки (lint, unit) — впереди; медленные и дорогие (e2e, deploy) — в конце.</p></div>
+      <div class="box"><span class="lbl">Понятие</span>Pipeline — YAML-файл, лежащий в repo вместе с кодом. Он тоже попадает в commit и review: «процесс» — тоже код.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Словарь</div>
+  <h2>Основные термины</h2>
+  <table class="tbl">
+    <tr><th>Термин</th><th>Что это</th><th>Пример</th></tr>
+    <tr><td>pipeline</td><td>набор job, запущенных для одного commit (или MR, тега)</td><td>#1482 · main · passed</td></tr>
+    <tr><td>stage</td><td>группа job; stage выполняются последовательно</td><td><code>build</code>, <code>test</code>, <code>deploy</code></td></tr>
+    <tr><td>job</td><td>одна задача: последовательность команд</td><td><code>unit</code>: <code>pytest -q</code></td></tr>
+    <tr><td>runner</td><td>агент, выполняющий job: программа на машине отдельно от GitLab</td><td>служба <code>gitlab-runner</code></td></tr>
+    <tr><td>executor</td><td><i>как</i> runner запускает job: у нас — в оболочке машины runner</td><td><code>shell</code></td></tr>
+    <tr><td>artifact</td><td>результат job; передаётся следующим job и скачивается</td><td><code>dist/</code>, <code>report.xml</code></td></tr>
+  </table>
+  <div class="alert" style="margin-top:8px"><b>Запомните:</b> сам сервер GitLab job не выполняет — он только управляет очередью. Работу делает runner. Нет runner — job остаются в состоянии <code>pending</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Как это работает</div>
+  <h2>От <code>git push</code> до зелёной отметки</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>разработчик</b><i>git push</i></div><div class="ar w"></div>
+          <div class="nd on"><b>GitLab</b><i>создаёт pipeline</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd or"><b>runner</b><i>«есть работа?» (poll)</i></div><div class="ar w" data-l="job"></div>
+          <div class="nd"><b>job</b><i>clone + script</i></div><div class="ar w" data-l="log · artifact"></div>
+          <div class="nd on"><b>GitLab</b><i>статус: passed / failed</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>1. Trigger</h4><p>Push, merge request, тег или ручной «Run pipeline».</p></div>
+      <div class="card" data-n="2"><h4>2. План</h4><p>GitLab читает YAML и составляет список job; они в очереди в состоянии <code>pending</code>.</p></div>
+      <div class="card" data-n="3"><h4>3. Выполнение</h4><p>Runner <i>сам запрашивает</i> job, клонирует repo в своей рабочей папке и выполняет <code>script</code>.</p></div>
+      <div class="card" data-n="4"><h4>4. Результат</h4><p>Exit code 0 — зелёный. Иначе — красный, и следующие stage останавливаются.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · DORA</div>
+  <h2>DORA: измеряем скорость и стабильность</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Метрика</th><th>Вопрос</th><th>Формула</th></tr>
+        <tr><td>Deployment frequency</td><td>как часто выходим на prod?</td><td>deploy в неделю</td></tr>
+        <tr><td>Lead time for changes</td><td>сколько времени от commit до prod?</td><td>медиана <code>deployed_at − commit_at</code></td></tr>
+        <tr><td>Change failure rate</td><td>какой процент deploy приводит к проблемам?</td><td><code>failed</code> / все × 100</td></tr>
+        <tr><td>Time to restore (<span class="lat">MTTR</span>)</td><td>за какое время восстанавливаемся после проблемы?</td><td>только <code>failed</code>: медиана <code>restored_at − deployed_at</code></td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+deploy_id,commit_at,deployed_at,result,restored_at
+101,2026-09-07 09:00,2026-09-07 15:30,success,
+102,2026-09-08 11:00,2026-09-09 10:00,failed,2026-09-09 10:47</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почему медиана</h4><p>Один deploy длиной 3 дня портит среднее. Медиана показывает «обычную» ситуацию.</p></div>
+      <div class="card" data-n="2"><h4>Обе вместе</h4><p>Быстрая, но часто ломающая команда — плохо; медленная, но стабильная — тоже. Сильная команда хороша по обеим осям.</p></div>
+      <div class="card" data-n="3"><h4>Измеряйте систему, а не команду</h4><p>Метрики — чтобы улучшать процесс. Если ими наказывать людей, цифры станут красивыми, а правда спрячется.</p></div>
+      <div class="box"><span class="lbl">Источник</span>DevOps Research and Assessment (Google). Данные: Git (commit), CI/CD (deploy), система инцидентов (восстановление).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Runner</div>
+  <h2>Runner: кто и где выполняет job</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Тип runner</th><th>Кто использует</th></tr>
+        <tr><td><b>Instance</b></td><td>все проекты на всём сервере</td></tr>
+        <tr><td><b>Group</b></td><td>все проекты группы</td></tr>
+        <tr><td><b>Project</b></td><td>только этот проект — выбираем его</td></tr>
+      </table>
+      <table class="tbl" style="margin-top:6px">
+        <tr><th>Executor</th><th>Где работает job</th></tr>
+        <tr><td><code>shell</code></td><td>на самой машине runner, в оболочке, от имени пользователя <code>gitlab-runner</code> — не чистая среда; простой и быстрый. Выбираем его</td></tr>
+        <tr><td><code>kubernetes</code></td><td>каждая job — отдельный pod (в модуле Kubernetes)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Модель pull</h4><p>Runner <i>сам</i> обращается к GitLab. Поэтому runner может работать за NAT, в другой сети: входящее подключение ему не нужно.</p></div>
+      <div class="card" data-n="2"><h4>Теги</h4><p>Runner получает теги (<code>shell</code>); job через <code>tags:</code> указывает, какой runner нужен. Нет подходящего runner — job в <code>pending</code>.</p></div>
+      <div class="card" data-n="3"><h4>Runner — отдельная машина</h4><p>На production runner стоит <i>отдельно</i> от сервера GitLab: он много потребляет и сам источник риска (запускает код). У нас так же: GitLab — на одной VM, runner — на другой.</p></div>
+      <div class="alert"><b>Shell и безопасность:</b> код job выполняется прямо на VM runner. Только для доверенного кода (своя команда); не давайте пользователю runner <code>sudo</code>; привяжите runner к проекту или группе.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Установка runner</div>
+  <h2>Runner — на отдельной VM, из пакета <code>apt</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# на VM runner (ssh &lt;login&gt;@&lt;runner IP&gt;, Linux · Урок 10)
+$ sudo apt update
+$ sudo apt install -y curl ca-certificates git python3 python3-venv
+# repo — как в Уроке 2: скачайте, прочитайте, запустите
+$ curl -fsSL https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh -o script.deb.sh
+$ less script.deb.sh
+$ sudo bash script.deb.sh
+$ sudo apt install -y gitlab-runner
+$ gitlab-runner --version
+Version:      19.5.2
+$ systemctl status gitlab-runner --no-pager
+● gitlab-runner.service - GitLab Runner
+     Active: active (running)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Пакет — служба и пользователь</h4><p>Пакет сам создаёт пользователя <code>gitlab-runner</code> и службу <code>systemd</code> (Linux · Урок 11). Job выполняются от имени этого пользователя.</p></div>
+      <div class="card" data-n="2"><h4>Инструменты для job — на этой же VM</h4><p>В shell executor нет <code>image</code>: job использует программы на VM runner. Поэтому заранее ставим <code>git</code> и <code>python3-venv</code>.</p></div>
+      <div class="card" data-n="3"><h4>Версия — под GitLab</h4><p>Runner и GitLab — в одной minor-версии (19.5). Если нужна точная версия: <code>apt-cache madison gitlab-runner</code>, затем <code>apt install gitlab-runner=&lt;версия&gt; gitlab-runner-helper-images=&lt;версия&gt;</code> — оба одинаковые (правило из Урока 2).</p></div>
+      <div class="alert"><b>Машина:</b> VM runner — не VM GitLab. Они должны видеть друг друга по сети: runner → GitLab, порт 80.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Регистрация</div>
+  <h2>Получение token и <code>gitlab-runner register</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Шаг</th><th>Где</th></tr>
+        <tr><td>1</td><td>проект <code>fba/hello</code> → <b>Settings → CI/CD → Runners</b></td></tr>
+        <tr><td>2</td><td><b>New project runner</b> → Tags: <code>shell</code> → <b>Create runner</b></td></tr>
+        <tr><td>3</td><td>на экране token <code>glrt-…</code> — <i>один раз</i></td></tr>
+        <tr><td>4</td><td>на VM runner <code>register</code> с token (ниже)</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ curl -sI http://&lt;GitLab IP&gt;/users/sign_in | head -1
+HTTP/1.1 200 OK
+$ sudo gitlab-runner register \
+    --non-interactive \
+    --url http://&lt;GitLab IP&gt; \
+    --token glrt-xxxxxxxxxxxxxxxxxxxx \
+    --executor shell
+Runner registered successfully.
+Configuration (with the authentication token) was saved in "/etc/gitlab-runner/config.toml"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>glrt-</code> — token runner</h4><p>Не путайте с личным token <code>glpat-</code> из Урока 3: тот для аккаунта, этот — для одного runner.</p></div>
+      <div class="card" data-n="2"><h4>Сначала — проверьте соединение</h4><p><code>&lt;GitLab IP&gt;</code> — адрес сервера из Урока 2 (<code>&lt;VM IP&gt;</code> из Урока 3). Если <code>curl</code> не вернул 200 — <code>register</code> тоже упадёт: исправьте сеть.</p></div>
+      <div class="card" data-n="3"><h4><code>sudo</code> и без интерактива</h4><p>Файл в <code>/etc/gitlab-runner/</code> — для записи нужен <code>root</code>. С <code>--non-interactive</code> все значения во флагах: вопросов нет, можно в скрипт.</p></div>
+      <div class="box"><span class="lbl">Проверка</span>В проекте Settings → CI/CD → Runners: у runner зелёная точка — <b>online</b>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · config.toml</div>
+  <h2><code>config.toml</code>: <code>url</code>, <code>concurrent</code>, <code>executor</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo cat /etc/gitlab-runner/config.toml
+concurrent = 1
+[[runners]]
+  name = "runner-vm"           # hostname VM runner
+  url = "http://&lt;GitLab IP&gt;"
+  token = "glrt-…"
+  executor = "shell"
+$ sudo systemctl restart gitlab-runner
+$ sudo journalctl -u gitlab-runner -n 5 --no-pager</pre>
+      <div class="diagram" style="margin-top:6px">
+        <div class="flow">
+          <div class="nd or"><b>VM runner</b><i>к GitLab через <code>url</code></i></div><div class="ar w" data-l="port 80"></div>
+          <div class="nd on"><b>VM GitLab</b><i>очередь и repo</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>url</code> — от runner к GitLab</h4><p>И runner, и клонирование repo идут по этому адресу: VM runner видит GitLab по IP или имени. <code>localhost</code> здесь не работает: это сама VM runner.</p></div>
+      <div class="card" data-n="2"><h4><code>concurrent</code> — одновременные job</h4><p><code>1</code> — по одной, по очереди. Если нужны параллельные job, увеличьте, но с учётом CPU и RAM на VM.</p></div>
+      <div class="card" data-n="3"><h4>Изменили — <code>restart</code></h4><p>После изменения файла перезапустите службу; если причина неясна — <code>journalctl -u gitlab-runner</code> (Linux · Урок 11).</p></div>
+      <div class="alert"><b>Признак:</b> если job зависла на <code>Getting source…</code> — обычно неверны <code>url</code> или сеть (VM runner → GitLab, порт 80).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Первый pipeline</div>
+  <h2><code>.gitlab-ci.yml</code> для <code>hello</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+stages: [build, test, deploy]
+
+default:
+  tags: [shell]
+
+build:
+  stage: build
+  script:
+    - mkdir -p dist &amp;&amp; cp -r app dist/
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
+
+test:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q
+
+deploy:
+  stage: deploy
+  script:
+    - echo "deploy — hozircha echo"</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Ключ</th><th>Что это</th></tr>
+        <tr><td><code>stages</code></td><td>порядок stage</td></tr>
+        <tr><td><code>default</code></td><td>общее для всех job: <code>tags</code></td></tr>
+        <tr><td><code>stage</code></td><td>в каком stage job</td></tr>
+        <tr><td><code>script</code></td><td>список команд; при первой ошибке job останавливается</td></tr>
+        <tr><td><code>tags</code></td><td>какой runner использует</td></tr>
+        <tr><td><code>artifacts</code></td><td><code>paths</code> — что сохраняется; <code>expire_in</code> — на сколько</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4><code>default</code> — один раз</h4><p>Вместо <code>tags</code> в каждой job — один раз. Job может заменить значение своим.</p></div>
+      <div class="card" data-n="2"><h4>Artifact — из <code>build</code> в <code>test</code></h4><p><code>dist/</code> автоматически загружается для job следующего stage и скачивается из UI.</p></div>
+      <div class="alert"><b>Shell — не чистая среда:</b> ставьте пакеты не в систему, а в <code>.venv</code> (в папке проекта): глобальная установка засоряет VM runner, и job мешают друг другу.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Pipeline editor и лог</div>
+  <h2>Написали, проверили, посмотрели лог</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+Running with gitlab-runner 19.5.2 (66ad5002)
+  on runner-vm D0uS9Hpmr
+Preparing the "shell" executor
+Using Shell (bash) executor...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /home/gitlab-runner/builds/D0uS9Hpmr/0/fba/hello/.git/
+Executing "step_script" stage of the job script
+$ python3 -m venv .venv
+$ .venv/bin/pip install -r requirements.txt
+Successfully installed pytest-8.3.3
+$ .venv/bin/pytest -q
+..                                                    [100%]
+2 passed in 0.02s
+Job succeeded</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Pipeline editor</h4><p>Проект → <b>Build → Pipeline editor</b>: пишете YAML в браузере, <b>Validate</b> покажет ошибку, <b>Visualize</b> нарисует схему job. <b>CI Lint</b> — просто проверка.</p></div>
+      <div class="card" data-n="2"><h4>Лог job — первая диагностика</h4><p>Pipeline → нажмите на job. Красная строка — ошибка; причина — в 10–20 строках <i>выше</i>. Скопируйте строку, с которой началась первая ошибка.</p></div>
+      <div class="card" data-n="3"><h4>Состояния pipeline</h4><p><code>pending</code> — ожидание runner; <code>running</code>; <code>passed</code>; <code>failed</code>; <code>skipped</code>.</p></div>
+      <div class="alert"><b>Привычка:</b> перед <code>push</code> <code>.gitlab-ci.yml</code> нажмите <b>Validate</b> в editor — история красных pipeline останется чище.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">13 · Проверка без сервера</div>
+  <h2>Симулятор: какая job когда выполняется</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ ./gitlab-part2-lab.sh --setup C
+$ ./gitlab-part2-lab.sh --plan FAYL push:main
+Simulyatsiya · push main · FAYL
+  [stage-nomi]
+     • job-nomi
+  [stage-nomi]
+     • job-nomi   (stage lar tartibida, har stage dagi job lar)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Зачем нужен</h4><p>Читать YAML, не дожидаясь настоящего GitLab, и видеть, <i>какие job</i> выполнятся. Для быстрой тренировки — <span class="lat">C1</span>, <span class="lat">C2</span> с его помощью.</p></div>
+      <div class="card" data-n="2"><h4>Событие — аргумент</h4><p>Пока только <code>push:main</code> (push в main). <code>mr</code>, <code>tag:…</code> и другие события используем в следующем уроке.</p></div>
+      <div class="box"><span class="lbl">Требование</span><code>python3</code> и <code>PyYAML</code>. Если нет — <code>sudo apt install -y python3 python3-yaml</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Типичные ошибки</div>
+  <h2>6 ошибок с runner и pipeline</h2>
+  <div class="errs">
+    <div class="err"><h4>Job висит в <code>pending</code></h4><div class="bad">runner нет или тег не совпадает</div><div class="good"><code>tags: [shell]</code> = тег runner</div><p>Settings → CI/CD → Runners: <b>online</b>? Теги совпадают?</p></div>
+    <div class="err"><h4>Runner не видит GitLab</h4><div class="bad">url = http://localhost</div><div class="good">url = http://&lt;GitLab IP&gt;</div><p><code>localhost</code> — сама VM runner. Сначала проверьте через <code>curl</code>.</p></div>
+    <div class="err"><h4>YAML с Tab</h4><div class="bad"><span class="uz">обычный символ Tab</span></div><div class="good"><span class="uz">только пробелы</span></div><p>YAML не принимает Tab. В editor — <b>Validate</b>.</p></div>
+    <div class="err"><h4>Неизвестный stage</h4><div class="bad">stage: tets</div><div class="good">stage: test</div><p>Имя stage должно быть в списке <code>stages</code>.</p></div>
+    <div class="err"><h4>VM runner не готова</h4><div class="bad">нет <code>git</code> / <code>python3-venv</code></div><div class="good">инструменты установлены заранее</div><p>Job падает с <code>command not found</code>: в shell executor нет <code>image</code>.</p></div>
+    <div class="err"><h4>token <code>glrt-</code> открыт</h4><div class="bad">token в чате или в repo</div><div class="good">только в <code>config.toml</code></div><p>С token кто-то получает job от имени runner.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip gitlab-dars4-lab.zip && cd gitlab-dars4-lab
+$ cat README.md        # что делать — написано здесь
+$ ./gitlab-part2-lab.sh --setup C
+$ ./gitlab-part3-lab.sh --setup G
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>gitlab-dars4-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">C1–C2</span></div>
+  <h2>GitLab · Урок 4 — базовые задания (без сервера)</h2>
+  <div class="tasks">
+    <div class="task" data-id="C1"><p>Прочитайте <code>~/gitlab-lab/ci/c1/.gitlab-ci.yml</code>. Сколько в нём stage и сколько job? Ответ: <code>~/gitlab-lab/javoblar2.txt</code> → <code>C1: &lt;stage&gt; &lt;job&gt;</code> (например <code>C1: 4 9</code>).</p><div class="chk"><code>./gitlab-part2-lab.sh --check C1</code></div><div class="hint">посчитайте список <code>stages:</code>. Job — каждый ключ верхнего уровня, который не начинается с точки и не является ключевым словом вроде <code>stages</code>, <code>default</code>. <code>.node-cache</code> — шаблон, не job</div></div>
+    <div class="task" data-id="C2"><p><code>~/gitlab-lab/ci/c2/deploys.csv</code> — журнал deploy за 4 недели. Вычислите четыре метрики DORA и запишите в <code>c2/dora.txt</code>: число deploy в неделю, lead time (часы, медиана), change failure rate (%), MTTR (минуты, медиана).</p><div class="chk"><code>./gitlab-part2-lab.sh --check C2</code></div><div class="hint">Недель — 4. Lead time: в каждой строке <code>deployed_at − commit_at</code>, затем медиана. <code>failed</code> / все × 100. MTTR — только <code>failed</code>. Формат: <code>lead_time_hours = 20.5</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">G1–G2</span></div>
+  <h2>GitLab · Урок 4 — базовые задания (VM runner + GitLab)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G1"><p>Установите на VM runner пакет <code>gitlab-runner</code> (скрипт repo, с <code>git</code> и <code>python3-venv</code>). Создайте для <code>fba/hello</code> project runner (тег <code>shell</code>) и зарегистрируйте его на VM runner через <code>sudo gitlab-runner register</code>: executor — <code>shell</code>. Runner должен быть «online» в GitLab. <code>--check G1</code> — на VM GitLab.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G1</code></div><div class="hint">слайд 8: <code>script.deb.sh</code> → <code>apt install gitlab-runner</code> ; Settings → CI/CD → Runners → New project runner → <code>glrt-…</code> ; <code>sudo gitlab-runner register --non-interactive --url http://&lt;GitLab IP&gt; --token glrt-… --executor shell</code> ; проверьте соединение через <code>curl</code></div></div>
+    <div class="task" data-id="G2"><p>Добавьте в <code>hello</code> файл <code>.gitlab-ci.yml</code>: stage <code>build</code>, <code>test</code>, <code>deploy</code>. <code>build</code> — собирает приложение в <code>dist/</code> и делает artifact; <code>test</code> — <code>pytest</code> (внутри <code>.venv</code>); <code>deploy</code> — пока <code>echo</code>. Pipeline в <code>main</code> должен быть «passed».</p><div class="chk"><code>./gitlab-part3-lab.sh --check G2</code></div><div class="hint"><code>default: {tags: [shell]}</code> ; <code>artifacts: {paths: [dist/], expire_in: 1 week}</code> ; <code>python3 -m venv .venv</code> и <code>.venv/bin/pytest -q</code>. Если job осталась в «pending» — тег или runner (G1)</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 4 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Базовые задания</h4><p><span class="lat">C1–C2</span> (<code>--check C</code>) и <span class="lat">G1–G2</span> (<code>--check G</code>) — результат группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Сломайте намеренно</h4><p>Добавьте в job <code>test</code> намеренно <code>exit 1</code>: как завершился pipeline, выполнился ли <code>deploy</code>? Затем напишите <code>stage: tets</code> — что скажет GitLab? Объясните оба случая в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Улучшите pipeline</h4><ul class="dots">
+      <li>Разделите <code>test</code> на <code>unit</code> и <code>lint</code> (<code>python -m pyflakes</code> или <code>ruff</code>): пусть оба в одном stage и идут параллельно? Посмотрите на схеме pipeline.</li>
+      <li>Изменив <code>expire_in</code> в <code>build</code>, проследите, сколько artifact хранится в UI.</li>
+      <li>На VM runner увеличьте <code>concurrent</code> до 2 и сделайте <code>sudo systemctl restart gitlab-runner</code>: <code>unit</code> и <code>lint</code> теперь идут параллельно? Посмотрите на схеме pipeline и по времени job. На что хватает ресурсов VM? Верните обратно.</li>
+      <li>Сделайте расчёт из C2 для своего проекта: примерно запишите даты последних 5 deploy и время восстановления.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: pipeline глубже — когда запускать (<code>rules</code>), секреты, <code>artifacts</code> и <code>cache</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 4</div>
+  <h2>CI/CD, runner, pipeline — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Понятия</h5><dl>
+      <dt>CI · Delivery · Deployment</dt><dd>тест · готово · автоматически на prod</dd>
+      <dt>pipeline → stage → job</dt><dd>stage — последовательно, job — параллельно</dd>
+      <dt>runner · executor</dt><dd>кто · как</dd>
+      <dt>DORA</dt><dd>частота · lead time · CFR · MTTR</dd></dl></div>
+    <div class="cs"><h5>Runner</h5><dl>
+      <dt><code>script.deb.sh</code> → <code>apt install gitlab-runner</code></dt><dd>пакет</dd>
+      <dt>New project runner → <code>glrt-…</code></dt><dd>token</dd>
+      <dt><code>sudo gitlab-runner register --url … --token … --executor shell</code></dt><dd>регистрация</dd>
+      <dt><code>systemctl status gitlab-runner</code></dt><dd>служба</dd></dl></div>
+    <div class="cs"><h5><code>config.toml</code></h5><dl>
+      <dt><code>/etc/gitlab-runner/config.toml</code></dt><dd>настройка</dd>
+      <dt><code>url = http://&lt;GitLab IP&gt;</code></dt><dd>runner → GitLab</dd>
+      <dt><code>concurrent = 1</code></dt><dd>одновременные job</dd>
+      <dt><code>executor = "shell"</code> · <code>journalctl -u gitlab-runner</code></dt><dd>как · лог</dd></dl></div>
+    <div class="cs"><h5><code>.gitlab-ci.yml</code></h5><dl>
+      <dt><code>stages: [build, test, deploy]</code></dt><dd>порядок</dd>
+      <dt><code>default: {tags: [shell]}</code></dt><dd>общее</dd>
+      <dt><code>stage: · script: · tags:</code></dt><dd>job</dd>
+      <dt><code>artifacts: {paths: [dist/], expire_in: 1 week}</code></dt><dd>результат</dd>
+      <dt>Pipeline editor → Validate</dt><dd>проверка</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 4 · Итоги</div>
+  <h2>Push — pipeline — зелёная отметка</h2>
+  <p class="lead">GitLab управляет очередью, runner выполняет работу. Runner — служба <code>systemd</code> на отдельной VM, установленная из пакета: регистрируется по token <code>glrt-</code>, подключается к GitLab через <code>url</code> и выполняет job в <code>shell</code>; а <code>.gitlab-ci.yml</code> описывает сам процесс как код.</p>
+  <div class="points"><div>runner — модель pull</div><div>VM runner → GitLab: <code>url</code>, порт 80</div><div>pipeline — YAML, в repo</div></div>
+</section>
+
+</body>
+</html>
