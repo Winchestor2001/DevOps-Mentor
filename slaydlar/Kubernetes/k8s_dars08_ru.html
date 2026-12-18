@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 8 — Probes, ресурсы, HPA · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod manifest, kubectl exec/describe; Dars 3 — Deployment, replicas, rollout; Dars 4 — Service (faqat Ready podlarga trafik); Dars 5 — Namespace
+     Yangi (shu darsda): livenessProbe, readinessProbe, startupProbe (exec, httpGet, tcpSocket; initialDelaySeconds, periodSeconds, failureThreshold), requests/limits, HorizontalPodAutoscaler (autoscaling/v2)
+     Eslatma: HPA haqiqiy ishlashi uchun metrics-server kerak — kind da odatda yoʻq; lab faqat HPA manifestni tekshiradi. -->
+<body data-modul="Kubernetes" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 8 · 2 часа</div>
+  <h1>Probes, ресурсы и автоматическое масштабирование</h1>
+  <div class="sub">Узнать, что приложение готово, ограничить и увеличить</div>
+  <div class="goal"><b>Цель блока:</b> понять разницу между liveness, readiness и startup probe; правильно задавать requests и limits; знать логику работы HPA.</div>
+  <div class="chips">Разберём: <span>liveness</span><span>readiness</span><span>startup</span><span>requests/limits</span><span>HPA</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 8 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Проблема</div>
+  <h2>Pod «Running» — приложение работает?</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Running ≠ готов</h4><p>Процесс запущен, но не принимает соединения (БД ещё не подключилась). Service направляет на него трафик.</p></div>
+    <div class="card bad" data-n="2"><h4>Завис</h4><p>Процесс есть, но не отвечает (deadlock). Kubernetes сам этого не знает.</p></div>
+  </div>
+  <div class="box">Kubernetes не знает, что внутри приложения. Probe — способ спросить Kubernetes: «приложение здорово и готово?».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Три probe</div>
+  <h2>Каждый отвечает на свой вопрос</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>startup</h4><p>«Приложение ещё запускается?» Пока не успешно, остальные probe ждут.</p></div>
+    <div class="card" data-n="2"><h4>readiness</h4><p>«Могу ли я принимать трафик?» Если неуспешно — pod убирается из Service, но не удаляется.</p></div>
+    <div class="card bad" data-n="3"><h4>liveness</h4><p>«Я жив?» Если неуспешно — контейнер перезапускается.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> если привязать liveness к БД, при кратком сбое БД все pod перезапустятся. Liveness должен проверять только сам процесс.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Типы probe</div>
+  <h2>exec, httpGet, tcpSocket</h2>
+  <pre class="term">readinessProbe:
+  exec:                       # команда вернула 0 — успех
+    command: [sh, -c, "test -f /tmp/ready"]
+  periodSeconds: 5            # каждые 5 секунд
+  initialDelaySeconds: 2      # перед первой проверкой
+  failureThreshold: 3         # 3 ошибки — неуспех</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>httpGet</h4><p>HTTP-запрос: <code>path: /healthz</code>, <code>port: 8080</code>. Ответ 2xx/3xx — успех.</p></div>
+    <div class="card" data-n="2"><h4>tcpSocket</h4><p>Открыт ли порт. Просто, но не проверяет содержимое ответа приложения.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Readiness</div>
+  <h2>Не готов — трафика нет, перезапуска нет</h2>
+  <pre class="term">$ kubectl get pods -n pr-lab
+NAME                         READY   STATUS    RESTARTS
+probe-demo-8cd48b575-w28n2   0/1     Running   0</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>READY 0/1</h4><p>Pod работает, но в списке endpoint Service его нет. Трафик на него не идёт.</p></div>
+    <div class="card" data-n="2"><h4>Нет перезапуска</h4><p>Если readiness неуспешен, контейнер не удаляется — ждут, пока приложение будет готово.</p></div>
+  </div>
+  <div class="box">При deploy readiness важен: пока новый pod не готов, rolling update не удаляет старый.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Liveness</div>
+  <h2>Зависший контейнер — перезапуск</h2>
+  <pre class="term">livenessProbe:
+  exec:
+    command: [sh, -c, "test -f /tmp/alive"]
+  periodSeconds: 5
+  failureThreshold: 1         # 1 ошибка — restart</pre>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Перезапуск</h4><p>Контейнер создаётся заново. Столбец RESTARTS растёт — это видно в <code>kubectl get pods</code>.</p></div>
+    <div class="card" data-n="2"><h4>Настройка</h4><p>Если приложение запускается медленно, защитите liveness через startup probe, иначе будут бесконечные перезапуски.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Startup</div>
+  <h2>Медленное приложение — startup probe</h2>
+  <pre class="term">startupProbe:
+  exec:
+    command: [sh, -c, "test -f /tmp/started"]
+  periodSeconds: 2
+  failureThreshold: 10        # 2 × 10 = 20 секунд ожидания</pre>
+  <div class="box">Пока startup не успешен, liveness и readiness не работают. Поэтому для долго запускающегося приложения не нужно увеличивать <code>initialDelaySeconds</code> у liveness.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Ресурсы</div>
+  <h2>requests — планирование, limits — граница</h2>
+  <pre class="term">resources:
+  requests:                   # scheduler резервирует именно это количество
+    cpu: 100m                 # 0.1 CPU
+    memory: 64Mi
+  limits:                     # если контейнер превысит:
+    memory: 128Mi             # OOMKilled (память); CPU — замедляется</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>requests</h4><p>Определяют, на какой node попадёт pod. Поставите слишком мало — node перегружается.</p></div>
+    <div class="card bad" data-n="2"><h4>limits</h4><p>Без limit один pod может занять всю память node.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · HPA</div>
+  <h2>HorizontalPodAutoscaler — изменение числа pod</h2>
+  <pre class="term">apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: probe-demo
+  minReplicas: 1
+  maxReplicas: 3</pre>
+  <div class="box">HPA меняет <code>replicas</code> в Deployment в зависимости от нагрузки. Нагрузка измеряется относительно <code>requests</code> — поэтому без requests HPA не работает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Условие HPA</div>
+  <h2>Откуда HPA берёт метрики?</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>metrics-server</h4><p>Собирает потребление CPU/памяти pod. HPA опирается на эти данные. Устанавливается в кластере отдельно.</p></div>
+    <div class="card bad" data-n="2"><h4>kind</h4><p>Обычно metrics-server нет: в <code>kubectl get hpa</code> TARGETS будет <code>&lt;unknown&gt;</code> — это не ошибка, а отсутствие метрик.</p></div>
+  </div>
+  <pre class="term">$ kubectl get hpa -n pr-lab
+NAME      REFERENCE               TARGETS        MINPODS   MAXPODS   REPLICAS
+web-hpa   Deployment/probe-demo   &lt;unknown&gt;/50%   1         3         1</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Локальная граница</div>
+  <h2>Что проверяет лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Наличие и работа readiness и liveness probe (restart), startup probe, значения requests/limits, манифест HPA.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Реальное масштабирование HPA (нужен metrics-server), проверка под нагрузкой, PodDisruptionBudget.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K37–K39</span></div>
+  <h2>Kubernetes · Урок 8 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K37"><p>Deployment <code>probe-demo</code> (pr-lab): readinessProbe — <code>test -f /tmp/ready</code>. Сейчас pod не должен быть Ready.</p><div class="chk"><code>./k8s-part8-lab.sh --check K37</code></div><div class="hint"><code>readinessProbe: exec: command: [sh, -c, 'test -f /tmp/ready']</code></div></div>
+    <div class="task" data-id="K38"><p>В pod <code>probe-demo</code> создайте файл <code>/tmp/ready</code> — pod должен стать Ready.</p><div class="chk"><code>./k8s-part8-lab.sh --check K38</code></div><div class="hint"><code>kubectl exec -n pr-lab deploy/probe-demo -- touch /tmp/ready</code></div></div>
+    <div class="task" data-id="K39"><p>Deployment <code>live-demo</code>: livenessProbe — <code>test -f /tmp/alive</code> (файла нет). Pod должен перезапуститься.</p><div class="chk"><code>./k8s-part8-lab.sh --check K39</code></div><div class="hint"><code>periodSeconds: 5, failureThreshold: 1</code>; подождите несколько минут</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K40–K42</span></div>
+  <h2>Kubernetes · Урок 8 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K40"><p>Pod <code>res-demo</code>: requests cpu <code>100m</code>, memory <code>64Mi</code>; limits memory <code>128Mi</code>.</p><div class="chk"><code>./k8s-part8-lab.sh --check K40</code></div><div class="hint"><code>resources: requests: {...}, limits: {...}</code></div></div>
+    <div class="task" data-id="K41"><p>Pod <code>startup-demo</code>: startupProbe — <code>test -f /tmp/started</code>; pod должен стать Ready (команда создаёт файл через 5 секунд).</p><div class="chk"><code>./k8s-part8-lab.sh --check K41</code></div><div class="hint"><code>startupProbe: periodSeconds: 2, failureThreshold: 10</code></div></div>
+    <div class="task" data-id="K42"><p>HPA <code>web-hpa</code> (pr-lab): Deployment <code>probe-demo</code>, minReplicas 1, maxReplicas 3.</p><div class="chk"><code>./k8s-part8-lab.sh --check K42</code></div><div class="hint"><code>apiVersion: autoscaling/v2</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete namespace pr-lab</code>. Напоминание: в K42 столбец TARGETS <code>&lt;unknown&gt;</code> — нормально (нет metrics-server).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 8 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в <code>probe-demo</code> httpGet readiness probe (порт 8080, path <code>/</code>) и запишите разницу между двумя probe.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему в liveness probe не нужно проверять внешнюю зависимость (БД)? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: DaemonSet, Job, CronJob и RBAC (Role, RoleBinding, ClusterRole).</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 8 · Итоги</div>
+  <h2>Readiness — трафик, liveness — restart, startup — ожидание</h2>
+  <div class="box">Probe сообщают Kubernetes о состоянии приложения. requests — планирование, limits — граница. HPA меняет replicas в зависимости от нагрузки относительно requests (с metrics-server).</div>
+</section>
+
+</body>
+</html>
