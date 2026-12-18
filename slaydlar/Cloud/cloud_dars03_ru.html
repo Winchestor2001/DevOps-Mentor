@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 3 — VPC: subnet, route table, Internet и NAT · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — region va AZ, aws configure; Cloud · Dars 2 — EC2 instance, Security Group, teglar (--tag-specifications)
+     Yangi (shu darsda): VPC, CIDR va IP manzil (qisqa blok), subnet (public/private), route table, Internet Gateway, NAT gateway
+     Eslatma: CIDR tushunchasi shu darsda qisqa blok sifatida beriladi; chuqur tarmoq — Networking modulida. -->
+<body data-modul="Cloud" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 3 · 2 часа</div>
+  <h1>VPC — частная сеть</h1>
+  <div class="sub">Subnet, route table, Internet Gateway, NAT gateway</div>
+  <div class="goal"><b>Цель блока:</b> построить в AWS изолированную сеть (VPC); разделить открытые (public) и закрытые (private) subnet; управлять трафиком через route table.</div>
+  <div class="chips">Разберём: <span>VPC</span><span>CIDR</span><span>subnet</span><span>route table</span><span>Internet GW</span><span>NAT GW</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · VPC</div>
+  <h2>Ваша изолированная сеть</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>VPC</h4><p>Виртуальная сеть внутри аккаунта. На уровне региона — один VPC охватывает несколько AZ.</p></div>
+    <div class="card" data-n="2"><h4>Default VPC</h4><p>AWS создаёт заранее в каждом регионе. В production создавайте свой VPC.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Запомните</span><code>lab-sg</code> из Урока 2 был в default VPC. Теперь строим собственную сеть.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · CIDR</div>
+  <h2>Диапазон IP — коротко</h2>
+  <table class="tbl">
+    <tr><th>Запись</th><th>Значение</th><th>Число IP</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td>весь диапазон для VPC</td><td>65 536</td></tr>
+    <tr><td><code>10.0.1.0/24</code></td><td>часть для subnet</td><td>256 (5 из них AWS резервирует)</td></tr>
+    <tr><td><code>203.0.113.10/32</code></td><td>один конкретный IP</td><td>1</td></tr>
+  </table>
+  <div class="box">Правило: <code>/16</code> — большой, <code>/24</code> — маленький. Чем больше число, тем меньше диапазон.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Subnet</div>
+  <h2>Subnet — часть VPC, в одной AZ</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Public subnet</h4><p>В route table есть путь к Internet Gateway. Здесь веб-серверы.</p></div>
+    <div class="card bad" data-n="2"><h4>Private subnet</h4><p>Прямого пути в интернет нет. Здесь база данных.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Subnet привязывается к одной AZ. Для надёжности создайте минимум две в разных AZ.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Route table</div>
+  <h2>Куда идёт трафик</h2>
+  <table class="tbl">
+    <tr><th>Destination</th><th>Target</th><th>Значение</th></tr>
+    <tr><td><code>10.0.0.0/16</code></td><td><code>local</code></td><td>внутри VPC — есть всегда</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>igw-…</code></td><td>в интернет — public subnet</td></tr>
+    <tr><td><code>0.0.0.0/0</code></td><td><code>nat-…</code></td><td>в интернет, только выход — private subnet</td></tr>
+  </table>
+  <div class="box">Route table привязывается к subnet. Один subnet — одна route table.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Internet Gateway</div>
+  <h2>Подключаем VPC к интернету</h2>
+  <pre class="term">$ aws ec2 create-internet-gateway --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=lab-igw}]'
+$ aws ec2 attach-internet-gateway --internet-gateway-id igw-XXXX --vpc-id vpc-XXXX
+$ aws ec2 create-route --route-table-id rtb-XXXX --destination-cidr-block 0.0.0.0/0 --gateway-id igw-XXXX</pre>
+  <div class="box"><span class="lbl">Запомните</span>Одного IGW недостаточно: ресурсу в subnet нужен ещё и public IP, иначе интернета нет.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · NAT gateway</div>
+  <h2>Выход из private subnet</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что делает</h4><p>Ресурсы в private subnet выходят в интернет (обновления, пакеты), но из интернета к ним попасть нельзя.</p></div>
+    <div class="card bad" data-n="2"><h4>Цена</h4><p>В настоящем AWS NAT тарифицируется почасово. После лаб — сделайте <code>delete-nat-gateway</code>.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 allocate-address --domain vpc
+$ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-XXXX</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Порядок построения сети</div>
+  <h2>Как собирается</h2>
+  <table class="tbl">
+    <tr><th>Шаг</th><th>Команда</th></tr>
+    <tr><td>1. VPC</td><td><code>create-vpc</code> (10.0.0.0/16)</td></tr>
+    <tr><td>2. Subnet</td><td><code>create-subnet</code> (public и private)</td></tr>
+    <tr><td>3. IGW</td><td><code>create-internet-gateway</code>, <code>attach-internet-gateway</code></td></tr>
+    <tr><td>4. Route table</td><td><code>create-route-table</code>, <code>create-route</code>, <code>associate-route-table</code></td></tr>
+    <tr><td>5. NAT</td><td><code>allocate-address</code>, <code>create-nat-gateway</code></td></tr>
+  </table>
+  <div class="box">Порядок важен: пока IGW не подключён к VPC, route не работает; NAT должен быть в public subnet.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Локальная граница</div>
+  <h2>Чего LocalStack не проверяет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>VPC, subnet, IGW, правила route table, создание и состояние NAT gateway.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>Реальный трафик: выход в интернет через NAT и реальная стоимость NAT.</p></div>
+  </div>
+  <div class="box">Лаб проверяет состояние API. Стоимость NAT и трафик пробуйте вручную в настоящем AWS (<code>--target aws</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">V1–V5</span></div>
+  <h2>Cloud · Урок 3 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p>VPC <code>lab-vpc</code> — CIDR <code>10.0.0.0/16</code>.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V1</code></div><div class="hint"><code>aws ec2 create-vpc --cidr-block 10.0.0.0/16</code> + тег Name=lab-vpc</div></div>
+    <div class="task" data-id="V2"><p>Subnet: <code>lab-public</code> (<code>10.0.1.0/24</code>) и <code>lab-private</code> (<code>10.0.2.0/24</code>) — в разных AZ.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V2</code></div><div class="hint"><code>create-subnet --vpc-id … --availability-zone …</code></div></div>
+    <div class="task" data-id="V3"><p>Подключите IGW <code>lab-igw</code> к VPC; в <code>lab-public-rt</code> — <code>0.0.0.0/0 → igw</code>, привяжите к subnet <code>lab-public</code>.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V3</code></div><div class="hint"><code>create-internet-gateway</code>, <code>attach-internet-gateway</code>, <code>create-route</code>, <code>associate-route-table</code></div></div>
+    <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> в subnet <code>lab-public</code> (с EIP).</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V4</code></div><div class="hint"><code>allocate-address --domain vpc</code>, затем <code>create-nat-gateway</code></div></div>
+    <div class="task" data-id="V5"><p>В <code>lab-private-rt</code> — <code>0.0.0.0/0 → nat</code>, привяжите к subnet <code>lab-private</code>.</p><div class="chk"><code>./cloud-part3-lab.sh --target local --check V5</code></div><div class="hint">target маршрута: <code>--nat-gateway-id</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 3 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — перенесите instance <code>lab-web</code> в subnet <code>lab-public</code> (создайте новый instance), SG подгоните под <code>lab-vpc</code>.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему веб-сервер в private subnet не должен получать public IP? Напишите одним предложением.</p></div>
+  </div>
+  <div class="box">Следующий урок: S3 — bucket, объект, versioning, lifecycle, policy.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Урок 3 · Итоги</div>
+  <h2>Сеть — VPC, subnet, route, gateway</h2>
+  <div class="box">VPC — изоляция. Subnet — одна AZ. Route table — путь трафика. IGW — интернет в обе стороны. NAT — только выход. После лаб удалите NAT.</div>
+</section>
+
+</body>
+</html>
