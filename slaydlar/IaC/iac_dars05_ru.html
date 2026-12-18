@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 5 — Основы Ansible: inventory, ad-hoc, playbook · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Linux · Dars 10 (ssh, kalit bilan kirish) va sudo (root huquqi); IaC · Dars 1 — Terraform (provisioning) farqi; IaC · Dars 2 — web VM va terraform output web_ip (lab hosti — Terraform yaratgan VM)
+     Yangi (shu darsda): Ansible — konfiguratsiya boshqaruvi, inventory (host, group), ad-hoc buyruqlar, playbook (task, module), idempotency
+     Eslatma: Ansible roles, templates, handlers, Vault — 6-darsda. Lab hosti — Dars 2 da Terraform yaratgan Proxmox VM (web). -->
+<body data-modul="IaC" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 5 · 2 часа</div>
+  <h1>Основы <span class="lat">Ansible</span></h1>
+  <div class="sub"><span class="lat">inventory</span>, команды <span class="lat">ad-hoc</span>, playbook, <span class="lat">idempotency</span></div>
+  <div class="goal"><b>Цель блока:</b> управлять серверами по SSH; применять одну настройку к нескольким серверам; написать playbook и безопасно запускать его снова и снова.</div>
+  <div class="chips">Разберём: <span><span class="lat">Ansible</span></span><span><span class="lat">inventory</span></span><span><span class="lat">ad-hoc</span></span><span>playbook</span><span><span class="lat">idempotency</span></span><span>лаб</span></div>
+  <div class="date">IaC · Урок 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · <span class="lat">Ansible</span> и <span class="lat">inventory</span></div>
+  <h2>Настройка сервера снаружи — кому: <span class="lat">inventory</span></h2>
+  <div class="row c3">
+    <div class="card" data-n="1"><h4>Без agent</h4><p>На сервер ничего не устанавливается — только SSH и Python.</p></div>
+    <div class="card" data-n="2"><h4>Конфигурация</h4><p>Пакет, файл, пользователь, служба — внутреннее состояние сервера.</p></div>
+    <div class="card" data-n="3"><h4>С Terraform</h4><p>Terraform создаёт ресурс (VM). <span class="lat">Ansible</span> настраивает его внутри. Обычно вместе (Урок 6).</p></div>
+  </div>
+  <div class="row">
+    <pre class="term">[web]
+academy1 ansible_host=203.0.113.10 ansible_user=ubuntu
+
+[db]
+academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
+
+[all:vars]
+ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
+    <div class="box"><span class="lbl">Правило</span>Команда отправляется по группе (<code>[web]</code>, <code>[db]</code>). Пароль не в <span class="lat">inventory</span> — только ключ. Адрес — тот, что дал Terraform: <code>terraform output web_ip</code> (Урок 2); пользователь — <code>ubuntu</code> из cloud-init.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Ad-hoc</span> и playbook</div>
+  <h2>Одна команда — и список задач (YAML)</h2>
+  <div class="row">
+    <pre class="term">$ ansible -i inventory.ini web -m ping
+$ ansible -i inventory.ini web -m command -a "uptime"
+$ ansible -i inventory.ini web -b -m copy \
+    -a "content=salom dest=/tmp/x.txt"
+
+# site.yml
+- hosts: web
+  become: true
+  tasks:
+    - name: Katalog bor boʻlsin
+      ansible.builtin.file:
+        path: /tmp/fido-app
+        state: directory
+        mode: "0755"</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>-m, -b</h4><p><code>-m</code> — module (<code>ping</code>, <code>command</code>, <code>copy</code>); <code>-b</code> — become, права root (<code>sudo</code>). <span class="lat">Ad-hoc</span> — быстрая проверка; повторяющуюся работу — в playbook.</p></div>
+      <div class="card" data-n="2"><h4>hosts, task</h4><p><code>hosts</code> — для какой группы; <code>task</code> — одна задача, один module.</p></div>
+      <table class="tbl">
+        <tr><th>Module</th><th>Что делает</th></tr>
+        <tr><td><code>ansible.builtin.file</code></td><td>файл/каталог, права</td></tr>
+        <tr><td><code>ansible.builtin.copy</code></td><td>копирование или запись текста</td></tr>
+        <tr><td><code>ansible.builtin.apt</code></td><td>пакеты Debian/Ubuntu</td></tr>
+        <tr><td><code>ansible.builtin.command</code></td><td>крайняя мера — не знает состояния</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · <span class="lat">Idempotency</span></div>
+  <h2>Запустите во второй раз — изменений нет</h2>
+  <pre class="term">$ ansible-playbook -i inventory.ini site.yml
+... changed=1 ...
+$ ansible-playbook -i inventory.ini site.yml
+... changed=0 ...</pre>
+  <div class="box"><span class="lbl">Правило</span>Playbook приводит к состоянию, а не выполняет команду. Второй запуск должен дать <code>changed=0</code>.</div>
+  <div class="box bad"><b>Ошибка:</b> использовать <code>command</code> / <code>shell</code> везде — ломается <span class="lat">idempotency</span>. Если есть подходящий module — берите его.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A1–A3</span></div>
+  <h2>IaC · Урок 5 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Хост лаб</span>VM <code>web</code>, созданная в Уроке 2; IP — <code>terraform output web_ip</code> в <code>~/iac-lab/t2</code>, запишите его в <code>~/ansible-lab/inventory.ini</code>. Если VM нет — вернитесь к Уроку 2 и сделайте <code>apply</code>: лаб VM не создаёт, только проверяет подключение. Ssh-ключ — пара из Урока 2 (<code>~/.ssh/id_ed25519</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p>В <code>~/ansible-lab/inventory.ini</code> есть группа <code>[web]</code> (host — IP VM Terraform), VM подключается: <code>ansible web -m ping</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A1</code></div><div class="hint">IP: <code>terraform output web_ip</code> (~/iac-lab/t2); <code>academy1 ansible_host=… ansible_user=ubuntu</code></div></div>
+    <div class="task" data-id="A2"><p>Через <span class="lat">ad-hoc</span> создайте на VM файл <code>/tmp/fido-a2.txt</code> с текстом <code>salom</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A2</code></div><div class="hint"><code>ansible web -m copy -a "content=salom dest=/tmp/fido-a2.txt"</code></div></div>
+    <div class="task" data-id="A3"><p>Playbook <code>site.yml</code>: создайте каталог <code>/tmp/fido-a3</code> через module <code>file</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A3</code></div><div class="hint"><code>ansible.builtin.file</code>, <code>state: directory</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A4–A5</span></div>
+  <h2>IaC · Урок 5 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p>Запустите <code>site.yml</code> дважды: во второй раз <code>changed=0</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A4</code></div><div class="hint"><code>ansible-playbook -i inventory.ini site.yml</code> (дважды)</div></div>
+    <div class="task" data-id="A5"><p>Добавьте в playbook через <code>ansible.builtin.copy</code> файл <code>/tmp/fido-a5.txt</code>: текст <code>hello-ansible</code>.</p><div class="chk"><code>./ansible-part1-lab.sh --check A5</code></div><div class="hint">module copy, поле <code>content:</code></div></div>
+  </div>
+  <div class="box">После лаб: удалите файлы <code>/tmp/fido-*</code> с VM (<code>ansible web -b -m file -a "path=… state=absent"</code>).</div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Установите <code>curl</code> через module <code>apt</code>; во второй раз должно быть <code>changed=0</code>. <b>2.</b> Почему module <code>command</code> не идемпотентен? Одним предложением.</div>
+  <div class="box">Следующий урок: <span class="lat">roles</span>, templates (Jinja2), <span class="lat">handlers</span>, <span class="lat">Ansible</span> Vault, Terraform + <span class="lat">Ansible</span> вместе.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 5 · Итоги</div>
+  <h2><span class="lat">Inventory</span> → <span class="lat">ad-hoc</span> → playbook → <span class="lat">idempotency</span></h2>
+  <div class="box"><span class="lat">Inventory</span> — кому. <span class="lat">Ad-hoc</span> — быстрая команда. Playbook — повторяемое состояние. Module — подходящее действие. <span class="lat">Idempotency</span> — второй запуск без изменений.</div>
+</section>
+
+
+</body>
+</html>
