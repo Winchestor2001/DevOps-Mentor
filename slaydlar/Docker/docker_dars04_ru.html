@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 4 — Dockerfile · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  .cache{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-family:var(--mono);font-size:8.5px}
+  .cache h6{font-family:var(--sans);font-size:9px;color:var(--navy);margin-bottom:5px}
+  .cache .l{display:flex;justify-content:space-between;align-items:center;background:var(--chip);border:1px solid #c9d8ec;border-radius:4px;padding:3px 7px;margin-bottom:3px;color:var(--navy)}
+  .cache .l i{font-style:normal;font-weight:600;color:var(--good-t)}
+  .cache .l.ch{background:#fff3ec;border-color:var(--orange)}.cache .l.ch i,.cache .l.re i{color:var(--orange)}
+  .cache .l.re{background:#fff}
+  .ms{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:6px}
+  .ms .st{border:1px dashed #9aa7b8;border-radius:8px;padding:8px 10px;font-size:8.5px;color:var(--muted);min-height:96px}
+  .ms .st.f{border:1px solid var(--navy);background:var(--chip)}
+  .ms .st b{display:block;font-family:var(--mono);font-size:9.5px;color:var(--navy);margin-bottom:3px}
+  .ms .v{display:inline-block;margin-top:8px;border:1.5px solid var(--orange);color:var(--orange);background:#fff3ec;border-radius:5px;padding:3px 10px;font-family:var(--mono);font-weight:600}
+</style>
+</head>
+<!-- Yangi (shu darsda): Dockerfile, docker commit (nega yoʻq), docker build (-t, -f, --build-arg, --target, --no-cache, --pull, --progress, --check), build context,
+     FROM, WORKDIR, COPY, ADD, RUN (shell/exec), ENV, ARG, EXPOSE, USER, LABEL, CMD, ENTRYPOINT, --entrypoint, -P, kesh, .dockerignore, multi-stage, HEALTHCHECK, hadolint
+     Kerak boʻladi: Docker · Dars 1 (USER ns, root), Dars 2 (stop, 137, B8, -e, -p, logs, inspect -f, ps --format), Dars 3 (qatlamlar, history, tag, push, registry:3), Linux (useradd, apt/dnf), Git (.gitignore) -->
+<body data-modul="Docker" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 4 · 2 часа</div>
+  <h1>Dockerfile</h1>
+  <div class="sub">Описываем image кодом: повторяемый, быстрый и безопасный build</div>
+  <div class="goal"><b>Цель блока:</b> описывать сборку image кодом — каждый раз одинаковый результат, быстрый повторный build и запуск не от root.</div>
+  <div class="chips">Разберём: <span><code>FROM</code></span><span><code>RUN</code></span><span><code>COPY</code></span><span><code>WORKDIR</code></span><span><code>ENV</code> / <code>ARG</code></span><span><code>EXPOSE</code></span><span><code>USER</code></span><span><code>CMD</code> vs <code>ENTRYPOINT</code></span><span>кеш</span><span><code>.dockerignore</code></span><span>multi-stage</span><span>лаб</span></div>
+  <div class="date">Docker · Урок 4 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем Dockerfile</div>
+  <h2>Не docker commit, а Dockerfile</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -it --name tmp python:3.12-slim bash
+root@3f1c…:/# pip install aiohttp &amp;&amp; vi /app/app.py   # вручную…
+$ docker commit tmp shop:qolda      # кто что делал — неизвестно</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>docker commit</code></th><th>Dockerfile</th></tr>
+        <tr><td>Повторяемость</td><td>вручную, каждый раз по-разному</td><td>каждый раз одинаково</td></tr>
+        <tr><td>Git, review MR</td><td>нет — «чёрный ящик»</td><td>как код: diff, review</td></tr>
+        <tr><td>Автоматическая сборка</td><td>невозможна</td><td><code>docker build</code> — одна команда</td></tr>
+        <tr><td>Патч безопасности</td><td>всё заново вручную</td><td>сменить base и пересобрать</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Dockerfile — рецепт</h4><p>Текстовый файл: какой base image, какие пакеты, какие файлы, как запускается.</p></div>
+      <div class="card" data-n="2"><h4>Живёт в Git</h4><p>Изменение Dockerfile проходит review в MR. Потом CI автоматически собирает его и отправляет в registry (модуль GitLab).</p></div>
+      <div class="card" data-n="3"><h4>Напоминание из Docker · Урока 2</h4><p>Изменения внутри контейнера пропадают вместе с контейнером. Постоянное изменение — только через Dockerfile.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Первый Dockerfile</div>
+  <h2>Первый Dockerfile для приложения на aiohttp</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="~/docker-lab/df/Dockerfile">
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8080
+CMD ["python", "app.py"]</pre>
+      <pre class="term raw" data-title="app.py (parcha)"><span class="k">from</span> aiohttp <span class="k">import</span> web
+
+<span class="k">async def</span> index(request):
+    <span class="k">return</span> web.json_response(
+        {"status": "ok", "version": APP_VERSION})</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ docker build -t shop:1.0 .
+[+] Building 14.2s (10/10) FINISHED
+ => [internal] load build context
+ => => transferring context: 2.05kB
+ => [2/5] WORKDIR /app
+ => [4/5] RUN pip install --no-cache-dir -r requirements.txt
+ => exporting to image
+$ docker run -d --name shop -p 8080:8080 shop:1.0
+$ curl -s localhost:8080/
+{"status": "ok", "version": "dev"}</pre>
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>build context</b><i>. (папка) — Dockerfile + файлы</i></div><div class="ar w" data-l="yuboriladi"></div>
+          <div class="nd on"><b>BuildKit</b><i>внутри dockerd</i></div><div class="ar w" data-l="qatlamlar"></div>
+          <div class="nd or"><b>image</b><i>shop:1.0</i></div>
+        </div>
+      </div>
+      <p class="note">Build context — папка, переданная в <code>docker build</code> ( <code>.</code> ). Всё в ней отправляется в BuildKit; <code>COPY</code> берёт только из context.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · FROM, WORKDIR, COPY, RUN</div>
+  <h2>Четыре основные инструкции</h2>
+  <table class="tbl">
+    <tr><th>Инструкция</th><th>Что делает</th><th>Слой</th><th>Заметка</th></tr>
+    <tr><td><code>FROM python:3.12-slim</code></td><td>выбирает base image</td><td>слои base</td><td>не <code>latest</code>; не <code>python:3.12</code> (~1 GB, с gcc) — slim</td></tr>
+    <tr><td><code>WORKDIR /app</code></td><td>рабочая папка (создаст, если нет)</td><td>маленький</td><td><code>RUN cd /app</code> не сработает — следующий <code>RUN</code> снова начнёт с <code>/</code></td></tr>
+    <tr><td><code>COPY requirements.txt .</code></td><td>файл из context в image</td><td>да</td><td><code>.</code> — относительно <code>WORKDIR</code></td></tr>
+    <tr><td><code>ADD</code></td><td><code>COPY</code> + распаковка tar + URL</td><td>да</td><td>только если нужен tar/URL; по умолчанию — <code>COPY</code></td></tr>
+    <tr><td><code>RUN pip install …</code></td><td>команда во время build</td><td>да</td><td>результат (файлы) записывается в слой</td></tr>
+  </table>
+  <div class="row" style="grid-template-columns:1.4fr 1fr">
+    <pre class="term df">
+RUN apt-get update &amp;&amp; apt-get install -y curl      # shell-форма: sh -c "…"
+RUN ["pip", "install", "--no-cache-dir", "aiohttp"]  # exec-форма</pre>
+    <div class="card" data-n="1"><h4>Shell или exec?</h4><p>Для <code>RUN</code> обычна shell-форма: работают <code>&amp;&amp;</code>, <code>|</code>, <code>$VAR</code>. Exec-форма (JSON) важна для <code>CMD</code> / <code>ENTRYPOINT</code> (раздел 07).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Правильный RUN</div>
+  <h2>Один RUN — один логический шаг</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="✗ NOTOʻGʻRI">
+FROM debian:12-slim
+RUN apt-get update
+RUN apt-get install -y curl
+RUN rm -rf /var/lib/apt/lists/*        # место не освобождается!</pre>
+      <pre class="term df" data-title="✓ TOʻGʻRI">
+FROM debian:12-slim
+RUN apt-get update \
+ &amp;&amp; apt-get install -y --no-install-recommends \
+      curl ca-certificates \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+# Alpine:   RUN apk add --no-cache curl
+# Python:   RUN pip install --no-cache-dir -r requirements.txt</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>update отдельно — ошибка кеша</h4><p><code>RUN apt-get update</code> остаётся в кеше. Через месяц, добавив пакет в <code>install</code>, получите старый список → <code>404 Not Found</code>.</p></div>
+      <div class="card" data-n="2"><h4>Очистка — в том же RUN</h4><p>Следующий <code>RUN rm</code> «удаляет» только в новом слое — размер старого слоя остаётся (Docker · Урок 3, <code>history</code>).</p></div>
+      <div class="card" data-n="3"><h4>--no-install-recommends</h4><p>Только нужные пакеты: image меньше, меньше поверхность атаки.</p></div>
+      <div class="card" data-n="4"><h4>--no-cache-dir, --no-cache</h4><p>Кеш pip и apk не попадает в image — экономия нескольких MB.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · ENV и ARG</div>
+  <h2>Параметр build и переменная времени выполнения</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>ARG</code></th><th><code>ENV</code></th></tr>
+        <tr><td>Когда</td><td>только во время build</td><td>при build и при работе контейнера</td></tr>
+        <tr><td>Задаётся</td><td><code>--build-arg APP_VERSION=1.1</code></td><td>в Dockerfile; <code>docker run -e</code> заменяет</td></tr>
+        <tr><td><code>docker inspect</code></td><td>не видна</td><td>видна в <code>Config.Env</code></td></tr>
+        <tr><td><code>docker history</code></td><td>видна, если в <code>RUN</code></td><td>видна</td></tr>
+      </table>
+      <pre class="term df">
+ARG APP_VERSION=dev                 # по умолчанию
+ENV APP_VERSION=$APP_VERSION        # build → runtime</pre>
+      <pre class="term">
+$ docker build --build-arg APP_VERSION=1.1 -t shop:1.1 .
+$ docker run --rm shop:1.1 env | grep APP_
+APP_VERSION=1.1
+$ docker run --rm -e APP_VERSION=hotfix shop:1.1 \
+    env | grep APP_
+APP_VERSION=hotfix</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Версия — через ARG</h4><p>Приложение сообщает свою версию в <code>/</code> — сразу видно, какой build на prod. Позже CI берёт это значение из Git-тега (модуль GitLab).</p></div>
+      <div class="card" data-n="2"><h4>ARG перед FROM</h4><p><code>ARG PY=3.12</code> → <code>FROM python:${PY}-slim</code>. Но после <code>FROM</code> она не видна — при необходимости объявите <code>ARG PY</code> заново.</p></div>
+      <div class="alert">Секреты (пароль, токен) — не в <code>ARG</code> / <code>ENV</code>: <code>docker history</code> и <code>inspect</code> покажут их всем. Секреты во время build — Docker · Урок 9.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · EXPOSE, USER, LABEL</div>
+  <h2>Документация порта, запуск не от root и metadata</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df">
+FROM python:3.12-slim
+LABEL org.opencontainers.image.source="https://gitlab.com/fba/shop" \
+      org.opencontainers.image.version="1.1"
+WORKDIR /app
+RUN useradd --system --uid 10001 app
+COPY --chown=app:app . .
+USER app
+EXPOSE 8080
+CMD ["python", "app.py"]
+# Alpine (busybox):
+#   RUN addgroup -S app &amp;&amp; adduser -S -G app -u 10001 app</pre>
+      <pre class="term">
+$ docker run --rm shop:1.1 id
+uid=10001(app) gid=999(app) groups=999(app)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>EXPOSE — документация</h4><p>Порт не открывает. <code>-p 8080:8080</code> всё равно нужен. А <code>-P</code> публикует все порты из <code>EXPOSE</code> на случайные.</p></div>
+      <div class="card" data-n="2"><h4>USER — не root</h4><p>Если взломают контейнер с root — это шаг до root на host (Docker · Урок 1: user namespace выключен). <code>RUN</code> / <code>CMD</code> после <code>USER</code> работают от этого пользователя.</p></div>
+      <div class="card" data-n="3"><h4>Порядок важен</h4><p>Сначала <code>useradd</code>, потом <code>COPY --chown=app:app</code>. Иначе build упадёт: <code>can't find uid for user app</code>.</p></div>
+      <div class="card" data-n="4"><h4>LABEL org.opencontainers.image.*</h4><p>Стандартные metadata: репозиторий-источник, версия, автор. Читают registry и сканеры.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · CMD и ENTRYPOINT</div>
+  <h2>Какой командой запускается контейнер</h2>
+  <div class="row" style="grid-template-columns:1.2fr 1fr">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>ping -c 3</b><i>ENTRYPOINT — постоянная часть</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd"><b>127.0.0.1</b><i>CMD — аргумент по умолчанию</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd or"><b>ping -c 3 127.0.0.1</b><i>docker run img</i></div>
+        </div>
+        <p class="note" style="text-align:center;margin-top:6px"><code>docker run img 8.8.8.8</code> → заменяется только CMD</p>
+      </div>
+      <table class="tbl" style="font-size:9px">
+        <tr><th>Dockerfile</th><th>docker run img</th><th>docker run img 8.8.8.8</th></tr>
+        <tr><td><code>CMD ["ping","-c","3","127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td>CMD заменяется целиком → <code>exec: "8.8.8.8": not found</code></td></tr>
+        <tr><td><code>ENTRYPOINT ["ping","-c","3","127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td><code>ping -c 3 127.0.0.1 8.8.8.8</code> — ошибка</td></tr>
+        <tr><td><code>ENTRYPOINT ["ping","-c","3"]</code> + <code>CMD ["127.0.0.1"]</code></td><td>ping -c 3 127.0.0.1</td><td>ping -c 3 8.8.8.8 ✓</td></tr>
+        <tr><td><code>docker run --entrypoint sh img</code></td><td colspan="2">ENTRYPOINT тоже заменяется — для debug</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Shell-форма — сигнал не доходит</h4><p><code>CMD python app.py</code> → PID 1 = <code>/bin/sh -c</code>. SIGTERM от <code>docker stop</code> идёт в sh, а не в python → 10 s → SIGKILL → 137 (Docker · Урок 2, <span class="lat">B8</span>).</p></div>
+      <div class="card" data-n="2"><h4>Exec-форма — правильно</h4><p><code>CMD ["python", "app.py"]</code> → PID 1 = python. SIGTERM приходит приложению, оно чисто завершается → 0 сразу.</p></div>
+      <div class="card" data-n="3"><h4>Что когда</h4><p>Приложение — <code>CMD</code>. Image «как команда» ( <code>ping</code>, CLI-инструмент) — <code>ENTRYPOINT</code> + аргументы по умолчанию в <code>CMD</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Как работает кеш</div>
+  <h2>Порядок = скорость</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram cache">
+        <div><h6>app.py изменился → только 2 шага</h6>
+          <div class="l">FROM python:3.12-slim<i>CACHED</i></div>
+          <div class="l">WORKDIR /app<i>CACHED</i></div>
+          <div class="l">COPY requirements.txt .<i>CACHED</i></div>
+          <div class="l">RUN pip install …<i>CACHED</i></div>
+          <div class="l ch"><i>CACHED</i></div>
+          <div class="l re">CMD ["python","app.py"]<i>заново</i></div></div>
+        <div><h6>requirements.txt изменился</h6>
+          <div class="l">FROM python:3.12-slim<i>CACHED</i></div>
+          <div class="l">WORKDIR /app<i>CACHED</i></div>
+          <div class="l ch">COPY requirements.txt .<i>изменился</i></div>
+          <div class="l re">RUN pip install …<i>заново</i></div>
+          <div class="l re">COPY . .<i>заново</i></div>
+          <div class="l re">CMD ["python","app.py"]<i>заново</i></div></div>
+      </div>
+      <pre class="term">
+$ echo "# fix" >> app.py
+$ docker build --progress=plain -t shop:1.0 .
+#7 [3/5] COPY requirements.txt .
+#7 CACHED
+#8 [4/5] RUN pip install --no-cache-dir -r requirements.txt
+#8 CACHED
+#9 [5/5] COPY . .
+#9 DONE 0.1s</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ключ кеша</h4><p>Для каждой инструкции: предыдущий слой + текст инструкции; для <code>COPY</code> / <code>ADD</code> — содержимое файлов (хеш).</p></div>
+      <div class="card" data-n="2"><h4>Цепочка</h4><p>Начиная с первого изменившегося шага, <b>всё ниже</b> выполняется заново.</p></div>
+      <div class="card" data-n="3"><h4>Правильный порядок</h4><p>Редко меняющееся — выше: <code>requirements.txt</code> → <code>pip install</code> → затем <code>COPY . .</code>. Код меняется каждый день, зависимости — редко.</p></div>
+      <div class="box"><span class="lbl">При автоматической сборке</span>Неправильный порядок: <code>pip install</code> в каждом commit — +2 минуты. 50 раз в день × 2 минуты = 100 минут впустую.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · .dockerignore</div>
+  <h2>Чтобы в context не попадало лишнее</h2>
+  <div class="row" style="grid-template-columns:.7fr 1.3fr">
+    <pre class="term df" data-title="~/docker-lab/df/.dockerignore">
+# VCS и окружение
+.git
+.venv/
+__pycache__/
+*.pyc
+# логи и секреты
+*.log
+secret.env
+.env
+# но пример нужен
+!.env.example</pre>
+    <div class="col">
+      <pre class="term">
+# без .dockerignore:
+$ docker build -t shop:1.0 .
+ => => transferring context: 52.98MB 0.6s
+# с .dockerignore:
+ => => transferring context: 2.31kB
+$ docker run --rm shop:1.0 ls -a /app
+.  ..  .env.example  app.py  requirements.txt</pre>
+      <div class="card" data-n="1"><h4>Синтаксис</h4><p>Похож на <code>.gitignore</code>: <code>*</code>, <code>**</code>, <code>!</code> — исключение. Файл лежит в корне context.</p></div>
+      <div class="card" data-n="2"><h4>Почему важно</h4><p>Скорость (50 MB в каждом build), размер и, главное, — секреты ( <code>secret.env</code>, история <code>.git</code> ) не попадают в image и registry.</p></div>
+      <div class="card" data-n="3"><h4>COPY . . + .dockerignore</h4><p>Работают вместе: <code>COPY</code> видит только неигнорируемые файлы.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Multi-stage build</div>
+  <h2>Build — в большом image, запуск — в маленьком</h2>
+  <div class="row">
+    <pre class="term df" data-title="Dockerfile.multi">
+FROM python:3.12 AS builder
+RUN python -m venv /venv
+ENV PATH="/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12-slim
+WORKDIR /app
+COPY --from=builder /venv /venv
+ENV PATH="/venv/bin:$PATH"
+COPY app.py .
+RUN useradd --system --uid 10001 app
+USER app
+CMD ["python", "app.py"]</pre>
+    <div class="col">
+      <div class="diagram ms">
+        <div class="st"><b>builder · python:3.12</b>gcc, pip, headers …<br>pip install → /venv<br><span class="v">/venv</span> &nbsp;1.65 GB</div>
+        <div class="arrow">──▶<br><span style="font-size:7px;font-family:var(--mono)">COPY --from</span></div>
+        <div class="st f"><b>final · python:3.12-slim</b>app.py, USER app<br><br><span class="v">/venv</span> &nbsp;240 MB</div>
+      </div>
+      <pre class="term">
+$ docker build -f Dockerfile.multi -t shop:slim .
+$ docker build -f Dockerfile.multi --target builder -t shop:builder .
+$ docker images 'shop'
+IMAGE          ID            DISK USAGE  CONTENT SIZE
+shop:builder   536c53feec93  1.65GB      410MB
+shop:slim      a459aca17ce1  240MB       51.5MB</pre>
+      <p class="note">В нашем приложении нет компиляции, поэтому slim почти равен одностадийному <code>shop:1.1</code>. Когда нужны C-расширение, <code>gcc</code>, <code>build-essential</code> — разница в сотни MB. В Go разница ещё больше: image сжимается до ~10 MB → в Docker · Уроке 9.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · HEALTHCHECK</div>
+  <h2>«Работает» и «здоров» — разные вещи</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df">
+HEALTHCHECK --interval=10s --timeout=3s \
+            --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request as u; \
+  u.urlopen('http://127.0.0.1:8080/health', timeout=2)" \
+  || exit 1</pre>
+      <pre class="term">
+$ docker run -d --name shop-h shop:slim
+$ docker ps --format '{{.Names}}  {{.Status}}'
+shop-h   Up 4 seconds (health: starting)
+shop-h   Up 12 seconds (healthy)
+$ docker inspect -f '{{.State.Health.Status}}' shop-h
+healthy
+$ docker inspect -f '{{json .State.Health}}' shop-h</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Что проверяется</h4><p>Команда выполняется <b>внутри</b> контейнера: exit 0 — <code>healthy</code>, 1 — ошибка. Ошибка <code>--retries</code> раз подряд → <code>unhealthy</code>.</p></div>
+      <div class="card" data-n="2"><h4>Без curl</h4><p>В <code>python:3.12-slim</code> нет <code>curl</code>. Его установка — +10 MB и поверхность атаки. Хватает <code>urllib</code> из Python.</p></div>
+      <div class="card" data-n="3"><h4>Кто использует</h4><p><code>docker ps</code>, Compose (Docker · Урок 7), оркестраторы. Обычный <code>docker run</code> сам не перезапускает <code>unhealthy</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Build на практике</div>
+  <h2>Повседневные флаги build и проверки</h2>
+  <div class="row">
+    <pre class="term">
+$ docker build -t shop:1.1 --build-arg APP_VERSION=1.1 .
+$ docker build -f Dockerfile.prod -t shop:prod .  # другой файл
+$ docker build --no-cache -t shop:1.1 .           # с нуля
+$ docker build --progress=plain -t shop:1.1 .     # полный лог
+$ docker build --target builder -t shop:b .       # один этап
+$ docker build --check .
+WARNING: SecretsUsedInArgOrEnv
+Do not use ARG or ENV instructions for sensitive data
+(ENV "API_TOKEN")
+WARNING: JSONArgsRecommended
+JSON arguments recommended for CMD to prevent
+unintended behavior related to OS signals
+Check complete, 2 warnings have been found!</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>--check</h4><p>Встроенные проверки BuildKit: анализирует Dockerfile без build. <code>CMD</code> в shell-форме, секреты в <code>ENV</code> и другое.</p></div>
+      <div class="card" data-n="2"><h4>hadolint</h4><p>Внешний linter: <code>docker run --rm -i hadolint/hadolint &lt; Dockerfile</code> — тег <code>latest</code>, <code>apt-get</code> без версий и т. д.</p></div>
+      <div class="card" data-n="3"><h4>Когда --no-cache</h4><p>Чтобы получить обновления безопасности base image (вместе с <code>--pull</code>) — например, раз в неделю.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в Dockerfile</h2>
+  <div class="errs">
+    <div class="err"><h4>Код перед зависимостями</h4><div class="bad">COPY . . → RUN pip install -r …</div><div class="good">COPY requirements.txt . → RUN pip … → COPY . .</div><p>При каждом изменении кода <code>pip install</code> выполняется заново — кеш бесполезен.</p></div>
+    <div class="err"><h4>apt-get update отдельно</h4><div class="bad">RUN apt-get update / RUN apt-get install</div><div class="good">RUN apt-get update &amp;&amp; apt-get install -y curl</div><p>update устаревает в кеше → однажды <code>404 Not Found</code>.</p></div>
+    <div class="err"><h4>Секрет внутри image</h4><div class="bad">ENV DB_PASSWORD=Sup3r / COPY .env .</div><div class="good">.dockerignore + docker run -e</div><p><code>history</code> и <code>inspect</code> покажут всем; попадает и в registry.</p></div>
+    <div class="err"><h4>CMD в shell-форме</h4><div class="bad">CMD python app.py</div><div class="good">CMD ["python", "app.py"]</div><p>PID 1 = sh: SIGTERM не доходит до приложения → 10 s → 137.</p></div>
+    <div class="err"><h4>EXPOSE = порт открыт</h4><div class="bad">EXPOSE 8080  # и run без -p</div><div class="good">docker run -p 8080:8080 shop:1.0</div><p><code>EXPOSE</code> — только документация; публикация порта — <code>-p</code>.</p></div>
+    <div class="err"><h4>latest в FROM</h4><div class="bad">FROM python:latest</div><div class="good">FROM python:3.12-slim</div><p>Завтра Python 3.14 → build неожиданно ломается.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars4-lab.zip && cd docker-dars4-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part2-lab.sh --setup D
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars4-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D1–D5</span></div>
+  <h2>Docker · Урок 4 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p><code>df/Dockerfile</code>: <code>python:3.12-slim</code>, <code>WORKDIR /app</code>, зависимости, код, <code>CMD</code> в exec-форме → <code>lab2/shop:1.0</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D1</code></div><div class="hint"><code>docker build -t lab2/shop:1.0 ~/docker-lab/df</code></div></div>
+    <div class="task" data-id="D2"><p>Контейнер <code>shop</code>: <code>-p 8081:8080</code>, <code>curl localhost:8081/</code> → <code>"status": "ok"</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D2</code></div><div class="hint"><code>docker logs shop</code></div></div>
+    <div class="task" data-id="D3"><p><code>.dockerignore</code>: <code>.git</code>, <code>__pycache__</code>, <code>*.log</code>, <code>secret.env</code> не должны попасть в image.</p><div class="chk"><code>./docker-part2-lab.sh --check D3</code></div><div class="hint"><code>docker run --rm lab2/shop:1.0 ls -a /app</code></div></div>
+    <div class="task" data-id="D4"><p><code>ARG APP_VERSION</code> → <code>ENV</code>; <code>--build-arg APP_VERSION=1.1</code> → <code>lab2/shop:1.1</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D4</code></div><div class="hint"><code>/</code> → <code>"version": "1.1"</code></div></div>
+    <div class="task" data-id="D5"><p><code>lab2/shop:1.1</code> — <code>USER app</code> (uid ≠ 0).</p><div class="chk"><code>./docker-part2-lab.sh --check D5</code></div><div class="hint"><code>useradd --system --uid 10001 app</code>; <code>id -u</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D6–D10</span> ★</div>
+  <h2>Docker · Урок 4 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="D6 ★"><p>Если меняется только <code>app.py</code> — шаг <code>pip install</code> <code>CACHED</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D6</code></div><div class="hint"><code>COPY requirements.txt</code> → <code>RUN pip</code> → <code>COPY . .</code></div></div>
+    <div class="task" data-id="D7 ★"><p><code>lab2/ping</code>: без аргументов — <code>127.0.0.1</code>, с аргументом — указанный host (3 раза).</p><div class="chk"><code>./docker-part2-lab.sh --check D7</code></div><div class="hint"><code>ENTRYPOINT ["ping", "-c", "3"]</code> + <code>CMD ["127.0.0.1"]</code></div></div>
+    <div class="task" data-id="D8 ★"><p><code>broken/</code> → <code>lab2/broken:fixed</code>: <code>docker stop</code> &lt; 5 s и без 137.</p><div class="chk"><code>./docker-part2-lab.sh --check D8</code></div><div class="hint">exec-форма: <code>CMD ["python", "worker.py"]</code></div></div>
+    <div class="task" data-id="D9 ★"><p><code>Dockerfile.multi</code> → <code>lab2/shop:slim</code> и <code>--target builder</code> → <code>lab2/shop:builder</code>; slim меньше минимум на 20 %.</p><div class="chk"><code>./docker-part2-lab.sh --check D9</code></div><div class="hint"><code>FROM python:3.12 AS builder … COPY --from=builder /venv /venv</code></div></div>
+    <div class="task" data-id="D10 ★"><p><code>HEALTHCHECK</code> для <code>lab2/shop:slim</code> (без curl); <code>shop-h</code> → <code>healthy</code>.</p><div class="chk"><code>./docker-part2-lab.sh --check D10</code></div><div class="hint"><code>python -c "import urllib.request; …"</code>; <code>docker ps</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 4 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">D6–D10</span>: <code>./docker-part2-lab.sh --check D</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Эксперимент с сигналом</h4><p>Запустите оба варианта <code>broken/</code> ( <code>:bad</code> и <code>:fixed</code> ) и сравните <code>time docker stop</code>. Кто PID 1 в <code>docker top</code>? Объясните результат в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: свой проект</h4><ul class="dots">
+      <li>Упакуйте в контейнер свой проект (или любой async-скрипт на Python из курса).</li>
+      <li>Dockerfile: правильный порядок (кеш), <code>.dockerignore</code>, <code>USER</code> (не root), multi-stage, <code>HEALTHCHECK</code>.</li>
+      <li><code>docker build --check</code> — без предупреждений.</li>
+      <li>Push в <code>localhost:5000</code> с точным тегом версии ( <code>:1.0</code>, не <code>latest</code> — Docker · Урок 3).</li>
+      <li><code>README.md</code>: команды build и run, таблица размера image «до / после».</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: работа с контейнерами и volume — env, лимиты ресурсов, bind mount и named volume.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 4</div>
+  <h2>Dockerfile — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Инструкции</h5><dl>
+      <dt><code>FROM python:3.12-slim</code></dt><dd>base image</dd>
+      <dt><code>WORKDIR /app</code></dt><dd>рабочая папка</dd>
+      <dt><code>COPY requirements.txt .</code></dt><dd>context → image</dd>
+      <dt><code>RUN a &amp;&amp; b &amp;&amp; rm -rf …</code></dt><dd>один слой</dd>
+      <dt><code>USER app · EXPOSE 8080</code></dt><dd>не root · документация</dd></dl></div>
+    <div class="cs"><h5>Флаги build</h5><dl>
+      <dt><code>docker build -t app:1.0 .</code></dt><dd>build</dd>
+      <dt><code>--build-arg KEY=val</code></dt><dd>значение ARG</dd>
+      <dt><code>-f Dockerfile.prod</code></dt><dd>другой файл</dd>
+      <dt><code>--target builder</code></dt><dd>один этап</dd>
+      <dt><code>--no-cache · --check</code></dt><dd>с нуля · проверка</dd></dl></div>
+    <div class="cs"><h5>CMD и ENTRYPOINT</h5><dl>
+      <dt><code>CMD ["python", "app.py"]</code></dt><dd>exec-форма ✓</dd>
+      <dt><code>CMD python app.py</code></dt><dd>shell → 137 ✗</dd>
+      <dt><code>ENTRYPOINT ["ping", "-c", "3"]</code></dt><dd>постоянная часть</dd>
+      <dt><code>docker run img 8.8.8.8</code></dt><dd>CMD заменяется</dd>
+      <dt><code>docker run --entrypoint sh img</code></dt><dd>debug</dd></dl></div>
+    <div class="cs"><h5>Кеш и multi-stage</h5><dl>
+      <dt><code>COPY requirements.txt → RUN pip</code></dt><dd>сначала зависимости</dd>
+      <dt><code>COPY . .</code></dt><dd>код — в конце</dd>
+      <dt><code>.dockerignore</code></dt><dd>маленький context</dd>
+      <dt><code>FROM python:3.12 AS builder</code></dt><dd>этап build</dd>
+      <dt><code>COPY --from=builder /venv /venv</code></dt><dd>только результат</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 4 · Итоги</div>
+  <h2>Dockerfile — рецепт image</h2>
+  <p class="lead">Хороший Dockerfile живёт в Git, эффективно использует кеш, не тащит в image лишнее, работает не от root и корректно отвечает на <code>docker stop</code>.</p>
+  <div class="points"><div>порядок = кеш</div><div>multi-stage = маленький image</div><div>exec-форма = правильный сигнал</div></div>
+</section>
+
+</body>
+</html>
