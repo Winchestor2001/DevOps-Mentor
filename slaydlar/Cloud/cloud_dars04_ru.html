@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Cloud · Урок 4 — S3, versioning, lifecycle и резервные копии · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Cloud · Dars 1 — IAM, policy JSON (Effect/Action/Resource), ARN; Cloud · Dars 2 — EBS volume (lab-data), teglar
+     Yangi (shu darsda): S3 bucket, obyekt (aws s3 / s3api), versioning, lifecycle, bucket policy (aws:SecureTransport), EBS snapshot, AWS Backup (nazariy)
+     Eslatma: AWS Backup LocalStack bepulida yo'q — labga kiritilmagan, faqat tushuncha. -->
+<body data-modul="Cloud" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Cloud · Урок 4 · 2 часа</div>
+  <h1>S3 и резервные копии</h1>
+  <div class="sub">Bucket, объект, versioning, lifecycle, policy, EBS snapshot</div>
+  <div class="goal"><b>Цель блока:</b> безопасно настроить S3 bucket, версионировать данные и автоматически удалять устаревшие объекты; делать резервную копию диска через snapshot.</div>
+  <div class="chips">Разберём: <span>S3</span><span>bucket</span><span>versioning</span><span>lifecycle</span><span>bucket policy</span><span>snapshot</span><span>лаб</span></div>
+  <div class="date">Cloud · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое S3</div>
+  <h2>Хранилище объектов — не файлы и не папки</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Bucket</h4><p>Контейнер объектов. Имя должно быть уникальным во всём мире AWS.</p></div>
+    <div class="card" data-n="2"><h4>Объект</h4><p>Файл и его метаданные. «Папка» — лишь символ внутри имени (<code>tmp/a.txt</code>).</p></div>
+    <div class="card" data-n="3"><h4>Надёжность</h4><p>Данные копируются в несколько AZ. Не в одном месте, как диск.</p></div>
+  </div>
+  <div class="box">Доступ к S3 — через IAM из Урока 1. В policy есть строка <code>arn:aws:s3:::bucket</code> — это ARN bucket.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Основные команды</div>
+  <h2>Создать bucket и загрузить файл</h2>
+  <pre class="term">$ aws s3 mb s3://lab-reports-123456789012
+$ aws s3 cp report.txt s3://lab-reports-123456789012/report.txt
+$ aws s3 ls s3://lab-reports-123456789012/
+$ aws s3api head-bucket --bucket lab-reports-123456789012</pre>
+  <div class="box"><span class="lbl">Правило</span>Добавляйте к имени bucket ID аккаунта — чтобы имя не совпало с чужими аккаунтами.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Versioning</div>
+  <h2>Каждое изменение — новая версия</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Включение</h4><p>Включается один раз. После этого даже удаление не уничтожает старую версию — ставится «delete marker».</p></div>
+    <div class="card bad" data-n="2"><h4>Стоимость</h4><p>Каждая версия занимает место. В bucket с versioning используйте вместе с lifecycle.</p></div>
+  </div>
+  <pre class="term">$ aws s3api put-bucket-versioning --bucket lab-reports-123456789012 \
+    --versioning-configuration Status=Enabled</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Lifecycle</div>
+  <h2>Автоматическое удаление устаревших объектов</h2>
+  <table class="tbl">
+    <tr><th>Элемент правила</th><th>Значение</th></tr>
+    <tr><td><code>Filter.Prefix</code></td><td>каких объектов касается — например <code>tmp/</code></td></tr>
+    <tr><td><code>Expiration.Days</code></td><td>через сколько дней удаляется</td></tr>
+    <tr><td><code>Status</code></td><td>работает, если <code>Enabled</code></td></tr>
+  </table>
+  <pre class="term">$ aws s3api put-bucket-lifecycle-configuration --bucket lab-reports-123456789012 \
+    --lifecycle-configuration '{"Rules":[{"ID":"tmp-expire","Status":"Enabled",
+      "Filter":{"Prefix":"tmp/"},"Expiration":{"Days":7}}]}'</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Bucket policy</div>
+  <h2>Кто может зайти в bucket</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Открытый bucket</h4><p>В policy <code>Principal: *</code> + <code>Allow</code> — читать может любой. Многие утечки — из-за этой ошибки.</p></div>
+    <div class="card" data-n="2"><h4>Защита</h4><p>Если <code>aws:SecureTransport: false</code> — <code>Deny</code>. Разрешён только HTTPS.</p></div>
+  </div>
+  <pre class="term">{ "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+  "Resource": ["arn:aws:s3:::lab-reports-123456789012",
+               "arn:aws:s3:::lab-reports-123456789012/*"],
+  "Condition": {"Bool": {"aws:SecureTransport": "false"}} }</pre>
+  <div class="box">Deny всегда приоритетнее Allow (Урок 1). Поэтому это правило может отменить и другие разрешения.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Public access</div>
+  <h2>Открытый bucket — самая распространённая ошибка</h2>
+  <div class="box bad"><b>Ошибка:</b> bucket, открытый «для теста», с данными клиентов. Защита: включите <b>Block Public Access</b> на всех bucket.</div>
+  <div class="box"><span class="lbl">Правило</span>Если нужен открытый доступ — только к конкретным объектам, через CloudFront (Урок 5).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Snapshot</div>
+  <h2>Копия диска EBS</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Snapshot</h4><p>Копия состояния диска. Из неё можно создать новый volume или AMI.</p></div>
+    <div class="card" data-n="2"><h4>Инкрементальный</h4><p>Первый snapshot — полный; следующие — только изменённые блоки.</p></div>
+  </div>
+  <pre class="term">$ aws ec2 create-snapshot --volume-id vol-XXXX \
+    --tag-specifications 'ResourceType=snapshot,Tags=[{Key=Name,Value=lab-snap}]'</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · AWS Backup</div>
+  <h2>Централизованное резервное копирование (понятие)</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td>Backup plan</td><td>расписание: когда и сколько хранить</td></tr>
+    <tr><td>Backup vault</td><td>место хранения копий (зашифрованное)</td></tr>
+    <tr><td>Resource assignment</td><td>какие ресурсы (EBS, RDS, S3…) копируются</td></tr>
+  </table>
+  <div class="box">AWS Backup нельзя проверить в LocalStack — поэтому его нет в лаб. Попробуйте в настоящей консоли AWS.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Локальная граница</div>
+  <h2>Чего LocalStack не проверяет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проверяется</h4><p>Bucket, versioning, lifecycle, bucket policy, создание snapshot.</p></div>
+    <div class="card bad" data-n="2"><h4>Не проверяется</h4><p>AWS Backup, реальная долговечность и стоимость S3, реальное действие Block Public Access.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">B1–B5</span></div>
+  <h2>Cloud · Урок 4 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="B1"><p>Создайте bucket <code>lab-reports-&lt;ID_АККАУНТА&gt;</code> (имя должно быть уникальным).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B1</code></div><div class="hint"><code>aws s3 mb s3://lab-reports-…</code></div></div>
+    <div class="task" data-id="B2"><p>В этом bucket включён versioning (<code>Enabled</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B2</code></div><div class="hint"><code>put-bucket-versioning</code></div></div>
+    <div class="task" data-id="B3"><p>Объекты с префиксом <code>tmp/</code> удаляются через 7 дней (lifecycle, <code>Enabled</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B3</code></div><div class="hint"><code>put-bucket-lifecycle-configuration</code></div></div>
+    <div class="task" data-id="B4"><p>Bucket policy: запретите (<code>Deny</code>) запросы без HTTPS (<code>aws:SecureTransport</code>).</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B4</code></div><div class="hint"><code>put-bucket-policy --policy file://…</code></div></div>
+    <div class="task" data-id="B5"><p>Snapshot тома <code>lab-data</code> (Урок 2, E5) с именем <code>lab-snap</code>.</p><div class="chk"><code>./cloud-part4-lab.sh --target local --check B5</code></div><div class="hint"><code>create-snapshot --volume-id …</code>, тег Name=lab-snap</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Cloud · Урок 4 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — загрузите <code>report.txt</code> дважды, затем восстановите старую версию (удалив delete marker).</p></div>
+    <div class="task"><p><b>2. Понятие</b> — чем snapshot отличается от AWS Backup? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: ELB и Auto Scaling, Route 53, CloudFront.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Cloud · Урок 4 · Итоги</div>
+  <h2>Данные — версия, правило, копия</h2>
+  <div class="box">Bucket — уникальное имя. Versioning — история изменений. Lifecycle — удаление устаревшего. Policy — Deny и HTTPS. Snapshot — копия диска. AWS Backup — централизованное расписание.</div>
+</section>
+
+</body>
+</html>
