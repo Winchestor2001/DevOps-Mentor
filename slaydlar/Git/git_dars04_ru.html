@@ -229,10 +229,10 @@ $ git branch -D feature/search     # ⚠ принудительно</pre>
   <h2>6 типичных ошибок при отмене</h2>
   <table class="tbl">
     <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
-    <tr><td><code>git reset --hard HEAD~1</code>; majburiy yuborish</td><td>У коллег ломается история.</td><td><code>git revert HEAD</code>; keyin yuborish</td></tr>
+    <tr><td><code>git reset --hard HEAD~1</code>; force push</td><td>У коллег ломается история.</td><td><code>git revert HEAD</code>; затем push</td></tr>
     <tr><td><code>git reset --hard HEAD~3</code></td><td>Пропадает и работа в 3 commit.</td><td><code>git reset --soft HEAD~3</code></td></tr>
-    <tr><td><code>git reset --hard</code> (# <code>local.txt</code> ketadi deb)</td><td>Невлитая работа пропадает.</td><td><code>git clean -n</code>; <code>git clean -fd</code> — reset не трогает untracked</td></tr>
-    <tr><td><code>git revert HEAD~2 HEAD~1</code> (konflikt)</td><td>Отменять от нового к старому безопаснее.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
+    <tr><td><code>git reset --hard</code> (думая, что <code>local.txt</code> уйдёт)</td><td>Невлитая работа пропадает.</td><td><code>git clean -n</code>; <code>git clean -fd</code> — reset не трогает untracked</td></tr>
+    <tr><td><code>git revert HEAD~2 HEAD~1</code> (конфликт)</td><td>Отменять от нового к старому безопаснее.</td><td><code>git revert HEAD~1 HEAD~2</code></td></tr>
     <tr><td><code>git branch -D $(git branch)</code></td><td>Branch пропадают.</td><td><code>git branch --merged main</code> | …-d</td></tr>
     <tr><td>Забыли про reflog: <code>rm -rf repo</code>; начинать заново</td><td>«Потерянный» commit ещё 90 дней жив.</td><td><code>git reflog</code></td></tr>
   </table>
@@ -243,9 +243,9 @@ $ git branch -D feature/search     # ⚠ принудительно</pre>
   <h2>Лаб — zip-проект</h2>
   <pre class="term">
 $ unzip git-dars4-lab.zip && cd git-dars4-lab
-$ cat README.md        # nima qilish kerakligi shu yerda
+$ cat README.md        # что делать — написано здесь
 $ ./git-part2-lab.sh --setup R
-$ ./check.sh            # natijani o‘zingiz tekshirasiz</pre>
+$ ./check.sh            # результат проверяете сами</pre>
   <div class="row">
     <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars4-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
     <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>

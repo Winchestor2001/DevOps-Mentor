@@ -135,7 +135,7 @@ def main():
     if cmd == "list":  # ixcham: faqat tarjima kerak boʻlganlar, «id| matn»
         for i, (a, b, k) in enumerate(us):
             t = src[a:b]
-            rest = re.sub(r"<(code|kbd)[^>]*>.*?</\\1>|<[^>]+>|&\\w+;", "", t, flags=re.S)
+            rest = re.sub(r"<(code|kbd)[^>]*>.*?</\1>|<[^>]+>|&\w+;", "", t, flags=re.S)
             if LETTER.search(rest) and t.strip() != "Fido-Biznes Academy" and common_get(com, t) is None:
                 print(f"{i}| " + t.replace("\n", "\\n"))
         return
@@ -181,10 +181,17 @@ def main():
         sys.exit(1)
     dst.write_text(out, encoding="utf-8")
     for i, (a, b, k) in enumerate(us):  # oʻrganish: qisqa, kodsiz juftliklar
-        if str(i) in tr and k == "run" and len(src[a:b]) < 220 and tr[str(i)] != src[a:b]:
-            com[_mask(src[a:b])[0]] = _mask(tr[str(i)])[0]
+        if str(i) in tr and len(src[a:b]) < 220 and tr[str(i)] != src[a:b]:
+            v = tr[str(i)]
+            v = v[1:].lstrip() if v.startswith("!") else v
+            com[_mask(src[a:b])[0]] = _mask(v)[0]
     COMMON.write_text(json.dumps(com, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
     left = sum(1 for i in range(len(us)) if str(i) not in tr)
+    for i, (a, b, k) in enumerate(us):  # tarjimasiz qolgan matnli birliklar
+        t = src[a:b]
+        rest = re.sub(r"<(code|kbd)[^>]*>.*?</\1>|<[^>]+>|&\w+;", "", t, flags=re.S)
+        if str(i) not in tr and common_get(com, t) is None and LETTER.search(rest) and t.strip() != "Fido-Biznes Academy":
+            print(f"⚠ tarjimasiz id {i}: {t[:90]}")
     print(f"✓ {dst} · {len(us)} birlik, tarjimasiz: {left}")
 
 

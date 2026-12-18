@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 5 — Объединение branch · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): merge (fast-forward, --no-ff, --ff-only, --squash), konflikt va markerlar, merge --abort/--continue, checkout --ours/--theirs, zdiff3/rerere, rebase, rebase -i (fixup, autosquash), cherry-pick -x, stash (push/pop/list/apply/drop), bisect (start/good/bad/run/reset)
+     Kerak boʻladi: Git · Dars 1–4 (branch, switch, commit, reset, revert, reflog, restore) -->
+<body data-modul="Git" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 5 · 2 часа</div>
+  <h1>Объединение branch</h1>
+  <div class="sub"><code>merge</code>, конфликты, <code>rebase</code>, <code>stash</code>, <code>cherry-pick</code>, <code>bisect</code></div>
+  <div class="goal"><b>Цель блока:</b> безопасно объединять параллельную работу: спокойно решать конфликты, наводить порядок в истории до MR и пользоваться повседневными «спасательными» инструментами.</div>
+  <div class="chips">Разберём: <span>fast-forward</span><span>merge commit</span><span>конфликт</span><span><code>rebase</code></span><span><code>rebase -i</code></span><span><code>stash</code></span><span><code>cherry-pick</code></span><span><code>bisect</code></span><span>лаб</span></div>
+  <div class="date">Git · Урок 5 · 2026</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Виды merge</div>
+  <h2>Fast-forward и merge commit</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Fast-forward</h4><p>Если в <code>main</code> нет новых commit, Git просто сдвигает указатель. История линейная, нового commit нет.</p></div>
+    <div class="card" data-n="2"><h4>Three-way (merge commit)</h4><p><b>M</b> — commit с двумя родителями: в истории видно «когда влили».</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>B</b><i>вершина main</i></div><div style="flex:0 0 18px;text-align:center;font-weight:700;color:var(--orange)">+</div>
+      <div class="nd"><b>C</b><i>вершина feature</i></div><div class="ar w" data-l="birlashadi"></div>
+      <div class="nd on"><b>M</b><i>родители: B и C</i></div>
+    </div>
+  </div>
+  <pre class="term">
+$ git switch main
+$ git merge feature/a            # если можно — FF
+$ git merge --no-ff feature/b    # всегда merge commit
+$ git merge --ff-only feature/c  # если FF невозможен — ошибка</pre>
+  <div class="box"><code>--no-ff</code> — видно, когда вошёл feature; полностью отменяется через <code>revert -m 1</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Merge на практике</div>
+  <h2>Объединение и просмотр результата</h2>
+  <pre class="term">
+$ git switch main
+$ git pull                       # сначала обновите — Следующий урок: git pull, Git · Урок 6
+$ git merge --no-ff feature/cart
+$ git log --oneline --graph -5
+*   7a1c2d3 Merge branch 'feature/cart'
+|\
+| * 4b5e6f7 feat(cart): totals
+| * 1c2d3e4 feat(cart): add item
+|/
+* 9f8e7d6 docs: readme
+</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>--squash</h4><p>Все изменения branch — один обычный commit. История чистая, но связь с branch теряется.</p></div>
+    <div class="card" data-n="2"><h4>git merge X</h4><p>Вливает <code>X</code> в текущий branch. Сначала <code>git switch main</code>!</p></div>
+    <div class="card" data-n="3"><h4>Случай из DevOps</h4><p>В GitLab — нажатие кнопки, но внутри именно это: FF / merge commit / squash — настройка проекта.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Конфликт</div>
+  <h2>Когда возникает конфликт</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Причина</h4><p>Две ветки по-разному изменили одно место одного файла: <code>PORT=8081</code> (main) и <code>PORT=9090</code> (feature). Git не может выбрать.</p></div>
+    <div class="card" data-n="2"><h4>Это не ошибка</h4><p>Разные файлы или разные строки — Git объединит сам. Git не принимает решение — он спрашивает вас. Конфликт — нормальный процесс.</p></div>
+    <div class="card" data-n="3"><h4>Как уменьшить</h4><p>Небольшие недолговечные branch, чаще подтягивать main, форматирование — отдельным commit.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Решение конфликта</div>
+  <h2>Маркеры и шаги</h2>
+  <pre class="term">
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+PORT=8081
+=======
+PORT=9090
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature/port
+HOST=0.0.0.0
+
+$ git merge feature/port
+CONFLICT (content): Merge conflict in config.env
+$ nano config.env                # удалите маркеры
+$ git add config.env
+$ git merge --continue           # или git commit</pre>
+  <table class="tbl">
+    <tr><th>Команда</th><th>Когда</th></tr>
+    <tr><td><code>git merge --abort</code></td><td>отменить всё и вернуться к состоянию до merge</td></tr>
+    <tr><td><code>git checkout --ours</code></td><td>взять файл целиком из текущего branch</td></tr>
+    <tr><td><code>git checkout --theirs</code></td><td>взять файл из вливаемого branch</td></tr>
+  </table>
+  <div class="box">Перед commit: <code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code> — маркеров остаться не должно.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Инструменты</div>
+  <h2>Упрощаем работу с конфликтами</h2>
+  <pre class="term">
+# ~/.gitconfig
+[merge]
+    conflictStyle = zdiff3     # виден и предок
+[rerere]
+    enabled = true             # запоминает одинаковый конфликт
+</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>zdiff3</h4><p>В маркерах появляется и строка предка (<code>|||||||</code>) — проще понять, что изменила каждая сторона.</p></div>
+    <div class="card" data-n="2"><h4>git mergetool</h4><p>Графическое решение через vimdiff / meld / VS Code. «Accept Current / Incoming / Both» в VS Code работают с теми же маркерами.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Rebase</div>
+  <h2>Перенос branch на новую основу</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>x → y</b><i>feature · на старой основе (A)</i></div><div class="ar w" data-l="rebase main"></div>
+      <div class="nd on"><b>x′ → y′</b><i>feature · на вершине main (C) · новый SHA</i></div>
+    </div>
+  </div>
+  <pre class="term">
+$ git switch feature/api
+$ git rebase main
+Successfully rebased and updated refs/heads/feature/api.
+# при конфликте: правка → git add → git rebase --continue
+$ git rebase --abort             # отменить всё</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>До → после</h4><p>Commit из <code>feature</code> переносятся на вершину <code>main</code>. <code>x′</code>, <code>y′</code> — новые SHA: commit созданы заново.</p></div>
+    <div class="card bad" data-n="2"><h4>Золотое правило</h4><p>Не делайте rebase branch, которым пользуются и другие (запушенный, общий) — SHA изменятся.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Rebase -i</div>
+  <h2>Наводим порядок в истории до MR</h2>
+  <pre class="term">
+$ git rebase -i main
+pick   1a2b3c4 feat: login form
+fixup  5d6e7f8 wip
+fixup  9a8b7c6 fixup! feat: login form
+pick   3c4d5e6 feat: login api
+fixup  7f8e9d0 typo
+# p, pick   = оставить
+# r, reword = изменить сообщение
+# s, squash = добавить к предыдущему (сообщения объединяются)
+# f, fixup  = добавить к предыдущему (сообщение отбрасывается)
+# d, drop   = удалить</pre>
+  <pre class="term">
+$ git commit --fixup=1a2b3c4
+$ git rebase -i --autosquash main
+$ git log --oneline main..
+8e9f0a1 feat: login api
+2b3c4d5 feat: login form</pre>
+  <div class="box good">Итог: reviewer видит не «wip», «typo», а два осмысленных commit. Только в branch, которым ещё никто не пользуется.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Merge vs rebase</div>
+  <h2>Когда что выбрать</h2>
+  <table class="tbl">
+    <tr><th></th><th>merge</th><th>rebase</th></tr>
+    <tr><td>История</td><td>настоящая: видна параллельная работа</td><td>линейная, написана «как будто последовательно»</td></tr>
+    <tr><td>SHA</td><td>не меняются</td><td>у commit branch новые SHA</td></tr>
+    <tr><td>Конфликт</td><td>один раз, в merge commit</td><td>может быть отдельно для каждого commit</td></tr>
+    <tr><td>Риск</td><td>низкий</td><td>в общем branch — высокий</td></tr>
+    <tr><td>Типичное использование</td><td>feature → main (через MR)</td><td>обновить свой branch до main</td></tr>
+  </table>
+  <div class="box good">Практическое соглашение: свой feature обновляйте через rebase, а в main — merge через MR (или squash).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Git stash</div>
+  <h2>Временно спрятать работу «в карман»</h2>
+  <pre class="term">
+$ git status -s
+ M ui.py
+$ git stash push -m "ui: button wip"
+$ git switch main                # hotfix …commit…
+$ git switch feature/ui
+$ git stash list
+stash@{0}: On feature/ui: ui: button wip
+$ git stash pop                  # вернуть</pre>
+  <table class="tbl">
+    <tr><th>Команда</th><th>Что это</th></tr>
+    <tr><td><code>git stash -u</code></td><td>и untracked-файлы</td></tr>
+    <tr><td><code>git stash show -p stash@{1}</code></td><td>посмотреть содержимое</td></tr>
+    <tr><td><code>git stash apply</code></td><td>вернуть, но оставить в stash</td></tr>
+    <tr><td><code>git stash drop</code> / <code>clear</code></td><td>удалить один / все</td></tr>
+  </table>
+  <div class="box">Stash — ненадолго. Если нужен дольше суток — WIP commit в своём branch.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Cherry-pick</div>
+  <h2>Перенести один commit в другой branch</h2>
+  <pre class="term">
+$ git log --oneline main -3
+c3d4e5f feat: dark mode
+9f1a2b3 fix: sql injection in search
+7e6d5c4 feat: new search ui
+$ git switch release/1.x
+$ git cherry-pick -x 9f1a2b3
+$ git log -1 --format=%B
+fix: sql injection in search
+(cherry picked from commit 9f1a2b3…)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Когда</h4><p>Hotfix попал в main, а на prod работает старый <code>release/1.x</code> — нужен только этот fix.</p></div>
+    <div class="card" data-n="2"><h4>-x</h4><p>В сообщение добавляется ссылка на исходный commit — потом ответ на вопрос «откуда этот fix?».</p></div>
+    <div class="card bad" data-n="3"><h4>Осторожно</h4><p>Много cherry-pick — признак неверной стратегии branch. Несколько commit: <code>git cherry-pick A^..B</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Git bisect</div>
+  <h2>Находим commit с ошибкой бинарным поиском</h2>
+  <pre class="term">
+$ git bisect start
+$ git bisect bad                 # сейчас сломано
+$ git bisect good v1.4.0         # это работало
+Bisecting: 15 revisions left to test (roughly 4 steps)
+$ git bisect run ./test.sh       # автоматически
+9a8b7c6… is the first bad commit
+$ git bisect reset</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скорость</h4><p>1000 commit → ~10 шагов (log₂). Вручную просматривать — часы.</p></div>
+    <div class="card" data-n="2"><h4>Коды скрипта</h4><p>0 — good, 1–127 — bad, 125 — пропустить этот commit.</p></div>
+    <div class="card" data-n="3"><h4>Случай из DevOps</h4><p>«Build Docker image 3 дня медленный» — <code>bisect run</code> + скрипт, проверяющий время build.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок при объединении</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git merge main</code> (вы были в feature)</td><td><code>merge X</code> — вливает X в текущий branch.</td><td><code>git switch main</code>; <code>git merge feature/x</code></td></tr>
+    <tr><td><code>git add .; git commit</code></td><td>На prod <code>PORT=&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> — сервис не работает.</td><td><code>grep -rn '^&lt;&lt;&lt;&lt;&lt;&lt;&lt;' .</code></td></tr>
+    <tr><td><code>git rebase main</code>; force push</td><td>У коллег ломается история.</td><td><code>git merge main</code></td></tr>
+    <tr><td><code>git stash apply</code> (5 раз)</td><td>Список stash переполняется, возникает путаница.</td><td><code>git stash pop</code></td></tr>
+    <tr><td><code>git cherry-pick 9f1a2b3</code></td><td>Теряется, откуда взялся fix.</td><td><code>git cherry-pick -x 9f1a2b3</code></td></tr>
+    <tr><td><code>git bisect run …</code> — и ушли</td><td>Репозиторий остаётся в detached HEAD.</td><td><code>git bisect reset</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars5-lab.zip && cd git-dars5-lab
+$ cat README.md        # что делать — написано здесь
+$ ./git-part3-lab.sh --setup M
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars5-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">M1–M5</span></div>
+  <h2>Git · Урок 5 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M1"><p><code>ff</code>: <code>feature/a</code> → <code>main</code>, fast-forward.</p><div class="chk"><code>./git-part3-lab.sh --check M1</code></div><div class="hint"><code>git merge --ff-only feature/a</code></div></div>
+    <div class="task" data-id="M2"><p><code>noff</code>: <code>feature/b</code> → <code>main</code> через merge commit.</p><div class="chk"><code>./git-part3-lab.sh --check M2</code></div><div class="hint"><code>git merge --no-ff</code></div></div>
+    <div class="task" data-id="M3"><p><code>conflict</code>: <code>PORT=9090</code> (feature), <code>LOG_LEVEL=warn</code> (main).</p><div class="chk"><code>./git-part3-lab.sh --check M3</code></div><div class="hint">маркеры → <code>git add</code> → <code>git commit</code></div></div>
+    <div class="task" data-id="M4"><p><code>abort</code>: отмените merge с конфликтом.</p><div class="chk"><code>./git-part3-lab.sh --check M4</code></div><div class="hint"><code>git merge --abort</code></div></div>
+    <div class="task" data-id="M5"><p><code>stash</code>: сохраните работу, в <code>main</code> сделайте <code>fix: hotfix typo</code>, затем вернитесь.</p><div class="chk"><code>./git-part3-lab.sh --check M5</code></div><div class="hint"><code>git stash push</code> / <code>pop</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">M6–M10</span> ★</div>
+  <h2>Git · Урок 5 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M6 ★"><p><code>squash</code>: <code>feature/report</code> → один <code>feat: report</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M6</code></div><div class="hint"><code>git merge --squash</code></div></div>
+    <div class="task" data-id="M7 ★"><p><code>rebase</code>: <code>feature/api</code> → на новый <code>main</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M7</code></div><div class="hint"><code>git rebase main</code></div></div>
+    <div class="task" data-id="M8 ★"><p><code>tidy</code>: 5 commit → <code>feat: login form</code>, <code>feat: login api</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M8</code></div><div class="hint"><code>git rebase -i main</code> : <code>fixup</code></div></div>
+    <div class="task" data-id="M9 ★"><p><code>cherry</code>: SQL fix → <code>release/1.x</code>, со ссылкой на исходный commit.</p><div class="chk"><code>./git-part3-lab.sh --check M9</code></div><div class="hint"><code>git cherry-pick -x</code></div></div>
+    <div class="task" data-id="M10 ★"><p><code>bisect</code>: первый сломанный commit → <code>M10:</code>.</p><div class="chk"><code>./git-part3-lab.sh --check M10</code></div><div class="hint"><code>git bisect run ./test.sh</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 5 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — M6–M10: <code>./git-part3-lab.sh --check M</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. Упражнение на конфликт</b> — в dotfiles создайте два branch, по-разному измените одну строку <code>.bashrc</code>, сделайте merge и решите конфликт. Включите <code>zdiff3</code> и повторите ещё раз.</p></div>
+    <div class="task"><p><b>★ 3. «Какой commit сломал deploy?»</b> — <code>nginx.conf</code> + свой репозиторий из 20 commit. В каком-то commit ломается синтаксис (например, пропадает <code>;</code>). <code>smoke.sh</code> возвращает 0 / 1 по результату <code>nginx -t -c "$PWD/nginx.conf"</code>. Найдите сломанный commit через <code>git bisect run ./smoke.sh</code>, затем сделайте его <code>git revert</code>. Отчёт: команды, вывод <code>bisect run</code>, SHA revert commit.</p></div>
+  </div>
+  <div class="box">Следующий урок: remote — clone, fetch, pull, push, GitLab и Merge Request.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 5</div>
+  <h2>Объединение — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Merge</h5><dl>
+      <dt><code>git merge X</code></dt><dd>X → текущий</dd>
+      </dl></div>
+    <div class="cs"><h5>Конфликт</h5><dl>
+      <dt><code>git checkout --ours</code></dt><dd>наш</dd>
+      <dt><code>git checkout --theirs</code></dt><dd>их</dd>
+      </dl></div>
+    <div class="cs"><h5>Rebase</h5><dl>
+      <dt><code>git rebase main</code></dt><dd>перенос</dd>
+      <dt><code>--fixup=SHA</code></dt><dd>потом squash</dd></dl></div>
+    <div class="cs"><h5>Инструменты спасения</h5><dl>
+      <dt><code>git stash push</code></dt><dd>сохранить</dd>
+      <dt><code>git stash pop</code></dt><dd>вернуть</dd>
+      <dt><code>git cherry-pick -x SHA</code></dt><dd>перенос</dd>
+      <dt><code>git bisect run</code></dt><dd>поиск ошибки</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Урок 5 · Итоги</div>
+  <h2>Конфликт — разговор, а не катастрофа</h2>
+  <div class="box">Merge объединяет параллельную работу, rebase — сохраняет историю чистой (только в своём branch). Stash, cherry-pick и bisect — повседневные «спасательные» инструменты.</div>
+  <div class="box">общий branch → merge · свой branch → rebase · где ошибка → bisect</div>
+</section>
+
+</body>
+</html>
