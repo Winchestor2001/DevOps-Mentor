@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>DevSecOps · Урок 3 — SAST и SCA: уязвимости в коде и библиотеках · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): DevSecOps · Dars 1 — shift-left, OWASP, zaif kod namunalari (injection); Dars 2 — gitleaks (CI da skaner g‘oyasi); Docker · Dars 7 (docker compose run); GitLab · Dars 4 (stage, job), GitLab · Dars 5 (allow_failure, artifacts)
+     Yangi (shu darsda): SAST, SCA, semgrep (qoida, pattern, --config, --error, --json, nosemgrep), false positive, CVE, CVSS, pip-audit, tranzitiv bog‘liqlik, pin qilish, quality gate, SonarQube (tushuncha), Dependabot / Renovate (tushuncha)
+     Eslatma: image skaneri, SBOM va imzolash keyingi darsda. Bu darsda faqat manba kodi va Python kutubxonalari. -->
+<body data-modul="DevSecOps" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">DevSecOps · Урок 3 · 2 часа</div>
+  <h1>SAST и SCA</h1>
+  <div class="sub">Проверяем и код, и библиотеки, не запуская их</div>
+  <div class="goal"><b>Цель блока:</b> находить уязвимости в коде через semgrep и писать собственное правило; находить известные уязвимости в библиотеках через pip-audit и обновлять; подключать оба к quality gate.</div>
+  <div class="chips">Разберём: <span>SAST</span><span>SCA</span><span>semgrep</span><span>CVE · CVSS</span><span>pip-audit</span><span>quality gate</span><span>false positive</span><span>лаб</span></div>
+  <div class="date">DevSecOps · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Два направления</div>
+  <h2>SAST и SCA: что проверяют</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SAST</h4><p><b>Static Application Security Testing.</b> Анализирует написанный вами <b>код</b>, не запуская: <code>shell=True</code>, <code>eval</code>, f-string в SQL (Урок 1) ...</p></div>
+    <div class="card" data-n="2"><h4>SCA</h4><p><b>Software Composition Analysis.</b> Сравнивает <b>используемые библиотеки</b> с базой известных уязвимостей. Большая часть кода — чужая!</p></div>
+  </div>
+  <div class="box"><span class="lbl">Где</span>Работают и <b>при написании кода</b> (IDE, pre-commit), и <b>в CI</b> (в каждом MR) — shift-left. Приложение не запускают: быстро и дёшево.</div>
+  <div class="box bad"><b>Граница:</b> SAST не видит проблем времени выполнения (конфигурация, реальные запросы) — для этого другой способ (Урок 7).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · semgrep</div>
+  <h2>semgrep — поиск по коду с правилами</h2>
+  <pre class="term" data-title="rules/python-basics.yml">rules:
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: "eval() kiritilgan matnni kod sifatida bajaradi."
+    pattern: eval(...)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>pattern</h4><p>Шаблон, похожий на код: <code>...</code> — любые аргументы. Ищет не по тексту, а по <b>синтаксическому дереву</b> — найдёт, даже если изменились пробелы и имена.</p></div>
+    <div class="card" data-n="2"><h4>severity</h4><p><code>ERROR</code> / <code>WARNING</code> / <code>INFO</code> — насколько серьёзна находка.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Запуск semgrep</div>
+  <h2>Сканирование и результат</h2>
+  <pre class="term">$ docker compose run --rm semgrep --config rules/ app/ --metrics=off
+  ❯❯❱ rules.py-eval
+      eval() kiritilgan matnni kod sifatida bajaradi.
+       30┆ return str(eval(request.args.get("expr", "1")))</pre>
+  <div class="tw"><table class="tbl">
+    <tr><th>Флаг</th><th>Задача</th></tr>
+    <tr><td><code>--config rules/</code></td><td>папка или файл правил (или готовый набор, например <code>p/python</code>)</td></tr>
+    <tr><td><code>--json -o semgrep.json</code></td><td>машиночитаемый результат (CI, отчёт)</td></tr>
+    <tr><td><code>--error</code></td><td>если есть находки — <b>код выхода 1</b> — для gate</td></tr>
+    <tr><td><code>--metrics=off</code></td><td>не отправлять статистику использования</td></tr>
+  </table></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Исправление и false positive</div>
+  <h2>Находка — не всегда уязвимость</h2>
+  <div class="row">
+    <div class="col good"><h4>Настоящая находка</h4><p>Исправьте: <code>shell=True</code> → аргумент-список; <code>yaml.load</code> → <code>yaml.safe_load</code>; <code>eval</code> → <code>ast.literal_eval</code>.</p></div>
+    <div class="col bad"><h4>False positive</h4><p>Сканер ошибся (например, ввод на самом деле доверенный). Ставится комментарий с причиной: <code># nosemgrep: py-eval</code> — не молчаливое отключение, а <b>обоснование</b>.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> совсем отключить сканер из-за шума. Правильно: настроить правило, исправить настоящие проблемы, остальное исключить с обоснованием.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Своё правило</div>
+  <h2>Ищите в коде правила своей команды</h2>
+  <pre class="term" data-title="rules/no-debug.yml">rules:
+  - id: flask-debug-true
+    languages: [python]
+    severity: WARNING
+    message: "debug=True productionda xavfli."
+    pattern: app.run(..., debug=True, ...)</pre>
+  <div class="box"><span class="lbl">Когда</span>Готовые правила общие. Правило, специфичное для вашего проекта («у нас запросы к БД только через этот модуль», «эта функция устарела»), пишется здесь. Новое правило быстро проверяется: находит ли в <b>неправильном коде</b>, молчит ли на <b>правильном</b>?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · CVE и CVSS</div>
+  <h2>База уязвимостей</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>CVE</h4><p>Единый номер публично известной уязвимости: <code>CVE-2020-14343</code>. В экосистеме Python часто есть и номер <code>PYSEC-…</code>.</p></div>
+    <div class="card" data-n="2"><h4>CVSS</h4><p>Оценка серьёзности 0–10: 9–10 critical, 7–8.9 high, 4–6.9 medium, остальное low. Считается: какая атака, насколько легко, последствия.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Оценка — отправная точка, а не решение: используется ли уязвимая функция в вашем коде? Открыт ли в интернет? От этого зависит приоритет.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · SCA — pip-audit</div>
+  <h2>Уязвимости в библиотеках</h2>
+  <pre class="term">$ docker compose run --rm audit -r app/requirements.txt --no-deps --disable-pip
+Name     Version  ID              Fix Versions
+pyyaml   5.3      PYSEC-2021-142  5.4
+jinja2   2.10     PYSEC-2019-217  2.10.1
+urllib3  1.24.1   PYSEC-2023-192  1.26.17,2.0.6</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Fix Versions</h4><p>В какой версии исправлено. Обновление — обычно самое простое решение.</p></div>
+    <div class="card" data-n="2"><h4>Pin</h4><p><code>пакет==версия</code> — точная версия: известно, что работает, и можно проверить. Без pin сегодня чисто — завтра иначе.</p></div>
+    <div class="card" data-n="3"><h4>Транзитивная зависимость</h4><p>Пакеты, которые использует ваш пакет, тоже могут быть уязвимы. В реальном проекте проверяйте и их; в лаб для простоты только перечисленные (<code>--no-deps</code>).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Автообновление</div>
+  <h2>Не оставляйте обновление человеку</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Dependabot · Renovate</h4><p>Боты, которые при выходе новой версии или уязвимости автоматически открывают <b>MR</b>: если тесты CI прошли — принимайте.</p></div>
+    <div class="card" data-n="2"><h4>Нужны тесты</h4><p>Надёжность автообновления — в тестах. Без тестов обновлять страшно, поэтому откладывают.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> «работает, не трогаем» — остаться на уязвимой версии. Мелкие частые обновления безопаснее крупных редких.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Quality gate</div>
+  <h2>Gate — условие, останавливающее pipeline</h2>
+  <pre class="term" data-title="gate.sh">fail=0
+docker compose run --rm -T semgrep --config rules/ "$DIR" --error || fail=1
+docker compose run --rm -T audit -r "$DIR/requirements.txt" --no-deps --disable-pip || fail=1
+exit "$fail"</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Код выхода</h4><p>0 — прошло, не 0 — pipeline красный. CI читает именно это (GitLab · Урок 4: если job неуспешен, pipeline останавливается).</p></div>
+    <div class="card" data-n="2"><h4>Граница</h4><p>Не делайте всё строгим сразу: сначала отчёт (<code>allow_failure</code> — GitLab · Урок 5), затем остановка только на ERROR / HIGH.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · SonarQube</div>
+  <h2>SonarQube — качество и безопасность в одном месте (понятие)</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что это</h4><p>Сервер: анализирует код и показывает в dashboard <b>bugs, vulnerabilities, code smells</b>, покрытие тестами и дублирование.</p></div>
+    <div class="card" data-n="2"><h4>Quality gate</h4><p>Условие вроде «в новом коде новых уязвимостей 0, покрытие ≥ 80%»; если не выполнено — MR блокируется.</p></div>
+    <div class="card" data-n="3"><h4>Отличие от semgrep</h4><p>semgrep — лёгкий, правила писать просто, готов для CI. SonarQube — тяжелее, есть история и показатели команды.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Лаб-среда</div>
+  <h2>Уязвимый код и уязвимые зависимости</h2>
+  <pre class="term">$ unzip 3-sast-sca.zip -d ~/devsecops-lab
+$ cd ~/devsecops-lab/3-sast-sca
+$ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>app/</code> — код, который вы исправляете (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — неизменная уязвимая копия (для проверки правил и gate). При первом запуске загружаются image — подождите.</div>
+  <div class="box bad"><b>Внимание:</b> выполните <b>A1</b> <b>до</b> исправления кода — в <code>semgrep.json</code> должны быть находки.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A1–A3</span></div>
+  <h2>DevSecOps · Урок 3 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><b>SAST:</b> запустите semgrep с <code>rules/</code> на <code>app/</code>; запишите результат JSON в <code>semgrep.json</code> (≥ 4 находки).</p><div class="chk"><code>./lab.sh --check A1</code></div><div class="hint"><code>--json -o semgrep.json</code></div></div>
+    <div class="task" data-id="A2"><p>Исправьте 4 находки в <code>app/server.py</code> (endpoint должны сохраниться).</p><div class="chk"><code>./lab.sh --check A2</code></div><div class="hint">аргумент-список · <code>safe_load</code> · убрать <code>verify</code> · <code>ast.literal_eval</code></div></div>
+    <div class="task" data-id="A3"><p><b>Своё правило:</b> <code>rules/no-debug.yml</code> — должно находить <code>debug=True</code> (в <code>samples/</code> ≥ 1); в <code>app/</code> должно быть 0.</p><div class="chk"><code>./lab.sh --check A3</code></div><div class="hint">возьмите копию из <code>no-debug.yml.template</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">A4–A6</span></div>
+  <h2>DevSecOps · Урок 3 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A4"><p><b>SCA:</b> запустите pip-audit на <code>samples/requirements.txt</code>; сколько <b>пакетов</b> уязвимы? Запишите в <code>vuln-count.txt</code>.</p><div class="chk"><code>./lab.sh --check A4</code></div><div class="hint">считайте пакеты, а не версии</div></div>
+    <div class="task" data-id="A5"><p>Обновите пакеты в <code>app/requirements.txt</code> (все должны остаться в списке); уязвимостей должно быть 0.</p><div class="chk"><code>./lab.sh --check A5</code></div><div class="hint">столбец Fix Versions; пишите точную версию через <code>==</code></div></div>
+    <div class="task" data-id="A6"><p><b>Quality gate:</b> дополните <code>gate.sh</code>: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → не 0.</p><div class="chk"><code>./lab.sh --check A6</code></div><div class="hint"><code>--error</code> и <code>|| fail=1</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>DevSecOps · Урок 3 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в <code>.gitlab-ci.yml</code> stage <code>security</code> и job, вызывающий <code>gate.sh</code> (в формате из GitLab · Урока 4). В каких случаях поставите <code>allow_failure: true</code>?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — как определить, что находка SAST — «false positive», и как это задокументировать?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — уязвимость CVSS 9.8 в неиспользуемой функции, а CVSS 5.0 — в endpoint, открытом в интернет. Какую исправите первой и почему?</p></div>
+  </div>
+  <p class="later">Следующий урок: безопасность container image и цепочки поставок.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · DevSecOps 3</div>
+  <h2>SAST и SCA — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>semgrep</h5><dl>
+      <dt><code>semgrep --config rules/ app/</code></dt><dd>сканирование</dd>
+      <dt><code>--json -o semgrep.json</code></dt><dd>отчёт JSON</dd>
+      <dt><code>--error</code></dt><dd>код выхода 1 при находке</dd>
+      <dt><code># nosemgrep: qoida-id</code></dt><dd>обоснованное исключение</dd></dl></div>
+    <div class="cs"><h5>pip-audit</h5><dl>
+      <dt><code>pip-audit -r requirements.txt</code></dt><dd>уязвимости библиотек</dd>
+      <dt><code>--no-deps --disable-pip</code></dt><dd>только перечисленные, с pin</dd>
+      <dt><code>-f json</code></dt><dd>машинный формат</dd></dl></div>
+    <div class="cs"><h5>Правила</h5><dl>
+      <dt>SAST</dt><dd>ваш код</dd>
+      <dt>SCA</dt><dd>ваши зависимости</dd>
+      <dt>gate</dt><dd>код выхода 0 / 1</dd></dl></div>
+    <div class="cs"><h5>Исправление</h5><dl>
+      <dt><code>shell=True</code></dt><dd>аргумент-список</dd>
+      <dt><code>yaml.load</code></dt><dd><code>yaml.safe_load</code></dd>
+      <dt><code>eval</code></dt><dd><code>ast.literal_eval</code></dd>
+      <dt>уязвимая версия</dt><dd>обновить до Fix Versions</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">DevSecOps · Урок 3 · Итоги</div>
+  <h2>Проверяйте код и библиотеки автоматически</h2>
+  <div class="box">SAST — ваш код (semgrep: правило, <code>--error</code>, своё правило); SCA — библиотеки (pip-audit: CVE, Fix Versions, pin). False positive — исключение с обоснованием. Оба подключаются к quality gate: если код выхода 1, pipeline останавливается.</div>
+</section>
+
+</body>
+</html>
