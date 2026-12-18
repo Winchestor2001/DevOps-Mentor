@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Git · Урок 6 — Remote и командная работа · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): clone, remote (-v, add, set-url, rename), SSH kalit, fetch / pull (--ff-only, --rebase), push (-u, --delete, --follow-tags), --force-with-lease, fetch --prune, ls-remote, GitLab Flow, Merge Request, worktree / shallow / partial / sparse / submodule / subtree (umumiy tasavvur)
+     Kerak boʻladi: Git · Dars 1–5 (commit, branch, switch, merge, rebase, reset, stash, revert, tag) -->
+<body data-modul="Git" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Git · Урок 6 · 2 часа</div>
+  <h1>Remote и командная работа</h1>
+  <div class="sub"><code>clone</code>, <code>fetch</code>, <code>pull</code>, <code>push</code>, GitLab Flow и Merge Request</div>
+  <div class="goal"><b>Цель блока:</b> безопасно работать с командой в одном репозитории: получать с сервера и отправлять, решать отклонённый push, добавлять код через MR.</div>
+  <div class="chips">Разберём: <span><code>origin</code></span><span>SSH-ключ</span><span><code>fetch</code> vs <code>pull</code></span><span><code>push -u</code></span><span><code>--force-with-lease</code></span><span>GitLab Flow</span><span>Merge Request</span><span>code review</span><span>лаб</span></div>
+  <div class="date">Git · Урок 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Remote</div>
+  <h2>Один репозиторий — много копий</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что такое remote</h4><p>Ссылка на репозиторий в другом месте: имя + URL. Обычное имя — <code>origin</code>.</p></div>
+    <div class="card" data-n="2"><h4>Сервер — не центр</h4><p>У каждого полная история. GitLab — согласованная «точка обмена» + MR, CI, права.</p></div>
+    <div class="card" data-n="3"><h4>В лабе</h4><p><code>~/git-lab/server/shop.git</code> — обычная папка (bare repo). Работает так же, как GitLab, только URL другой.</p></div>
+  </div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>alice</b><i>полная копия · история есть</i></div><div class="ar" style="flex-basis:100px" data-l="origin (alice da)"></div>
+      <div class="nd on"><b>server</b><i>shop.git · точка обмена</i></div><div class="ar" style="flex-basis:100px" data-l="origin (bob da)"></div>
+      <div class="nd"><b>bob</b><i>полная копия · история есть</i></div>
+    </div>
+  </div>
+  <div class="box">Вы (alice) и коллега (bob) — две отдельные копии, один «сервер».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Clone и remote</div>
+  <h2>Получаем репозиторий и управляем remote</h2>
+  <pre class="term">
+$ git clone git@gitlab.com:fido/shop.git
+$ cd shop
+$ git remote -v
+origin  git@gitlab.com:fido/shop.git (fetch)
+origin  git@gitlab.com:fido/shop.git (push)
+$ git remote add backup git@backup.local:shop.git
+$ git remote set-url origin https://gitlab.com/fido/shop.git
+$ git remote rename backup mirror
+$ git branch -a                  # и remotes/origin/…</pre>
+  <table class="tbl">
+    <tr><th>URL</th><th>Аутентификация</th><th>Когда</th></tr>
+    <tr><td><code>git@gitlab.com:g/r.git</code></td><td>SSH-ключ</td><td>для повседневной работы — рекомендуется</td></tr>
+    <tr><td><code>https://gitlab.com/g/r.git</code></td><td>токен (PAT)</td><td>CI, за proxy</td></tr>
+    <tr><td><code>/srv/repo.git</code>, <code>file://</code></td><td>права на файлы</td><td>лаб, локальная резервная копия</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · SSH-ключ</div>
+  <h2>Безопасное подключение без пароля</h2>
+  <pre class="term">
+$ ssh-keygen -t ed25519 -C "ali@fido.uz"
+Enter passphrase (empty for no passphrase): ****
+$ cat ~/.ssh/id_ed25519.pub      # GitLab → Preferences → SSH Keys
+ssh-ed25519 AAAAC3Nz… ali@fido.uz
+$ ssh -T git@gitlab.com
+Welcome to GitLab, @ali!</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Открытый и закрытый</h4><p><code>.pub</code> — отдаётся GitLab. <code>id_ed25519</code> (закрытый) — никому и никогда.</p></div>
+    <div class="card" data-n="2"><h4>Passphrase</h4><p>Защита, даже если ключ украден. Чтобы не вводить каждый раз: <code>ssh-add</code> (agent).</p></div>
+    <div class="card" data-n="3"><h4>Для HTTPS</h4><p>Не пароль, а Personal Access Token (<code>read_repository</code>, <code>write_repository</code>), со сроком действия.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Fetch vs pull</div>
+  <h2>Получить и объединить — два шага</h2>
+  <div class="box"><code>git pull</code> = <code>fetch</code> + merge (или rebase). <code>fetch</code> обновляет <code>origin/main</code>, ваш <code>main</code> остаётся на месте.</div>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>server: main</b><i>есть новые commit</i></div><div class="ar w" data-l="fetch"></div>
+      <div class="nd or"><b>origin/main</b><i>локальная копия · обновлена</i></div><div class="ar w" data-l="merge / rebase"></div>
+      <div class="nd on"><b>main</b><i>ваш branch</i></div>
+    </div>
+    <div class="flow-sub"><span style="flex:1"><span class="lat">pull</span> = оба шага сразу</span></div>
+  </div>
+  <pre class="term">
+$ git fetch                      # только origin/*
+$ git status
+Your branch is behind 'origin/main' by 3 commits.
+$ git log --oneline main..origin/main
+$ git pull --ff-only             # только FF
+$ git pull --rebase              # поверх</pre>
+  <pre class="term">
+~/.gitconfig
+[pull]
+    rebase = true
+[fetch]
+    prune = true                 # или: ff = only</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Push</div>
+  <h2>Отправка на сервер</h2>
+  <pre class="term">
+$ git switch -c feature/42-cart
+$ …commit…
+$ git push -u origin feature/42-cart
+$ git branch -vv
+* feature/42-cart 4b5e6f7 [origin/feature/42-cart] …
+$ git push                       # в следующий раз
+! [rejected] main -&gt; main (fetch first)
+hint: Updates were rejected because the remote contains work
+hint: that you do not have locally.</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>-u (upstream)</h4><p>Связывает локальный branch с branch на сервере: потом <code>git push</code> / <code>git pull</code> без аргументов.</p></div>
+    <div class="card bad" data-n="2"><h4>Rejected</h4><p>На сервере есть commit, которых вы не видели. Решение: <code>git pull --rebase</code>, затем push — не <code>--force</code>.</p></div>
+    <div class="card" data-n="3"><h4>ahead / behind</h4><p><code>ahead 2</code> — нужен push; <code>behind 3</code> — нужен pull; оба — rebase.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Force push</div>
+  <h2>Когда переписали историю — <code>--force-with-lease</code></h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Когда нужно</h4><p>Вы сделали <code>rebase -i</code> / <code>amend</code> / <code>reset</code> своего feature branch, который уже пушили.</p></div>
+    <div class="card bad" data-n="2"><h4>--force</h4><p>Безусловно заменяет то, что на сервере. Если коллега тем временем сделал push — его работа пропадёт.</p></div>
+    <div class="card good" data-n="3"><h4>--force-with-lease</h4><p>«Заменить, если на сервере то состояние, которое я видел последним». Если кто-то сделал push — откажет.</p></div>
+  </div>
+  <pre class="term">
+$ git rebase -i main
+$ git push --force-with-lease
++ 4b5e6f7...8c9d0e1 feature/42-cart -&gt; feature/42-cart (forced update)
+# Если Bob тем временем сделал push:
+! [rejected] feature/42-cart (stale info)</pre>
+  <div class="box bad">force push в <code>main</code> — никогда. В GitLab <code>main</code> protected: force push отключён.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Branch на сервере и теги</div>
+  <h2>Чистка и отправка релизов</h2>
+  <pre class="term">
+$ git push origin --delete feature/42-cart
+$ git fetch --prune              # чистка
+$ git branch -r
+$ git push origin v1.2.0         # один тег
+$ git push --follow-tags         # + annotated
+$ git ls-remote --tags origin</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Теги не уходят автоматически</h4><p>Обычный <code>git push</code> теги не отправляет — отдельно или <code>--follow-tags</code>.</p></div>
+    <div class="card" data-n="2"><h4>Prune</h4><p>Если коллега удалил branch на сервере, у вас остаётся <code>origin/…</code>. <code>fetch.prune = true</code> — автоматически.</p></div>
+    <div class="card" data-n="3"><h4>Случай из DevOps</h4><p>Push тега запускает в GitLab CI pipeline релиза (<code>rules: if: $CI_COMMIT_TAG</code>).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · GitLab Flow</div>
+  <h2>Как код попадает в main</h2>
+  <table class="tbl">
+    <tr><th>Issue</th><th>Branch</th><th>Commit + push</th><th>Merge Request</th><th>Merge</th><th>Deploy</th></tr>
+    <tr><td>#42</td><td>feature/42-cart</td><td><code>-u origin</code></td><td>review + CI</td><td>main</td><td>CI/CD</td></tr>
+  </table>
+  <pre class="term">
+$ git switch main &amp;&amp; git pull
+$ git switch -c feature/42-cart
+$ …commit, commit…
+$ git rebase main                # необязательно: обновить
+$ git push -u origin feature/42-cart \
+    -o merge_request.create -o merge_request.target=main</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Protected main</h4><p>Push — никому (или только Maintainer), merge — через MR, force push отключён.</p></div>
+    <div class="card" data-n="2"><h4>Один MR = одна задача</h4><p>Номер issue — в имени branch и в MR: <code>Closes #42</code> — при merge issue закрывается.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Merge Request</div>
+  <h2>Хороший MR — быстрое review</h2>
+  <pre class="term">
+.gitlab/merge_request_templates/default.md
+
+## Nima
+Savatcha jami summasini hisoblash.
+## Nega
+Closes #42 — mijozlar chegirmani koʻrmayapti.
+## Qanday tekshirish
+1. `make run`
+2. Savatchaga 2 ta mahsulot + `SALE10`
+## Checklist
+- [x] testlar
+- [x] CHANGELOG
+- [ ] hujjat kerak emas</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Draft</h4><p>Заголовок с <code>Draft:</code> — ещё не готов, merge невозможен. Для раннего feedback.</p></div>
+    <div class="card" data-n="2"><h4>Squash commits</h4><p>Настройка MR: при merge все commit в один. Альтернатива локальному <code>rebase -i</code>.</p></div>
+    <div class="card" data-n="3"><h4>Approvals + CI</h4><p>Условие merge: минимум 1 approve и зелёный pipeline (уроки GitLab CI/CD).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Code review</div>
+  <h2>Культура review</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Маленький MR</h4><p>До ~400 строк. На MR в 2000 строк пишут «LGTM» — никто не читает.</p></div>
+    <div class="card" data-n="2"><h4>На что смотреть</h4><p>Логика и граничные случаи, безопасность (секреты, SQL), тесты, имена. Форматирование — работа линтера, а не человека.</p></div>
+    <div class="card" data-n="3"><h4>Критикуйте код, а не человека</h4><p>«Что будет, если здесь придёт None?» — а не «Ты ошибся».</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Префикс</th><th>Значение</th></tr>
+    <tr><td><code>blocking:</code></td><td>нужно исправить до merge</td></tr>
+    <tr><td><code>suggestion:</code></td><td>предложение, решает автор</td></tr>
+    <tr><td><code>question:</code></td><td>не понял — объясните</td></tr>
+    <tr><td><code>nit:</code> / <code>praise:</code></td><td>мелочь, необязательно / хорошее решение — скажите!</td></tr>
+  </table>
+  <div class="box">Автор: отвечайте на каждый комментарий или «Resolve». Reviewer: отвечайте в течение 1 рабочего дня.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Общее представление</div>
+  <h2>Что ещё есть (в одну строку)</h2>
+  <table class="tbl">
+    <tr><th>Инструмент</th><th>Зачем</th><th>Пример</th></tr>
+    <tr><td><code>worktree</code></td><td>один репозиторий — два branch одновременно</td><td><code>git worktree add ../hotfix hotfix/1.2</code></td></tr>
+    <tr><td>shallow clone</td><td>только последние N commit — скорость CI</td><td><code>git clone --depth 1 URL</code></td></tr>
+    <tr><td>partial clone</td><td>большой репозиторий: blob по необходимости</td><td><code>git clone --filter=blob:none URL</code></td></tr>
+    <tr><td><code>sparse-checkout</code></td><td>из monorepo — только нужная папка</td><td><code>git sparse-checkout set infra/</code></td></tr>
+    <tr><td><code>submodule</code> / <code>subtree</code></td><td>другой репозиторий — конкретный commit / код в свою историю</td><td><code>git submodule add URL libs/x</code></td></tr>
+    <tr><td>подпись commit</td><td>подлинность автора (Verified)</td><td><code>git config commit.gpgsign true</code></td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок при работе с remote</h2>
+  <table class="tbl">
+    <tr><th>Ошибка</th><th>Результат</th><th>Правильно</th></tr>
+    <tr><td><code>git push -f</code> (после rejected)</td><td>Commit коллеги пропадают с сервера.</td><td><code>git pull --rebase</code>; <code>git push</code></td></tr>
+    <tr><td><code>git commit</code> (в main); <code>git push</code></td><td>Protected main — push отклоняется; код без MR.</td><td><code>git switch -c feature/…</code></td></tr>
+    <tr><td><code>git pull</code> # каждый раз merge commit</td><td>История заполняется «Merge branch 'main' of …».</td><td><code>git config pull.rebase true</code></td></tr>
+    <tr><td><code>cat ~/.ssh/id_ed25519</code> # в Telegram</td><td>Закрытый ключ в чате — немедленно отзовите.</td><td>только <code>.pub</code></td></tr>
+    <tr><td><code>git tag -a v1.2.0</code>; <code>git push</code></td><td>Тег не отправлен — pipeline релиза не работает.</td><td><code>git push origin v1.2.0</code></td></tr>
+    <tr><td>1 MR = 3 недели работы</td><td>Review некачественное, конфликты большие.</td><td>маленькие MR, часто</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip git-dars6-lab.zip && cd git-dars6-lab
+$ cat README.md        # что делать — написано здесь
+$ ./git-part3-lab.sh --setup P
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>git-dars6-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P1–P5</span></div>
+  <h2>Git · Урок 6 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p><code>server/shop.git</code> → clone в <code>~/git-lab/alice</code>.</p><div class="chk"><code>./git-part3-lab.sh --check P1</code></div><div class="hint"><code>git clone …</code></div></div>
+    <div class="task" data-id="P2"><p>Добавьте remote <code>backup</code> и сделайте push <code>main</code> в него.</p><div class="chk"><code>./git-part3-lab.sh --check P2</code></div><div class="hint"><code>git remote add</code>, <code>git push backup main</code></div></div>
+    <div class="task" data-id="P3"><p><code>feature/readme</code>: commit и push с upstream.</p><div class="chk"><code>./git-part3-lab.sh --check P3</code></div><div class="hint"><code>git push -u origin …</code></div></div>
+    <div class="task" data-id="P4"><p><code>--bob P4</code>, затем fetch: на сколько commit отстаёте? → <code>P4:</code>.</p><div class="chk"><code>./git-part3-lab.sh --check P4</code></div><div class="hint"><code>git status</code> / <code>rev-list --count</code></div></div>
+    <div class="task" data-id="P5"><p>Доставьте <code>main</code> на сервер без merge commit.</p><div class="chk"><code>./git-part3-lab.sh --check P5</code></div><div class="hint"><code>git pull --ff-only</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P6–P10</span> ★</div>
+  <h2>Git · Урок 6 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p><code>--bob P6</code>; push <code>docs: add contributing</code> → отказ → решите без merge.</p><div class="chk"><code>./git-part3-lab.sh --check P6</code></div><div class="hint"><code>git pull --rebase</code>, <code>git push</code></div></div>
+    <div class="task" data-id="P7 ★"><p><code>--bob P7</code>; <code>PORT=7070</code> + <code>fix: port 7070</code> — решите конфликт.</p><div class="chk"><code>./git-part3-lab.sh --check P7</code></div><div class="hint">конфликт rebase → add → <code>--continue</code></div></div>
+    <div class="task" data-id="P8 ★"><p>Удалите <code>old-feature</code> с сервера; после <code>--bob P8</code> — prune.</p><div class="chk"><code>./git-part3-lab.sh --check P8</code></div><div class="hint"><code>push --delete</code>, <code>fetch --prune</code></div></div>
+    <div class="task" data-id="P9 ★"><p><code>feature/readme</code> → один <code>docs: readme v2</code> (только README).</p><div class="chk"><code>./git-part3-lab.sh --check P9</code></div><div class="hint"><code>reset --soft</code> + <code>--force-with-lease</code></div></div>
+    <div class="task" data-id="P10 ★"><p>Отправьте annotated <code>v1.0.0</code> на сервер.</p><div class="chk"><code>./git-part3-lab.sh --check P10</code></div><div class="hint"><code>git push origin v1.0.0</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Git · Урок 6 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Задания ★</b> — P6–P10: <code>./git-part3-lab.sh --check P</code>. Результат и код — группе.</p></div>
+    <div class="task"><p><b>2. SSH</b> — добавьте SSH-ключ в GitLab; сделайте скриншот вывода <code>ssh -T git@gitlab.com</code>.</p></div>
+    <div class="task"><p><b>★ 3. Командный MR</b> — создайте в GitLab проект dotfiles (или <code>changelog.sh</code>) и сделайте push. Settings → Repository: <code>main</code> — protected, push: No one, merge: Maintainers. Добавьте <code>.gitlab/merge_request_templates/default.md</code> (Что / Почему / Проверка). Добавьте однокурсника как Developer; он открывает branch → MR, вы делаете review (минимум 2 комментария: <code>suggestion:</code>, <code>question:</code>). После решения комментариев — merge со squash. Доказательство: ссылка на MR.</p></div>
+  </div>
+  <div class="box">Следующий блок: GitLab CI/CD — автоматическая проверка и deploy при каждом push и MR.</div>
+</section>
+
+<section class="slide cheat">
+  <div class="kicker">Шпаргалка · Git 6</div>
+  <h2>Remote — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Remote</h5><dl>
+      <dt><code>git clone URL</code></dt><dd>копия</dd>
+      <dt><code>git remote -v</code></dt><dd>список с commit</dd>
+      <dt><code>git remote add n URL</code></dt><dd>добавить</dd>
+      <dt><code>git remote set-url</code></dt><dd>сменить URL</dd>
+      <dt><code>ssh -T git@gitlab.com</code></dt><dd>проверка SSH</dd></dl></div>
+    <div class="cs"><h5>Получение</h5><dl>
+      <dt><code>git fetch</code></dt><dd>только origin/*</dd>
+      <dt><code>git fetch --prune</code></dt><dd>+ чистка</dd>
+      <dt><code>git pull --ff-only</code></dt><dd>только FF</dd>
+      <dt><code>git pull --rebase</code></dt><dd>поверх</dd></dl></div>
+    <div class="cs"><h5>Отправка</h5><dl>
+      <dt><code>git push -u origin b</code></dt><dd>в первый раз</dd>
+      <dt><code>git push</code></dt><dd>в следующие</dd>
+      <dt><code>--force-with-lease</code></dt><dd>безопасный force</dd>
+      <dt><code>git push origin --delete</code></dt><dd>удалить с сервера</dd>
+      <dt><code>git push origin v1.0.0</code></dt><dd>тег</dd></dl></div>
+    <div class="cs"><h5>GitLab</h5><dl>
+      <dt><code>main</code></dt><dd>protected — только MR</dd>
+      <dt><code>Draft:</code></dt><dd>не готов</dd>
+      <dt><code>Closes #42</code></dt><dd>закрыть issue</dd>
+      <dt><code>-o merge_request.create</code></dt><dd>MR из push</dd>
+      <dt><code>blocking:</code> / <code>nit:</code></dt><dd>префиксы review</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Git · Урок 6 · Итоги</div>
+  <h2>Сначала получить, потом отправить</h2>
+  <div class="box"><code>fetch</code> безопасен, <code>pull --rebase</code> сохраняет историю чистой, если push отклонён — не <code>--force</code>, а сначала получить. Код попадает в <code>main</code> только через MR и review — следующий шаг: CI на каждом MR.</div>
+  <div class="box">branch → MR → review → merge</div>
+</section>
+
+</body>
+</html>
