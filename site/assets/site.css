@@ -254,3 +254,14 @@ html.yz-wait body{visibility:hidden;animation:yz-show 0s 1.5s forwards}
 .files{margin:26px 0 8px}
 .files>h3{font-size:20px;color:var(--navy);margin-bottom:2px}
 .files>.muted{margin-bottom:6px}
+
+/* Chap menyuda «Fayllar» bandi — yaqqol */
+.side .toc-files{margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.side .toc-files a{align-items:center;background:#fff4ec;border:1px solid #f3c9ad;border-left:4px solid var(--orange);color:var(--navy);font-weight:700}
+.side .toc-files a i{min-width:0;background:var(--orange);color:#fff;font:700 10px var(--sans);letter-spacing:.06em;padding:3px 5px;border-radius:4px}
+.side .toc-files a span{flex:1}
+.side .toc-files a em{font-style:normal;font:700 12px var(--sans);color:var(--orange)}
+.side .toc-files a:hover{background:#ffe9da}
+.side .toc-files a.act{background:#ffe3cf;border-color:var(--orange)}
+.side .toc-files a.act i{color:#fff}
+.files{scroll-margin-top:calc(var(--top) + 16px)}

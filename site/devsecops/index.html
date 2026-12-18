@@ -43,6 +43,21 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Docker (Compose), Git, GitLab CI asoslari (stage, job), IaC (Terraform) va Kubernetes (<code>kind</code>, <code>kubectl</code>) modullari. Modul shu bloklarning xavfsizlik qatlamidir.</div>
 <div class="box bad"><span class="lbl">Diqqat</span>Zaif ilova va skanerlar <b>faqat lab da</b> va <b>faqat o‘zingizning</b> servislaringizda ishlatiladi: begona saytni skanerlash — huquqbuzarlik. Tugagach <code>docker compose down -v</code>.</div>
 
+<!--fayllar-->
+<div class="files" id="fayllar">
+<h3>Fayllar — lab loyihalari</h3>
+<p class="muted">Har dars uchun alohida zip, oxirida modul insidenti. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>--check</code> bilan o‘zingiz tekshiring.</p>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shift-left.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>9.6 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/1-shift-left.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-vault.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.3 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/2-vault.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>3-sast-sca.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/3-sast-sca.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>4-supply-chain.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>6.9 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/4-supply-chain.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>5-iac-policy.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>8.6 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/5-iac-policy.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/6-k8s-security.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-dast-compliance.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>15.1 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/7-dast-compliance.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>zaif shop-api va uning quvuri, 10 ta topshiriq (I1–I10). Boshlash: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (boshida hammasi ✗). Tuzatilgach hammasi ✓ bo‘lishi kerak.</span><small>14.4 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/incident.zip" download>⬇ Yuklab olish</a></div>
+</div>
+<!--/fayllar-->
+
 <section class="sec first" id="shift-left" data-n="01" data-sum="DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan so‘rov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish">
   <div class="sec-head">
     <div class="kicker">Bo‘lim 01</div>

@@ -170,6 +170,22 @@
       map.appendChild(a);
     }
   });
+  // «Fayllar» — lab loyihalari: chapda alohida, ajralib turuvchi band (mundarija tepasida)
+  const filesBox = $("#fayllar");
+  if (toc && filesBox) {
+    const ru = document.documentElement.lang === "ru";
+    const li = document.createElement("li");
+    li.className = "toc-files";
+    li.dataset.id = "fayllar";
+    li.innerHTML = '<a href="#fayllar"><i>ZIP</i><span></span><em></em></a>';
+    $("span", li).textContent = ru ? "Файлы · проекты лабы" : "Fayllar · lab loyihalari";
+    $("em", li).textContent = String($$(".dl", filesBox).length);
+    toc.insertBefore(li, toc.firstChild);
+    const io2 = "IntersectionObserver" in window && new IntersectionObserver((es) => {
+      es.forEach((e) => { if (e.isIntersecting) setActive("fayllar"); });
+    }, { rootMargin: "-80px 0px -65% 0px" });
+    if (io2) io2.observe(filesBox);
+  }
   const links = toc ? $$("a", toc) : [];
   const setActive = (id) => links.forEach((a) => a.classList.toggle("act", a.getAttribute("href") === "#" + id));
   if ("IntersectionObserver" in window) {

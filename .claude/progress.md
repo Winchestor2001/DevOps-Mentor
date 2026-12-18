@@ -41,6 +41,7 @@
 - Files: site/<modul>/index.html, site/index.html, site/assets/glossary.js
 - Notes: TODO oxirida: site/kirish/index.html:96 dagi «Eslatma» (Monitoring/DevSecOps keyin qo‘shiladi) ni olib tashlash/yangilash; Monitoring/DevSecOps hali yo'q (KURS-REJASI), ular chiqqach shu siklda; kirill keyin
 ## Done
+- 2026-12-18 Sayt: chap menyuda «Fayllar» bandi (site.js/site.css, #fayllar bo‘lsa avtomatik) + Monitoring/DevSecOps (uz+ru) ga umumiy #fayllar bloki — headless Chrome ✓, check_ru_ids ✓ (uncommitted)
 - 2026-12-18 Sayt/deck tuzatishlari + RU sayt (10 modul + ru/ bosh sahifa) — check_ru_ids ✓, reviewer: blokerlar yo‘q; push qilinmagan (7ec1385)
 - 2026-12-15 Sayt: kirill varianti — brauzerda lotin⇄kirill (assets/yozuv.js + keep-latin.js, header tugmasi, localStorage `fba:yozuv`), 8 modul + glossary; reviewer 3 medium tuzatildi; Lotin flash tuzatildi (head da `yz-wait` + css visibility, 1.5 s fallback); «конвейер» imlosi tuzatildi, uncommitted (1448e91; flash tuzatmasi uncommitted)
 - 2026-12-15 Sayt: termin tooltip — assets/glossary.js (4+49 atama, `from` bo'lim filtri), site.js 2b blok, css; reviewer 6 medium tuzatildi; haqiqiy brauzerda touch/klaviatura sinalmagan (97ecc46)
