@@ -35,6 +35,16 @@ add(GL, "GitLab", 5, "rules, needs, variable, MR, cache", [("gitlab-part2-lab.sh
 add(GL, "GitLab", 6, "Package Registry, SSH deploy, schedule", [("gitlab-part3-lab.sh", "G", rng("G", 6, 8), "G6 G7 G8")],
     "GitLab VM, runner (4-dars) va production VM (SSH orqali deploy).", "G6–G8 4–5-darslardagi stendga tayanadi: runner va ishlaydigan pipeline kerak.")
 
+IAC = "Terraform (`terraform version`), Proxmox qiymatlari `~/.fba-iac.env` da (zipdagi `.env.example` dan nusxa: `cp .env.example ~/.fba-iac.env && chmod 600 ~/.fba-iac.env`)."
+IAC_L = "Dars 1–2 da Proxmox siz mashq ham bor: `--target local` (local_file resursi) — `./check.sh --target local` hammasiga uzatiladi."
+add("IaC", "IaC", 1, "Terraform asoslari", [("iac-part1-lab.sh", "T", rng("T", 1, 5), "all")], IAC, IAC_L + " Tartib: T1–T4 → apply holati → T5 destroy (T1–T4 destroy dan keyin oʻtmaydi).")
+add("IaC", "IaC", 2, "variables, outputs, data, locals, for_each / count", [("iac-part2-lab.sh", "T", rng("T", 6, 10), "all")], IAC, IAC_L)
+add("IaC", "IaC", 3, "state: remote (GitLab), import, drift", [("iac-part3-lab.sh", "T", rng("T", 11, 15), "all")], IAC + " GitLab state uchun `GITLAB_*` va `TF_HTTP_*` qiymatlari ham shu faylda.", "Skript legacy VM ni qoʻlda yaratilgan holda tayyorlaydi (import uchun). GitLab (GitLab · Dars 2–3) ishlab turishi kerak.")
+add("IaC", "IaC", 4, "modullar, muhitlar, workspaces, CI", [("iac-part4-lab.sh", "T", rng("T", 16, 20), "all")], IAC, "State GitLab da (3-dars) — `GITLAB_*` / `TF_HTTP_*` qiymatlari `~/.fba-iac.env` da boʻlsin.")
+add("IaC", "IaC", 5, "Ansible asoslari", [("ansible-part1-lab.sh", "A", rng("A", 1, 5), "all")], "Ansible (`ansible --version`); host — 2-darsda Terraform yaratgan Proxmox VM (web), SSH kaliti `~/.ssh` da.", "VM maʼlumoti `~/ansible-lab/inventory.ini` ga yoziladi. Host IP: `terraform -chdir=~/iac-lab/t2 output -raw web_ip`.")
+add("IaC", "IaC", 6, "roles, templates, handlers, Vault, Terraform → inventory", [("ansible-part2-lab.sh", "A", rng("A", 6, 11), "all")], "Ansible, Terraform; 5-dars muhiti (`~/ansible-lab`) va Proxmox VM.", "Vault paroli `~/ansible-lab/.vault_pass` da — gitga qoʻshmang.")
+add("IaC", "IaC", 7, "yakuniy lab: Terraform + GitLab state + Ansible", [("iac-part5-lab.sh", "F", rng("F", 1, 4), "all")], IAC + " Ansible ham kerak.", "Zanjir: Terraform 2 VM (state — GitLab) → inventory.ini → Ansible nginx roli → tekshiruv → destroy. Tartib: F1 → F2 → F3 → F4 (destroy eng oxirida).")
+
 
 lx = "Linux (Ubuntu/Debian) terminali; ba’zi topshiriqlar `sudo` talab qiladi. Skriptni **o‘z serveringizda/VM da** ishlating, ish kompyuteringizda emas."
 for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"), ("linux-part1-lab.sh", "", "D", "Fayl tizimi va paketlar"), ("linux-part1-lab.sh", "", "F", "Fayllar va oqimlar"),
@@ -74,7 +84,8 @@ def check_sh(parts):
     s = ["#!/usr/bin/env bash", "# Shu darsning barcha topshiriqlarini tekshiradi.", 'cd "$(dirname "$0")" || exit 1', "rc=0"]
     for sc, a, ids, c in parts:
         for t in c.split():
-            s.append(f'bash ./{sc} --check {t} || rc=1')
+            fwd = ' "$@"' if sc in ("iac-part1-lab.sh", "iac-part2-lab.sh") else ""
+            s.append(f'bash ./{sc} --check {t}{fwd} || rc=1')
     s += ['echo; [ $rc -eq 0 ] && echo "Hammasi ✓" || echo "Ba’zi topshiriqlar ✗ — ./<skript> --task ID / --hint ID"', "exit $rc"]
     return "\n".join(s) + "\n"
 
@@ -89,6 +100,7 @@ for mod, folder, n, title, parts, pre, note in L:
     for s in {p[0] for p in parts}:
         shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", s), d)
         os.chmod(os.path.join(d, s), 0o755)
+    if mod == "IaC": shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ".env.example"), d)
     cp = os.path.join(d, "check.sh"); open(cp, "w").write(check_sh(parts)); os.chmod(cp, 0o755)
     z = d + ".zip"
     if os.path.exists(z): os.remove(z)

@@ -33,8 +33,8 @@
 - Notes: PUSH qilindi (2026-12-17, origin/main 51c6906); secret scanning bloki yo‘qoldi. Sayt 08-bo‘lim (site/cloud) hali commit qilinmagan — boshqa sayt o‘zgarishlari bilan aralash.
 ### Lab zip lar: GitLab → IaC → Kubernetes (23 ta yangi) — in progress
 - Goal: GitLab 2/3/5/6, IaC 1–7, Kubernetes 1–11+final uchun lab zip (README + skript + check.sh), site/<modul>/files + #fayllar (uz+ru). Foydalanuvchi tasdiqladi (2026-12-18). Lab *.sh ga tegilmaydi.
-- Steps: [x] GitLab (Dars 2/3/5/6; Ubuntu konteynerida sinaldi: toza ✗; C qismi uchun python3-yaml kerak) / [ ] IaC (T1–T20, A1–A11, F1–F4; .env.example zipga, check.sh `--target local` uzatsin) / [ ] Kubernetes (K1–K60 + F1–F4; yakuniy = `kubernetes-final-lab.zip`) / [ ] reviewer, push
-- Next: IaC — make_lab_zips.py ga 7 qator; tools/site_lab_files.py + tools/site_lab_files_ru.py (TITLES_RU tayyor) ishga tushirish
+- Steps: [x] GitLab (Dars 2/3/5/6; Ubuntu konteynerida sinaldi: toza ✗; C qismi uchun python3-yaml kerak) / [x] IaC (7 zip; .env.example zipda, check.sh `--target` ni faqat iac-part1/2 ga uzatadi; Ubuntu konteynerida --task/--check sinaldi, terraform/Proxmox bilan sinalmagan) / [ ] Kubernetes (K1–K60 + F1–F4; yakuniy = `kubernetes-final-lab.zip`) / [ ] reviewer, push
+- Next: Kubernetes — make_lab_zips.py ga 12 qator (n="final" uchun nom/karta logikasi: site_lab_files.py va make_lab_zips.py da `dars{n}` → `final`); keyin site_lab_files(.py|_ru.py)
 - Files: tools/{make_lab_zips,site_lab_files,site_lab_files_ru}.py, DevOps-UZB/<M>/lab-zips/, site/<m>/files, site/ru/<m>
 - Notes: macOS bash 3.2 da lab skriptlar ishlamaydi (`${x^^}`) — Docker (ubuntu:24.04, DOCKER_CONFIG=/Users/bexruzsayfiddinov/.docker) da sina; Proxmox/GitLab VM/ArgoCD haqiqiy muhitda sinalmaydi
 ### Sayt: qolgan modullar (Kirish→Linux→Docker→GitLab→Cloud→IaC→Kubernetes) — paused (Monitoring/DevSecOps materiali kutilmoqda)
