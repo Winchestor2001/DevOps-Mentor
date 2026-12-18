@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>IaC · Урок 1 — Infrastructure as Code и основы Terraform · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Linux (terminal, export, ssh); Git · Dars 1 — fayl va commit tushunchasi; amaliyot — akademiya Proxmox stendi (shablon VM, API token, pool — mentor beradi)
+     Yangi (shu darsda): IaC gʻoyasi, Terraform HCL, provider (bpg/proxmox), resource (VM clone), pool_id, PROXMOX_VE_API_TOKEN (env), init / plan / apply / destroy, .terraform.lock.hcl, local_file (Proxmox siz mashq)
+     Eslatma: variables, outputs, state va modullar keyingi darslarda. -->
+<body data-modul="IaC" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">IaC · Урок 1 · 2 часа</div>
+  <h1><span class="lat">Infrastructure</span> as Code</h1>
+  <div class="sub">Основы Terraform: <span class="lat">provider</span>, resource, init, plan, apply, <span class="lat">destroy</span></div>
+  <div class="goal"><b>Цель блока:</b> создавать виртуальную машину (VM) в <span class="lat">Proxmox</span> не кнопками, а кодом; выполнять поток Terraform (init → plan → apply → <span class="lat">destroy</span>).</div>
+  <div class="chips">Разберём: <span>IaC</span><span><span class="lat">HCL</span></span><span><span class="lat">provider</span></span><span>resource</span><span>plan / apply</span><span>лаб</span></div>
+  <div class="date">IaC · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · IaC и Terraform</div>
+  <h2>Инфраструктура — как код</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>Через консоль</h4><p>Создаётся нажатием кнопок в веб-интерфейсе <span class="lat">Proxmox</span>. Никто не пишет, повторить трудно.</p></div>
+    <div class="card" data-n="2"><h4>Через код</h4><p>Пишется в файле, хранится в git, проходит review, пересоздаётся. Dev и prod одинаковые.</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>Понятие</th><th>Что это</th></tr>
+    <tr><td><span class="lat">HCL</span></td><td>Язык Terraform. Блоки: <code>provider</code>, <code>resource</code>.</td></tr>
+    <tr><td><span class="lat">Provider</span></td><td>подключение к платформе (плагин, его скачивает <code>init</code>). У нас — <span class="lat">Proxmox</span>.</td></tr>
+    <tr><td>Resource</td><td>один элемент инфраструктуры (у нас — VM)</td></tr>
+    <tr><td><span class="lat">Desired</span> state</td><td>состояние, записанное в коде. Terraform приводит реальное состояние к нему: <i>что нужно</i> — пишете вы, <i>как</i> — Terraform.</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · <span class="lat">Provider</span> и доступ</div>
+  <h2><span class="lat">Provider</span> — в коде, ключ — в env</h2>
+  <div class="row">
+    <pre class="term">terraform {
+  required_providers {
+    proxmox = {
+      source  = "bpg/proxmox"
+      version = "0.125.2"
+    }
+  }
+}
+
+provider "proxmox" {}</pre>
+    <pre class="term">export PROXMOX_VE_ENDPOINT="https://&lt;PVE IP&gt;:8006/"
+export PROXMOX_VE_API_TOKEN="&lt;user&gt;@pve!&lt;token-id&gt;=&lt;secret&gt;"
+export PROXMOX_VE_INSECURE="true"</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Версия точная</h4><p><code>0.125.2</code> — блок <span class="lat">provider</span> пуст: адрес и token не в коде, а берутся из env.</p></div>
+    <div class="card bad" data-n="2"><h4>Token — секрет</h4><p>Вместо пароля — API token (права только на свой <code>pool</code>). Не пишите в <code>.tf</code>, не добавляйте в git. <code>INSECURE</code> — для самоподписанного сертификата на стенде.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Resource</div>
+  <h2>Первый resource — VM</h2>
+  <div class="row w64">
+    <pre class="term">resource "proxmox_virtual_environment_vm" "app" {
+  name      = "iac-t1"
+  node_name = "pve1"
+  pool_id   = "student01"
+  vm_id     = 9100
+
+  clone {
+    vm_id = 9000
+  }
+
+  agent {
+    enabled = false
+  }
+}</pre>
+    <table class="tbl">
+      <tr><th>Поле</th><th>Что это</th></tr>
+      <tr><td><code>app</code></td><td>имя внутри кода</td></tr>
+      <tr><td><code>name</code></td><td>имя, видимое в <span class="lat">Proxmox</span></td></tr>
+      <tr><td><code>node_name</code></td><td>на каком сервере (node)</td></tr>
+      <tr><td><code>pool_id</code></td><td>pool, в который попадёт VM; права ограничены им</td></tr>
+      <tr><td><code>vm_id</code></td><td><span class="lat">VMID</span>; у каждого учащегося свой диапазон</td></tr>
+      <tr><td><code>clone</code></td><td>копия из шаблона, подготовленного ментором (<code>vm_id</code> — номер шаблона)</td></tr>
+      <tr><td><code>agent</code></td><td>пока <code>false</code>: пусть <code>apply</code> не ждёт ответа agent</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Поток работы</div>
+  <h2>init → plan → apply → <span class="lat">destroy</span></h2>
+  <div class="row">
+    <table class="tbl">
+      <tr><th>Команда</th><th>Что делает</th></tr>
+      <tr><td><code>terraform init</code></td><td>скачивает <span class="lat">provider</span>, записывает <code>.terraform.lock.hcl</code></td></tr>
+      <tr><td><code>terraform plan</code></td><td>показывает, что изменится, ничего не делает</td></tr>
+      <tr><td><code>terraform apply</code></td><td>выполняет изменение (запрашивает подтверждение)</td></tr>
+      <tr><td><code>terraform destroy</code></td><td>удаляет все созданные ресурсы</td></tr>
+    </table>
+    <pre class="term">  # proxmox_virtual_environment_vm.app will be created
+  + resource "proxmox_virtual_environment_vm" "app" {
+      + name    = "iac-t1"
+      + vm_id   = 9100
+      # (остальные поля сокращены)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.</pre>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>+ &nbsp; ~ &nbsp; -</h4><p><code>+</code> создаётся, <code>~</code> меняется, <code>-</code> удаляется. Перед <code>apply</code> читайте <code>plan</code> — не прочитаете, на prod может пропасть VM.</p></div>
+    <div class="card" data-n="2"><h4>Lock-файл</h4><p><code>.terraform.lock.hcl</code> фиксирует версию — храните в git. Второй <code>plan</code> — <b>No <span class="lat">changes</span></b>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Local-режим</div>
+  <h2>Тренировка без <span class="lat">Proxmox</span>: <code>local_file</code></h2>
+  <pre class="term">terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "2.9.1"
+    }
+  }
+}
+
+resource "local_file" "app" {
+  filename = "${path.module}/app.txt"
+  content  = "salom"
+}</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Тот же поток</h4><p>init → plan → apply → <span class="lat">destroy</span>. Только ресурс не VM, а файл.</p></div>
+    <div class="card" data-n="2"><h4>Когда нужно</h4><p>Если не можете войти на стенд или хотите быстро потренировать поток. Лаб: <code>--target local</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T1–T3</span></div>
+  <h2>IaC · Урок 1 — задания (1/2)</h2>
+  <div class="box"><span class="lbl">Среда</span>Запишите в <code>~/.fba-iac.env</code> значения от ментора (образец — <code>.env.example</code>), <code>./iac-part1-lab.sh --setup T</code> — готовы <code>~/iac-lab/t1</code> и <code>provider.tf</code>. <span class="lat">VMID</span> — начало вашего диапазона (<code>PVE_VMID_BASE</code>).</div>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p>Напишите в <code>~/iac-lab/t1/main.tf</code> resource VM (<code>app</code>): clone из шаблона, свой node, pool и <span class="lat">VMID</span>.</p><div class="chk"><code>./iac-part1-lab.sh --check T1</code></div><div class="hint"><code>resource "proxmox_virtual_environment_vm" "app" { … }</code></div></div>
+    <div class="task" data-id="T2"><p><code>init</code> выполнен — есть <code>.terraform.lock.hcl</code>.</p><div class="chk"><code>./iac-part1-lab.sh --check T2</code></div><div class="hint"><code>terraform init</code> (папка: ~/iac-lab/t1)</div></div>
+    <div class="task" data-id="T3"><p><code>apply</code> выполнен — VM действительно создана в <span class="lat">Proxmox</span>.</p><div class="chk"><code>./iac-part1-lab.sh --check T3</code></div><div class="hint"><code>terraform plan</code> → <code>terraform apply</code></div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаб · <span class="lat">T4–T5</span></div>
+  <h2>IaC · Урок 1 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T4"><p>Второй <code>plan</code> — <b>No <span class="lat">changes</span></b>: изменений нет.</p><div class="chk"><code>./iac-part1-lab.sh --check T4</code></div><div class="hint"><code>terraform plan</code></div></div>
+    <div class="task" data-id="T5"><p>В конце <code>destroy</code> — VM удалена (лаб закончен).</p><div class="chk"><code>./iac-part1-lab.sh --check T5</code></div><div class="hint"><code>terraform destroy</code></div></div>
+  </div>
+  <div class="box"><span class="lbl">Local</span>Без <span class="lat">Proxmox</span>: добавляйте <code>--target local</code> к каждой команде (и к setup); ресурс — <code>local_file</code> (предыдущий слайд).</div>
+  <div class="box"><span class="lbl">Домашнее задание</span><b>1. ★</b> Добавьте в VM <code>description = "…"</code>, посмотрите <code>~</code> в <code>plan</code>. <b>2.</b> Что покажет <code>plan</code>, если вручную созданной VM нет в коде? Напишите одним предложением.</div>
+  <div class="box">Следующий урок: variables, outputs, data sources, <span class="lat">locals</span>, for_each / count.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">IaC · Урок 1 · Итоги</div>
+  <h2>Пишите код, читайте plan, делайте apply</h2>
+  <div class="box">IaC — инфраструктура в коде. Terraform — <span class="lat">desired</span> state. <span class="lat">Provider</span> — подключение к <span class="lat">Proxmox</span>, ключ в env. Resource — одна VM. init → plan → apply → <span class="lat">destroy</span>. Lock-файл фиксирует версию.</div>
+</section>
+
+
+</body>
+</html>
