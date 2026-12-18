@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 5 — Контейнеры и volume · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  .lay{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:9px}
+  .lay .l{border:1px solid #c9d8ec;background:var(--chip);color:var(--navy);border-radius:5px;padding:5px 9px;display:flex;justify-content:space-between;gap:10px}
+  .lay .l i{font-style:normal;color:var(--muted);font-size:8px}
+  .lay .l.rw{background:#fff3ec;border:1.5px dashed var(--orange);color:var(--orange)}
+  .lay .l.rw i{color:var(--orange)}
+  .vol{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;align-items:center}
+  .vol .v{border:1.5px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:10px;text-align:center;font-family:var(--mono);font-size:9.5px}
+  .vol .v i{display:block;font-style:normal;font-size:7.5px;opacity:.8;margin-top:3px}
+  .mt{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center}
+  .mt .c{font-family:var(--mono);font-size:9px;color:var(--orange);font-weight:600;margin-bottom:5px}
+  .mt .k{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px;font-size:9px;color:var(--navy);font-weight:600}
+  .mt .dn{color:var(--orange);font-weight:700;margin:2px 0}
+  .mt .h{border-radius:7px;padding:7px 6px;font-size:8.5px;color:#fff;background:var(--navy)}
+  .mt .h i{display:block;font-style:normal;font-family:var(--mono);font-size:7.5px;opacity:.85;margin-top:2px}
+  .mt .h.b{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+  .mt .h.t{background:#fff3ec;color:var(--orange);border:1.5px dashed var(--orange)}
+  .prec{display:flex;align-items:center;gap:8px;font-size:9px;justify-content:center}
+  .prec div{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-align:center;background:#fff;color:var(--navy)}
+  .prec div i{display:block;font-style:normal;font-size:7.5px;color:var(--muted)}
+  .prec div.top{border:1.5px solid var(--orange);color:var(--orange)}
+  .prec span{color:var(--orange);font-weight:700}
+</style>
+</head>
+<!-- Yangi (shu darsda): -p chuqur (127.0.0.1:, -p KONT, /udp), docker port, --env-file, -e KEY (host dan), env ustunligi, docker rename,
+     restart: on-failure:N, backoff, RestartCount; --memory, --memory-swap, --cpus, --pids-limit, OOMKilled, docker update --memory,
+     RW qatlam vs volume, named volume (docker volume create/ls/inspect/rm/prune), copy-up, anonim volume, rm -v, bind mount (:ro, --mount),
+     --tmpfs, --read-only, backup/restore (alpine + tar), --user, UID/GID muammosi
+     Kerak boʻladi: Docker · Dars 1 (cgroups, memory.max), Dars 2 (run -d --name, -p/-e oddiy, --restart jadvali, update, stats, logs, exec, inspect -f, rm -f, 137, B8),
+     Dars 3 (qatlamlar), Dars 4 (ENV, EXPOSE, -P, USER app); Linux · Dars 5 (UID/GID, chmod, chown), Dars 9 (cron), Dars 10 (tar), Dars 11 (systemctl enable) -->
+<body data-modul="Docker" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 5 · 2 часа</div>
+  <h1>Контейнеры и volume</h1>
+  <div class="sub">Настройка и ограничение контейнера, хранение данных вне контейнера</div>
+  <div class="goal"><b>Цель блока:</b> запускать контейнер как на prod — правильный порт, настройки из окружения, лимит ресурсов, restart policy — и сохранять данные после <code>docker rm</code>.</div>
+  <div class="chips">Разберём: <span><code>-p</code></span><span><code>--env-file</code></span><span><code>on-failure:N</code></span><span><code>--memory</code> / <code>--cpus</code></span><span>named volume</span><span>bind mount</span><span>tmpfs</span><span>backup</span><span>UID/GID</span><span>лаб</span></div>
+  <div class="date">Docker · Урок 5 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Анатомия docker run</div>
+  <h2>Одна команда — вся конфигурация контейнера</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name notes \
+    -p 127.0.0.1:8084:8080 \               # 02 · порт
+    --env-file app.env -e APP_ENV=prod \   # 03 · настройки
+    --restart unless-stopped \             # 04 · restart
+    --memory 256m --cpus 0.5 \             # 05 · ресурсы
+    -v notes-data:/data \                  # 06–11 · данные
+    lab3/notes:1</pre>
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Что делает</th><th>Изменить потом</th></tr>
+        <tr><td><code>-d</code> · <code>--name</code></td><td>в фоне, со своим именем</td><td><code>docker rename</code></td></tr>
+        <tr><td><code>-p</code> · <code>-e</code> · <code>-v</code></td><td>порт, настройки, данные</td><td>только пересоздание</td></tr>
+        <tr><td><code>--restart</code></td><td>кто поднимет, если упадёт</td><td><code>docker update</code></td></tr>
+        <tr><td><code>--memory</code> · <code>--cpus</code></td><td>лимит ресурсов</td><td><code>docker update</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Image один — контейнеры разные</h4><p>Из одного <code>lab3/notes:1</code> получаются dev, staging и prod: разница только во флагах <code>docker run</code>. Настройки в image не записываются.</p></div>
+      <div class="card" data-n="2"><h4>Имя — адрес</h4><p>Без имени Docker даёт случайное ( <code>quirky_turing</code> ). Занятое имя: <code>Conflict. The container name "/web3" is already in use</code> → сначала <code>docker rm -f web3</code>.</p></div>
+      <div class="card" data-n="3"><h4>Контейнер — одноразовый</h4><p>Port, env и volume фиксируются при создании. Изменить = <code>docker rm -f</code> + новый <code>docker run</code>. Поэтому данные не должны жить внутри контейнера.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Порты</div>
+  <h2>-p HOST:КОНТЕЙНЕР — подробнее</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>клиент</b><i>curl localhost:8084</i></div><div class="ar w" data-l="NAT · docker-proxy"></div>
+          <div class="nd on"><b>host</b><i>0.0.0.0:8084</i></div><div class="ar w" data-l="→ 8080"></div>
+          <div class="nd or"><b>контейнер</b><i>приложение 0.0.0.0:8080</i></div>
+        </div>
+      </div>
+      <table class="tbl">
+        <tr><th>Запись</th><th>Результат</th></tr>
+        <tr><td><code>-p 8084:8080</code></td><td>все интерфейсы ( <code>0.0.0.0</code> и <code>[::]</code> ) → 8080 <span class="muted">(Урок 2)</span></td></tr>
+        <tr><td><code>-p 127.0.0.1:8084:8080</code></td><td>только с этой же машины</td></tr>
+        <tr><td><code>-p 8080</code></td><td>случайный порт на host — смотрите через <code>docker port</code></td></tr>
+        <tr><td><code>-P</code></td><td>все порты <code>EXPOSE</code> из image → случайные <span class="muted">(Урок 4)</span></td></tr>
+        <tr><td><code>-p 5353:53/udp</code></td><td>UDP-порт (по умолчанию — TCP)</td></tr>
+      </table>
+      <pre class="term">
+$ docker port web3
+80/tcp -> 127.0.0.1:8083</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Напоминание из Docker · Урока 2</h4><p>Слева — host, справа — контейнер. <code>-p 8084:8080</code>: 8084 — внешний порт, 8080 — порт, который слушает приложение внутри.</p></div>
+      <div class="card" data-n="2"><h4>0.0.0.0 — вся сеть</h4><p>Docker пробрасывает пакеты через NAT, поэтому правила INPUT в <code>ufw</code> / <code>firewalld</code> не блокируют опубликованный порт. DB, Redis, admin-панель — только <code>127.0.0.1:…</code>.</p></div>
+      <div class="card" data-n="3"><h4>Приложение должно слушать 0.0.0.0</h4><p><code>127.0.0.1</code> внутри контейнера — собственный loopback контейнера. Если приложение привязано к нему, порт выглядит открытым, но ответа нет.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Переменные окружения</div>
+  <h2>Настройки — не в image, а в окружении</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="~/docker-lab/vol/app.env">
+# KEY=значение, по одному в строке, без кавычек
+NOTES_TITLE=FBA notes
+APP_ENV=dev
+TZ=Asia/Tashkent</pre>
+      <pre class="term">
+$ docker run -d --name cfg --env-file app.env \
+    -e APP_ENV=lab lab3/notes:1
+$ docker exec cfg env | grep -E 'TITLE|APP_ENV'
+NOTES_TITLE=FBA notes
+APP_ENV=lab                     # -e из файла приоритетнее
+$ export DB_HOST=db.lan
+$ docker run --rm -e DB_HOST alpine:3.20 env | grep DB_
+DB_HOST=db.lan                  # -e без значения — берёт с host</pre>
+      <div class="diagram prec">
+        <div>Dockerfile <code>ENV</code><i>значение по умолчанию</i></div><span>&lt;</span>
+        <div><code>--env-file</code><i>файл окружения</i></div><span>&lt;</span>
+        <div class="top"><code>-e KEY=val</code><i>приоритетнее всех</i></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Один image — свой файл на каждое окружение</h4><p><code>dev.env</code>, <code>prod.env</code> — image не пересобирается. Если несколько <code>--env-file</code>, побеждает последний.</p></div>
+      <div class="card" data-n="2"><h4>Кавычки — часть значения</h4><p><code>GREETING="salom"</code> → в контейнере <code>"salom"</code>, вместе с кавычками: <code>--env-file</code> — не shell. <code>.env</code> в Compose читается иначе — Docker · Урок 7.</p></div>
+      <div class="card" data-n="3"><h4>Изменить = пересоздать</h4><p>Env работающего контейнера изменить нельзя: <code>docker rm -f cfg</code> → новый <code>docker run</code>.</p></div>
+      <div class="alert">Секрет виден: <code>docker inspect cfg</code> → <code>Config.Env</code> — любой из группы <code>docker</code> увидит пароль. Файлу env — <code>chmod 600</code>, и не в Git; серьёзные секреты — Docker · Урок 7.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Restart policy</div>
+  <h2>Напоминание из Docker · Урока 2 + новое: попытки и ожидание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="box"><span class="lbl">Напоминание из Урока 2</span><code>no</code> — по умолчанию · <code>on-failure</code> — если exit ≠ 0 · <code>unless-stopped</code> — для prod · <code>always</code> — даже если остановили вручную; <code>docker update --restart</code> — без пересоздания.</div>
+      <pre class="term">
+$ docker run -d --name flaky --restart on-failure:3 lab3/flaky:1
+$ docker ps -a --filter name=flaky --format '{{.Names}}  {{.Status}}'
+flaky   Restarting (1) 2 seconds ago
+$ docker logs flaky
+08:01:10 DB ga ulanib boʻlmadi
+08:01:11 DB ga ulanib boʻlmadi
+08:01:12 DB ga ulanib boʻlmadi
+08:01:14 DB ga ulanib boʻlmadi       # 1 + 3 restart
+$ docker inspect -f '{{.RestartCount}} {{.State.ExitCode}}' flaky
+3 1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>on-failure:N — новое</h4><p>Перезапускает не более N раз, потом остаётся в <code>Exited</code>. Crash-loop не занимает сервер бесконечно, а ошибка видна.</p></div>
+      <div class="card" data-n="2"><h4>Backoff</h4><p>Ожидание перед каждым restart удваивается (100 ms, 200 ms, 400 ms …) — падающий контейнер не съедает CPU. Смотрите на время в логах.</p></div>
+      <div class="card" data-n="3"><h4>RestartCount</h4><p>Сколько раз был <b>перезапущен</b>. Всего запусков = первый старт + <code>RestartCount</code>.</p></div>
+      <div class="card" data-n="4"><h4>Restart не лечит причину</h4><p>Если нет DB — и 100 restart не помогут. Сначала <code>docker logs</code>, потом restart policy.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Лимиты ресурсов</div>
+  <h2>Чтобы один контейнер не съел весь сервер</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>файл cgroup v2</th><th>При превышении лимита</th></tr>
+        <tr><td><code>--memory 256m</code></td><td><code>memory.max</code></td><td>OOM killer → exit 137, <code>OOMKilled=true</code></td></tr>
+        <tr><td><code>--memory-swap 256m</code></td><td><code>memory.swap.max</code></td><td>если <code>= --memory</code> — swap нет</td></tr>
+        <tr><td><code>--cpus 0.5</code></td><td><code>cpu.max</code> = <code>50000 100000</code></td><td>замедляется (throttling), не умирает</td></tr>
+        <tr><td><code>--pids-limit 100</code></td><td><code>pids.max</code></td><td>новые процессы не создаются (защита от fork bomb)</td></tr>
+      </table>
+      <pre class="term">
+$ docker run --name hog --memory 64m --memory-swap 64m lab3/hog:1
+16 MB
+32 MB                         # на 48 MB — OOM killer
+$ docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' hog
+137 true
+$ docker stats --no-stream limited
+NAME      CPU %   MEM USAGE / LIMIT    MEM %    PIDS
+limited   0.00%   24.41MiB / 128MiB    19.07%   1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Это — cgroups из Docker · Урока 1</h4><p>Флаги записываются в файлы <code>/sys/fs/cgroup</code>: <code>docker run --rm --memory 64m alpine cat /sys/fs/cgroup/memory.max</code> → <code>67108864</code>.</p></div>
+      <div class="card" data-n="2"><h4>137 — OOM или SIGKILL?</h4><p>В обоих случаях 137 (128 + 9). Разницу показывает <code>OOMKilled</code>: <code>true</code> — память, <code>false</code> — <code>docker kill</code> или 10 s у <code>stop</code> (Docker · Урок 2, <span class="lat">B8</span>).</p></div>
+      <div class="card" data-n="3"><h4>По умолчанию — без лимита</h4><p>В Уроке 2 <code>LIMIT</code> в <code>stats</code> был равен всей памяти. Один контейнер с утечкой памяти приведёт host к OOM — умрёт и <code>sshd</code>. Подбирайте лимит под нагрузкой через <code>docker stats</code>; изменить: <code>docker update --memory 512m --memory-swap 512m limited</code>.</p></div>
+      <div class="box"><span class="lbl">Пишите единицу</span><code>--memory 4m</code> → <code>Minimum memory limit allowed is 6MB</code>. <code>64</code> — это 64 байта, <code>64m</code> — мегабайты.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Где живут данные</div>
+  <h2>Удалили контейнер — пропали и данные</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram vol">
+        <div class="lay">
+          <div class="l rw">/data/notes.txt<i>RW · пропадает при rm</i></div>
+          <div class="l">COPY notes.py<i>read-only</i></div>
+          <div class="l">pip install aiohttp<i>read-only</i></div>
+          <div class="l">python:3.12-slim<i>read-only</i></div>
+        </div>
+        <div class="v">volume · /data<i>вне контейнера<br>контейнер меняется, volume остаётся</i></div>
+      </div>
+      <pre class="term">
+$ curl -s localhost:8084/
+{"status": "ok", "title": "notes", "env": "dev", "notes": 2, "uid": 10001}
+$ docker rm -f notes
+$ docker run -d --name notes -p 8084:8080 lab3/notes:1   # новая версия
+$ curl -s localhost:8084/
+{"status": "ok", "title": "notes", "env": "dev", "notes": 0, "uid": 10001}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Слой RW — вместе с контейнером</h4><p>Всё, что записано в контейнер, лежит в его верхнем слое (Docker · Урок 3). Переход на новую версию = <code>rm</code> + <code>run</code> → данных нет.</p></div>
+      <div class="card" data-n="2"><h4>И медленно</h4><p>Слой RW — copy-on-write (overlay): частая запись больших файлов (например, DB) работает медленно. Volume пишет прямо в файловую систему host.</p></div>
+      <div class="card" data-n="3"><h4>Что остаётся снаружи</h4><p>Файлы DB, загруженные пользователями файлы, сертификаты. Код и зависимости — в image (Docker · Урок 4). Логи — в stdout ( <code>docker logs</code> ).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Три вида mount</div>
+  <h2>named volume, bind mount, tmpfs</h2>
+  <div class="diagram mt">
+    <div><div class="c">-v notes-data:/data</div><div class="k">контейнер</div><div class="dn">↓</div><div class="h">Область Docker<i>/var/lib/docker/volumes/notes-data/_data</i></div></div>
+    <div><div class="c">-v ~/site:/usr/share/nginx/html</div><div class="k">контейнер</div><div class="dn">↓</div><div class="h b">любая папка на host<i>/home/student/site</i></div></div>
+    <div><div class="c">--tmpfs /tmp</div><div class="k">контейнер</div><div class="dn">↓</div><div class="h t">RAM<i>на диск не попадает</i></div></div>
+  </div>
+  <table class="tbl">
+    <tr><th></th><th>named volume</th><th>bind mount</th><th>tmpfs</th></tr>
+    <tr><td>Кто управляет</td><td>Docker: <code>docker volume …</code></td><td>вы — путь на host</td><td>kernel</td></tr>
+    <tr><td>После <code>docker rm</code></td><td>остаётся</td><td>остаётся (папка host)</td><td>пропадает (даже при stop)</td></tr>
+    <tr><td>Файлы из image</td><td>копируются в пустой volume (с владельцем)</td><td>перекрываются — видна папка host</td><td>перекрываются</td></tr>
+    <tr><td>Владелец / права</td><td>как у папки в image</td><td>как на host (числовой UID)</td><td><code>1777</code>, размер — до половины RAM</td></tr>
+    <tr><td>Когда</td><td>DB, данные prod</td><td>код в dev, config-файл, сертификат</td><td>временный файл, кеш, секрет</td></tr>
+  </table>
+  <div class="box"><span class="lbl">Правило</span>Данные prod → named volume. Нужно передать файл с host → bind mount (с <code>:ro</code>). Не должно оставаться на диске → tmpfs.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Named volume</div>
+  <h2>Хранит Docker, контейнер меняется</h2>
+  <div class="row">
+    <pre class="term">
+$ docker volume create notes-data
+$ docker run -d --name notes -p 8084:8080 \
+    -v notes-data:/data lab3/notes:1
+$ curl -X POST --data salom localhost:8084/notes
+{"saved": "salom"}
+$ docker rm -f notes                  # контейнера нет
+$ docker run -d --name notes -p 8084:8080 \
+    -v notes-data:/data lab3/notes:1
+$ curl -s localhost:8084/notes
+[{"ts": 1792915479, "text": "salom"}]  # данные на месте
+$ docker volume ls
+DRIVER    VOLUME NAME
+local     notes-data
+$ docker volume inspect -f '{{.Mountpoint}}' notes-data
+/var/lib/docker/volumes/notes-data/_data
+$ docker volume rm notes-data        # если использует контейнер — ошибка
+$ docker volume prune                # только анонимные; -a — все неиспользуемые</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Copy-up</h4><p>При первом подключении пустого volume содержимое <code>/data</code> из image и владелец ( <code>app:app</code>, uid 10001) копируются в него — поэтому приложение сразу может писать.</p></div>
+      <div class="card" data-n="2"><h4>Volume ≠ контейнер</h4><p><code>docker rm -f notes</code> volume не трогает. <code>-v /cache</code> (без имени) — анонимный volume (имя — хеш): <code>docker rm -v</code> и <code>--rm</code> его удаляют, а named — нет.</p></div>
+      <div class="card" data-n="3"><h4>Не трогайте Mountpoint</h4><p><code>/var/lib/docker</code> принадлежит root, а в Docker Desktop находится внутри VM. Доступ к volume — через контейнер (раздел 10, backup).</p></div>
+      <div class="alert"><code>docker volume prune -a</code> удалит и volume остановленных контейнеров. На prod — только по имени, через <code>docker volume rm</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Bind mount</div>
+  <h2>Папка host — внутри контейнера</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name site -p 8085:80 \
+    -v ~/docker-lab/vol/site:/usr/share/nginx/html:ro \
+    nginx:1.27-alpine
+$ sed -i 's/____/Aziz/' ~/docker-lab/vol/site/index.html
+$ curl -s localhost:8085 | grep Ism
+&lt;p&gt;Ism: Aziz&lt;/p&gt;                     # без restart
+$ docker exec site sh -c 'echo x &gt; /usr/share/nginx/html/a'
+sh: can't create /usr/share/nginx/html/a: Read-only file system</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>-v SRC:DST[:ro]</code></th><th><code>--mount type=bind,src=…,dst=…</code></th></tr>
+        <tr><td>Если папки host нет</td><td>молча создаёт — пустую, владелец root</td><td>ошибка: <code>bind source path does not exist</code></td></tr>
+        <tr><td>Только чтение</td><td><code>:ro</code></td><td><code>readonly</code></td></tr>
+        <tr><td>Читаемость</td><td>коротко, для быстрой записи</td><td>явно, для скриптов и документации</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Когда</h4><p>Править код в dev без пересборки image, config-файл ( <code>nginx.conf</code> ), TLS-сертификат. Для данных prod — named volume.</p></div>
+      <div class="card" data-n="2"><h4>Перекрывает, а не копирует</h4><p>Bind mount полностью перекрывает папку в image. Подключите пустую папку — nginx не увидит <code>index.html</code> → <code>403 Forbidden</code>.</p></div>
+      <div class="card" data-n="3"><h4>Путь — абсолютный или ./</h4><p><code>-v ./site:/x</code> и <code>-v "$PWD/site":/x</code> — папка host. А <code>-v site:/x</code> создаст named volume с именем <code>site</code> — ваши файлы не будут видны.</p></div>
+      <div class="box"><span class="lbl">:ro</span>Если контейнеру нужно только чтение — всегда <code>:ro</code>. Сломанный контейнер не сможет менять файлы host.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · tmpfs и read-only</div>
+  <h2>Контейнер, в который нельзя писать</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --name ro --read-only --tmpfs /tmp \
+    -v ro-data:/data lab3/notes:1
+$ docker exec ro touch /app/x
+touch: cannot touch '/app/x': Read-only file system
+$ docker exec ro sh -c 'echo ok &gt; /tmp/t &amp;&amp; cat /tmp/t'
+ok                                  # /tmp — RAM
+$ docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' ro
+true
+$ docker run --rm --tmpfs /tmp alpine:3.20 ls -ld /tmp
+drwxrwxrwt  2 root  root  40 Oct 25 08:04 /tmp</pre>
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>/ (root fs)</b><i>--read-only · только чтение</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd or"><b>/data</b><i>volume · запись</i></div><div class="ar" style="flex-basis:20px"></div>
+          <div class="nd dash"><b>/tmp</b><i>tmpfs · RAM</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>tmpfs — в RAM</h4><p>Пропадает при остановке контейнера, на диск не попадает: временные файлы, сессии, секреты. Ограничьте размер: <code>--tmpfs /tmp:size=64m</code> — он учитывается и в лимите <code>--memory</code>.</p></div>
+      <div class="card" data-n="2"><h4>--read-only — меньше поверхность атаки</h4><p>Атакующий, проникший в приложение, не сможет записать в контейнер скрипт или backdoor; контейнер всегда совпадает с image.</p></div>
+      <div class="card" data-n="3"><h4>Места записи — явный список</h4><p><code>/data</code> — volume, <code>/tmp</code> — tmpfs, всё остальное — только чтение.</p></div>
+      <div class="box"><span class="lbl">Вместе с Docker · Уроком 4</span><code>USER app</code> + <code>--read-only</code> + <code>--memory</code> + <code>--pids-limit</code> — минимальный «набор безопасности» контейнера prod.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Backup и restore</div>
+  <h2>Архивируем и восстанавливаем volume</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b><span class="lat">notes-data</span></b><i>volume</i></div><div class="ar w" data-l="tar czf"></div>
+      <div class="nd"><b>alpine</b><i>временный, --rm</i></div><div class="ar w"></div>
+      <div class="nd or"><b>notes.tar.gz</b><i>host · ~/backup</i></div><div class="ar w" data-l="tar xzf"></div>
+      <div class="nd"><b>alpine</b><i>временный, --rm</i></div><div class="ar w"></div>
+      <div class="nd on"><b><span class="lat">notes-restore</span></b><i>новый volume</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <pre class="term">
+# backup: volume → архив на host
+$ docker run --rm -v notes-data:/data:ro -v ~/backup:/backup \
+    alpine:3.20 tar czf /backup/notes-$(date +%F).tar.gz -C /data .
+# restore: архив → новый volume
+$ docker volume create notes-restore
+$ docker run --rm -v notes-restore:/data -v ~/backup:/backup:ro \
+    alpine:3.20 tar xzf /backup/notes-2026-10-25.tar.gz -C /data
+$ docker run --rm -v notes-restore:/data alpine:3.20 ls -ln /data
+-rw-r--r--  1 10001  999  17 Oct 25 08:04 notes.txt</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почему через контейнер</h4><p>Mountpoint принадлежит root, а в Docker Desktop находится внутри VM. Временный <code>alpine</code> — путь, работающий везде; <code>tar</code> (Linux · Урок 10) сохраняет владельца (10001) и права.</p></div>
+      <div class="card" data-n="2"><h4><code>-C /data .</code></h4><p>В архиве относительные пути — восстановится в любой volume. Если написать <code>tar czf … /data</code>, в архиве будет <code>data/notes.txt</code> → при restore <code>/data/data/</code>.</p></div>
+      <div class="card" data-n="3"><h4>Работающая DB — иначе</h4><p><code>tar</code> во время записи — испорченный backup: <code>pg_dump</code> или сначала остановите. Каждый день — cron (Linux · Урок 9). Backup, который не пробовали восстановить, — не backup.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · UID и GID</div>
+  <h2>Permission denied: kernel смотрит на число, а не на имя</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>~/docker-lab/vol/uploads</b><i>drwxr-xr-x 1000:1000 (student)</i></div><div class="ar w" data-l="✗ yozolmaydi"></div>
+          <div class="nd or"><b>python · uid 10001</b><i>app → пишет в /data</i></div>
+        </div>
+      </div>
+      <pre class="term">
+$ docker run -d --name notes-bind -p 8086:8080 \
+    -v ~/docker-lab/vol/uploads:/data lab3/notes:1
+$ docker logs notes-bind
+notes: uid=10001 DATA_DIR=/data yozish mumkin: YOʻQ
+$ curl -X POST --data test localhost:8086/notes
+{"error": "PermissionError: Permission denied", "uid": 10001}
+# решение: процесс контейнера — с вашими UID/GID
+$ docker rm -f notes-bind
+$ docker run -d --name notes-bind -p 8086:8080 \
+    --user "$(id -u):$(id -g)" \
+    -v ~/docker-lab/vol/uploads:/data lab3/notes:1
+$ ls -ln ~/docker-lab/vol/uploads
+-rw-r--r-- 1 1000 1000 23 Oct 25 07:59 notes.txt</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Решение</th><th>Когда</th></tr>
+        <tr><td><code>--user "$(id -u):$(id -g)"</code></td><td>dev, bind mount — файлы ваши</td></tr>
+        <tr><td><code>sudo chown 10001: /srv/app</code></td><td>prod, собственная папка сервиса</td></tr>
+        <tr><td>named volume</td><td>данные prod — copy-up берёт владельца из image</td></tr>
+        <tr><td><code>chmod 777</code></td><td>никогда — пишут все, проблема скрывается</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Имя везде разное</h4><p>На host 10001 — никто, в контейнере — <code>app</code>. <code>/etc/passwd</code> разные, kernel сравнивает только число (Linux · Урок 5).</p></div>
+      <div class="card" data-n="2"><h4>Обратная проблема</h4><p>Если контейнер от root пишет в bind mount, файлы на host принадлежат root — для <code>rm</code> нужен <code>sudo</code>. Ещё одна причина использовать <code>USER</code> в image (Docker · Урок 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с контейнерами и volume</h2>
+  <div class="errs">
+    <div class="err"><h4>Порядок -p наоборот</h4><div class="bad">docker run -p 8080:8084 lab3/notes:1</div><div class="good">docker run -p 8084:8080 lab3/notes:1</div><p>HOST:КОНТЕЙНЕР. Приложение на 8080 → <code>curl: (56) Recv failure: Connection reset by peer</code>.</p></div>
+    <div class="err"><h4>Приложение слушает 127.0.0.1</h4><div class="bad">web.run_app(app, host="127.0.0.1")</div><div class="good">web.run_app(app, host="0.0.0.0")</div><p>Loopback контейнера — его собственный. Результат такой же, как слева: <code>Connection reset</code>.</p></div>
+    <div class="err"><h4>Данные в слое RW</h4><div class="bad">docker run -d --name notes lab3/notes:1</div><div class="good">… -v notes-data:/data lab3/notes:1</div><p>При первом обновлении ( <code>rm</code> + <code>run</code> ) все записи пропадут.</p></div>
+    <div class="err"><h4>Относительный путь без ./</h4><div class="bad">-v site:/usr/share/nginx/html</div><div class="good">-v ./site:/usr/share/nginx/html</div><p><code>site</code> — имя named volume: nginx покажет стандартную страницу, а не ваши файлы.</p></div>
+    <div class="err"><h4>Несуществующая папка host</h4><div class="bad">-v /srv/cofnig:/etc/app</div><div class="good">--mount type=bind,src=/srv/config,dst=/etc/app</div><p>Опечатка в пути: <code>-v</code> создаёт пустую папку с владельцем root и молча работает; <code>--mount</code> — сразу ошибка.</p></div>
+    <div class="err"><h4>«Исправление» через chmod 777</h4><div class="bad">chmod -R 777 ~/docker-lab/vol/uploads</div><div class="good">--user "$(id -u):$(id -g)"</div><p>Проблема не в правах, а в несовпадении UID. 777 — запись для любого пользователя на host.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars5-lab.zip && cd docker-dars5-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part3-lab.sh --setup V
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars5-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">V1–V5</span></div>
+  <h2>Docker · Урок 5 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V1"><p><code>web3</code>: <code>nginx:1.27-alpine</code>, в фоне, порт 80 только на <code>127.0.0.1:8083</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V1</code></div><div class="hint"><code>-p 127.0.0.1:8083:80</code> ; <code>docker port web3</code></div></div>
+    <div class="task" data-id="V2"><p><code>cfg</code>: <code>lab3/notes:1</code>, все переменные из <code>~/docker-lab/vol/app.env</code> + <code>APP_ENV=lab</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V2</code></div><div class="hint"><code>--env-file … -e APP_ENV=lab</code> ; <code>docker exec cfg env</code></div></div>
+    <div class="task" data-id="V3"><p><code>limited</code>: <code>lab3/notes:1</code>, 128 MB, 0.5 CPU, 100 процессов, <code>unless-stopped</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V3</code></div><div class="hint"><code>--memory --cpus --pids-limit --restart</code> ; <code>docker stats --no-stream limited</code></div></div>
+    <div class="task" data-id="V4"><p>Пересоздайте <code>notes</code> с volume <code>notes-data</code> ( <code>-p 8084:8080</code> ), добавьте запись <code>salom</code>, пересоздайте контейнер ещё раз — запись на месте.</p><div class="chk"><code>./docker-part3-lab.sh --check V4</code></div><div class="hint"><code>curl -X POST --data salom localhost:8084/notes</code></div></div>
+    <div class="task" data-id="V5"><p><code>site</code>: <code>nginx:1.27-alpine</code>, <code>-p 8085:80</code>, <code>~/docker-lab/vol/site</code> → <code>/usr/share/nginx/html</code> только для чтения; в <code>index.html</code> — ваше имя.</p><div class="chk"><code>./docker-part3-lab.sh --check V5</code></div><div class="hint"><code>-v …/site:/usr/share/nginx/html:ro</code> — страница обновляется без restart</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">V6–V10</span> ★</div>
+  <h2>Docker · Урок 5 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="V6 ★"><p><code>hog</code>: <code>lab3/hog:1</code>, лимит памяти 64 MB. Exit code → <code>V6:</code> в <code>javoblar3.txt</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V6</code></div><div class="hint"><code>docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' hog</code></div></div>
+    <div class="task" data-id="V7 ★"><p><code>flaky</code>: <code>lab3/flaky:1</code>, при ошибке не более 3 перезапусков. Сколько всего было запусков? → <code>V7:</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V7</code></div><div class="hint"><code>--restart on-failure:3</code>; <code>{{.RestartCount}}</code> + первый запуск</div></div>
+    <div class="task" data-id="V8 ★"><p><code>notes-data</code> → <code>~/docker-lab/vol/backup/notes.tar.gz</code> → новый volume <code>notes-restore</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V8</code></div><div class="hint"><code>alpine:3.20 tar czf /backup/notes.tar.gz -C /data .</code></div></div>
+    <div class="task" data-id="V9 ★"><p><code>notes-bind</code>: <code>~/docker-lab/vol/uploads</code> → <code>/data</code>, <code>-p 8086:8080</code>; запись работает, файлы ваши; без <code>chmod 777</code> и <code>sudo chown</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V9</code></div><div class="hint"><code>--user "$(id -u):$(id -g)"</code></div></div>
+    <div class="task" data-id="V10 ★"><p><code>ro</code>: <code>lab3/notes:1</code>, root-файловая система только для чтения, <code>/tmp</code> — tmpfs, <code>/data</code> — volume <code>ro-data</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check V10</code></div><div class="hint"><code>--read-only --tmpfs /tmp</code> ; <code>docker exec ro touch /app/x</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 5 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">V6–V10</span>: <code>./docker-part3-lab.sh --check V</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Эксперимент с restart</h4><p>Два контейнера nginx с <code>always</code> и <code>unless-stopped</code>. Остановите оба через <code>docker stop</code>, затем <code>sudo systemctl restart docker</code>. Какой вернулся и почему? Объясните по результату <code>docker inspect</code> в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: Postgres + backup</h4><ul class="dots">
+      <li><code>postgres:17-alpine</code>: named volume <code>pgdata</code>, пароль — из <code>--env-file</code> ( <code>chmod 600</code> ), <code>--memory 512m</code>, <code>--restart unless-stopped</code>, только <code>127.0.0.1:5432</code>.</li>
+      <li>Создайте таблицу, добавьте несколько строк.</li>
+      <li><code>pg_dump</code> → <code>~/backup/db-$(date +%F).sql.gz</code> (через <code>docker exec</code>).</li>
+      <li>Удалите контейнер и volume, восстановите в новый — строки на месте.</li>
+      <li><code>backup.sh</code> + cron (Linux · Урок 9): каждый день в 02:00, старше 7 дней удалять.</li>
+      <li><code>README.md</code>: команды и проверка восстановления.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: Docker networking — bridge-сети, как контейнеры находят друг друга по имени.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 5</div>
+  <h2>Контейнеры и volume — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Флаги docker run</h5><dl>
+      <dt><code>-p 127.0.0.1:8080:80</code></dt><dd>порт, только локально</dd>
+      <dt><code>--env-file app.env -e K=v</code></dt><dd>настройки ( <code>-e</code> приоритетнее)</dd>
+      <dt><code>--restart on-failure:3</code></dt><dd>не более 3 раз</dd>
+      <dt><code>--memory 256m --cpus 0.5</code></dt><dd>лимит ресурсов</dd>
+      <dt><code>--pids-limit 100</code></dt><dd>число процессов</dd></dl></div>
+    <div class="cs"><h5>Состояние и изменение</h5><dl>
+      <dt><code>docker port web</code></dt><dd>карта портов</dd>
+      <dt><code>docker update --memory 512m web</code></dt><dd>без пересоздания</dd>
+      <dt><code>{{.State.OOMKilled}}</code></dt><dd>причина 137</dd>
+      <dt><code>{{.RestartCount}}</code></dt><dd>сколько раз перезапущен</dd>
+      <dt><code>docker stats --no-stream</code></dt><dd>CPU / RAM / PIDS</dd></dl></div>
+    <div class="cs"><h5>Volume</h5><dl>
+      <dt><code>-v data:/data</code></dt><dd>named volume</dd>
+      <dt><code>docker volume ls · inspect</code></dt><dd>список · Mountpoint</dd>
+      <dt><code>docker volume rm data</code></dt><dd>по точному имени</dd>
+      <dt><code>--tmpfs /tmp:size=64m</code></dt><dd>RAM, на диск не попадает</dd>
+      <dt><code>--read-only</code></dt><dd>root fs — только чтение</dd></dl></div>
+    <div class="cs"><h5>Bind mount и backup</h5><dl>
+      <dt><code>-v ./site:/html:ro</code></dt><dd>папка host, только чтение</dd>
+      <dt><code>--mount type=bind,src=…,dst=…</code></dt><dd>нет папки — ошибка</dd>
+      <dt><code>--user "$(id -u):$(id -g)"</code></dt><dd>запись с UID host</dd>
+      <dt><code>tar czf /b/x.tar.gz -C /data .</code></dt><dd>backup (внутри alpine)</dd>
+      <dt><code>tar xzf /b/x.tar.gz -C /data</code></dt><dd>restore</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 5 · Итоги</div>
+  <h2>Контейнер — временный, данные — постоянные</h2>
+  <p class="lead">Хороший контейнер можно в любой момент сделать <code>docker rm</code> и создать заново: настройки — в окружении, ограничения — во флагах, данные — в volume, а backup проверен восстановлением.</p>
+  <div class="points"><div>port = начинайте с 127.0.0.1</div><div>volume = данные живут дольше контейнера</div><div>UID = число, а не имя</div></div>
+</section>
+
+</body>
+</html>
