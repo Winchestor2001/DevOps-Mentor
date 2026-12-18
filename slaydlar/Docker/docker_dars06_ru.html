@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 6 — Docker networking · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+  /* bridge sxemasi: konteynerlar → veth → docker0 → host */
+  .br{display:grid;grid-template-columns:1fr 46px 1.1fr 46px 1fr;grid-template-rows:auto auto;gap:6px 0;align-items:center}
+  .br .c{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px;text-align:center;font-family:var(--mono);font-size:9px;color:var(--navy);font-weight:600}
+  .br .c i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:2px}
+  .br .sw{grid-column:3;grid-row:1/3;background:var(--navy);color:#fff;border-radius:9px;padding:12px 6px;text-align:center;font-family:var(--mono);font-size:10px;font-weight:600}
+  .br .sw i{display:block;font-style:normal;font-size:7.5px;opacity:.85;font-weight:400;margin-top:3px}
+  .br .h{grid-column:5;grid-row:1/3;border:1.5px solid var(--orange);color:var(--orange);background:#fff;border-radius:9px;padding:12px 6px;text-align:center;font-family:var(--mono);font-size:10px;font-weight:600}
+  .br .h i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:3px}
+  .br .w{height:2px;background:var(--orange);position:relative;margin:0 3px}
+  .br .w::before{content:attr(data-l);position:absolute;bottom:5px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--mono);font-size:7px;font-weight:600;color:var(--orange)}
+  .br .w.a::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--orange);border-right:0}
+  .br .w4{grid-column:4;grid-row:1/3}
+  /* ikki tarmoq: frontend va backend, gw — kesishmada */
+  .nets{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:96px;font-family:var(--mono)}
+  .nets .net{grid-row:1;border:1.5px dashed var(--navy);border-radius:12px;position:relative}
+  .nets .net span{position:absolute;top:5px;font-size:8.5px;font-weight:600;color:var(--navy)}
+  .nets .net.f{grid-column:1/3;margin-right:28px;background:rgba(30,58,110,.04)}.nets .net.f span{left:10px}
+  .nets .net.b{grid-column:2/4;margin-left:28px;border-color:var(--orange);background:rgba(232,106,40,.05)}.nets .net.b span{right:10px;color:var(--orange)}
+  .nets .n{grid-row:1;align-self:center;justify-self:center;z-index:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;text-align:center;font-size:10px;font-weight:600;color:var(--navy)}
+  .nets .n i{display:block;font-style:normal;font-size:7.5px;color:var(--muted);font-weight:400;margin-top:2px}
+  .nets .n.g{grid-column:2;background:var(--navy);color:#fff;border-color:var(--navy)}.nets .n.g i{color:#fff;opacity:.85}
+  .nets .n.u{grid-column:1}.nets .n.d{grid-column:3;border-color:var(--orange);color:var(--orange)}
+</style>
+</head>
+<!-- Yangi (shu darsda): docker network ls/create/inspect/rm/prune/connect/disconnect, --network (bridge/host/none/container:X), drayverlar (bridge, host, none,
+     overlay/macvlan — tasavvur), docker0, veth, default bridge vs user-defined, ichki DNS 127.0.0.11, --network-alias, round-robin DNS, --subnet/--gateway/--ip,
+     --internal, connect --alias, NAT: DNAT/MASQUERADE, docker-proxy, --add-host host-gateway, nicolaka/netshoot, tashxis 5 qadami
+     Kerak boʻladi: Docker · Dars 1 (namespace), Dars 2 (run -d --name, exec, logs, inspect -f, ps -a, -p oddiy), Dars 3 (pull), Dars 4 (build vaqtida paketlar),
+     Dars 5 (-p 127.0.0.1:, docker port, ufw/NAT, --env-file, -v :ro, named volume, lab3/notes:1); Linux · Dars 5 (eng kam imtiyoz), Dars 6 (pgrep) -->
+<body data-modul="Docker" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 6 · 2 часа</div>
+  <h1>Docker networking</h1>
+  <div class="sub">Связываем контейнеры, находим их по имени и отделяем от лишних связей</div>
+  <div class="goal"><b>Цель блока:</b> создавать свою сеть, связывать сервисы по DNS-имени, закрывать внутреннюю часть от внешнего мира — и шаг за шагом находить причину «не подключается».</div>
+  <div class="chips">Разберём: <span><code>bridge</code></span><span><code>host</code></span><span><code>none</code></span><span><code>docker network</code></span><span>DNS <code>127.0.0.11</code></span><span><code>--network-alias</code></span><span><code>--internal</code></span><span><code>connect</code> / <code>disconnect</code></span><span>NAT</span><span>диагностика</span><span>лаб</span></div>
+  <div class="date">Docker · Урок 6 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Типы сетей</div>
+  <h2>В какой сети работает контейнер</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network ls
+NETWORK ID     NAME      DRIVER    SCOPE
+e470321c943f   bridge    bridge    local
+f2d905f9a8d5   host      host      local
+acc62c6680c4   none      null      local</pre>
+      <table class="tbl">
+        <tr><th>Драйвер</th><th>Что даёт</th><th>Когда</th></tr>
+        <tr><td><code>bridge</code></td><td>отдельный IP, виртуальная сеть внутри host</td><td>один сервер — основной выбор</td></tr>
+        <tr><td><code>host</code></td><td>сама сеть host, без изоляции</td><td>редко, если нужна скорость</td></tr>
+        <tr><td><code>none</code></td><td>только <code>lo</code>, внешней связи нет</td><td>обработка пакетов, сеть не нужна</td></tr>
+        <tr><td><code>overlay</code></td><td>между несколькими серверами</td><td>Swarm (в Kubernetes — свой CNI)</td></tr>
+        <tr><td><code>macvlan</code></td><td>контейнеру MAC и IP из LAN</td><td>интеграция со старыми системами</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Три готовые сети</h4><p>Docker сам создаёт <code>bridge</code>, <code>host</code>, <code>none</code>; удалить их нельзя. Если <code>--network</code> не указан, контейнер попадает в <code>bridge</code>.</p></div>
+      <div class="card" data-n="2"><h4><code>--network</code> — выбор namespace</h4><p>У каждого контейнера свой network namespace (Docker · Урок 1). Драйвер определяет, как этот namespace подключается.</p></div>
+      <div class="card" data-n="3"><h4>Главная тема сегодня</h4><p>User-defined bridge: <code>docker network create</code>. Compose (Docker · Урок 7) тоже создаёт для каждого проекта именно такую сеть.</p></div>
+      <div class="box"><span class="lbl">Связь</span>Один сервер → <code>bridge</code>. <code>overlay</code> и <code>macvlan</code> — для общего представления, в лабе их нет.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Внутри bridge</div>
+  <h2><code>docker0</code>, <code>veth</code> и виртуальный коммутатор</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram br">
+        <div class="c" style="grid-column:1;grid-row:1">контейнер 1<i>eth0 · 172.17.0.2</i></div>
+        <div class="w" style="grid-column:2;grid-row:1" data-l="veth"></div>
+        <div class="c" style="grid-column:1;grid-row:2">контейнер 2<i>eth0 · 172.17.0.3</i></div>
+        <div class="w" style="grid-column:2;grid-row:2" data-l="veth"></div>
+        <div class="sw">docker0<i>172.17.0.1 · bridge<br>виртуальный коммутатор</i></div>
+        <div class="w a w4" data-l="NAT"></div>
+        <div class="h">host eth0<i>наружу</i></div>
+      </div>
+      <pre class="term">
+$ ip -4 a show docker0
+inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+$ docker run --rm alpine:3.20 ip -4 a show eth0
+inet 172.17.0.2/16 brd 172.17.255.255 scope global eth0
+$ docker run --rm alpine:3.20 ip route
+default via 172.17.0.1 dev eth0
+172.17.0.0/16 dev eth0 scope link src 172.17.0.2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Bridge — виртуальный коммутатор</h4><p>Контейнеры в одной сети общаются напрямую через <span class="lat">L2</span>-коммутатор внутри host. Публиковать порт не нужно.</p></div>
+      <div class="card" data-n="2"><h4><code>veth</code> — виртуальный кабель</h4><p>Один конец в контейнере как <code>eth0</code>, другой на host как <code>vethXXX</code>. Контейнер удалён — кабель тоже.</p></div>
+      <div class="card" data-n="3"><h4>Gateway — host</h4><p>Выход наружу: контейнер → bridge → host → NAT ( <code>MASQUERADE</code> ) → интернет. Подробно на слайде 12.</p></div>
+      <div class="box"><span class="lbl">Каждая сеть</span><code>docker network create</code> создаёт отдельный bridge ( <code>br-9aae210f2b53</code> ) и отдельную subnet. Смотрите через <code>ip -br link</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Default vs своя сеть</div>
+  <h2>В default bridge нет DNS</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# default bridge — имена не работают
+$ docker run -d --name old-web nginx:1.27-alpine
+$ docker run -d --name old-client alpine:3.20 sleep 1d
+$ docker exec old-client wget -qO- -T2 http://old-web
+wget: bad address 'old-web'
+# своя сеть — имена работают
+$ docker network create dev
+$ docker run -d --name api --network dev nginx:1.27-alpine
+$ docker run -d --name client --network dev alpine:3.20 sleep 1d
+$ docker exec client sh -c 'wget -qO- http://api | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;</pre>
+      <table class="tbl">
+        <tr><th></th><th>default bridge</th><th>своя сеть ( <code>dev</code> )</th></tr>
+        <tr><td>Связь по имени</td><td>нет — только IP</td><td>есть (внутренний DNS)</td></tr>
+        <tr><td>Изоляция</td><td>все в одной сети</td><td>только участники этой сети</td></tr>
+        <tr><td>Настройки</td><td>одна, в <code>daemon.json</code> — для всех</td><td>отдельно для каждой сети</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Default — только для опытов</h4><p>На prod не помещайте контейнер в default bridge: нет имён, IP может меняться, и в той же сети окажутся чужие контейнеры.</p></div>
+      <div class="card" data-n="2"><h4><code>--link</code> не нужен</h4><p><code>--link</code> из старых руководств — legacy. Вместо него — своя сеть.</p></div>
+      <div class="card" data-n="3"><h4>Не привязывайтесь к IP</h4><p>В опыте: пересоздали <code>api</code> — <code>172.18.0.2</code> → <code>172.18.0.4</code>. Имя не меняется, IP меняется.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Первый шаг — всегда <code>docker network create</code>. Одна команда, но DNS и изоляция бесплатно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Создание сети</div>
+  <h2><code>docker network create</code> и <code>inspect</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker network create --subnet 172.30.0.0/24 \
+    --gateway 172.30.0.1 backend
+$ docker run -d --name db1 --network backend \
+    --ip 172.30.0.10 alpine:3.20 sleep 1d
+$ docker network inspect backend -f \
+    '{{.Driver}} {{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}}'
+bridge 172.30.0.0/24 172.30.0.1
+$ docker network inspect dev -f \
+    '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{println}}{{end}}'
+client 172.18.0.3/16
+api 172.18.0.2/16</pre>
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Зачем</th></tr>
+        <tr><td><code>--subnet</code> · <code>--gateway</code></td><td>диапазон адресов выбираете вы</td></tr>
+        <tr><td><code>--ip</code></td><td>постоянный IP (только со своей <code>--subnet</code>)</td></tr>
+        <tr><td><code>--internal</code></td><td>без выхода наружу (слайд 10)</td></tr>
+        <tr><td><code>--opt com.docker.network.driver.mtu=1400</code></td><td>MTU для VPN / облачных сетей</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>По умолчанию — автоматически</h4><p>Subnet выбирает сам Docker: <code>172.17</code>, <code>172.18</code>, … Обычно этого достаточно.</p></div>
+      <div class="card" data-n="2"><h4>Когда выбираете сами</h4><p>Если subnet Docker пересекается с офисной сетью или VPN, маршрут туда пропадает. В этом случае задайте subnet вручную.</p></div>
+      <div class="card" data-n="3"><h4>Порядок удаления</h4><p><code>docker network rm</code> не работает при активных контейнерах: <code>network backend has active endpoints</code>. Сначала удалите контейнеры. <code>docker network prune</code> — неиспользуемые.</p></div>
+      <div class="alert"><b>Типичная ошибка:</b> <code>Pool overlaps with other one on this address space</code> — эта subnet занята другой сетью. <code>--ip</code> вне subnet: <code>no configured subnet contains IP address</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Внутренний DNS</div>
+  <h2><code>127.0.0.11</code> — DNS-сервер Docker</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>client</b><i>wget http://api</i></div><div class="ar w" data-l="soʻrov"></div>
+          <div class="nd on"><b>127.0.0.11</b><i>Docker DNS</i></div><div class="ar w" data-l="tarmoqda bor"></div>
+          <div class="nd or"><b>api = 172.18.0.2</b><i>сеть dev</i></div>
+        </div>
+        <div class="flow" style="margin-top:8px">
+          <div class="nd dash" style="flex:0 0 170px"><b>если имя не найдено</b><i>например google.com</i></div><div class="ar w" data-l="uzatadi"></div>
+          <div class="nd dash"><b>host DNS</b><i>внешние имена</i></div>
+        </div>
+      </div>
+      <pre class="term">
+$ docker exec client cat /etc/resolv.conf
+nameserver 127.0.0.11
+options ndots:0
+$ docker exec client nslookup api
+Server:    127.0.0.11
+Address:   127.0.0.11:53
+Name:      api
+Address:   172.18.0.2
+$ docker exec client wget -qO- -T2 http://nosuch
+wget: bad address 'nosuch'</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Автоматическая запись</h4><p>Как только контейнер подключился к своей сети, его имя попадает в DNS. При удалении запись исчезает.</p></div>
+      <div class="card" data-n="2"><h4>Только эта сеть</h4><p>DNS уважает границы сети: имя контейнера из другой сети даёт <code>bad address</code> — это не ошибка, а изоляция.</p></div>
+      <div class="card" data-n="3"><h4>Внешние имена</h4><p>Такие имена, как <code>google.com</code>, Docker передаёт DNS host. А в default bridge <code>resolv.conf</code> копируется с host напрямую.</p></div>
+      <div class="box"><span class="lbl">Инструмент проверки</span>В <code>alpine</code> есть <code>nslookup</code> и <code>wget</code>. Полный набор: <code>docker run --rm --network dev nicolaka/netshoot dig +short api</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Alias и round-robin</div>
+  <h2>Один контейнер — несколько имён, одно имя — несколько контейнеров</h2>
+  <div class="row">
+    <pre class="term">
+# дополнительное имя
+$ docker run -d --name api2 --network dev \
+    --network-alias web nginx:1.27-alpine
+$ docker exec client sh -c 'wget -qO- http://web | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+# одно имя — два контейнера
+$ docker run -d --name p1 --network dev \
+    --network-alias pool nginx:1.27-alpine
+$ docker run -d --name p2 --network dev \
+    --network-alias pool nginx:1.27-alpine
+$ docker exec client nslookup -type=A pool 127.0.0.11
+Name:      pool
+Address:   172.18.0.5
+Name:      pool
+Address:   172.18.0.4
+$ docker exec client sh -c 'ping -c1 pool | head -1'   # 4 раза
+PING pool (172.18.0.5): 56 data bytes
+PING pool (172.18.0.4): 56 data bytes
+PING pool (172.18.0.5): 56 data bytes
+PING pool (172.18.0.4): 56 data bytes</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Alias — имя роли</h4><p>Даже если контейнер называется <code>api-v2-blue</code>, приложение обращается к <code>db</code>, <code>cache</code>, <code>api</code>. Имя меняется — код нет.</p></div>
+      <div class="card" data-n="2"><h4>Round-robin DNS</h4><p>Несколько контейнеров с одним alias — DNS возвращает адреса по очереди. Простое распределение без дополнительных инструментов.</p></div>
+      <div class="card" data-n="3"><h4>Это не полноценный балансировщик</h4><p>DNS не проверяет здоровье, а клиент может кешировать адрес. На prod перед ними ставят nginx или Traefik.</p></div>
+      <div class="box"><span class="lbl">Alias — привязан к сети</span><code>--network-alias</code> работает только вместе с <code>--network</code>. В каждой сети alias свой: <code>docker network connect --alias db backend app</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Изоляция</div>
+  <h2>Две сети — закрываем внутреннюю часть</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram nets">
+        <div class="net f"><span>frontend</span></div>
+        <div class="net b"><span>backend</span></div>
+        <div class="n u">ui<i>только frontend</i></div>
+        <div class="n g">gw<i>в обеих сетях</i></div>
+        <div class="n d">db1<i>172.30.0.10</i></div>
+      </div>
+      <pre class="term">
+$ docker network create frontend
+$ docker run -d --name ui --network frontend alpine:3.20 sleep 1d
+$ docker run -d --name gw --network frontend alpine:3.20 sleep 1d
+$ docker network connect backend gw
+$ docker exec gw ping -c1 -W2 db1
+64 bytes from 172.30.0.10: seq=0 ttl=64 time=0.054 ms
+$ docker exec ui ping -c1 -W2 db1
+ping: bad address 'db1'
+$ docker exec ui ping -c1 -W2 172.30.0.10
+1 packets transmitted, 0 packets received, 100% packet loss</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Сеть — граница безопасности</h4><p>Даже если <code>ui</code> взломают, он не доберётся до <code>db1</code> ни по имени, ни по IP. Обе сети видит только <code>gw</code>.</p></div>
+      <div class="card" data-n="2"><h4>Классические три уровня</h4><p>Интернет → proxy ( <code>frontend</code> ) → app ( <code>frontend</code> + <code>backend</code> ) → db ( <code>backend</code> ). Порт DB вообще не публикуется.</p></div>
+      <div class="card" data-n="3"><h4>Маршрутизации нет</h4><p>Docker не передаёт пакеты между сетями. То, что <code>gw</code> подключён к двум сетям, не открывает путь для <code>ui</code>.</p></div>
+      <div class="box"><span class="lbl">Принцип</span>«Наименьшие привилегии» из Linux · Урока 5 — и в сети: контейнер должен быть только в нужных сетях.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Connect и disconnect</div>
+  <h2>Меняем сеть без пересоздания</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network connect backend gw
+$ docker exec gw ip -4 a | grep inet
+inet 127.0.0.1/8 scope host lo
+inet 172.19.0.3/16 brd 172.19.255.255 scope global eth0
+inet 172.30.0.2/24 brd 172.30.0.255 scope global eth1
+$ docker network disconnect backend gw
+$ docker exec gw ping -c1 -W2 db1
+ping: bad address 'db1'
+$ docker network connect dev api
+Error response from daemon: endpoint with name api already exists in network dev</pre>
+      <table class="tbl">
+        <tr><th>Команда</th><th>Результат</th></tr>
+        <tr><td><code>docker network connect NET CTR</code></td><td>новый <code>eth1</code> появляется на ходу</td></tr>
+        <tr><td><code>docker network disconnect NET CTR</code></td><td>интерфейс и запись DNS пропадают</td></tr>
+        <tr><td><code>connect --alias db --ip 172.30.0.5</code></td><td>alias и IP для этой сети</td></tr>
+        <tr><td><code>docker run --network a --network b</code></td><td>сразу запустить с двумя сетями</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Контейнер не пересоздаётся</h4><p>В отличие от <code>-p</code>, <code>-v</code>, <code>-e</code> (Docker · Урок 5): сеть можно менять у работающего контейнера. ID и данные на месте.</p></div>
+      <div class="card" data-n="2"><h4>Полезно при инциденте</h4><p>Отключить контейнер от неисправной сети или подключить к новой — без restart и без простоя.</p></div>
+      <div class="card" data-n="3"><h4>Приложение готово?</h4><p>Если приложение слушает <code>0.0.0.0</code>, оно сразу отвечает на новом <code>eth1</code>. Если слушает конкретный IP — нужен restart.</p></div>
+      <div class="box"><span class="lbl">И для исправления</span>В лабе <span class="lat">N8</span>: приложение и база в разных сетях — исправляется одной командой <code>connect</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Без выхода наружу</div>
+  <h2><code>--internal</code> и <code>--network none</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker network create --internal secure
+$ docker run -d --name vault --network secure alpine:3.20 sleep 1d
+$ docker exec vault ip route
+172.20.0.0/16 dev eth0 scope link src 172.20.0.2   # default нет
+$ docker exec vault ping -c1 -W2 1.1.1.1
+ping: sendto: Network unreachable
+$ docker run --rm --network none alpine:3.20 ip -4 a
+1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536
+    inet 127.0.0.1/8 scope host lo
+$ docker run --rm --network none alpine:3.20 ip route
+$</pre>
+      <table class="tbl">
+        <tr><th></th><th><code>--internal</code></th><th><code>--network none</code></th></tr>
+        <tr><td>Видят ли друг друга</td><td>да, и DNS есть</td><td>нет — только <code>lo</code></td></tr>
+        <tr><td>Интернет</td><td>нет ( <code>default</code> нет)</td><td>нет</td></tr>
+        <tr><td>Когда</td><td>DB, кеш, внутренние сервисы</td><td><code>tar</code>, вычисления, ненадёжный код</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>--internal</code> — внутренний остров</h4><p>Внутри сети связь работает, маршрута наружу нет. DB не сможет отправить данные на внешний адрес.</p></div>
+      <div class="card" data-n="2"><h4>Совместное использование</h4><p><code>app</code> в двух сетях: <code>frontend</code> и <code>--internal backend</code>. С внешним миром общается только <code>app</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>none</code> — максимальная изоляция</h4><p>Нет сетевого интерфейса, только <code>lo</code>. Для одноразовых задач, получающих данные через volume.</p></div>
+      <div class="alert"><b>Предупреждение:</b> внутри контейнера не работают <code>apt</code>, <code>pip</code> и внешний API. Пакеты — на этапе build (Docker · Урок 4), а не в runtime.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Совместный namespace</div>
+  <h2><code>--network host</code> и <code>--network container:</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ docker run -d --network host -p 9999:80 nginx:1.27-alpine
+WARNING: Published ports are discarded when using host network mode
+# один network namespace с api
+$ docker run -d --name side --network container:api alpine:3.20 sleep 1d
+$ docker exec side sh -c 'wget -qO- http://127.0.0.1 | grep title'
+&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+$ docker run --rm --network container:api nicolaka/netshoot ss -ltn
+LISTEN 0 4096   127.0.0.11:36733   0.0.0.0:*
+LISTEN 0 511       0.0.0.0:80      0.0.0.0:*
+$ docker run --rm --network container:api -p 80:80 alpine:3.20 true
+docker: Error response from daemon: conflicting options:
+port publishing and the container type network mode</pre>
+      <table class="tbl">
+        <tr><th>Режим</th><th>Плюс</th><th>Цена</th></tr>
+        <tr><td><code>host</code></td><td>без NAT, самый быстрый; много портов (агенты мониторинга)</td><td>нет изоляции, конфликт портов; в Docker Desktop иначе</td></tr>
+        <tr><td><code>container:X</code></td><td>связь через <code>localhost</code>, диагностика</td><td>если X пересоздать — придётся пересоздать и этот</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>host</code> — без изоляции</h4><p>Контейнер использует <code>eth0</code> и порты host; <code>-p</code> игнорируется. Если приложение слушает 80, это 80-й порт host.</p></div>
+      <div class="card" data-n="2"><h4><code>container:</code> — sidecar</h4><p>Два контейнера на одном <code>localhost</code>. Pod в Kubernetes работает именно так (следующий модуль).</p></div>
+      <div class="card" data-n="3"><h4>Лучший способ диагностики</h4><p>В сломанном контейнере нет <code>ss</code>, <code>dig</code>, <code>curl</code>? Подключите <code>netshoot</code> к его namespace — image не трогаете.</p></div>
+      <div class="box"><span class="lbl">Выбор</span>Сначала собственный <code>bridge</code>. <code>host</code> — только при измеренной необходимости.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Порт изнутри</div>
+  <h2>Что делает <code>-p</code>: DNAT, MASQUERADE, docker-proxy</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>клиент</b><i>curl host:8087</i></div><div class="ar w"></div>
+          <div class="nd on"><b>iptables DNAT</b><i>8087 → 172.18.0.6:80</i></div><div class="ar w"></div>
+          <div class="nd or"><b>pub</b><i>nginx :80</i></div>
+        </div>
+      </div>
+      <pre class="term" style="font-size:8.5px">
+$ docker run -d --name pub --network dev -p 8087:80 nginx:1.27-alpine
+$ sudo iptables -t nat -S | grep -E 'DNAT|MASQ'
+-A POSTROUTING -s 172.18.0.0/16 ! -o br-9aae210f2b53 -j MASQUERADE
+-A DOCKER ! -i br-9aae210f2b53 -p tcp --dport 8087 -j DNAT
+   --to-destination 172.18.0.6:80
+$ pgrep -a docker-proxy
+/usr/bin/docker-proxy -proto tcp -host-ip 0.0.0.0 -host-port 8087 …
+$ docker run -d -p 8087:80 nginx:1.27-alpine
+docker: Error response from daemon: … Bind for 0.0.0.0:8087 failed:
+port is already allocated</pre>
+      <div class="box"><span class="lbl">Из контейнера на host</span><code>--add-host=host.docker.internal:host-gateway</code> → в <code>/etc/hosts</code> записывается gateway bridge. Сервис на host должен слушать <code>0.0.0.0</code> или IP bridge.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Вход — DNAT</h4><p>Адрес внешнего пакета заменяется на IP контейнера. Поэтому правила INPUT не срабатывают ( <code>ufw</code> — Docker · Урок 5).</p></div>
+      <div class="card" data-n="2"><h4>Выход — MASQUERADE</h4><p>Источник пакета, уходящего наружу, заменяется на IP host. Интернет не видит IP контейнера.</p></div>
+      <div class="card" data-n="3"><h4><code>docker-proxy</code></h4><p>Для соединений с самого host на <code>localhost:8087</code> и некоторых других случаев. Отдельный процесс на каждый порт (по одному на IPv4 и IPv6).</p></div>
+      <div class="card" data-n="4"><h4>Внутри <code>-p</code> не нужен</h4><p><code>client</code> → <code>http://api:80</code> — порт контейнера. <code>-p</code> нужен только для host и внешнего мира.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Снаружи: <code>host:HOST_PORT</code>. Изнутри: <code>имя:ПОРТ_КОНТЕЙНЕРА</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Диагностика</div>
+  <h2>«Не подключается» — 5 шагов снизу вверх</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>Вопрос</th><th>Команда</th><th>Признак ошибки</th></tr>
+    <tr><td>1</td><td>Контейнер жив?</td><td><code>docker ps -a</code> · <code>docker logs api</code></td><td><code>Exited</code>, цикл restart</td></tr>
+    <tr><td>2</td><td>В одной сети?</td><td><code>docker inspect -f '{{json .NetworkSettings.Networks}}' api</code></td><td>нет общей сети</td></tr>
+    <tr><td>3</td><td>Имя находится?</td><td><code>docker exec client nslookup api</code></td><td><code>bad address</code> → шаг 2 или default bridge</td></tr>
+    <tr><td>4</td><td>Приложение слушает и где?</td><td><code>docker run --rm --network container:api nicolaka/netshoot ss -ltn</code></td><td><code>127.0.0.1:…</code> или другой порт</td></tr>
+    <tr><td>5</td><td>Порт правильный?</td><td><code>docker exec client wget -qO- -T2 http://api:80</code> · <code>docker port api</code></td><td><code>Connection refused</code>, <code>curl: (56)</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <pre class="term" style="font-size:8.5px;flex:1.25">
+$ docker logs --tail 2 shop-app
+06:55:12 XATO: shop-db ga ulanib boʻlmadi: wget: bad address 'shop-db'
+06:55:15 XATO: shop-db ga ulanib boʻlmadi: wget: bad address 'shop-db'
+$ F='{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}'
+$ docker inspect -f "$F" shop-app shop-db
+shop-front
+shop-back
+$ docker network connect shop-back shop-app
+$ docker logs --tail 1 shop-app
+06:55:18 OK: shop-db javob berdi</pre>
+    <table class="tbl">
+      <tr><th>Сообщение</th><th>Обычная причина</th></tr>
+      <tr><td><code>bad address</code></td><td>DNS: другая сеть, default bridge или ошибка в имени</td></tr>
+      <tr><td><code>Connection refused</code></td><td>IP есть, порт закрыт: неверный порт или приложение не работает</td></tr>
+      <tr><td><code>timeout</code> / <code>100% packet loss</code></td><td>пакет потерян: изоляция, firewall</td></tr>
+      <tr><td><code>Network unreachable</code></td><td>нет маршрута: <code>--internal</code>, <code>none</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в сети Docker</h2>
+  <div class="errs">
+    <div class="err"><h4>Имя в default bridge</h4><div class="bad">docker run --name api …</div><div class="good">docker run --name api --network dev …</div><p>В default bridge нет DNS: <code>wget: bad address 'api'</code>.</p></div>
+    <div class="err"><h4>Порт host внутри</h4><div class="bad">wget http://api:8087</div><div class="good">wget http://api:80</div><p><code>-p 8087:80</code> — только для внешнего мира. Изнутри — <code>Connection refused</code>.</p></div>
+    <div class="err"><h4>Привязка к IP</h4><div class="bad">DB_HOST=172.18.0.2</div><div class="good">DB_HOST=db</div><p>При пересоздании контейнера IP меняется. Имя — нет.</p></div>
+    <div class="err"><h4>nginx помнит старый IP</h4><div class="bad">proxy_pass http://api;</div><div class="good">resolver 127.0.0.11 valid=10s;<br>set $up http://api; proxy_pass $up;</div><p>nginx разрешает имя при старте: если <code>api</code> обновить, запрос зависнет.</p></div>
+    <div class="err"><h4>Порт DB открыт</h4><div class="bad">docker run -p 5432:5432 postgres</div><div class="good">--network backend</div><p>Если приложение в одной сети с DB, <code>-p</code> не нужен. DB не открывается в интернет.</p></div>
+    <div class="err"><h4>Конфликт subnet</h4><div class="bad">VPN: 172.18.0.0/16 + Docker</div><div class="good">--subnet 10.50.0.0/24</div><p>Host теряет маршрут до VPN: SSH обрывается. В <code>daemon.json</code> — <code>default-address-pools</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars6-lab.zip && cd docker-dars6-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part3-lab.sh --setup N
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars6-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">N1–N5</span></div>
+  <h2>Docker · Урок 6 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N1"><p><code>dev</code> — ваша собственная сеть bridge. В ней <code>api</code>: <code>nginx:1.27-alpine</code>, в фоне, без публикации порта.</p><div class="chk"><code>./docker-part3-lab.sh --check N1</code></div><div class="hint"><code>docker network create dev</code> ; <code>docker run -d --name api --network dev …</code></div></div>
+    <div class="task" data-id="N2"><p><code>client</code>: <code>alpine:3.20</code>, в <code>dev</code>, <code>sleep 1d</code>. Из него должен открываться <code>http://api</code>. Каким DNS-сервером он пользуется? → <code>N2:</code> в <code>javoblar3.txt</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check N2</code></div><div class="hint"><code>docker exec client cat /etc/resolv.conf</code></div></div>
+    <div class="task" data-id="N3"><p>Почему из <code>old-client</code> не открывается <code>http://old-web</code>? Впишите IP <code>old-web</code> в <code>N3:</code> и подключите оба к <code>dev</code> без пересоздания.</p><div class="chk"><code>./docker-part3-lab.sh --check N3</code></div><div class="hint"><code>docker network connect dev old-web</code> ; <code>docker network connect dev old-client</code></div></div>
+    <div class="task" data-id="N4"><p><code>backend</code>: subnet <code>172.30.0.0/24</code>, gateway <code>172.30.0.1</code>. В ней <code>db1</code>: <code>alpine:3.20</code>, <code>sleep 1d</code>, постоянный IP <code>172.30.0.10</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check N4</code></div><div class="hint"><code>--subnet --gateway</code> ; <code>--network backend --ip 172.30.0.10</code></div></div>
+    <div class="task" data-id="N5"><p><code>api2</code>: <code>nginx:1.27-alpine</code>, в <code>dev</code>, с дополнительным именем <code>web</code>. Из <code>client</code> должен открываться <code>http://web</code>.</p><div class="chk"><code>./docker-part3-lab.sh --check N5</code></div><div class="hint"><code>--network-alias web</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">N6–N10</span> ★</div>
+  <h2>Docker · Урок 6 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N6 ★"><p>Сеть <code>frontend</code>. <code>ui</code> — только в <code>frontend</code>, <code>gw</code> — в <code>frontend</code> и <code>backend</code> ( <code>alpine:3.20</code>, <code>sleep 1d</code> ). <code>gw</code> видит <code>db1</code>, <code>ui</code> — нет.</p><div class="chk"><code>./docker-part3-lab.sh --check N6</code></div><div class="hint"><code>docker network connect backend gw</code> ; <code>docker exec ui ping -c1 db1</code> → <code>bad address</code></div></div>
+    <div class="task" data-id="N7 ★"><p><code>secure</code> — сеть <code>--internal</code>. <code>vault</code>, <code>vault2</code> ( <code>alpine:3.20</code>, <code>sleep 1d</code> ): видят друг друга по имени, маршрута по умолчанию нет.</p><div class="chk"><code>./docker-part3-lab.sh --check N7</code></div><div class="hint"><code>docker exec vault ip route</code> ; <code>docker exec vault ping -c1 vault2</code></div></div>
+    <div class="task" data-id="N8 ★"><p><code>shop-app</code> не может подключиться к <code>shop-db</code>. Найдите причину и исправьте, не пересоздавая контейнеры.</p><div class="chk"><code>./docker-part3-lab.sh --check N8</code></div><div class="hint"><code>docker logs shop-app</code> → 5 шагов со слайда 13</div></div>
+    <div class="task" data-id="N9 ★"><p>У <code>p1</code>, <code>p2</code> ( <code>nginx:1.27-alpine</code>, в <code>dev</code> ) общее имя <code>pool</code>. <code>nslookup pool</code> в <code>client</code> возвращает два адреса.</p><div class="chk"><code>./docker-part3-lab.sh --check N9</code></div><div class="hint"><code>--network-alias pool</code> у обоих</div></div>
+    <div class="task" data-id="N10 ★"><p><code>side</code>: <code>alpine:3.20</code>, <code>sleep 1d</code>, в network namespace <code>api</code>. Изнутри <code>http://127.0.0.1</code> открывает nginx.</p><div class="chk"><code>./docker-part3-lab.sh --check N10</code></div><div class="hint"><code>--network container:api</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 6 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">N6–N10</span>: <code>./docker-part3-lab.sh --check N</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Эксперимент с диагностикой</h4><p>Подключите <code>nicolaka/netshoot</code> к <code>dev</code> и к namespace <code>api</code>. Сохраните результаты <code>dig</code>, <code>ss -ltn</code>, <code>ip route</code>. Почему вывод <code>ss</code> в двух случаях различается? Объясните в 3 предложениях.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: стек из трёх уровней (без Compose)</h4><ul class="dots">
+      <li>Сети <code>frontend</code> и <code>--internal</code> <code>backend</code>.</li>
+      <li>proxy ( <code>nginx:1.27-alpine</code> ): только <code>frontend</code>, <code>-p 127.0.0.1:8088:80</code>, конфигурация — bind mount <code>:ro</code>.</li>
+      <li>notes ( <code>lab3/notes:1</code>, сначала <code>--setup V</code> ): <code>frontend</code> + <code>backend</code>, без публикации порта. proxy подключается к нему через <code>http://notes:8080</code>.</li>
+      <li>db ( <code>postgres:17-alpine</code> ): только <code>backend</code>, volume <code>pgdata</code>, пароль в env-файле.</li>
+      <li>Докажите: <code>curl 127.0.0.1:8088/notes</code> работает; db из proxy не видна; из db нет интернета; при обновлении notes proxy продолжает работать.</li>
+      <li><code>README.md</code>: схема сети и все команды.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: Docker Compose — все сегодняшние команды сетей и контейнеров в одном файле <code>compose.yaml</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 6</div>
+  <h2>Docker networking — на одной странице</h2>
+  <div class="cheat" style="grid-template-columns:1fr 1fr">
+    <div class="cs"><h5>Управление сетью</h5><dl>
+      <dt><code>docker network ls</code></dt><dd>список с commit</dd>
+      <dt><code>docker network create dev</code></dt><dd>своя bridge</dd>
+      <dt><code>--subnet 172.30.0.0/24 --gateway …</code></dt><dd>свой диапазон адресов</dd>
+      <dt><code>docker network inspect dev</code></dt><dd>subnet, участники</dd>
+      <dt><code>docker network rm dev · prune</code></dt><dd>удалить</dd></dl></div>
+    <div class="cs"><h5>Подключение контейнера</h5><dl>
+      <dt><code>docker run --network dev …</code></dt><dd>при создании</dd>
+      <dt><code>docker network connect dev web</code></dt><dd>на ходу</dd>
+      <dt><code>docker network disconnect dev web</code></dt><dd>отключить</dd>
+      <dt><code>--network-alias db</code></dt><dd>дополнительное DNS-имя</dd>
+      <dt><code>--ip 172.30.0.10</code></dt><dd>постоянный IP</dd></dl></div>
+    <div class="cs"><h5>Режимы и границы</h5><dl>
+      <dt><code>--network host</code></dt><dd>без изоляции, <code>-p</code> нет</dd>
+      <dt><code>--network none</code></dt><dd>только <code>lo</code></dd>
+      <dt><code>--network container:api</code></dt><dd>один namespace</dd>
+      <dt><code>docker network create --internal s</code></dt><dd>сеть без интернета</dd>
+      <dt><code>-p 127.0.0.1:8080:80</code></dt><dd>наружу, только локально</dd></dl></div>
+    <div class="cs"><h5>Диагностика</h5><dl>
+      <dt><code>cat /etc/resolv.conf</code></dt><dd><code>127.0.0.11</code></dd>
+      <dt><code>nslookup api</code></dt><dd>имя → IP</dd>
+      <dt><code>wget -qO- -T2 http://api:80</code></dt><dd>отвечает ли порт</dd>
+      <dt><code>… nicolaka/netshoot ss -ltn</code></dt><dd>кто слушает</dd>
+      <dt><code>iptables -t nat -S | grep DNAT</code></dt><dd>опубликованные порты</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 6 · Итоги</div>
+  <h2>Связывайте по имени, разделяйте сетями</h2>
+  <p class="lead">Каждый проект — в своей сети. Сервисы находят друг друга по имени, IP никто не заучивает; наружу выходит только нужный порт, внутренняя часть закрыта.</p>
+  <div class="points"><div>default bridge = нет DNS</div><div>внутри — порт контейнера</div><div>диагностика — снизу вверх</div></div>
+</section>
+
+</body>
+</html>
