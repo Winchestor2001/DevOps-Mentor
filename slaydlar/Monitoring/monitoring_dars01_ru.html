@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 1 — Observability, SLI, SLO, error budget · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Docker · Dars 2 (docker logs), Docker · Dars 7 (docker compose up/logs), Linux · Dars 4 (grep, wc), Linux · Dars 8 (curl)
+     Yangi (shu darsda): observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate
+     Eslatma: sintaksis yoʻq — faqat tushuncha va hisob-kitob. Metrika formati, soʻrov tili, dashboard va alert keyingi darslarda. -->
+<body data-modul="Monitoring" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 1 · 2 часа</div>
+  <h1>Observability, SLI и SLO</h1>
+  <div class="sub">Система работает хорошо? — отвечаем цифрой</div>
+  <div class="goal"><b>Цель блока:</b> различать три сигнала (метрика, лог, трейс); считать SLI и SLO; понимать error budget и burn rate.</div>
+  <div class="chips">Разберём: <span>observability</span><span>метрика</span><span>лог</span><span>трейс</span><span>SLI</span><span>SLO</span><span>error budget</span><span>burn rate</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем нужно</div>
+  <h2>«Работает» — недостаточно</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Контейнер жив</h4><p>Процесс работает, но пользователь не может оплатить.</p></div>
+    <div class="card" data-n="2"><h4>Ошибка обнаруживается поздно</h4><p>Пока клиент не напишет, никто не знает. Monitoring — узнать об этом <b>раньше</b>.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Вопрос</span>Что значит «хорошо» для системы? Ответ должен быть в цифрах — SLI и SLO (последняя часть этого урока).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Observability</div>
+  <h2>Видеть внутреннее состояние снаружи</h2>
+  <div class="box"><span class="lbl">Определение</span><b>Observability</b> — способность по сигналам, которые выдаёт система, понять, что происходит внутри. <b>Monitoring</b> — сбор, показ этих сигналов и оповещение.</div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Monitoring</h4><p>Заранее известные вопросы: «память превысила 90%?»</p></div>
+    <div class="card" data-n="2"><h4>Observability</h4><p>Вопросы, которые заранее не продумывали: «почему именно у этого клиента медленно?»</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Три сигнала</div>
+  <h2>Метрика, лог, трейс</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Метрика</h4><p><b>Числа</b> по времени: число запросов, доля ошибок, память. Дёшево, быстро, показывает тренд. <i>«Что произошло?»</i></p></div>
+    <div class="card" data-n="2"><h4>Лог</h4><p>Текст отдельных <b>событий</b>: «заказ 4821 не оплачен, timeout шлюза». <i>«Что именно случилось?»</i></p></div>
+    <div class="card" data-n="3"><h4>Трейс</h4><p><b>Путь</b> одного запроса через сервисы и время каждого шага. <i>«Где медленно?»</i></p></div>
+  </div>
+  <div class="box">Работают вместе: метрика показывает проблему, трейс находит место, лог называет причину.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Какой сигнал</div>
+  <h2>Выбирайте по вопросу</h2>
+  <table class="tbl">
+    <tr><th>Вопрос</th><th>Сигнал</th></tr>
+    <tr><td>Выросла ли доля ошибок за последние 5 минут?</td><td>метрика</td></tr>
+    <tr><td>Почему заказ не оплачен?</td><td>лог</td></tr>
+    <tr><td>Запрос 240 ms — какой сервис медленный?</td><td>трейс</td></tr>
+  </table>
+  <div class="box bad"><b>Ошибка:</b> искать всё в логах. Для тренда и доли метрика быстрее и дешевле; лог лишь выясняет «что случилось».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · SLI</div>
+  <h2>SLI — что измеряем</h2>
+  <div class="box"><span class="lbl">Определение</span><b>SLI</b> (Service Level Indicator) — измеряемый показатель качества сервиса.</div>
+  <pre class="term">SLI = yaxshi soʻrovlar / barcha soʻrovlar × 100%
+
+shop-api: 400 soʻrov, 10 tasi 500 xato
+SLI = (400 − 10) / 400 × 100% = 97.5%</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Доступность</h4><p>Доля успешных ответов.</p></div>
+    <div class="card" data-n="2"><h4>Задержка</h4><p>Какая доля запросов быстрее 300 ms.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · SLO и SLA</div>
+  <h2>SLO — цель, SLA — обещание</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SLO</h4><p>Внутренняя цель: «за 30 дней <b>99.9%</b> запросов успешны». Команда задаёт сама.</p></div>
+    <div class="card" data-n="2"><h4>SLA</h4><p><b>Договорное</b> обещание клиенту, при нарушении — штраф/компенсация. Обычно мягче, чем SLO.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>SLI <b>измеряет</b>, SLO <b>ставит цель</b>, SLA <b>обещает</b>. 100% — не цель: она останавливает быстрые изменения и очень дорога.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Error budget</div>
+  <h2>Бюджет ошибок — право рисковать</h2>
+  <pre class="term">error budget = 1 − SLO
+SLO 99.9%  →  byudjet 0.1%
+
+30 kun × 24 soat × 60 daqiqa × 0.001 ≈ 43 daqiqa</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Бюджет есть</h4><p>Выпускаем новую функцию, экспериментируем.</p></div>
+    <div class="card bad" data-n="2"><h4>Бюджет закончился</h4><p>Новые релизы останавливаются, занимаемся стабильностью.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Burn rate</div>
+  <h2>Как быстро расходуется бюджет</h2>
+  <pre class="term">burn rate = joriy xato ulushi / SLO ruxsat bergan xato ulushi
+
+joriy xato ulushi 2.5%, ruxsat 0.1%  →  burn rate = 25</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1</h4><p>Бюджета хватит на 30 дней <b>ровно</b>.</p></div>
+    <div class="card bad" data-n="2"><h4>25</h4><p>В таком темпе бюджет закончится не за 30 дней, а примерно через <b>1 день</b> с небольшим.</p></div>
+  </div>
+  <div class="box">Если burn rate высокий — действовать сразу. Низкий, но стабильно выше нормы — плановая работа. (Превращение в alert — Урок 5.)</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Лаб-среда</div>
+  <h2>shop-api и логи</h2>
+  <pre class="term">$ unzip 1-shop-logs.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/1-shop-logs
+$ docker compose up -d --build
+$ ./load.sh
+$ docker compose logs --no-log-prefix app | tail</pre>
+  <div class="box"><span class="lbl">Запомните</span><code>docker compose</code> — Docker · Урок 7, <code>grep</code> — Linux · Урок 4. Каждый 10-й запрос <code>/checkout</code> возвращает <code>500</code> — расчёт получается точным.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">M1–M3</span></div>
+  <h2>Monitoring · Урок 1 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M1"><p>В папке проекта поднимите stack: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> должен отвечать.</p><div class="chk"><code>./lab.sh --check M1</code></div><div class="hint"><code>docker compose up -d --build</code></div></div>
+    <div class="task" data-id="M2"><p>Запустите <code>./load.sh</code>. По логам посчитайте <b>SLI</b> (процент успешных запросов) и запишите в <code>sli.txt</code> (например <code>97.5</code>).</p><div class="chk"><code>./lab.sh --check M2</code></div><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — ошибки; <code>grep -c 'HTTP/1.1"'</code> — все</div></div>
+    <div class="task" data-id="M3"><p>Для <b>SLO 99.9% / 30 дней</b> посчитайте error budget в минутах и запишите в <code>budget.txt</code>.</p><div class="chk"><code>./lab.sh --check M3</code></div><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">M4–M5</span></div>
+  <h2>Monitoring · Урок 1 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="M4"><p>Запишите в <code>signals.txt</code> сигнал для 4 сценариев (<code>metrika</code>, <code>log</code> или <code>treys</code>), по одному на строку: <code>1=...</code>. Сценарии: <b>1</b> выросла ли доля ошибок за последние 5 минут · <b>2</b> почему заказ №4821 не оплачен · <b>3</b> запрос 240 ms, какой сервис медленный · <b>4</b> как растёт память за сутки.</p><div class="chk"><code>./lab.sh --check M4</code></div><div class="hint">тренд/доля — метрика (<code>metrika</code>); подробности одного события — лог (<code>log</code>); путь через сервисы — трейс (<code>treys</code>)</div></div>
+    <div class="task" data-id="M5"><p>Посчитайте <b>Burn rate</b>: текущая доля ошибок / доля ошибок, допустимая SLO. Запишите в <code>burn.txt</code>.</p><div class="chk"><code>./lab.sh --check M5</code></div><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI разделите на 100</div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 1 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — измените <code>FAIL_EVERY</code> в <code>compose.yaml</code> на <code>100</code>, поднимите stack заново, после <code>./load.sh</code> пересчитайте SLI. SLO 99.9% выполнен?</p></div>
+    <div class="task"><p><b>2. Понятие</b> — напишите для своего сервиса один SLI и один SLO (что измеряется, за какой период, какая цифра).</p></div>
+    <div class="task"><p><b>3. Понятие</b> — почему мы не ставим SLO 100%? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Prometheus — автоматический сбор метрик.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 1 · Итоги</div>
+  <h2>Сначала цифра, потом цель</h2>
+  <div class="box">Observability — понимать внутреннее состояние по сигналам. Три сигнала: метрика (что произошло), лог (что именно), трейс (где). SLI измеряет, SLO ставит цель, SLA обещает. Error budget = 1 − SLO. Burn rate — скорость расхода бюджета.</div>
+</section>
+
+</body>
+</html>
