@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Docker · Урок 9 — Оптимизация и production · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): docker image ls (DISK USAGE / CONTENT SIZE), base image tanlash (-slim, alpine/musl, distroless, ubi-micro, scratch), CGO_ENABLED=0,
+     -ldflags "-s -w", -trimpath, COPY --from=build, scratch tuzoqlari (passwd, zoneinfo, CA, /tmp), qatlam tartibi va kesh, build context (.dockerignore ning oqibati),
+     RUN --mount=type=cache / secret / ssh, --secret id=,src=, --cap-drop / --cap-add, --security-opt no-new-privileges, skanerlash (trivy, scout, grype), cosign, SBOM,
+     docker push --all-tags, semver teglar (1.0.1 / 1.0 / 1 / sha-… / rc), suzuvchi teglar, OCI label lar, -X main.version, digest bilan deploy, rollback, canary, release.sh
+     Kerak boʻlsa (oldingi darslardan): Docker · Dars 3 (registry, login, --password-stdin, tag, push, /v2/ API, RepoDigests, history), Dars 4 (build, Dockerfile, multi-stage, ARG, LABEL,
+     USER, HEALTHCHECK, .dockerignore, --build-arg), Dars 5 (--read-only, --tmpfs, --memory, --pids-limit, --user, UID), Dars 8 (inspect, --network container:X, healthcheck);
+     Git moduli (tag, switch, rev-parse); Linux (curl, jq, bash) -->
+<body data-modul="Docker" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Docker · Урок 9 · 2 часа</div>
+  <h1>Оптимизация и<br>production</h1>
+  <div class="sub" style="max-width:640px">От «работает» на 500 MB до релиза на 8 MB — с версиями и безопасностью</div>
+  <div class="goal"><b>Цель блока:</b> измерять и уменьшать размер image (multi-stage, <code>scratch</code>, <code>distroless</code>), управлять build context и кешем, запускать контейнер с минимальными правами, выпускать image с semver-тегами, OCI label и digest.</div>
+  <div class="chips">Разберём: <span>размер</span><span>base image</span><span>multi-stage</span><span>scratch</span><span><code>.dockerignore</code></span><span>BuildKit</span><span><code>--read-only</code></span><span><code>--cap-drop</code></span><span>registry</span><span>semver</span><span>OCI label</span><span>digest</span><span><code>release.sh</code></span><span>лаб</span></div>
+  <div class="date">Docker · Урок 9 · 2026</div>
+  <img class="icon" src="../_theme/icons/docker.svg" alt="">
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Зачем оптимизация</div>
+  <h2>Сначала измерьте: что внутри 508 MB</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker image ls prod/app
+IMAGE            ID             DISK USAGE   CONTENT SIZE
+prod/app:1.0.0   f8dcac58b6c2       8.29MB         2.45MB
+prod/app:fat     af3a6bf1b08d        508MB          118MB
+$ docker history --format '{{.Size}}\t{{.CreatedBy}}' prod/app:fat
+0B      CMD ["app"]
+96.2MB  RUN /bin/sh -c go build -o /usr/local/bin/app .   # кеш build
+31.8MB  COPY . . # buildkit                           # .git, testdata
+8.19kB  WORKDIR /src
+251MB   COPY /target/ / # buildkit                    # Go toolchain
+1.33MB  RUN /bin/sh -c apk add --no-cache ca-certificates
+9.31MB  ADD alpine-minirootfs-….tar.gz /</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker history --format '{{.Size}}\t{{.CreatedBy}}' prod/app:1.0.0
+0B      ENTRYPOINT ["/app"]
+0B      USER 65532:65532
+6.3MB   COPY /out/app /app # buildkit                 # только бинарник</pre>
+      <div class="alert"><b>Docker 29+</b> <code>docker image ls</code> показывает два столбца: <code>DISK USAGE</code> — размер на диске (распакованный), <code>CONTENT SIZE</code> — сжатый размер, который скачивается из registry. В старых версиях один <code>SIZE</code> — размер на диске.</div>
+      <div class="box"><span class="lbl">В этом уроке</span>Уменьшим один Go-сервис ( <code>prod-app</code> ) с 508 MB до 8 MB, а затем выпустим его релиз с версией, тегами и digest.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Большой image</th><th>Результат</th></tr>
+        <tr><td>медленные <code>pull</code> и deploy</td><td>каждый новый сервер, каждый autoscale — сотни MB по сети</td></tr>
+        <tr><td>расходы на диск и registry</td><td>каждый релиз — новые слои; registry и диски node заполняются</td></tr>
+        <tr><td>поверхность атаки</td><td>shell, менеджер пакетов, компилятор — готовые инструменты для атакующего</td></tr>
+        <tr><td>шум CVE</td><td>сканер находит уязвимости в сотнях пакетов, которыми приложение не пользуется</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Измерение — <code>docker history</code></h4><p>Каждый слой — одна инструкция Dockerfile и её размер. Самые большие строки — первые кандидаты.</p></div>
+      <div class="card" data-n="2"><h4>Build и runtime — разные</h4><p>Компилятор, кеш <code>go mod</code>, тестовые данные нужны только для сборки. Для запуска — только бинарник и его зависимости.</p></div>
+      <div class="card" data-n="3"><h4>Цель — не «маленький», а «нужный»</h4><p>Оптимизация — не самоцель: в image должно быть то, что нужно для работы приложения, и ничего лишнего.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Base image</div>
+  <h2>Выбор base image: что входит, что остаётся</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <table class="tbl">
+        <tr><th>Image</th><th>Размер*</th><th>Shell</th><th>Менеджер пакетов</th><th>libc</th></tr>
+        <tr><td><code>python:3.12</code></td><td>1.62 GB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>python:3.12-slim</code></td><td>205 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>python:3.12-alpine</code></td><td>79.5 MB</td><td>sh</td><td>apk</td><td>musl</td></tr>
+        <tr><td><code>ubuntu:24.04</code></td><td>141 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>debian:bookworm-slim</code></td><td>138 MB</td><td>bash</td><td>apt</td><td>glibc</td></tr>
+        <tr><td><code>ubi9/ubi-minimal</code></td><td>154 MB</td><td>bash</td><td>microdnf</td><td>glibc</td></tr>
+        <tr><td><code>ubi9/ubi-micro</code></td><td>33 MB</td><td>bash</td><td>—</td><td>glibc</td></tr>
+        <tr><td><code>alpine:3.20</code></td><td>13.7 MB</td><td>sh</td><td>apk</td><td>musl</td></tr>
+        <tr><td><code>distroless/base-debian12</code></td><td>43.5 MB</td><td>—</td><td>—</td><td>glibc</td></tr>
+        <tr><td><code>distroless/static-debian12</code></td><td>6.18 MB</td><td>—</td><td>—</td><td>—</td></tr>
+        <tr><td><code>scratch</code></td><td>0</td><td>—</td><td>—</td><td>—</td></tr>
+      </table>
+      <p style="font-size:10px;margin-top:6px">* <code>DISK USAGE</code>, измерено на стенде; немного отличается в зависимости от архитектуры и версии. <code>ubi9/*</code> — <code>registry.access.redhat.com</code>, <code>distroless/*</code> — <code>gcr.io</code>.</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>-slim</code> — первый шаг</h4><p>В полном <code>python:3.12</code> есть компилятор, header-файлы, документация. <code>-slim</code> — тот же Debian, но без лишнего: 1.62 GB → 205 MB.</p></div>
+      <div class="card" data-n="2"><h4><code>alpine</code> — musl</h4><p>Очень маленький, но не glibc. Готовые бинарные пакеты (Python wheel, native-модули Node) могут пересобираться или вести себя иначе.</p></div>
+      <div class="card" data-n="3"><h4><code>distroless</code> и <code>ubi-micro</code></h4><p>Есть runtime приложения, инструментов нет. В <code>distroless</code> нет даже shell — ни атакующий, ни вы не сделаете <code>exec sh</code>. <code>ubi-micro</code> — для окружений RHEL.</p></div>
+      <div class="card" data-n="4"><h4><code>scratch</code> — пустой</h4><p>Файловая система полностью пустая. Только для статических бинарников: Go ( <code>CGO_ENABLED=0</code> ), Rust ( <code>musl</code> ). Всё остальное добавляете сами.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Tag должен быть точным: <code>python:3.12-slim</code>, <code>alpine:3.20</code> — не <code>latest</code>. Base image — тоже ваша зависимость: при его обновлении пересоберите и проверьте image.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Multi-stage → scratch</div>
+  <h2>Собираем в builder, в <code>scratch</code> берём только бинарник</h2>
+  <div class="row">
+    <div class="col" style="flex:1.1">
+      <pre class="term df" style="font-size:8.5px" data-title="Dockerfile">
+# этап 1: toolchain
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+RUN go mod download                    # слой зависимостей
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/app .
+
+# этап 2: пустой
+FROM scratch
+COPY --from=build /out/app /app
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/app"]</pre>
+      <pre class="term" style="font-size:8px">
+$ docker build -t demo/app:scratch .
+$ docker image ls demo/app
+IMAGE              DISK USAGE   CONTENT SIZE
+demo/app:scratch       8.29MB         2.45MB
+$ docker run --rm --entrypoint /bin/sh demo/app:scratch
+docker: Error response from daemon: … exec: "/bin/sh": stat /bin/sh:
+no such file or directory</pre>
+      <div class="alert"><b>Внимание:</b> в <code>scratch</code> нет shell: <code>RUN</code>, <code>CMD</code> / <code>HEALTHCHECK</code> в shell-форме и <code>exec … sh</code> не работают — только exec-форма.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Что даёт</th></tr>
+        <tr><td><code>CGO_ENABLED=0</code></td><td>статический бинарник: не привязан к libc — работает в <code>scratch</code></td></tr>
+        <tr><td><code>-ldflags "-s -w"</code></td><td>убирает debug-информацию и таблицу символов: 13.1 → 8.29 MB</td></tr>
+        <tr><td><code>-trimpath</code></td><td>убирает пути ( <code>/src/…</code> ) из бинарника</td></tr>
+        <tr><td><code>AS build</code> + <code>COPY --from=build</code></td><td>в итоговый image попадает только указанный файл</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Итоговый image = последний <code>FROM</code></h4><p>Слои builder-этапа в итоговый image не входят. 251 MB toolchain и 96 MB кеша остаются на машине сборки.</p></div>
+      <div class="card" data-n="2"><h4>Динамический бинарник в <code>scratch</code></h4><p>Бинарник с включённым CGO ищет <code>ld-musl</code> или <code>ld-linux</code>. В <code>scratch</code> его нет: <code>exec /app: no such file or directory</code> — ловушка интерпретатора из Урока 8.</p></div>
+      <div class="card" data-n="3"><h4>Языки с интерпретатором</h4><p>Для Python, Node нужен runtime: итоговый этап — не <code>scratch</code>, а <code>-slim</code> или <code>distroless</code> (Урок 4).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Ловушки scratch</div>
+  <h2>Чего нет в <code>scratch</code> и как это проявляется</h2>
+  <table class="tbl">
+    <tr><th>Чего нет</th><th>Символ</th><th>Решение</th></tr>
+    <tr><td><code>/etc/passwd</code></td><td><code>unable to find user app: no matching entries in passwd file</code></td><td><code>USER 65532:65532</code> — число, а не имя (или скопируйте файл <code>passwd</code> из builder)</td></tr>
+    <tr><td><code>/bin/sh</code></td><td>healthcheck <code>unhealthy</code>: <code>exec: "/bin/sh": stat /bin/sh: no such file or directory</code></td><td>exec-форма: <code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code> — проверяет само приложение</td></tr>
+    <tr><td><code>/usr/share/zoneinfo</code></td><td><code>time.LoadLocation("Asia/Tashkent")</code> ошибка → <code>/time</code> <code>500</code></td><td><code>go build -tags timetzdata</code> или <code>COPY --from=build /usr/share/zoneinfo …</code></td></tr>
+    <tr><td>Сертификаты CA</td><td>внешние HTTPS-запросы падают с ошибкой сертификата</td><td><code>COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/</code></td></tr>
+    <tr><td><code>/tmp</code></td><td>нельзя создать временный файл</td><td><code>--tmpfs /tmp</code> или настройка <code>os.TempDir</code> в приложении</td></tr>
+    <tr><td><code>curl</code>, <code>ps</code>, <code>ls</code></td><td>нельзя зайти внутрь через <code>docker exec</code></td><td>соседний контейнер: <code>--network container:X</code>, <code>--pid container:X</code> (Урок 8)</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="col" style="flex:1.2">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm tmp/un        # USER app — в scratch
+docker: Error response from daemon: unable to find user app:
+no matching entries in passwd file
+$ docker inspect -f '{{.State.Health.Status}} | {{(index .State.Health.Log 0).Output}}' tmp-sh
+unhealthy | OCI runtime exec failed: … exec: "/bin/sh": stat /bin/sh: no such file or directory
+$ curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8098/time    # 1.0.0
+500</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почему <code>65532</code></h4><p>UID пользователя <code>nonroot</code> в <code>distroless</code>. Подойдёт любое число — главное, не <code>0</code>. Если нужно писать в volume, владельцем папки должен быть этот UID.</p></div>
+      <div class="card" data-n="2"><h4>Проверка — одна команда</h4><p><code>docker run --rm IMAGE</code> и <code>docker run --rm IMAGE health</code>: чего не хватает, покажет уже первый запуск.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Кеш и context</div>
+  <h2>Порядок слоёв, кеш и <code>.dockerignore</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8px">
+# без .dockerignore
+$ docker build --progress=plain -t prod/app:dev . 2&gt;&amp;1 | grep 'transferring context'
+#6 transferring context: 31.50MB 0.1s done
+# с .dockerignore
+$ cat .dockerignore
+.git
+secrets/
+testdata/
+*.log
+Dockerfile*
+.dockerignore
+$ docker build --progress=plain -t prod/app:dev . 2&gt;&amp;1 | grep 'transferring context'
+#6 transferring context: 112B done</pre>
+      <pre class="term df" data-title="Tartib: kam oʻzgaradigan — tepada">
+# меняется редко
+COPY go.mod go.sum ./
+RUN go mod download       # кеш — если зависимости не изменились
+# меняется в каждом commit
+COPY . .
+RUN go build …</pre>
+      <div class="alert"><b>Внимание:</b> если исключить в <code>.dockerignore</code> <code>main.go</code> или <code>go.mod</code>, build упадёт на <code>COPY</code>. Список составляйте аккуратно: сначала исключите, потом проверьте build.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>без <code>.dockerignore</code></th><th>Последствие</th></tr>
+        <tr><td><code>.git/</code></td><td>каждый commit меняет context → кеш <code>COPY . .</code> ломается; история попадает в image</td></tr>
+        <tr><td><code>secrets/</code>, <code>.env</code></td><td><code>COPY . .</code> записывает секреты в слой image — читаются через <code>docker history</code> и <code>save</code></td></tr>
+        <tr><td><code>testdata/</code>, <code>node_modules/</code></td><td>сотни MB отправляются в daemon при каждом build</td></tr>
+        <tr><td><code>*.log</code>, <code>build/</code></td><td>даже незначительное изменение файла ломает кеш</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Как работает кеш</h4><p>Docker сравнивает инструкцию и входящие в неё файлы. Изменился один слой — всё после него выполняется заново.</p></div>
+      <div class="card" data-n="2"><h4>Context отправляется в daemon</h4><p><code>.</code> в <code>docker build .</code> — это context. Docker передаёт в BuildKit всё из него (кроме игнорируемого), даже если <code>COPY</code> этого не использует.</p></div>
+      <div class="card" data-n="3"><h4><code>.gitignore</code> ≠ <code>.dockerignore</code></h4><p>Docker не читает <code>.gitignore</code>. Файл, которого нет в Git ( <code>secrets/</code> ), есть на диске — и попадает в context.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · BuildKit</div>
+  <h2>Cache mount и secret mount</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" data-title="Cache mount">
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -o /out/app .</pre>
+      <pre class="term" style="font-size:8.5px">
+# main.go меняется каждый раз
+cache mount siz:   build 1: 5592 ms   build 2: 5597 ms
+cache mount bilan: build 1: 3857 ms   build 2:  600 ms</pre>
+      <pre class="term" style="font-size:8.5px">
+# ✗ через ARG
+$ docker build --build-arg TOKEN=s3cr3t-abc -t tmp/leak .
+$ docker history --no-trunc --format '{{.CreatedBy}}' tmp/leak | head -2
+RUN |1 TOKEN=s3cr3t-abc /bin/sh -c echo "using $TOKEN" > /dev/null
+ARG TOKEN=s3cr3t-abc
+# ✓ через secret mount
+$ docker build --secret id=token,src=./token -t tmp/sec .
+$ docker history --no-trunc --format '{{.CreatedBy}}' tmp/sec | head -1
+RUN /bin/sh -c test -n "$TOKEN" &amp;&amp; echo token-uzunligi=${#TOKEN}</pre>
+      <pre class="term df" data-title="Secret mount">
+RUN --mount=type=secret,id=token,env=TOKEN \
+    test -n "$TOKEN" &amp;&amp; …</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Cache mount — не слой</h4><p>Папка в <code>target</code> сохраняется между build, но в image не попадает. Для кешей <code>go-build</code>, <code>pip</code>, <code>npm</code>, <code>apt</code>: даже при изменении кода повторной загрузки нет.</p></div>
+      <div class="card" data-n="2"><h4><code>ARG</code> и <code>ENV</code> — не секрет</h4><p>Значение <code>--build-arg</code> записывается в metadata image: любой, кто может прочитать <code>docker history</code>, его увидит. <code>ENV</code> ещё хуже: оно есть и внутри контейнера.</p></div>
+      <div class="card" data-n="3"><h4>Secret mount</h4><p>Файл или env существуют только во время этого <code>RUN</code> и в слой не записываются. Источник: <code>--secret id=token,src=FILE</code> или <code>env=VAR</code>. Внутри: <code>/run/secrets/token</code> или <code>env=TOKEN</code>.</p></div>
+      <div class="card" data-n="4"><h4><code>--ssh</code></h4><p>Передаёт в build SSH agent для клонирования приватных git-репозиториев: <code>RUN --mount=type=ssh git clone …</code>, <code>docker build --ssh default</code>.</p></div>
+      <div class="alert"><b>Внимание:</b> Сделать секрету <code>COPY</code>, а затем удалить его следующим <code>RUN rm</code> — не поможет: он останется в предыдущем слое и выйдет через <code>docker save</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Безопасность runtime</div>
+  <h2>Запуск с минимальными правами</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker run --rm --read-only alpine:3.20 touch /x
+touch: /x: Read-only file system
+$ docker run --rm --read-only --tmpfs /tmp \
+    alpine:3.20 sh -c 'touch /tmp/x &amp;&amp; echo tmp-ok'
+tmp-ok
+$ docker run --rm alpine:3.20 grep CapEff /proc/self/status
+CapEff: 00000000a80425fb            # по умолчанию 14 capability
+$ docker run --rm --cap-drop ALL alpine:3.20 grep CapEff /proc/self/status
+CapEff: 0000000000000000
+$ docker run --rm --cap-drop ALL alpine:3.20 chown 1:1 /etc/hosts
+chown: /etc/hosts: Operation not permitted     # даже root!
+$ docker run --rm --pids-limit 20 alpine:3.20 \
+    sh -c 'for i in $(seq 40); do sleep 5 &amp; done; wait'
+sh: can't fork: Resource temporarily unavailable</pre>
+      <pre class="term" style="font-size:8.5px">
+$ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.PIDs}}'
+NAME          MEM USAGE / LIMIT    PIDS
+prod-app      6.539MiB / 64MiB     5
+prod-canary   3.98MiB / 7.748GiB   5      # без ограничений</pre>
+      <div class="card" data-n="1"><h4>Сканирование</h4><p><code>trivy image prod/app:1.0.1</code>, <code>docker scout cves IMAGE</code>, <code>grype IMAGE</code> — сопоставляют пакеты в image с базой CVE.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>От чего защищает</th></tr>
+        <tr><td><code>--user 65532:65532</code> / <code>USER</code></td><td>root внутри контейнера — root и для ядра</td></tr>
+        <tr><td><code>--read-only</code> (+ <code>--tmpfs /tmp</code> )</td><td>атакующий не сможет записать в файловую систему скрипт или бинарник</td></tr>
+        <tr><td><code>--cap-drop ALL</code> (+ <code>--cap-add …</code> )</td><td>нет прав <code>chown</code>, raw socket, <code>NET_BIND_SERVICE</code> и других</td></tr>
+        <tr><td><code>--security-opt no-new-privileges</code></td><td>нет повышения прав через setuid-бинарники ( <code>sudo</code>, <code>su</code> )</td></tr>
+        <tr><td><code>--memory 64m</code> · <code>--cpus 0.5</code></td><td>один контейнер не съест все ресурсы host</td></tr>
+        <tr><td><code>--pids-limit 64</code></td><td>fork bomb и лавина процессов</td></tr>
+        <tr><td><code>-p 127.0.0.1:8098:8080</code></td><td>порт только с host; наружу — через reverse proxy</td></tr>
+      </table>
+      <div class="card" data-n="2"><h4>Подпись и SBOM</h4><p><code>cosign sign</code> — подпись digest image; при deploy <code>cosign verify</code>. SBOM ( <code>docker buildx build --sbom=true</code> ) — список компонентов внутри image.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Registry</div>
+  <h2>Registry: хранение и распространение image</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Registry</th><th>Где</th><th>Особенность</th></tr>
+        <tr><td>Docker Hub</td><td><code>docker.io</code></td><td>по умолчанию; лимиты анонимного <code>pull</code></td></tr>
+        <tr><td>GitHub (GHCR)</td><td><code>ghcr.io</code></td><td>привязан к репозиторию, push по токену</td></tr>
+        <tr><td>GitLab</td><td><code>registry.gitlab.com</code></td><td>свой registry в каждом проекте</td></tr>
+        <tr><td>AWS ECR · GCP Artifact Registry · ACR</td><td>облако</td><td>вход через IAM, immutable-теги, сканирование</td></tr>
+        <tr><td>Harbor</td><td>свой сервер</td><td>проекты, RBAC, retention, сканирование, репликация</td></tr>
+        <tr><td><code>registry:3</code></td><td>свой сервер</td><td>минимальный; в лабе <code>127.0.0.1:5050</code> (Урок 3)</td></tr>
+      </table>
+      <pre class="term" style="font-size:8.5px">
+$ docker push 127.0.0.1:5050/prod/app:1.0.1
+61146b36efb1: Layer already exists
+1.0.1: digest: sha256:3cdb482ecb13… size: 855
+$ curl -s 127.0.0.1:5050/v2/prod/app/tags/list
+{"name":"prod/app","tags":["1","1.0","1.0.0","1.0.1","1.1.0-rc.1","sha-9b26fc1"]}
+$ curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json' \
+    127.0.0.1:5050/v2/prod/app/manifests/1.0 | grep -i digest
+Docker-Content-Digest: sha256:3cdb482ecb13…</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Имя image = адрес</h4><p><code>ghcr.io/fba/prod-app:1.0.1</code> — registry, repo, tag. Если registry не указан — <code>docker.io</code>. Чтобы сделать push, image нужно <code>docker tag</code> с этим именем.</p></div>
+      <div class="card" data-n="2"><h4>Retention</h4><p>Image каждого commit — сотни GB. Правила: хранить последние N <code>sha-*</code>, удалять теги старше <code>X</code> дней. Теги релизов ( <code>1.0.1</code> ) — хранятся.</p></div>
+      <div class="card" data-n="3"><h4>Immutable-теги</h4><p>В Harbor, ECR и других можно запретить перезапись тега: повторный push в <code>1.0.0</code> — ошибка. <code>registry:3</code> этого не умеет — дисциплина на вас.</p></div>
+      <div class="card" data-n="4"><h4>Секреты</h4><p><code>docker login</code> записывает токен в <code>~/.docker/config.json</code> (base64 — не шифр). На production-сервере: краткосрочный токен, только нужные права ( <code>write:packages</code> ), в конце <code>docker logout</code>.</p></div>
+      <div class="alert"><b>Напоминание из Урока 3:</b> <code>docker login -p ПАРОЛЬ</code> — пароль виден в истории shell и в <code>ps</code>. Всегда <code>--password-stdin</code>.</div>
+      <pre class="term" style="font-size:8.5px" data-title="Login — parolsiz, stdin dan">
+$ echo "$GHCR_TOKEN" | docker login ghcr.io -u fba-bot --password-stdin
+Login Succeeded</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Теги</div>
+  <h2>Semver-теги: <code>latest</code> — не контракт</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tag</th><th>Меняется ли</th><th>Для кого</th></tr>
+        <tr><td><code>1.0.1</code></td><td><b>никогда</b></td><td>релиз: точная версия, rollback</td></tr>
+        <tr><td><code>1.0</code></td><td>при каждом patch</td><td>«последнее исправление 1.0»</td></tr>
+        <tr><td><code>1</code></td><td>при каждом minor и patch</td><td>«1.x — обновления без поломок»</td></tr>
+        <tr><td><code>sha-9b26fc1</code></td><td>никогда</td><td>commit → image: отслеживание</td></tr>
+        <tr><td><code>1.1.0-rc.1</code></td><td>никогда</td><td>тест (canary, staging)</td></tr>
+        <tr><td><code>latest</code></td><td>при каждом push</td><td>локальные опыты; на production — нет</td></tr>
+      </table>
+      <pre class="term" style="font-size:8.5px">
+# v1.0.0 релиз
+$ for t in 1.0.0 1.0 1 sha-9b26fc1; do docker tag prod/app:1.0.0 $R:$t; done
+$ docker push --all-tags $R
+# v1.0.1 patch — плавающие теги переезжают, 1.0.0 — на месте
+$ for t in 1.0.1 1.0 1; do docker tag prod/app:1.0.1 $R:$t; done
+$ for t in 1.0.1 1.0 1; do docker push $R:$t; done
+$ for t in 1.0.0 1.0.1 1.0 1 1.1.0-rc.1; do echo "$t $(reg_digest $t)"; done
+1.0.0       sha256:f8dcac58b6c2…
+1.0.1       sha256:3cdb482ecb13…
+1.0         sha256:3cdb482ecb13…        # = 1.0.1
+1           sha256:3cdb482ecb13…        # = 1.0.1
+1.1.0-rc.1  sha256:3b8b48b46e3e…        # ни один плавающий тег</pre>
+      <p style="font-size:10px;margin-top:6px"><code>R=127.0.0.1:5050/prod/app</code>; <code>reg_digest</code> — заголовок <code>Docker-Content-Digest</code> через <code>curl -sI</code> (слайд 08).</p>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Semver: MAJOR.MINOR.PATCH</h4><p>PATCH — исправлена ошибка, интерфейс не менялся. MINOR — новая возможность, старое работает. MAJOR — несовместимое изменение. Tag — обещание пользователю.</p></div>
+      <div class="card" data-n="2"><h4>Плавающие теги</h4><p><code>1.0</code> и <code>1</code> — указатели: при выходе нового patch вы их переносите. Поэтому deploy на них рискован: однажды получите другой image.</p></div>
+      <div class="card" data-n="3"><h4>Pre-release</h4><p><code>1.1.0-rc.1</code> — ещё на проверке. Он не получает <code>1</code>, <code>1.1</code>, <code>latest</code>: иначе подписанные на <code>1</code> получат непроверенный код.</p></div>
+      <div class="card" data-n="4"><h4><code>latest</code> — просто имя</h4><p>Docker не обновляет его автоматически и не гарантирует, что это «самая новая». Это значение по умолчанию, когда tag не указан.</p></div>
+      <div class="box"><span class="lbl">Правило</span>Выпущенный tag повторно не push. В <code>1.0.0</code> ошибка? Выпустите <code>1.0.1</code>. Иначе на серверах, скачавших «1.0.0» вчера и сегодня, будет работать разный код.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Версия и label</div>
+  <h2>Внутри image: версия, commit, OCI label</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term df" style="font-size:8.5px" data-title="Dockerfile">
+FROM golang:1.25-alpine AS build
+…
+ARG VERSION=dev
+ARG COMMIT=none
+RUN CGO_ENABLED=0 go build -trimpath -o /out/app \
+    -ldflags "-s -w -X main.version=${VERSION} \
+    -X main.commit=${COMMIT}" .
+
+FROM scratch
+# повторно объявляется на каждом этапе
+ARG VERSION=dev
+ARG COMMIT=none
+LABEL org.opencontainers.image.title="prod-app" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}"
+COPY --from=build /out/app /app</pre>
+      <pre class="term" style="font-size:8px">
+$ git switch -q --detach v1.0.1
+$ docker build -t prod/app:1.0.1 \
+    --build-arg VERSION=1.0.1 --build-arg COMMIT=$(git rev-parse HEAD) .
+$ curl -s 127.0.0.1:8098/version
+{"commit":"e75ce43aedd1c59ddc53d322dac4934a1bc6441a","version":"1.0.1"}
+$ docker inspect -f '{{json .Config.Labels}}' $R:1.0.1 | jq
+{
+  "org.opencontainers.image.revision": "e75ce43aedd1c59d…",
+  "org.opencontainers.image.title": "prod-app",
+  "org.opencontainers.image.version": "1.0.1"
+}</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Label <code>org.opencontainers.image.*</code></th><th>Значение</th></tr>
+        <tr><td><code>version</code></td><td><code>1.0.1</code> — semver, из git-тега</td></tr>
+        <tr><td><code>revision</code></td><td>полный SHA commit</td></tr>
+        <tr><td><code>source</code></td><td>URL репозитория: <code>https://github.com/fba/prod-app</code></td></tr>
+        <tr><td><code>created</code></td><td>время build, RFC 3339</td></tr>
+        <tr><td><code>title</code> · <code>description</code> · <code>licenses</code></td><td>имя, описание, лицензия</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Два места — один источник</h4><p>Label — для <code>inspect</code> без запуска; <code>/version</code> — у работающего сервиса. Источник один: <code>--build-arg</code>.</p></div>
+      <div class="card" data-n="2"><h4><code>ARG</code> живёт до конца этапа</h4><p><code>ARG</code> до <code>FROM</code> в новом этапе пуст. Если в label <code>dev</code> — причина в этом.</p></div>
+      <div class="card" data-n="3"><h4>Tag может пропасть, label — нет</h4><p>Даже при переименовании <code>revision</code> укажет commit.</p></div>
+      <div class="alert"><b>Внимание:</b> версию не пишите вручную: <code>VERSION</code> — из git-тега, <code>COMMIT</code> — из <code>git rev-parse HEAD</code> (слайд 12).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Digest и rollback</div>
+  <h2>Deploy по digest, а не по tag</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:8.5px">
+$ docker inspect -f '{{index .RepoDigests 0}}' $R:1.0.1
+127.0.0.1:5050/prod/app@sha256:3cdb482ecb135b52c3b22fe83b38c03e886ff7994e1d806125321a8371acf654
+$ docker run -d --name prod-app --restart unless-stopped \
+    -p 127.0.0.1:8098:8080 --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --memory 64m --pids-limit 64 \
+    $R@sha256:3cdb482ecb13…
+$ docker inspect -f '{{.Config.Image}}' prod-app
+127.0.0.1:5050/prod/app@sha256:3cdb482ecb135b52c3b22fe83b38c03e886ff7994e1d806125321a8371acf654</pre>
+      <pre class="term" style="font-size:8.5px">
+# canary: рядом с rc, на другом порту, не трогая prod
+$ docker run -d --name prod-canary -p 127.0.0.1:8099:8080 $R:1.1.0-rc.1
+$ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+NAMES         IMAGE                                   STATUS
+prod-app      127.0.0.1:5050/prod/app                 Up 4 minutes (healthy)
+prod-canary   127.0.0.1:5050/prod/app:1.1.0-rc.1      Up 12 minutes (unhealthy)
+$ curl -s 127.0.0.1:8099/health
+{"reason":"cache warmup: CACHE_URL is not set","status":"fail"}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Digest — адрес содержимого</h4><p><code>sha256:…</code> — хеш manifest. Изменится один байт — digest другой. Tag может переехать, digest — нет: с <code>@sha256:</code> каждый раз именно тот же image.</p></div>
+      <div class="card" data-n="2"><h4>Где взять</h4><p>В выводе <code>docker push</code>, в <code>RepoDigests</code>, в заголовке <code>Docker-Content-Digest</code> registry.</p></div>
+      <div class="card" data-n="3"><h4>Rollback = предыдущий digest</h4><p>Журнал релизов: версия → digest → дата. Возврат — <code>rm</code> + <code>run</code> с digest предыдущей строки. Никакого повторного build и вопроса «на что сейчас указывает этот tag?».</p></div>
+      <div class="card" data-n="4"><h4>Canary</h4><p>Новая версия рядом с prod, с малым трафиком или только для проверки. <code>unhealthy</code> — достаточная причина не выпускать на prod.</p></div>
+      <table class="tbl">
+        <tr><th></th><th>По tag</th><th>По digest</th></tr>
+        <tr><td>Повторяемость</td><td>tag переехал — другой image</td><td>всегда ровно один image</td></tr>
+        <tr><td>Rollback</td><td>«на что указывал прежний tag?»</td><td>предыдущий digest из журнала</td></tr>
+        <tr><td>Аудит</td><td>какой код работает — неизвестно</td><td><code>digest</code> → label → commit</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Скрипт релиза</div>
+  <h2><code>release.sh</code>: tag → build → push</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <pre class="term" style="font-size:8.5px" data-title="release.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+V=${1:?usage: release.sh 1.0.1}          # версия: git-тег v$V
+R=127.0.0.1:5050/prod/app
+git rev-parse -q --verify "refs/tags/v$V" >/dev/null \
+  || { echo "teg yoʻq: v$V" >&2; exit 1; }              # без тега релиза нет
+orig=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
+git switch -q --detach "v$V"
+trap 'git switch -q "$orig"' EXIT        # в конце возврат на прежнюю ветку
+C=$(git rev-parse HEAD)
+docker build -t "$R:$V" --build-arg VERSION="$V" --build-arg COMMIT="$C" .
+tags="$V"
+case $V in
+  *-*) ;;                                # rc: только свой tag
+  *) tags="$V ${V%.*} ${V%%.*} sha-${C:0:7}" ;;
+esac
+for t in $tags; do
+  docker tag "$R:$V" "$R:$t"
+  docker push "$R:$t"
+done
+docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # в журнал релизов</pre>
+      <div class="box"><span class="lbl">Следующий шаг</span>→ в GitLab · Уроке 4: эти шаги выполняются на сервере автоматически. В этом уроке tag → build → push делаем вручную.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Шаг</th><th>Что делает</th></tr>
+        <tr><td><code>git rev-parse … refs/tags/v$V</code></td><td>если тега нет — скрипт останавливается (<code>set -e</code>)</td></tr>
+        <tr><td><code>git switch --detach v$V</code></td><td>сборка именно из commit релиза</td></tr>
+        <tr><td><code>--build-arg VERSION / COMMIT</code></td><td>для бинарника и OCI label (слайд 10)</td></tr>
+        <tr><td><code>${V%.*}</code> · <code>${V%%.*}</code></td><td><code>1.0.1</code> → <code>1.0</code> → <code>1</code></td></tr>
+        <tr><td><code>docker push</code> для каждого tag</td><td>только нужные теги (не <code>--all-tags</code>)</td></tr>
+        <tr><td><code>inspect … RepoDigests</code></td><td>последняя строка — digest: в журнал релизов (версия → digest → дата)</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Релиз = git-тег</h4><p>Скрипт не собирает image из commit без тега. <code>git tag v1.0.1</code> — сначала, <code>./release.sh 1.0.1</code> — потом: версия всегда совпадает с git.</p></div>
+      <div class="card" data-n="2"><h4>Pre-release автоматически</h4><p>Для <code>1.1.0-rc.1</code> создаётся только tag <code>1.1.0-rc.1</code>: <code>1.1</code>, <code>1</code> и <code>sha-…</code> не выпускаются — плавающие теги не переезжают на непроверенный код.</p></div>
+      <div class="card" data-n="3"><h4>Секреты — не в скрипте</h4><p>Токен не записывается ни в скрипт, ни в Dockerfile, ни в <code>--build-arg</code>. Login — заранее, через <code>--password-stdin</code>. Если нужно во время build — <code>--secret</code> (слайд 06).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в production-image</h2>
+  <div class="errs">
+    <div class="err"><h4>Deploy на <code>latest</code></h4><div class="bad">docker run -d … prod/app:latest</div><div class="good">docker run -d … prod/app@sha256:3cdb…</div><p>Завтра <code>latest</code> укажет на другой image — и никто не знает, какой код работает.</p></div>
+    <div class="err"><h4>Секрет через <code>ARG</code> или <code>COPY</code></h4><div class="bad">docker build --build-arg TOKEN=$T .</div><div class="good">RUN --mount=type=secret,id=token …
+docker build --secret id=token,src=t .</div><p>Значение <code>ARG</code> открыто в <code>docker history</code>, файл из <code>COPY</code> — в слое.</p></div>
+    <div class="err"><h4>Нет <code>.dockerignore</code></h4><div class="bad">COPY . .   <span class="uz"># .git, secrets/, testdata/</span></div><div class="good">.git
+secrets/
+testdata/
+*.log</div><p>Context 31.5 MB, кеш ломается в каждом commit, секреты попадают в image.</p></div>
+    <div class="err"><h4>Перезапись tag релиза</h4><div class="bad">docker push $R:1.0.0   <span class="uz"># исправленный</span></div><div class="good">git tag v1.0.1
+docker push $R:1.0.1</div><p>На разных серверах под именем «1.0.0» разный код. Rollback теряет смысл.</p></div>
+    <div class="err"><h4><code>USER</code> по имени в <code>scratch</code></h4><div class="bad">USER app</div><div class="good">USER 65532:65532</div><p>В <code>scratch</code> нет <code>/etc/passwd</code>: контейнер вообще не запустится.</p></div>
+    <div class="err"><h4>rc на плавающий tag</h4><div class="bad">docker tag …:1.1.0-rc.1 $R:latest</div><div class="good">docker push $R:1.1.0-rc.1   <span class="uz"># только он</span></div><p>Те, кто взял <code>latest</code> или <code>1</code>, получат непроверенный код.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · проект</div>
+  <h2>Лаб — zip-проект</h2>
+  <pre class="term">
+$ unzip docker-dars9-lab.zip && cd docker-dars9-lab
+$ cat README.md        # что делать — написано здесь
+$ ./docker-part6-lab.sh --setup P
+$ ./check.sh            # результат проверяете сами</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Скачайте</h4><p><code>docker-dars9-lab.zip</code> — в разделе «Файлы» на сайте. Внутри: <code>README.md</code>, лаб-скрипт, <code>check.sh</code>.</p></div>
+    <div class="card" data-n="2"><h4>Работайте по README</h4><p>Подготовка среды, список заданий, подсказки и очистка — всё в этом файле.</p></div>
+    <div class="card" data-n="3"><h4>Проверьте сами</h4><p><code>./check.sh</code> для каждого задания показывает ✓ или ✗ (с причиной). Цель — все ✓.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P1–P5</span></div>
+  <h2>Docker · Урок 9 — базовые задания (на уроке)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p>Соберите <code>prod/app:fat</code> из <code>Dockerfile.fat</code> и запишите его размер на диске (MB).</p><div class="chk"><code>./docker-part6-lab.sh --check P1</code> → <code>P1:</code> в <code>javoblar6.txt</code></div><div class="hint"><code>docker image ls prod/app</code> — <code>DISK USAGE</code> · <code>docker history prod/app:fat</code></div></div>
+    <div class="task" data-id="P2"><p><code>~/docker-lab/prod/Dockerfile</code>: builder — <code>golang:1.25-alpine</code>, итоговый — <code>scratch</code>. <code>prod/app:1.0.0</code> меньше 20 MB и работает.</p><div class="chk"><code>./docker-part6-lab.sh --check P2</code></div><div class="hint"><code>CGO_ENABLED=0</code> · <code>COPY --from=build</code> · <code>ENTRYPOINT ["/app"]</code></div></div>
+    <div class="task" data-id="P3"><p><code>prod/app:1.0.0</code> не работает от root и имеет собственный <code>HEALTHCHECK</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P3</code></div><div class="hint">В <code>scratch</code> нет <code>/etc/passwd</code> и shell: <code>USER 65532:65532</code>, <code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code></div></div>
+    <div class="task" data-id="P4"><p>В build context не должны попадать <code>.git</code>, <code>secrets/</code>, <code>testdata/</code>, <code>*.log</code>; context меньше 1 MB.</p><div class="chk"><code>./docker-part6-lab.sh --check P4</code></div><div class="hint"><code>.dockerignore</code> · <code>transferring context</code> в <code>--progress=plain</code></div></div>
+    <div class="task" data-id="P5"><p>Соберите <code>prod/app:1.0.0</code> из commit <code>v1.0.0</code>: <code>/version</code> → <code>1.0.0</code> и commit; OCI label <code>version</code> и <code>revision</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P5</code></div><div class="hint"><code>ARG VERSION</code> · <code>-ldflags "-X main.version=…"</code> · <code>--build-arg COMMIT=$(git rev-parse v1.0.0)</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P6–P10</span> ★</div>
+  <h2>Docker · Урок 9 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p>Сделайте push <code>prod/app:1.0.0</code> в <code>127.0.0.1:5050/prod/app</code> с тегами <code>1.0.0</code>, <code>1.0</code>, <code>1</code> и <code>sha-&lt;короткий commit&gt;</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P6</code></div><div class="hint"><code>docker tag</code> · <code>docker push --all-tags</code> · <code>/v2/prod/app/tags/list</code></div></div>
+    <div class="task" data-id="P7 ★"><p><code>prod-app</code>: <code>1.0.0</code> из registry, <code>127.0.0.1:8098</code>, <code>healthy</code>, <code>--read-only</code>, <code>--cap-drop ALL</code>, <code>no-new-privileges</code>, лимиты памяти и PIDs, <code>unless-stopped</code>.</p><div class="chk"><code>./docker-part6-lab.sh --check P7</code></div><div class="hint">таблица слайда 07 · <code>docker inspect -f '{{json .HostConfig}}' prod-app</code></div></div>
+    <div class="task" data-id="P8 ★"><p>Перезапустите <code>prod-app</code> не по tag, а по digest релиза. Требования P7 сохраняются.</p><div class="chk"><code>./docker-part6-lab.sh --check P8</code></div><div class="hint"><code>{{index .RepoDigests 0}}</code> · <code>$R@sha256:…</code></div></div>
+    <div class="task" data-id="P9 ★"><p>Сделайте push <code>1.1.0-rc.1</code> из <code>release/1.1</code> и проверьте в <code>prod-canary</code> (<code>127.0.0.1:8099</code>). Запишите, почему он нездоров. <code>prod-app</code> и плавающие теги не должны переехать на rc.</p><div class="chk"><code>./docker-part6-lab.sh --check P9</code> → <code>P9:</code> в <code>javoblar6.txt</code></div><div class="hint"><code>git switch release/1.1</code> · <code>curl 127.0.0.1:8099/health</code> · в конце <code>git switch main</code></div></div>
+    <div class="task" data-id="P10 ★"><p>В 1.0.0 не работает <code>/time</code>. Исправьте, тег <code>v1.0.1</code>, push <code>1.0.1</code>, перенесите <code>1.0</code> и <code>1</code>, обновите <code>prod-app</code> на digest 1.0.1. <code>1.0.0</code> не должен измениться.</p><div class="chk"><code>./docker-part6-lab.sh --check P10</code></div><div class="hint">слайд 04: <code>-tags timetzdata</code> · <code>git tag v1.0.1</code> · не делайте повторный push <code>1.0.0</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Docker · Урок 9 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">P6–P10</span>: <code>./docker-part6-lab.sh --check P</code>, затем <code>--check all</code>. Результат и код — группе.</p></div>
+      <div class="card" data-n="📝"><h4>2. Журнал релизов и rollback</h4><p>Напишите <code>~/docker-lab/prod/RELEASES.md</code>: версия, digest, commit, дата, изменение. Затем верните <code>prod-app</code> на 1.0.0 и снова выпустите на 1.0.1 — только по digest из журнала. Добавьте обе команды в журнал.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Из жизни: ваше приложение — на production</h4><ul class="dots">
+      <li>Возьмите своё приложение из Урока 4–7 (Python или Node). Запишите текущий размер image и <code>docker history</code>.</li>
+      <li>Multi-stage, итоговый этап <code>-slim</code> или <code>distroless</code>, <code>.dockerignore</code>, <code>USER</code> не root, <code>HEALTHCHECK</code>, OCI label.</li>
+      <li>Просканируйте через <code>trivy image</code> (или <code>docker scout cves</code>) до и после: на сколько уменьшилось число CRITICAL и HIGH?</li>
+      <li>Адаптируйте <code>release.sh</code> под своё приложение (слайд 12): semver-теги из тега <code>v*</code> и push с <code>sha-…</code>.</li>
+      <li>Группе: размер до и после, CVE до и после, скриншот тегов в registry.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: мини-проект Docker — полностью упаковать своё приложение: Compose, healthcheck, секреты и registry.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Docker 9</div>
+  <h2>Оптимизация и production — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Размер и build</h5><dl>
+      <dt><code>docker image ls · docker history IMAGE</code></dt><dd>размер, слои</dd>
+      <dt><code>FROM … AS build / COPY --from=build</code></dt><dd>multi-stage</dd>
+      <dt><code>CGO_ENABLED=0 go build -ldflags "-s -w"</code></dt><dd>статический бинарник → scratch</dd>
+      <dt><code>.dockerignore: .git secrets/ *.log</code></dt><dd>маленький context, кеш</dd>
+      <dt><code>RUN --mount=type=cache,target=…</code></dt><dd>кеш зависимостей</dd>
+      <dt><code>RUN --mount=type=secret,id=t · --secret id=t,src=F</code></dt><dd>секреты build</dd></dl></div>
+    <div class="cs"><h5>Безопасность runtime</h5><dl>
+      <dt><code>USER 65532:65532</code></dt><dd>не root</dd>
+      <dt><code>--read-only --tmpfs /tmp</code></dt><dd>файловая система только для чтения</dd>
+      <dt><code>--cap-drop ALL [--cap-add …]</code></dt><dd>capability</dd>
+      <dt><code>--security-opt no-new-privileges</code></dt><dd>без setuid</dd>
+      <dt><code>--memory 64m --pids-limit 64 --cpus 0.5</code></dt><dd>лимиты ресурсов</dd>
+      <dt><code>HEALTHCHECK --interval=5s CMD ["/app", "health"]</code></dt><dd>проверка без shell</dd></dl></div>
+    <div class="cs"><h5>Версия и теги</h5><dl>
+      <dt><code>ARG VERSION · -X main.version=${VERSION}</code></dt><dd>версия в бинарнике</dd>
+      <dt><code>LABEL org.opencontainers.image.version=…</code></dt><dd>версия в image</dd>
+      <dt><code>--build-arg COMMIT=$(git rev-parse HEAD)</code></dt><dd>commit</dd>
+      <dt><code>1.0.1 → 1.0 → 1 · sha-&lt;commit&gt;</code></dt><dd>semver-теги</dd>
+      <dt><code>1.1.0-rc.1</code></dt><dd>pre-release: только свой</dd></dl></div>
+    <div class="cs"><h5>Registry и deploy</h5><dl>
+      <dt><code>docker login R -u U --password-stdin</code></dt><dd>login</dd>
+      <dt><code>docker push --all-tags R/app</code></dt><dd>все теги</dd>
+      <dt><code>curl R/v2/app/tags/list</code></dt><dd>список тегов</dd>
+      <dt><code>docker inspect -f '{{index .RepoDigests 0}}' IMG</code></dt><dd>digest</dd>
+      <dt><code>docker run … R/app@sha256:…</code></dt><dd>deploy по digest</dd>
+      <dt><code>./release.sh 1.0.1</code></dt><dd>tag → build → push</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Docker · Урок 9 · Итоги</div>
+  <h2>Маленький, с минимальными правами, неизменяемый релиз</h2>
+  <p class="lead">В image — только то, что нужно приложению: multi-stage, <code>scratch</code> или <code>distroless</code>, правильный <code>.dockerignore</code>. Контейнер работает с минимальными правами: не root, <code>--read-only</code>, <code>--cap-drop ALL</code>, лимиты. Релиз — git-тег, semver-теги, OCI label и digest: выпущенное не меняется, rollback — предыдущий digest.</p>
+  <div class="points"><div>508 MB → 8 MB</div><div><code>1.0.1</code> — не меняется</div><div><code>@sha256:</code> — deploy</div></div>
+</section>
+
+</body>
+</html>
