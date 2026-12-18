@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 2 — Pod и YAML-манифест · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darsdan): K8s · Dars 1 — kind klaster, kubectl get nodes, context; Docker · image, port, konteyner
+     Yangi (shu darsda): Pod (eng kichik birlik), YAML manifest (apiVersion, kind, metadata, spec), kubectl apply / get / describe / logs / exec / delete
+     Eslatma: Deployment va Service keyingi darslarda. Xato holatlari (image, crash) 11-darsda chuqur. -->
+<body data-modul="Kubernetes" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 2 · 2 часа</div>
+  <h1>Pod и YAML-манифест</h1>
+  <div class="sub">Pod, manifest, apply / get / describe / logs / exec</div>
+  <div class="goal"><b>Цель блока:</b> понять, что такое Pod; написать YAML-манифест и применить к кластеру; смотреть, проверять pod и заходить в него.</div>
+  <div class="chips">Разберём: <span>Pod</span><span>manifest</span><span>apply</span><span>describe</span><span>logs</span><span>exec</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Pod</div>
+  <h2>Наименьшая единица — pod</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Pod</h4><p>Один или несколько контейнеров, один IP и одна сеть. Чаще всего один контейнер.</p></div>
+    <div class="card" data-n="2"><h4>Жизнь</h4><p>Pod временный. Если он пропал — приходит новый pod с другим IP.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> создать pod вручную и считать его «постоянным сервером». В следующих уроках понадобится Deployment (Урок 3).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Манифест</div>
+  <h2>YAML — описание состояния</h2>
+  <pre class="term">apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  labels:
+    app: web
+spec:
+  containers:
+  - name: web
+    image: nginx:1.27-alpine
+    ports:
+    - containerPort: 80</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>apiVersion / kind</h4><p>Какой тип объекта.</p></div>
+    <div class="card" data-n="2"><h4>metadata</h4><p>Имя и label (для поиска).</p></div>
+    <div class="card" data-n="3"><h4>spec</h4><p>Желаемое состояние: контейнер, image, порт.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Apply</div>
+  <h2>Применяем манифест к кластеру</h2>
+  <pre class="term">$ kubectl apply -f pod.yaml
+pod/hello created
+$ kubectl apply -f pod.yaml
+pod/hello unchanged</pre>
+  <div class="box"><span class="lbl">Правило</span><code>apply</code> — идемпотентен (как в IaC): второй раз без изменений — «unchanged». А <code>create</code> во второй раз даёт ошибку.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Просмотр</div>
+  <h2>get и describe</h2>
+  <pre class="term">$ kubectl get pods
+NAME    READY   STATUS    RESTARTS   AGE
+hello   1/1     Running   0          1m
+$ kubectl get pod hello -o wide
+$ kubectl describe pod hello</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>get</h4><p>Краткий список. <code>-o wide</code> — node и IP.</p></div>
+    <div class="card" data-n="2"><h4>describe</h4><p>Подробно: состояние, events, image, label. Причину проблемы ищите здесь.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · logs и exec</div>
+  <h2>Заглянуть внутрь и зайти</h2>
+  <pre class="term">$ kubectl logs hello
+$ kubectl exec hello -- cat /etc/nginx/nginx.conf
+$ kubectl exec -it hello -- sh</pre>
+  <div class="box bad"><b>Осторожно:</b> изменения, сделанные внутри контейнера через <code>exec -it</code>, пропадут при пересоздании pod.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Label</div>
+  <h2>Label — находить pod</h2>
+  <pre class="term">$ kubectl get pods -l app=web
+$ kubectl get pod hello -o jsonpath='{.metadata.labels.app}'
+web</pre>
+  <div class="box">Label — пара ключ=значение. В следующих уроках Service и Deployment находят pod именно по label.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Проверка ошибок</div>
+  <h2>Pod не работает — сначала describe</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Состояние</h4><p>Столбец STATUS в <code>kubectl get pods</code>.</p></div>
+    <div class="card" data-n="2"><h4>Причина</h4><p>Раздел <b>Events</b> внизу <code>describe</code>.</p></div>
+  </div>
+  <div class="box">Если image не найден, pod не запускается. Причину читаем из Events в describe (глубокий troubleshooting — в Уроке 11).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Локальная граница</div>
+  <h2>Как работает лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Локальный kind</h4><p>Image загружается в node kind. В первый раз нужно немного подождать.</p></div>
+    <div class="card bad" data-n="2"><h4>Граница</h4><p>Файлы внутри pod пропадают при удалении pod — постоянное хранение в Уроке 7.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K4–K6</span></div>
+  <h2>Kubernetes · Урок 2 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K4"><p>Манифест <code>~/k8s-lab/pod.yaml</code>: pod <code>hello</code>, image <code>nginx:1.27-alpine</code>, порт 80. Примените через <code>kubectl apply -f</code>.</p><div class="chk"><code>./k8s-part2-lab.sh --check K4</code></div><div class="hint"><code>apiVersion: v1 / kind: Pod / metadata.name / spec.containers</code></div></div>
+    <div class="task" data-id="K5"><p>Внутри pod <code>hello</code> создайте файл <code>/tmp/fido.txt</code> с текстом <code>hi</code> (через <code>exec</code>).</p><div class="chk"><code>./k8s-part2-lab.sh --check K5</code></div><div class="hint"><code>kubectl exec hello -- sh -c 'echo hi &gt; /tmp/fido.txt'</code></div></div>
+    <div class="task" data-id="K6"><p>У pod <code>hello</code> есть label <code>app=web</code> (запишите в манифест и примените снова).</p><div class="chk"><code>./k8s-part2-lab.sh --check K6</code></div><div class="hint"><code>metadata.labels: app: web</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K7–K8</span></div>
+  <h2>Kubernetes · Урок 2 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K7"><p>Создайте pod <code>broken</code> с image <code>nginx:bu-tag-yoq</code>. Он не запустится — найдите причину через <code>describe</code> и запишите в файл <code>~/k8s-lab/broken-reason.txt</code>.</p><div class="chk"><code>./k8s-part2-lab.sh --check K7</code></div><div class="hint"><code>kubectl describe pod broken</code>, раздел Events</div></div>
+    <div class="task" data-id="K8"><p>Удалите pod <code>broken</code>. <code>hello</code> остаётся.</p><div class="chk"><code>./k8s-part2-lab.sh --check K8</code></div><div class="hint"><code>kubectl delete pod broken</code></div></div>
+  </div>
+  <div class="box">После лаб можно удалить и <code>hello</code>: <code>kubectl delete pod hello</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 2 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте в pod второй контейнер (<code>busybox</code>, <code>sleep 3600</code>); через <code>kubectl logs hello -c</code> посмотрите оба контейнера.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему лучше хранить манифест, а не создавать pod напрямую? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Deployment и ReplicaSet — rolling update и rollback.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 2 · Итоги</div>
+  <h2>Пишите манифест, делайте apply, делайте describe</h2>
+  <div class="box">Pod — наименьшая единица. Манифест — apiVersion, kind, metadata, spec. apply — идемпотентен. get/describe — просмотр. logs/exec — заглянуть внутрь. Label — ключ для поиска.</div>
+</section>
+
+</body>
+</html>
