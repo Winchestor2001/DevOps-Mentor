@@ -2619,7 +2619,7 @@ docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
 <div class="sum"><div class="kicker">Итог модуля</div><p>Маленький, с минимальными правами, неизменный релиз. В image — только то, что нужно приложению: multi-stage, scratch или distroless, правильный <code>.dockerignore</code>. Контейнер работает с минимальными правами: не root, <code>--read-only</code>, <code>--cap-drop ALL</code>, пределы. Релиз — git-тег, semver-теги, OCI label и digest: выпущенное не меняется, rollback — предыдущий digest. 508 MB → 8 MB · <code>1.0.1</code> — неизменен · <code>@sha256:</code> — deploy.</p></div>
 </section>
 
-<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Docker</span><a href="../../">← Модули</a></footer>
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Docker</span><a href="../">← Модули</a></footer>
 </main>
 </div>
 <script src="../../assets/glossary.js"></script>

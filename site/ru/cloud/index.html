@@ -810,7 +810,7 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
 <div class="sum"><div class="kicker">Итог</div><p>Выбор сервиса — компромисс между контролем и удобством. Сервер stateless, состояние в S3 и базе; каждый уровень минимум в 2 AZ (HA). Для DR сначала получите RPO/RTO от руководства компании, затем выберите самую дешёвую ступень, удовлетворяющую условию, и проверьте восстановление. Шаблон — трёхуровневый или асинхронный (или смешанный); запишите решение в ADR. Итог модуля: IAM → EC2 → VPC → S3 → балансировка → данные → сообщения → архитектура.</p></div>
 </section>
 
-<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Cloud (AWS)</span><a href="../../">← Модули</a></footer>
+<footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · Cloud (AWS)</span><a href="../">← Модули</a></footer>
 </main>
 </div>
 <script src="../../assets/glossary.js"></script>
