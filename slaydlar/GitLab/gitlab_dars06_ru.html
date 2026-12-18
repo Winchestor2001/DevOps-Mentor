@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 6 — Релиз, package registry, deploy и промежуточный проект · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): reliz artefakti (tar.gz), GitLab Package Registry (generic: packages/generic, JOB-TOKEN, CI_API_V4_URL), sha va semver versiya ($CI_COMMIT_TAG dan "v" ni olib tashlash),
+     prod VM tayyorlash (deploy foydalanuvchisi, /opt/hello/releases + current symlink — ln -sfn, systemd unit, sudoers/visudo/NOPASSWD), CI dan SSH (SSH_PRIVATE_KEY File variable, ssh-keyscan/known_hosts),
+     environment: name/url, Deployments, rollback, qoʻlda production deploy, Pipeline schedules (cron, vaqt zonasi), pipeline diagnostikasi; oraliq loyiha (100 ball)
+     Kerak boʻladi: GitLab · Dars 5 (rules, workflow, needs, variables masked/protected, $CI_COMMIT_TAG/SHORT_SHA, extends); Dars 4 (runner, config.toml, artifacts, shell executor); Dars 3 (glpat- token);
+     Linux · Dars 3 (ln -s), Dars 5 (useradd, chown, sudoers), Dars 7 (curl), Dars 10 (ssh, scp, tar), Dars 11 (systemd unit, systemctl, journalctl); Git (teg, ssh-keygen). Amaliyot — uch VM: GitLab, runner, prod. Docker yoʻq -->
+<body data-modul="GitLab" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 6 · 2 часа</div>
+  <h1>Релиз, package registry и deploy</h1>
+  <div class="sub" style="max-width:620px">Код — пакет — registry — production: теперь pipeline доставляет продукт на настоящий сервер. Модуль завершается промежуточным проектом</div>
+  <div class="goal"><b>Цель блока:</b> версионировать artifact релиза и загружать в Package Registry, подготовить prod-сервер с <code>systemd</code> и минимальными правами, написать deploy по SSH и rollback, настроить <code>environment</code> и ручной production, создать pipeline по расписанию и собрать всю цепочку в промежуточном проекте.</div>
+  <div class="chips">Разберём: <span>Package Registry</span><span><code>sha</code> · semver</span><span><code>systemd</code></span><span><code>sudoers</code></span><span>deploy по SSH</span><span>environments</span><span>rollback</span><span>schedule</span><span>промежуточный проект</span></div>
+  <div class="date">GitLab · Урок 6 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Цель</div>
+  <h2>Код → пакет → registry → deploy</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>push / тег</b><i>событие</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>Урок 5</i></div><div class="ar w"></div>
+      <div class="nd on"><b>package</b><i>hello.tar.gz</i></div><div class="ar w" data-l="PUT"></div>
+      <div class="nd or"><b>registry</b><i class="lat">hello/1.0.0</i></div><div class="ar w" data-l="ssh"></div>
+      <div class="nd"><b>prod VM</b><i>systemd</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Собираем один раз</h4><p>Пакет собирается один раз, и на prod выходит <i>именно этот</i> файл. Повторная сборка на prod — источник «на тесте работало, на prod нет».</p></div>
+    <div class="card" data-n="2"><h4>Версия — прослеживаемая</h4><p><code>sha</code> — для каждого commit; semver (<code>1.0.0</code>) — для релиза. Deploy на «самую новую» не делается: только точная версия.</p></div>
+    <div class="card" data-n="3"><h4>Prod — решение человека</h4><p>Пакет готов автоматически; выход на production подтверждается вручную (Continuous Delivery, Урок 4).</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Artifact и пакет</div>
+  <h2>Artifact CI — временный; пакет — релиз</h2>
+  <table class="tbl">
+    <tr><th></th><th>Artifact CI (Урок 4)</th><th>Package Registry</th></tr>
+    <tr><td>Зачем</td><td>передача между job, просмотр результата</td><td>хранение и распространение файлов релиза</td></tr>
+    <tr><td>Срок</td><td><code>expire_in</code> — исчезает</td><td>хранится, пока сами не удалите</td></tr>
+    <tr><td>Имя</td><td>зависит от pipeline и job</td><td>имя пакета + <b>версия</b> + имя файла</td></tr>
+    <tr><td>Кто получает</td><td>job следующего stage</td><td>любая job, сервер или человек (по token)</td></tr>
+    <tr><td>Когда</td><td>внутренняя работа: <code>dist/</code></td><td>выпущенные релизы: <code>hello 1.0.0</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Зачем хранить отдельно</h4><p>Для rollback старый релиз должен всегда находиться. Истёк срок artifact — пропал и путь назад.</p></div>
+    <div class="card" data-n="2"><h4>Generic-пакет</h4><p>GitLab даёт тип «generic» для файлов любого вида: архив, бинарник. Есть и registry для конкретных типов (deb, pypi …) — мы берём самый простой.</p></div>
+    <div class="box"><span class="lbl">Правило</span>Релиз загружается один раз и не меняется. Нашли ошибку — новая версия.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Package Registry</div>
+  <h2>Загрузить и получить файл: <code>curl</code> + <code>JOB-TOKEN</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+package:
+  stage: package
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - '[ -n "$VERSION" ] || VERSION="0.0.0-$CI_COMMIT_SHORT_SHA"'
+    - tar czf hello.tar.gz -C dist app
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN"
+        --upload-file hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/</pre>
+      <pre class="term" style="font-size:9.5px">
+{"message":"201 Created"}
+# получить (в другой job или на другой машине)
+$ curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz \
+    "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/1.0.0/hello.tar.gz"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>URL — адрес пакета</h4><p><code>…/packages/generic/&lt;имя&gt;/&lt;версия&gt;/&lt;файл&gt;</code>. <code>$CI_API_V4_URL</code> и <code>$CI_PROJECT_ID</code> — готовые переменные GitLab (Урок 5).</p></div>
+      <div class="card" data-n="2"><h4><code>JOB-TOKEN</code></h4><p>Временный ключ для текущей job: закончилась job — он недействителен. Личный token <code>glpat-</code> (Урок 3) не нужен, и секрет не попадает в repo.</p></div>
+      <div class="card" data-n="3"><h4><code>--fail</code></h4><p>При HTTP-ошибке <code>curl</code> завершается с ненулевым кодом — job красная. Без этого даже 403 выглядит «успехом».</p></div>
+      <div class="alert"><b>Ловушка YAML:</b> строка с двоеточием или <code>"</code> — в одинарных кавычках: <code>'…'</code> (Урок 4).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Версии</div>
+  <h2>Какая версия на каком событии</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Событие</th><th>Версия пакета</th></tr>
+        <tr><td>push <code>main</code></td><td><code>0.0.0-4f2a9c1e</code> — через <code>$CI_COMMIT_SHORT_SHA</code></td></tr>
+        <tr><td>тег <code>v1.0.0</code></td><td><code>1.0.0</code> — без <code>v</code></td></tr>
+        <tr><td>MR, branch</td><td>не собирается</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ git tag v1.0.0
+$ git push origin v1.0.0
+# внутри job
+$ VERSION="${CI_COMMIT_TAG#v}"
+$ echo "$VERSION"
+1.0.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>sha</code> — каждый commit</h4><p>Точно показывает, какой код в каком пакете. Каждый pipeline <code>main</code> создаёт новую неповторимую версию.</p></div>
+      <div class="card" data-n="2"><h4>Semver — для релиза</h4><p>Тег <code>v1.0.0</code> → пакет <code>1.0.0</code>. <code>${CI_COMMIT_TAG#v}</code> — операция оболочки «отрезать <code>v</code> спереди».</p></div>
+      <div class="card" data-n="3"><h4>Версия — неизменна</h4><p>Однажды выпущенную <code>1.0.0</code> не перезаписывайте. Нашли ошибку — новый тег: <code>v1.0.1</code>.</p></div>
+      <div class="alert"><b>Запомните:</b> в pipeline тега <code>$CI_COMMIT_BRANCH</code> пуст, <code>$CI_COMMIT_TAG</code> заполнен — правило из Урока 5. Проверка — GitLab: <b>Deploy → Package registry</b>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Prod VM (1): пользователи</div>
+  <h2>Prod-сервер: кто что может</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# на prod VM (ssh, с sudo; Linux · Урок 5: useradd, chown)
+$ sudo useradd --system --home-dir /opt/hello --shell /usr/sbin/nologin hello
+$ sudo useradd --create-home --shell /bin/bash deploy
+$ sudo mkdir -p /opt/hello/releases
+$ sudo chown deploy: /opt/hello /opt/hello/releases
+# Ключ CI: разовая пара на VM runner
+$ ssh-keygen -t ed25519 -N "" -C "gitlab-ci" -f ~/deploy_key
+# открытая часть — на prod VM
+$ sudo mkdir -p -m 700 /home/deploy/.ssh
+$ echo "ssh-ed25519 AAAA… gitlab-ci" | sudo tee -a /home/deploy/.ssh/authorized_keys
+$ sudo chown -R deploy: /home/deploy/.ssh
+$ sudo chmod 600 /home/deploy/.ssh/authorized_keys</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Два пользователя — две задачи</h4><p><code>hello</code> — приложение работает (входа нет, <code>nologin</code>); <code>deploy</code> — CI входит и кладёт файлы. Приложение не может менять свои файлы.</p></div>
+      <div class="card" data-n="2"><h4>Ключ — только для CI</h4><p>Отдельная пара <code>ed25519</code>, без пароля (CI не может ввести пароль) и только для <code>deploy</code>. Открытая часть — на сервере; закрытая — в GitLab (слайд 7).</p></div>
+      <div class="card" data-n="3"><h4>Папки</h4><p><code>/opt/hello/releases/&lt;версия&gt;</code> — каждый релиз в отдельной папке; <code>/opt/hello/current</code> — ссылка на текущий релиз (слайд 8).</p></div>
+      <div class="alert"><b>Не входите под root:</b> для CI — отдельный ограниченный пользователь. Утечёт ключ — ущерб ограничен правами этого пользователя.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Prod VM (2): systemd</div>
+  <h2><code>hello.service</code> и одно разрешение: <code>sudoers</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo tee /etc/systemd/system/hello.service &lt;&lt;'EOF'
+[Unit]
+Description=FBA hello
+After=network.target
+[Service]
+User=hello
+WorkingDirectory=/opt/hello/current
+EnvironmentFile=/opt/hello/current/hello.env
+ExecStart=/usr/bin/python3 -m app.server
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable hello
+$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello' | sudo tee /etc/sudoers.d/hello
+$ sudo chmod 440 /etc/sudoers.d/hello
+$ sudo visudo -c</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Unit — из Linux · Урока 11</h4><p><code>WorkingDirectory</code> — symlink <code>current</code>; <code>EnvironmentFile</code> берёт версию из папки этого релиза. Symlink меняется — приложение видит новый релиз.</p></div>
+      <div class="card" data-n="2"><h4><code>sudoers</code> — только одна команда</h4><p><code>deploy</code> может без пароля выполнить <i>только</i> <code>systemctl restart hello</code>. <code>NOPASSWD: ALL</code> — значит дать <code>deploy</code> root.</p></div>
+      <div class="card" data-n="3"><h4><code>visudo -c</code> — проверка</h4><p>Ошибка в <code>sudoers</code> — <code>sudo</code> может перестать работать совсем. После записи файла всегда проверяйте синтаксис.</p></div>
+      <div class="box"><span class="lbl">Минимальные права</span>Правило Урока 4 здесь на практике: CI может сделать только нужное, остальное — нет.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · SSH из CI</div>
+  <h2>Ключ и host-ключ — в переменных GitLab</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Variable</th><th>Тип и защита</th><th>Значение</th></tr>
+        <tr><td><code>SSH_PRIVATE_KEY</code></td><td><b>File</b> · protected</td><td>весь текст <code>~/deploy_key</code></td></tr>
+        <tr><td><code>SSH_KNOWN_HOSTS</code></td><td>Variable</td><td>вывод <code>ssh-keyscan</code></td></tr>
+        <tr><td><code>PROD_HOST</code></td><td>Variable</td><td>адрес prod VM</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+$ ssh-keyscan &lt;prod IP&gt;
+&lt;prod IP&gt; ssh-ed25519 AAAAC3Nza…
+# проверка: на VM runner зайдите на prod с этим ключом
+$ ssh -i ~/deploy_key deploy@&lt;prod IP&gt; hostname
+# затем удалите закрытый ключ из истории
+$ rm ~/deploy_key ~/deploy_key.pub</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Тип <code>File</code></h4><p>GitLab записывает значение во временный <i>файл</i>, а в переменной — путь к этому файлу. SSH-ключ должен быть именно файлом. Замаскировать нельзя — сделайте <b>protected</b> (Урок 5). Чтобы работало в pipeline тега, защитите и теги <code>v*</code>: Settings → Repository → <b>Protected tags</b>. Текст ключа должен заканчиваться новой строкой.</p></div>
+      <div class="card" data-n="2"><h4><code>known_hosts</code> — защита от man-in-the-middle</h4><p><code>ssh-keyscan</code> даёт открытый ключ сервера. Заранее кладём его в variable: CI не спрашивает «доверяю?» и не подключается к поддельному серверу. Не пишите <code>StrictHostKeyChecking=no</code>.</p></div>
+      <div class="card" data-n="3"><h4>Ключ — нигде не остаётся</h4><p>Закрытый ключ — только в переменной GitLab. Не в repo, не в чате, не на VM: для этого <code>rm</code> выше.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Job deploy</div>
+  <h2>Получить из registry → отправить на сервер → подключить</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:8.5px">
+deploy-prod:
+  stage: deploy
+  needs: [package]
+  before_script:
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" &gt;&gt; ~/.ssh/known_hosts
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+    - scp -i "$SSH_PRIVATE_KEY" hello.tar.gz deploy@$PROD_HOST:/tmp/hello-$VERSION.tar.gz
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "VERSION=$VERSION bash -s" &lt; deploy.sh</pre>
+      <pre class="term" style="font-size:8.5px">
+# deploy.sh — в repo, выполняется на prod VM
+set -e
+R=/opt/hello/releases/$VERSION
+mkdir -p $R && tar xzf /tmp/hello-$VERSION.tar.gz -C $R
+echo "APP_VERSION=$VERSION" &gt; $R/hello.env
+ln -sfn $R /opt/hello/current
+sudo systemctl restart hello</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Источник — registry</h4><p>Deploy берёт только пакет из registry — тот же файл, что прошёл тесты. <code>needs: [package]</code> — начинается после загрузки пакета.</p></div>
+      <div class="card" data-n="2"><h4><code>ln -sfn</code> — подмена</h4><p>Новый релиз готов в своей папке; symlink <code>current</code> мгновенно переключается на него. Папка старого релиза остаётся — это и есть rollback.</p></div>
+      <div class="alert"><b><code>chmod 600</code> и sudo:</b> SSH отвергает ключ с открытыми правами. <code>sudo</code> — только <code>systemctl restart hello</code> (слайд 6); остальное работать не должно.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Environments и ручной production</div>
+  <h2><code>environment</code> и <code>when: manual</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-prod:
+  # … stage, needs, script со слайда 8
+  environment:
+    name: production
+    url: http://&lt;prod IP&gt;:8000
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+      <pre class="term" style="font-size:9.5px">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0
+# на prod VM (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ systemctl status hello --no-pager | head -3
+● hello.service - FBA hello
+     Active: active (running)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Environment — имя + адрес</h4><p>Если job работает с <code>environment: name:</code>, GitLab записывает для этой среды новый <b>Deployment</b>: какой commit, кто, когда. Видно в: <b>Operate → Environments</b>.</p></div>
+      <div class="card" data-n="2"><h4>Кнопка — ▶</h4><p>В pipeline тега <code>deploy-prod</code> стоит «manual». <code>when: manual</code> внутри <code>rules</code> (Урок 5) не завершает pipeline — сразу видно, что prod не выпущен.</p></div>
+      <div class="card" data-n="3"><h4>Имя — стабильное</h4><p>Если потом переименовать <code>production</code> в <code>prod</code>, появятся две отдельные среды и разорванная история.</p></div>
+      <div class="box"><span class="lbl">Проверка</span><code>curl</code> — отвечает ли новая версия; есть ли новый Deployment в <b>Environments</b>; <code>systemctl status hello</code> — <code>active</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">10 · Rollback</div>
+  <h2>Возврат назад: выпустить старую версию заново</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd dash"><b>releases/1.1.0</b><i>current → ошибочная версия</i></div>
+      <div class="ar w" data-l="ln -sfn"></div>
+      <div class="nd on"><b>releases/1.0.0</b><i>current → хорошая версия</i></div>
+      <div class="ar w" data-l="restart"></div>
+      <div class="nd or"><b>hello.service</b><i>старая версия работает</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0                # найдена ошибка
+# Способ 1: перезапустить старый deployment
+Operate → Environments → production → Deployments
+   #12 v1.1.0 (hozir)   #11 v1.0.0 → ↻ Re-deploy
+# Способ 2: вернуть symlink на prod VM (ssh &lt;login&gt;@&lt;prod IP&gt;)
+$ ls /opt/hello/releases
+1.0.0  1.1.0
+$ sudo -u deploy ln -sfn /opt/hello/releases/1.0.0 /opt/hello/current
+$ sudo systemctl restart hello
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.0.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Rollback — предыдущий релиз</h4><p>Старая <code>1.0.0</code> есть и на сервере как папка, и в registry как пакет: пересобирать не нужно.</p></div>
+      <div class="card" data-n="2"><h4>Или — исправить вперёд</h4><p>Если есть быстрое исправление — новый тег <code>v1.1.1</code>. Для обоих путей старые релизы должны храниться.</p></div>
+      <div class="alert"><b>Зависимость:</b> код откатывается, а миграция базы данных — отдельная проблема. Пишите обратимые изменения. Старые папки релизов чистите раз в месяц.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Расписание (schedule)</div>
+  <h2>Pipeline schedules: каждый день в 02:00</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Поле</th><th>Значение</th></tr>
+        <tr><td>Где</td><td>Build → <b>Pipeline schedules</b> → New schedule</td></tr>
+        <tr><td>Interval</td><td><code>0 2 * * *</code> — каждый день в 02:00</td></tr>
+        <tr><td>Cron timezone</td><td><code>Asia/Tashkent</code></td></tr>
+        <tr><td>Target branch</td><td><code>main</code></td></tr>
+        <tr><td>▶ Play</td><td>запустить сразу один раз</td></tr>
+      </table>
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+nightly:
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip list --outdated
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+package:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == "main"
+# для deploy и deploy-prod тоже это первое правило</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Поле cron</th><th>Значение</th></tr>
+        <tr><td><code>0 2 * * *</code></td><td>минута час день месяц день недели</td></tr>
+        <tr><td><code>*/15 * * * *</code></td><td>каждые 15 минут</td></tr>
+        <tr><td><code>0 9 * * 1</code></td><td>понедельник 09:00</td></tr>
+      </table>
+      <div class="card" data-n="1"><h4>Как в Linux</h4><p>Запись cron — как в <code>crontab</code> из модуля Linux. Разница: GitLab считает её с учётом часового пояса.</p></div>
+      <div class="card" data-n="2"><h4>В расписании — меньше работы</h4><p>В ночном pipeline не должны выполняться пакет и deploy: <code>when: never</code> (Урок 5). Только проверки: тесты, устаревшие пакеты, безопасность.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">12 · Диагностика</div>
+  <h2>Pipeline упал: порядок проверки</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Признак</th><th>Куда смотреть</th></tr>
+        <tr><td>job <code>pending</code></td><td>runner <b>online</b>? теги совпадают (Урок 4)</td></tr>
+        <tr><td>зависает на <code>Getting source</code></td><td><code>url</code> на runner и сеть (Урок 4)</td></tr>
+        <tr><td>загрузка пакета: 401 / 403 / 404</td><td>заголовок <code>JOB-TOKEN</code>; имя и версия в URL; есть ли <code>--fail</code></td></tr>
+        <tr><td><code>Permission denied (publickey)</code></td><td><code>authorized_keys</code>, права; <code>SSH_PRIVATE_KEY</code> — File, <code>chmod 600</code></td></tr>
+        <tr><td><code>Host key verification failed</code></td><td><code>SSH_KNOWN_HOSTS</code> — вывод <code>ssh-keyscan</code>, верный адрес</td></tr>
+        <tr><td><code>sudo: a password is required</code></td><td><code>sudoers.d/hello</code>: путь команды и аргументы совпадают точно?</td></tr>
+        <tr><td>переменная job пуста</td><td>protected? branch / тег защищён (Урок 5)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# VM runner
+$ sudo journalctl -u gitlab-runner -n 20 --no-pager
+# VM GitLab
+$ sudo gitlab-ctl tail puma
+# prod VM
+$ systemctl status hello --no-pager
+$ journalctl -u hello -n 20 --no-pager
+$ curl -s http://localhost:8000/health
+ok</pre>
+      <div class="card" data-n="1"><h4>Сверху вниз</h4><p>Pipeline → лог job → лог runner → лог GitLab → prod VM. На каждом шаге записывайте: «что именно это показывает?».</p></div>
+      <div class="box"><span class="lbl">Привычка</span><i>Копируйте</i> текст ошибки, не гадайте. Первая красная строка — обычно настоящая причина.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 ошибок в цепочке deploy</h2>
+  <div class="errs">
+    <div class="err"><h4>Отдельная сборка для каждой среды</h4><div class="bad">повторная сборка на prod</div><div class="good">один пакет — везде тот же</div><p>Протестированный и выпущенный файл должны совпадать.</p></div>
+    <div class="err"><h4>Запись поверх файлов</h4><div class="bad">/opt/hello — yangi fayllar eskisi ustiga</div><div class="good">releases/&lt;versiya&gt; + <code>current</code></div><p>Наполовину записанный deploy — сломанное приложение; rollback невозможен.</p></div>
+    <div class="err"><h4>Версия перезаписывается</h4><div class="bad">заменить v1.0.0 через force</div><div class="good">новый тег v1.0.1</div><p>Одна версия — два разных файла: прослеживаемость теряется.</p></div>
+    <div class="err"><h4>Prod автоматически</h4><div class="bad">без подтверждения — сразу prod по тегу</div><div class="good">when: manual</div><p>Один ошибочный тег — и работающий сервис сразу ломается.</p></div>
+    <div class="err"><h4>sudo на всё</h4><div class="bad">deploy ALL=(ALL) NOPASSWD: ALL</div><div class="good">только <code>systemctl restart hello</code></div><p>Утечёт ключ CI — сервер полностью захвачен.</p></div>
+    <div class="err"><h4>Ключ в repo</h4><div class="bad">deploy_key — в repo или в чате</div><div class="good">File variable, protected</div><p>Замените ключ: старый останется везде.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Лаб-среда: runner, registry и prod VM</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# на VM GitLab
+$ ./gitlab-part3-lab.sh --check G      # G1–G5 пройдены?
+$ ./gitlab-part3-lab.sh --task G6
+# prod VM — у преподавателя: login и &lt;prod IP&gt;
+$ ssh &lt;login&gt;@&lt;prod IP&gt;
+$ sudo -v                              # sudo работает?
+# очистка — в конце модуля (на VM GitLab)
+$ ./gitlab-part3-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Три VM</h4><p>VM GitLab (Уроки 2–3), VM runner (Урок 4), <b>prod VM</b> — новая в этом уроке: здесь работает приложение. Чистая Ubuntu, есть <code>python3</code>.</p></div>
+      <div class="card" data-n="2"><h4>Цепочка: <span class="lat">G6</span> → <span class="lat">G7</span></h4><p>Сначала в package registry, затем deploy из него. <span class="lat">G8</span> — отдельно.</p></div>
+      <div class="card" data-n="3"><h4>Всё ★</h4><p>Задания этого урока сложные: <span class="lat">G6</span> пишем вместе на уроке, <span class="lat">G7–G8</span> и промежуточный проект — дома.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">G6–G7</span> ★</div>
+  <h2>GitLab · Урок 6 — сложные задания (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G6 ★"><p>Пусть pipeline собирает приложение <code>hello</code> в <code>hello.tar.gz</code> и загружает в GitLab Package Registry: имя пакета <code>hello</code>; в <code>main</code> — версия <code>0.0.0-$CI_COMMIT_SHORT_SHA</code>, при теге <code>vX.Y.Z</code> — <code>X.Y.Z</code> (без «v»). Создайте тег <code>v1.0.0</code> и сделайте push.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G6</code></div><div class="hint">добавьте <code>package</code> в stages ; <code>tar czf hello.tar.gz -C dist app</code> ; <code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file … "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"</code> ; <code>VERSION=${CI_COMMIT_TAG#v}</code> ; <code>git tag v1.0.0 &amp;&amp; git push origin v1.0.0</code></div></div>
+    <div class="task" data-id="G7 ★"><p>Подготовьте prod VM (пользователи <code>deploy</code> и <code>hello</code>, <code>hello.service</code>, <code>sudoers</code>, ключ CI) и добавьте variable <code>SSH_PRIVATE_KEY</code> (File, protected), <code>SSH_KNOWN_HOSTS</code>, <code>PROD_HOST</code>; защитите теги <code>v*</code> (Settings → Repository → Protected tags). Job <code>deploy-prod</code>: только в pipeline тега <code>vX.Y.Z</code>, только вручную (пока кнопка не нажата, pipeline не завершается), <code>environment: production</code> (<code>url</code> — <code>http://&lt;prod IP&gt;:8000</code>), берёт пакет из registry, кладёт на prod VM и перезапускает службу <code>hello</code>. Сделайте deploy для <code>v1.0.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G7</code></div><div class="hint">слайды 5–8. <code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> — при <code>when: manual</code> внутри rules <code>allow_failure</code> по умолчанию false. <code>needs: [package]</code>; <code>deploy.sh</code> в repo; старую job <code>deploy</code> (echo) превратите в <code>deploy-prod</code>. Пересоздать тег: <code>git tag -d v1.0.0; git push origin :v1.0.0</code>. На prod VM: <code>systemctl status hello</code>, <code>journalctl -u hello</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Лаб · <span class="lat">G8</span> ★</div>
+  <h2>GitLab · Урок 6 — сложное задание (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G8 ★"><p>Создайте pipeline schedule для <code>main</code>: каждый день в 02:00, часовой пояс <code>Asia/Tashkent</code>. В pipeline расписания должны выполняться только job <code>nightly</code> (например, <code>pip list --outdated</code>) и тесты — не загрузка пакета и не deploy. Запустите schedule один раз через «Play», pipeline должен быть «passed».</p><div class="chk"><code>./gitlab-part3-lab.sh --check G8</code></div><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly</code>: <code>rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code> ; для <code>package</code>, <code>deploy</code> и <code>deploy-prod</code> первое правило — <code>schedule</code> + <code>when: never</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Затем</span>В готовом pipeline проверьте по очереди все события: MR, <code>main</code>, тег, расписание. Запишите в таблицу, какие job выполнились в каждом — это основа промежуточного проекта.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Промежуточный проект</div>
+  <h2>Промежуточный проект: ваше приложение — в своём CI/CD</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Задача</h4><p>Перенесите своё небольшое приложение (например, добавив в <code>hello</code> новый endpoint и тест) в GitLab и опишите в pipeline весь путь: test — пакет — registry — deploy на prod VM по SSH. Срок — 1 неделя, 100 баллов.</p></div>
+      <table class="tbl">
+        <tr><th>Событие</th><th>Что в pipeline</th></tr>
+        <tr><td>Merge request</td><td><code>lint</code> + <code>test</code> (без дубликата)</td></tr>
+        <tr><td>push в <code>main</code></td><td>test + пакет (<code>0.0.0-sha</code>) в registry</td></tr>
+        <tr><td>Тег <code>vX.Y.Z</code></td><td>пакет (<code>X.Y.Z</code>) + <b>ручной</b> production</td></tr>
+        <tr><td>Расписание</td><td>ночная проверка (без deploy)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Критерий</th><th>Баллы</th></tr>
+        <tr><td>Pipeline MR (lint + test, <code>workflow</code>)</td><td>20</td></tr>
+        <tr><td><code>main</code>: test + пакет в registry</td><td>20</td></tr>
+        <tr><td>Тег: semver-пакет + ручной production + <code>environment</code></td><td>20</td></tr>
+        <tr><td>Pipeline расписания</td><td>10</td></tr>
+        <tr><td>Секреты: <b>masked</b> / <b>protected</b>; в repo нет секретов; <code>sudoers</code> — одна команда</td><td>10</td></tr>
+        <tr><td><code>README</code>: схема pipeline, порядок подготовки prod VM</td><td>10</td></tr>
+        <tr><td>★ Упражнение по rollback (задокументировано, проверено)</td><td>10</td></tr>
+        <tr><td><b>Итого</b></td><td><b>100</b></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Промежуточный проект · Сдача</div>
+  <h2>Что сдаётся и как проверяется</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Сдача</h4><p>Ссылка на проект (<code>fba/…</code>), <code>.gitlab-ci.yml</code>, <code>deploy.sh</code>, <code>README.md</code>, скриншоты pipeline: MR, <code>main</code>, тег, расписание. Список версий в Package Registry.</p></div>
+      <div class="card" data-n="2"><h4>Защита</h4><p>3–5 минут: создайте тег, покажите pipeline, нажмите ручной deploy и докажите результат через <code>curl</code>; затем rollback.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="3"><h4>Дорожная карта</h4><p>1) одна job pipeline; 2) MR; 3) <code>main</code> + пакет; 4) prod VM; 5) тег + ручной deploy; 6) расписание; 7) секреты; 8) <code>README</code>. После каждого этапа — commit.</p></div>
+      <div class="alert"><b>Запомните:</b> если pipeline в <code>main</code> красный — это первое, что исправляется. Если секреты в repo, баллы уменьшаются вдвое: замените их.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 6 — домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. Задания ★</h4><p><span class="lat">G6–G8</span>: <code>./gitlab-part3-lab.sh --check G</code>, затем <code>--check all</code> (все три лаб-скрипта). Результат — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Проверка rollback</h4><p>Намеренно выпустите сломанную <code>v1.0.1</code>, затем вернитесь на <code>1.0.0</code> через <b>Re-deploy</b>. Потом сделайте то же на prod VM через <code>ln -sfn</code>. На каждом шаге записывайте результат <code>curl</code>. Сначала пройдите <code>--check G7</code>: после rollback он требует 1.0.0.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Промежуточный проект (100 баллов)</h4><ul class="dots">
+      <li>Перенесите приложение в GitLab: пишите <code>.gitlab-ci.yml</code> поэтапно (дорожная карта с прошлого слайда).</li>
+      <li>Вынесите секреты в переменные <b>masked</b> / <b>protected</b>; в repo не должно остаться ни одного секрета.</li>
+      <li>Опишите в <code>README.md</code> схему pipeline, порядок подготовки prod VM и rollback.</li>
+      <li>Соберите скриншоты pipeline MR, <code>main</code>, тега и расписания и сдайте группе.</li></ul></div>
+  </div>
+  <div class="next">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 6</div>
+  <h2>Пакет, deploy по SSH, rollback — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Пакет и версия</h5><dl>
+      <dt><code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file …</code></dt><dd>загрузить</dd>
+      <dt><code>$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/&lt;v&gt;/…</code></dt><dd>адрес</dd>
+      <dt><code>${CI_COMMIT_TAG#v}</code></dt><dd>v1.0.0 → 1.0.0</dd>
+      <dt><code>0.0.0-$CI_COMMIT_SHORT_SHA</code></dt><dd>для main</dd></dl></div>
+    <div class="cs"><h5>Prod VM</h5><dl>
+      <dt><code>useradd</code> · <code>deploy</code> + <code>hello</code></dt><dd>два пользователя</dd>
+      <dt><code>/opt/hello/releases/&lt;v&gt;</code> + <code>current</code></dt><dd><code>ln -sfn</code></dd>
+      <dt><code>hello.service</code> · <code>systemctl daemon-reload</code></dt><dd>служба</dd>
+      <dt><code>deploy ALL=(root) NOPASSWD: …</code> · <code>visudo -c</code></dt><dd>одно разрешение</dd></dl></div>
+    <div class="cs"><h5>SSH из CI и deploy</h5><dl>
+      <dt><code>SSH_PRIVATE_KEY</code> (File) · <code>SSH_KNOWN_HOSTS</code></dt><dd>variable</dd>
+      <dt><code>ssh-keyscan &lt;IP&gt;</code></dt><dd>host-ключ</dd>
+      <dt><code>environment: {name: production, url: …}</code></dt><dd>окружение</dd>
+      <dt><code>rules: [{if: …, when: manual}]</code> · <code>needs: [package]</code></dt><dd>вручную ▶</dd></dl></div>
+    <div class="cs"><h5>Расписание и диагностика</h5><dl>
+      <dt>Build → Pipeline schedules</dt><dd><code>0 2 * * *</code> · Asia/Tashkent</dd>
+      <dt><code>if: $CI_PIPELINE_SOURCE == "schedule"</code></dt><dd>только по расписанию</dd>
+      <dt><code>journalctl -u gitlab-runner</code> · <code>-u hello</code></dt><dd>runner · лог приложения</dd>
+      <dt>Operate → Environments → Re-deploy</dt><dd>rollback</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 6 · Итоги</div>
+  <h2>От события до production — в одном pipeline</h2>
+  <p class="lead">Пакет собирается один раз, попадает в Package Registry с версией <code>sha</code> или semver, и именно этот файл по SSH кладётся на prod-сервер: новая папка релиза, symlink <code>current</code>, перезапуск <code>systemd</code>. Production — с ручным подтверждением, rollback — возврат на старый релиз; расписание проверяет ночью. На этом модуль GitLab завершается: полная цепочка CI/CD на ваших серверах.</p>
+  <div class="points"><div>один пакет — везде</div><div>prod — решение человека</div><div>CI — минимальные права</div></div>
+</section>
+
+</body>
+</html>
