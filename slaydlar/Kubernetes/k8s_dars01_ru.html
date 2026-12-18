@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 1 — Архитектура, кластер и kubectl · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi modullardan): Docker · konteyner, image, port; Linux · terminal; Cloud · Dars 2 — EC2 (tushuncha, node sifatida)
+     Yangi (shu darsda): K8s arxitekturasi (control plane: API server, etcd, scheduler, controller manager; node: kubelet, kube-proxy, runtime), kind klaster, kubectl asoslari, kubeconfig, context
+     Eslatma: Pod, Deployment va boshqa obyektlar 2-darsdan. -->
+<body data-modul="Kubernetes" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 1 · 2 часа</div>
+  <h1>Kubernetes — архитектура и первый кластер</h1>
+  <div class="sub">control plane, node, kind, kubectl</div>
+  <div class="goal"><b>Цель блока:</b> понять, как устроен кластер Kubernetes; создать локальный кластер; смотреть кластер через kubectl.</div>
+  <div class="chips">Разберём: <span>control plane</span><span>node</span><span>kind</span><span>kubectl</span><span>kubeconfig</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 1 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем</div>
+  <h2>Контейнеров много — кто управляет</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Проблема</h4><p>Docker хорош на одной машине. Сотни контейнеров, несколько серверов — вручную не управишь.</p></div>
+    <div class="card" data-n="2"><h4>Kubernetes</h4><p>Размещает контейнеры по серверам, перезапускает, масштабирует.</p></div>
+  </div>
+  <div class="box">Kubernetes — модель desired state (как в IaC): вы описываете состояние, кластер его поддерживает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Архитектура</div>
+  <h2>Две части: control plane и node</h2>
+  <table class="tbl">
+    <tr><th>Компонент</th><th>Задача</th></tr>
+    <tr><td>API server</td><td>все запросы идут через него (<code>kubectl</code> тоже)</td></tr>
+    <tr><td>etcd</td><td>хранит состояние кластера</td></tr>
+    <tr><td>scheduler</td><td>выбирает, на какой node разместить новый pod</td></tr>
+    <tr><td>controller manager</td><td>приводит состояние к desired (проверяет число, восстанавливает)</td></tr>
+    <tr><td>kubelet</td><td>запускает pod на node</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Node</div>
+  <h2>Node — рабочая машина</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>kubelet</h4><p>Agent на node — общается с API server.</p></div>
+    <div class="card" data-n="2"><h4>kube-proxy</h4><p>Обеспечивает сеть сервисов (в Уроке 4).</p></div>
+    <div class="card" data-n="3"><h4>Container runtime</h4><p>containerd — запускает настоящие контейнеры.</p></div>
+  </div>
+  <div class="box">Отличие от Docker: kubelet управляет контейнером напрямую через runtime, Docker daemon не нужен.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · kind</div>
+  <h2>Локальный кластер — kind</h2>
+  <pre class="term">$ kind create cluster --name fido
+$ kind get clusters
+$ kind delete cluster --name fido</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что это</h4><p>Node Kubernetes работают как контейнеры Docker (Kubernetes IN Docker).</p></div>
+    <div class="card bad" data-n="2"><h4>Ограничение</h4><p>Локальный учебный кластер. На production не похож (одна машина, сеть упрощена).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · kubectl</div>
+  <h2>Смотрим кластер</h2>
+  <pre class="term">$ kubectl version --client
+$ kubectl cluster-info
+$ kubectl get nodes
+NAME                 STATUS   ROLES           AGE
+fido-control-plane   Ready    control-plane   2m</pre>
+  <div class="box">Каждая команда идёт на API server. Какой кластер — определяют kubeconfig и <b>context</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Context</div>
+  <h2>К какому кластеру вы подключены</h2>
+  <pre class="term">$ kubectl config get-contexts
+$ kubectl config current-context
+kind-fido
+$ kubectl config use-context kind-fido</pre>
+  <div class="box bad"><b>Ошибка:</b> выполнить тестовую команду на prod-кластере. Всегда проверяйте <code>current-context</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · kubeconfig</div>
+  <h2>Данные подключения — файл</h2>
+  <pre class="term">~/.kube/config
+  clusters:  (server manzili, CA)
+  users:     (kalit / token)
+  contexts:  (qaysi cluster + qaysi user)</pre>
+  <div class="box"><span class="lbl">Правило</span>Ключи в kubeconfig — секрет. Не должны попасть в git и чат.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Локальная граница</div>
+  <h2>В каком кластере работает лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Локально</h4><p>Кластер kind — на этом Mac. Для проверки и понимания.</p></div>
+    <div class="card" data-n="2"><h4>Академия</h4><p>Во время урока — k3s на сервере академии, у каждого учащегося свой namespace (следующие уроки).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K1–K3</span></div>
+  <h2>Kubernetes · Урок 1 — задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p>Создайте кластер kind с именем <code>fido</code>; в <code>kubectl get nodes</code> node должен быть <code>Ready</code>.</p><div class="chk"><code>./k8s-part1-lab.sh --check K1</code></div><div class="hint"><code>kind create cluster --name fido</code></div></div>
+    <div class="task" data-id="K2"><p>Текущий context — <code>kind-fido</code>.</p><div class="chk"><code>./k8s-part1-lab.sh --check K2</code></div><div class="hint"><code>kubectl config use-context kind-fido</code></div></div>
+    <div class="task" data-id="K3"><p>Все системные pod кластера (<code>kube-system</code>) в состоянии <code>Running</code>.</p><div class="chk"><code>./k8s-part1-lab.sh --check K3</code></div><div class="hint"><code>kubectl get pods -n kube-system</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 1 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — на каком node находятся etcd и kube-apiserver в выводе <code>kubectl get pods -n kube-system -o wide</code>? Запишите.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — зачем kubelet нужен на каждом node, чего API server не делает? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Pod и YAML-манифест — <code>kubectl apply</code>, <code>get</code>, <code>describe</code>, <code>logs</code>, <code>exec</code>.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 1 · Итоги</div>
+  <h2>Control plane решает, node выполняют</h2>
+  <div class="box">API server — вход. etcd — состояние. Scheduler — выбирает место. Controller — восстанавливает состояние. kubelet — запускает на node. kind — локальный кластер. kubectl — управление.</div>
+</section>
+
+</body>
+</html>
