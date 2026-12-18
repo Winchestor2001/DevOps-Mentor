@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Kubernetes · Урок 3 — Deployment, ReplicaSet, rolling update, rollback · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): K8s · Dars 2 — Pod, manifest (apiVersion, kind, metadata, spec), apply, label, get/describe
+     Yangi (shu darsda): Deployment (replicas, selector, template), ReplicaSet (pod sonini ushlab turadi), rolling update, rollout status / history / undo, kubectl scale, o'z-o'zini tiklash
+     Eslatma: Service (4-dars) — pod larga qanday yetishish. -->
+<body data-modul="Kubernetes" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kubernetes · Урок 3 · 2 часа</div>
+  <h1>Deployment — много pod, обновление, возврат</h1>
+  <div class="sub">Deployment, ReplicaSet, rolling update, rollback</div>
+  <div class="goal"><b>Цель блока:</b> управлять pod не напрямую, а через Deployment; обновлять приложение без простоя и возвращать, если ошибка.</div>
+  <div class="chips">Разберём: <span>Deployment</span><span>ReplicaSet</span><span>rolling update</span><span>rollout undo</span><span>scale</span><span>лаб</span></div>
+  <div class="date">Kubernetes · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем Deployment</div>
+  <h2>Pod пропал — кто его восстановит</h2>
+  <div class="row">
+    <div class="card bad" data-n="1"><h4>«Голый» pod</h4><p>Если пропал — не пересоздаётся. Pod из Урока 2 такой.</p></div>
+    <div class="card" data-n="2"><h4>Deployment</h4><p>Поддерживает число и состояние pod. На место пропавшего pod приходит новый.</p></div>
+  </div>
+  <div class="box">На практике всегда пишут Deployment, pod вручную не создают.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Манифест</div>
+  <h2>Манифест Deployment</h2>
+  <pre class="term">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:            # шаблон pod
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.27-alpine</pre>
+  <div class="box"><span class="lbl">Правило</span><code>selector</code> и <code>template.labels</code> обязаны совпадать — иначе Deployment не найдёт свои pod.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · ReplicaSet</div>
+  <h2>ReplicaSet внутри Deployment</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>ReplicaSet</h4><p>Поддерживает заданное число pod. Deployment создаёт его сам.</p></div>
+    <div class="card" data-n="2"><h4>Каждая версия</h4><p>Новый image — новый ReplicaSet. Старый остаётся с нулём pod (для возврата).</p></div>
+  </div>
+  <pre class="term">$ kubectl get deploy,rs,pods -l app=web</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Rolling update</div>
+  <h2>Обновление — без простоя</h2>
+  <pre class="term">$ kubectl set image deployment/web web=nginx:1.26-alpine
+$ kubectl rollout status deployment/web
+deployment "web" successfully rolled out</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Процесс</h4><p>Новые pod становятся готовыми по одному, старые по мере этого удаляются.</p></div>
+    <div class="card" data-n="2"><h4>Контроль</h4><p><code>maxSurge</code> и <code>maxUnavailable</code> — сколько pod может быть лишних или недостающих.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Rollback</div>
+  <h2>Ошибка — назад</h2>
+  <pre class="term">$ kubectl rollout history deployment/web
+$ kubectl rollout undo deployment/web
+$ kubectl rollout undo deployment/web --to-revision=1</pre>
+  <div class="box bad"><b>Осторожно:</b> после <code>rollout undo</code> не делайте повторный <code>apply</code> файла манифеста — старый image может вернуться. Обновите и манифест.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Scale</div>
+  <h2>Изменить число pod</h2>
+  <pre class="term">$ kubectl scale deployment/web --replicas=5
+$ kubectl get deploy web</pre>
+  <div class="box">Постоянное изменение — поменяйте <code>replicas</code> в манифесте и сделайте <code>apply</code> (состояние должно быть в коде, как в IaC).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Самовосстановление</div>
+  <h2>Pod пропал — ReplicaSet создаёт новый</h2>
+  <pre class="term">$ kubectl delete pod web-7d9f...-abcde
+pod "web-7d9f...-abcde" deleted
+$ kubectl get pods -l app=web   # приходит новый pod</pre>
+  <div class="box">Это основная идея Kubernetes: состояние desired, ваша задача — описать его.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Локальная граница</div>
+  <h2>Как работает лаб</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>kind-fido</h4><p>Deployment, rolling update, rollback, scale — всё проверяется локально.</p></div>
+    <div class="card bad" data-n="2"><h4>Граница</h4><p>Реальная нагрузка и настоящее обновление без простоя полностью видны на сервере академии (в следующих уроках).</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K9–K10</span></div>
+  <h2>Kubernetes · Урок 3 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K9"><p><code>~/k8s-lab/deploy.yaml</code>: Deployment <code>web</code>, replicas 3, image <code>nginx:1.27-alpine</code>, label <code>app=web</code>. Сделайте apply, 3 pod должны быть Ready.</p><div class="chk"><code>./k8s-part3-lab.sh --check K9</code></div><div class="hint"><code>apiVersion: apps/v1, kind: Deployment, replicas: 3, selector.matchLabels</code></div></div>
+    <div class="task" data-id="K10"><p>Rolling update: image <code>web</code> обновляется на <code>nginx:1.26-alpine</code> (в истории ReplicaSet должен быть этот image).</p><div class="chk"><code>./k8s-part3-lab.sh --check K10</code></div><div class="hint"><code>kubectl set image deployment/web web=nginx:1.26-alpine</code>; <code>rollout status</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">K11–K13</span></div>
+  <h2>Kubernetes · Урок 3 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K11"><p>Rollback: верните <code>web</code> на предыдущую версию — image должен быть <code>nginx:1.27-alpine</code>.</p><div class="chk"><code>./k8s-part3-lab.sh --check K11</code></div><div class="hint"><code>kubectl rollout undo deployment/web</code></div></div>
+    <div class="task" data-id="K12"><p>Самовосстановление: удалите один pod <code>web</code> — должны снова стать 3 pod.</p><div class="chk"><code>./k8s-part3-lab.sh --check K12</code></div><div class="hint"><code>kubectl delete pod &lt;имя&gt;</code>, затем <code>get pods -l app=web</code></div></div>
+    <div class="task" data-id="K13"><p>Номер revision в истории rollout должен достичь 3 (обновление, затем rollback).</p><div class="chk"><code>./k8s-part3-lab.sh --check K13</code></div><div class="hint"><code>kubectl rollout history deployment/web</code></div></div>
+  </div>
+  <div class="box">После лаб: <code>kubectl delete deployment web</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Kubernetes · Урок 3 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — добавьте <code>maxUnavailable: 0</code> и <code>maxSurge: 1</code>; понаблюдайте и запишите число pod при обновлении.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему для rollback сохраняется старый ReplicaSet? Напишите двумя предложениями.</p></div>
+  </div>
+  <div class="box">Следующий урок: Services (ClusterIP, NodePort, LoadBalancer) и DNS кластера.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kubernetes · Урок 3 · Итоги</div>
+  <h2>Deployment — желаемое число pod и история версий</h2>
+  <div class="box">Deployment → ReplicaSet → pod. Rolling update — без простоя. rollout undo — возврат. scale — число. Манифест — источник истины.</div>
+</section>
+
+</body>
+</html>
