@@ -181,7 +181,11 @@ def main():
         last = b
     res.append(src[last:])
     out = "".join(res)
+    if '<html lang="uz">' not in out:
+        sys.exit('✗ <html lang="uz"> topilmadi — manba deck emasmi?')
     out = out.replace('<html lang="uz">', '<html lang="ru">', 1)
+    if deck.stem.endswith("_ru"):
+        sys.exit("✗ manba sifatida *_ru.html berilmaydi")
     dst = deck.with_name(deck.stem + "_ru.html")
     if bad:
         print(f"{bad} ta birlik rad etildi — {dst.name} yozilmadi", file=sys.stderr)
