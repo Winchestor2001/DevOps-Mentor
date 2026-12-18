@@ -1,14 +1,8 @@
 # Progress
 ## Active
-### RU PDF (deck) — in progress
-- Goal: har deck uchun rus nusxa `slaydlar/<M>/<nom>_ru.html` → `DevOps-UZB/<M>/ru/<nom>_ru.pdf` (foydalanuvchi tasdiqladi 2026-12-18; terminlar lotincha qoladi: commit, branch, image…; «Dars»→«Урок», «Bob maqsadi»→«Цель блока»)
-- Asbob: `python3 tools/ru_deck.py list <deck.html>` (tarjima kerak birliklar, `id| matn`) → tarjima faylini `id| <ruscha>` qatorlarida yozish → `ru_deck.py apply <deck.html> <fayl.txt>` (teg/code tekshiradi; qiymat boshiga `!` — tekshiruvsiz; `tools/ru_common.json` — umumiy lugʻat, avtomatik oʻrganadi) → `cd slaydlar && node build.mjs <M>/<nom>_ru.html --faqat-ru` (sigʻmasa — matnni qisqartir; shpargalka sarlavhasi uchun CSS bor)
-- Steps: [x] Git 1–6 / [x] Docker 1–9 / [x] GitLab 1–6 / [x] Cloud 1–8 / [x] IaC 1–7 / [x] Kubernetes 1–11 / [x] Monitoring 1–8 / [ ] DevSecOps 1–7 / [ ] Linux, Kirish (faqat PDF, HTML manba yoʻq — alohida qaror)
-- Next: DevSecOps Dars 1 (har dars tugagach commit; push — oxirida)
-- Files: tools/ru_deck.py, tools/ru_common.json, slaydlar/_theme/{deck.js,theme.css}, slaydlar/build.mjs
-- Notes: tarjima fayllari scratchpad da (/private/tmp/claude-501/s/138634891149/scratchpad/{g,d}N.txt) — yoʻqolsa *_ru.html dan tiklash mumkin; `list` dagi id lar `apply` bilan mos boʻlishi shart (id xato = tekshiruvdan oʻtmaydigan jim xato — apply ogohlantirishlariga qara)
 
 ## Done
+- 2026-12-18 RU PDF deck — 62/62 deck (Git, Docker, GitLab, Cloud, IaC, Kubernetes, Monitoring, DevSecOps) `slaydlar/<M>/*_ru.html` → `DevOps-UZB/<M>/ru/*_ru.pdf`; Linux/Kirish — HTML manba yoʻq, qilinmadi (commit: oxirgi RU deck commit)
 - 2026-12-18 Monitoring/DevSecOps yakuni — checker ✓ latn+cyrl (ikkala modul), reviewer (2c48482), sayt uz+ru tayyor, kirish «Eslatma» yangilangan; origin/main bilan sinxron
 - 2026-12-18 Lab zip lar (GitLab/IaC/Kubernetes, 23 ta) + sayt/deck tuzatishlari + Cloud Dars 8 — hammasi push qilingan (4dbb546)
 - 2026-12-18 Sayt: chap menyuda «Fayllar» bandi (site.js/site.css, #fayllar bo‘lsa avtomatik) + Monitoring/DevSecOps (uz+ru) ga umumiy #fayllar bloki — headless Chrome ✓, check_ru_ids ✓ (uncommitted)
