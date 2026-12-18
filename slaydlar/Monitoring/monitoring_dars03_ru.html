@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 3 — PromQL и recording rules · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 2 — /metrics, counter/gauge/histogram, label, scrape job, up, prometheus.yml, docker compose restart; Monitoring · Dars 1 — SLI (xato ulushi)
+     Yangi (shu darsda): PromQL — instant va range vector, label matcher (=, !=, =~, !~), rate / irate / increase, agregatsiya (sum, avg, max, topk; by), arifmetika (nisbat), histogram_quantile, recording rules (rule_files, groups, record, expr), promtool check rules
+     Eslatma: dashboard va alert keyingi darslarda; bu darsda soʻrov faqat Prometheus UI → Graph da. -->
+<body data-modul="Monitoring" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 3 · 2 часа</div>
+  <h1>PromQL и recording rules</h1>
+  <div class="sub">Получаем ответ на вопрос из метрик</div>
+  <div class="goal"><b>Цель блока:</b> считать скорость по counter; агрегация и отношение; персентиль по histogram; превращать сложный запрос в recording rule.</div>
+  <div class="chips">Разберём: <span>селектор</span><span>rate</span><span>increase</span><span>sum by</span><span>отношение</span><span>histogram_quantile</span><span>recording rule</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 3 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Селектор</div>
+  <h2>Выбор метрики: имя + label</h2>
+  <pre class="term">http_requests_total
+http_requests_total{route="/checkout"}
+http_requests_total{route="/checkout",status="500"}
+http_requests_total{status=~"5.."}
+http_requests_total{route!="/health"}</pre>
+  <table class="tbl">
+    <tr><th>Matcher</th><th>Значение</th></tr>
+    <tr><td><code>=</code> / <code>!=</code></td><td>равно / не равно</td></tr>
+    <tr><td><code>=~</code> / <code>!~</code></td><td>соответствует regex / не соответствует (<code>5..</code> — 500–599)</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Типы vector</div>
+  <h2>Instant и range vector</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Instant vector</h4><p><b>Одно</b> (текущее) значение для каждого ряда: <code>up</code>, <code>http_requests_total</code>.</p></div>
+    <div class="card" data-n="2"><h4>Range vector</h4><p>Значения за <b>интервал</b> для каждого ряда: <code>http_requests_total[5m]</code>. На графике напрямую не показывается, передаётся в функцию.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Правило</span>Функции вроде <code>rate</code>, <code>increase</code> принимают <b>range vector</b> и возвращают <b>instant vector</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · rate и increase</div>
+  <h2>Скорость из counter: rate</h2>
+  <pre class="term">rate(http_requests_total[5m])
+sum(increase(http_requests_total{status=~"5.."}[2m]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>rate</h4><p>Средний рост в секунду (внутри окна). Если при перезапуске counter упал до 0 — учитывает.</p></div>
+    <div class="card" data-n="2"><h4>increase</h4><p><b>Общий</b> рост внутри окна (≈ <code>rate</code> × секунды).</p></div>
+    <div class="card" data-n="3"><h4>irate</h4><p>Мгновенная скорость по двум последним точкам; график скачет.</p></div>
+  </div>
+  <div class="box bad"><b>Ошибка:</b> смотреть на сам counter — он только растёт, толку нет. И окно должно быть минимум в 4 раза больше интервала scrape (для <code>5s</code> — <code>[30s]</code>+; обычно <code>[5m]</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Агрегация</div>
+  <h2>sum, avg, max, topk и by</h2>
+  <pre class="term">sum(rate(http_requests_total[5m]))
+sum by (route) (rate(http_requests_total[5m]))
+sum by (route, status) (rate(http_requests_total[5m]))
+topk(3, sum by (route) (rate(http_requests_total[5m])))
+avg(process_resident_memory_bytes)  /  max(up)</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>sum</h4><p>Складывает все ряды в один — label пропадают.</p></div>
+    <div class="card" data-n="2"><h4>by (...)</h4><p>Группирует по указанным label, остальное складывает.</p></div>
+    <div class="card" data-n="3"><h4>avg, max, topk</h4><p>Среднее, наибольшее, N наибольших.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Отношение</div>
+  <h2>Доля ошибок — SLI на PromQL</h2>
+  <pre class="term">  sum(rate(http_requests_total{status=~"5.."}[5m]))
+/ sum(rate(http_requests_total[5m]))</pre>
+  <div class="box"><span class="lbl">Напоминание из Урока 1</span>В Уроке 1 мы считали SLI по логам вручную. Теперь этот расчёт автоматический: <b>1 − доля ошибок</b> = SLI. Оба <code>sum</code> дают по одному числу, поэтому деление работает.</div>
+  <div class="box bad"><b>Ошибка:</b> если label в числителе и знаменателе не совпадают, деление даёт пустой результат. Приведите оба к одному значению через <code>sum(...)</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Histogram</div>
+  <h2>Персентиль: histogram_quantile</h2>
+  <pre class="term">histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket{route="/products"}[5m])))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>0.95</h4><p>95% запросов быстрее этого времени.</p></div>
+    <div class="card" data-n="2"><h4>sum by (le)</h4><p>Label <code>le</code> нужно сохранить; по остальным label суммируется.</p></div>
+  </div>
+  <div class="box">Результат — <b>приблизительный</b>: интерполяция внутри границ bucket. Если bucket не покрывают нужную границу, ответ неточен.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Recording rules</div>
+  <h2>Предварительный расчёт сложного запроса</h2>
+  <pre class="term"># prometheus.yml
+rule_files:
+  - rules/*.yml
+
+# rules/shop.yml
+groups:
+  - name: shop
+    rules:
+      - record: shop:http_requests:rate5m
+        expr: sum(rate(http_requests_total[5m]))</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Зачем</h4><p>Тяжёлый запрос не пересчитывается каждый раз; результат хранится как новая метрика.</p></div>
+    <div class="card" data-n="2"><h4>Именование</h4><p><code>уровень:метрика:операция</code> — например <code>shop:http_requests:rate5m</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Проверка</div>
+  <h2>Проверяйте файл правил перед загрузкой</h2>
+  <pre class="term">$ docker compose exec prometheus promtool check rules /etc/prometheus/rules/shop.yml
+Checking /etc/prometheus/rules/shop.yml
+  SUCCESS: 1 rules found
+$ docker compose restart prometheus</pre>
+  <div class="box">Та же мысль, что <code>promtool check config</code> из Урока 2: сначала проверка, потом restart. Результат смотрите в UI: <code>shop:http_requests:rate5m</code> — как обычная метрика.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Лаб-среда</div>
+  <h2>Stack с постоянным трафиком</h2>
+  <pre class="term">$ unzip 3-promql.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/3-promql
+$ docker compose up -d --build</pre>
+  <div class="box"><span class="lbl">Запомните</span>В stack сервис <code>loadgen</code> сам создаёт трафик. <b>Подождите ~3 минуты</b>, затем на <code>http://127.0.0.1:9090</code> → Graph пробуйте запросы. Запишите запрос в файл <code>qN.promql</code> — <code>lab.sh</code> выполнит его в Prometheus.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">Q1–Q3</span></div>
+  <h2>Monitoring · Урок 3 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="Q1"><p><code>q1.promql</code>: средняя скорость всех запросов в секунду (последние 5 минут), <b>одно</b> число.</p><div class="chk"><code>./lab.sh --check Q1</code></div><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></div>
+    <div class="task" data-id="Q2"><p><code>q2.promql</code>: доля ответов 5xx (скорость 5xx / общая скорость), 5 минут, одно число.</p><div class="chk"><code>./lab.sh --check Q2</code></div><div class="hint"><code>status=~"5.."</code> — для числителя, знаменатель — все запросы</div></div>
+    <div class="task" data-id="Q3"><p><code>q3.promql</code>: скорость запросов с разбивкой по <code>route</code> (по одному результату на каждый route).</p><div class="chk"><code>./lab.sh --check Q3</code></div><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">Q4–Q6</span></div>
+  <h2>Monitoring · Урок 3 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="Q4"><p><code>q4.promql</code>: 95-й персентиль задержки для <code>/products</code> (в секундах), 5 минут, через <code>histogram_quantile</code>.</p><div class="chk"><code>./lab.sh --check Q4</code></div><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></div>
+    <div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = выражение из Q1. Добавьте <code>rule_files</code> в <code>prometheus.yml</code>, <code>promtool check rules</code>, restart.</p><div class="chk"><code>./lab.sh --check Q5</code></div><div class="hint"><code>groups → name → rules → record / expr</code></div></div>
+    <div class="task" data-id="Q6"><p><code>q6.promql</code>: <b>количество</b> ответов 5xx за последние 2 минуты (<code>increase</code>), одно число.</p><div class="chk"><code>./lab.sh --check Q6</code></div><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>. В конце: <code>docker compose down -v</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 3 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — превратите долю ошибок из Q2 в recording rule <code>shop:http_errors:ratio5m</code>, посмотрите SLI в UI как <code>1 - shop:http_errors:ratio5m</code>.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — почему <code>rate(http_requests_total[5s])</code> (интервал scrape 5 s) даёт неверный/нестабильный результат?</p></div>
+    <div class="task"><p><b>3. Понятие</b> — напишите одним предложением разницу между <code>sum(rate(...))</code> и <code>sum by (route) (rate(...))</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: Grafana — превращаем запросы в dashboard.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 3 · Итоги</div>
+  <h2>Counter → rate → sum → отношение</h2>
+  <div class="box">Селектор: имя + label (<code>=</code>, <code>=~</code>). Для counter — <code>rate</code> / <code>increase</code> (range vector). <code>sum by</code> — группировка. Отношение — SLI. <code>histogram_quantile</code> — персентиль. Тяжёлый запрос — recording rule: <code>rule_files</code>, <code>record</code>, <code>expr</code>, <code>promtool check rules</code>.</div>
+</section>
+
+</body>
+</html>
