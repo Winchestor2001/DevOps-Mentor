@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Monitoring · Урок 7 — Трейсы и мониторинг Kubernetes · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Kerak boʻladi (oldingi darslardan): Monitoring · Dars 1 — 3 signal (treys); Dars 2 — scrape, target, up; Dars 6 — strukturali log; Kubernetes · Dars 1 (kind, kubectl), Dars 3 (Deployment, Service, label), Dars 8 (probe), Dars 10 (Helm); Docker · Dars 7 (compose)
+     Yangi (shu darsda): treys, span, OpenTelemetry (OTLP), Tempo, trace_id; kube-prometheus-stack, ServiceMonitor, PodMonitor, PrometheusRule, kubectl top / metrics-server
+     Eslatma: bu qoʻshimcha (Q) dars — keyingi dars (Incident) unga tayanmaydi. -->
+<body data-modul="Monitoring" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Monitoring · Урок 7 · Д · 2 часа</div>
+  <h1>Трейсы и мониторинг Kubernetes</h1>
+  <div class="sub">Дополнительный урок: путь запроса и Prometheus внутри кластера</div>
+  <div class="goal"><b>Цель блока:</b> понять trace и span, найти медленное место через OpenTelemetry + Tempo; подключить сервис к мониторингу в Kubernetes через kube-prometheus-stack и ServiceMonitor.</div>
+  <div class="chips">Разберём: <span>трейс</span><span>span</span><span>OpenTelemetry</span><span>Tempo</span><span>kube-prometheus-stack</span><span>ServiceMonitor</span><span>kubectl top</span><span>лаб</span></div>
+  <div class="date">Monitoring · Урок 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Трейс</div>
+  <h2>Путь запроса через сервисы</h2>
+  <pre class="term">trace 7d2f...  jami 218 ms
+  shop-api   POST /checkout        218 ms
+    payments   POST /charge        205 ms   ← vaqt shu yerda ketdi</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Trace</h4><p>Весь путь одного запроса. Есть уникальный <b>traceID</b>.</p></div>
+    <div class="card" data-n="2"><h4>Span</h4><p>Один шаг пути: имя, начало, длительность, состояние. Span образуют дерево родитель–потомок.</p></div>
+  </div>
+  <div class="box"><span class="lbl">Напоминание из Урока 1</span>Метрика говорит «медленно», лог — «что», трейс показывает, <b>какой сервис</b> медленный.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · OpenTelemetry</div>
+  <h2>OpenTelemetry — единый стандарт</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>SDK / instrumentation</h4><p>Подключается к приложению, <b>автоматически</b> создаёт span для запросов и исходящих вызовов.</p></div>
+    <div class="card" data-n="2"><h4>OTLP</h4><p>Протокол отправки данных (HTTP <code>:4318</code>, gRPC <code>:4317</code>). Не зависит от backend.</p></div>
+    <div class="card" data-n="3"><h4>Context</h4><p>traceID передаётся следующему сервису через HTTP-заголовок — поэтому span двух сервисов попадают в один trace.</p></div>
+  </div>
+  <div class="box">Для трейсов: приложение → OTLP → <b>Tempo</b> (хранит) → поиск. Tempo хранит трейсы и отдаёт <code>/api/search</code>, <code>/api/traces/&lt;id&gt;</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Связь с логом</div>
+  <h2>trace_id — связующее звено сигналов</h2>
+  <pre class="term">{"level":"error","msg":"payment failed","order_id":10,"trace_id":"c2ef4ce2...","reason":"gateway_timeout"}</pre>
+  <div class="box"><span class="lbl">Поток</span>Метрика → время проблемы. Трейс → какой сервис. Лог (с <code>trace_id</code>) → что именно. Добавление поля <code>trace_id</code> в структурированный JSON-лог из Урока 6 связывает три сигнала в одну цепочку.</div>
+  <div class="box bad"><b>Запомните:</b> в production трейс каждого запроса не хранится (sampling): только часть или ошибки — ради объёма. В лаб 100%.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Поиск в Tempo</div>
+  <h2>Найти трейс и прочитать</h2>
+  <pre class="term">$ curl -s "http://127.0.0.1:3200/api/search?tags=service.name%3Dshop-api&amp;limit=20"
+# → traceID, rootTraceName ("POST /checkout"), durationMs
+$ curl -s -H "Accept: application/json" http://127.0.0.1:3200/api/traces/&lt;traceID&gt;</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Длительность</h4><p>Span: <code>endTimeUnixNano − startTimeUnixNano</code>. Самый длинный дочерний span — медленное место.</p></div>
+    <div class="card bad" data-n="2"><h4>Ошибка</h4><p>Состояние span <code>STATUS_CODE_ERROR</code> — ошибка началась на этом шаге.</p></div>
+  </div>
+  <div class="box">На практике datasource Tempo в Grafana (как в Уроке 4) делает это наглядно: вид «waterfall».</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Prometheus в Kubernetes</div>
+  <h2>kube-prometheus-stack</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Prometheus Operator</h4><p>Управляет Prometheus через объекты Kubernetes (CRD).</p></div>
+    <div class="card" data-n="2"><h4>node-exporter</h4><p>Метрики host на каждом node (exporter из Урока 2, теперь как DaemonSet).</p></div>
+    <div class="card" data-n="3"><h4>kube-state-metrics</h4><p>Состояние объектов кластера: pod, deployment, число replica.</p></div>
+  </div>
+  <pre class="term">$ helm install kps prometheus-community/kube-prometheus-stack \
+    -n monitoring --create-namespace -f k8s/values.yaml</pre>
+  <div class="box"><span class="lbl">Запомните</span>Helm — Kubernetes · Урок 10, kind и <code>kubectl</code> — Kubernetes · Урок 1. Здесь chart готов, <code>values.yaml</code> только облегчает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · ServiceMonitor</div>
+  <h2>Подключаем сервис к мониторингу</h2>
+  <pre class="term">apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shop-api
+spec:
+  selector:
+    matchLabels:
+      app: shop-api
+  endpoints:
+    - port: http
+      path: /metrics</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>selector</h4><p>Какой <b>Service</b> брать (по label). Service, а не pod.</p></div>
+    <div class="card" data-n="2"><h4>endpoints</h4><p><b>Имя</b> порта Service и путь метрик. Аналог job для <code>scrape</code> из Урока 2 в K8s.</p></div>
+  </div>
+  <div class="box">Другие CRD: <code>PodMonitor</code> (pod без Service), <code>PrometheusRule</code> (правила из Уроков 3 и 5 — как объект YAML).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · kubectl top</div>
+  <h2>top — сейчас; Prometheus — история</h2>
+  <pre class="term">$ kubectl top pod
+$ kubectl top node</pre>
+  <div class="row">
+    <div class="card" data-n="1"><h4>kubectl top</h4><p>Мгновенные CPU/память из <b>metrics-server</b>. Истории и alert нет. HPA (Kubernetes · Урок 8) использует эти данные.</p></div>
+    <div class="card" data-n="2"><h4>Prometheus</h4><p>История, график, alert, PromQL. Для глубокого анализа — он.</p></div>
+  </div>
+  <div class="box">Probe (Kubernetes · Урок 8) — <b>собственная</b> проверка кластера; а monitoring смотрит снаружи и с историей: нужны оба.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Лаб-среда</div>
+  <h2>Две части: compose и kind</h2>
+  <pre class="term">$ unzip 7-tracing-k8s.zip -d ~/monitoring-lab
+$ cd ~/monitoring-lab/7-tracing-k8s
+$ docker compose up -d --build          # A) трейсы
+$ kind create cluster --name mon         # B) Kubernetes</pre>
+  <div class="box"><span class="lbl">Запомните</span>Tempo готов за ~30 секунд (затем <code>./load.sh</code>). Для кластера Docker ≥ 4 GB RAM. <code>helm install</code> занимает 2–4 минуты; подключение ServiceMonitor ~2 минуты. В конце: <code>docker compose down -v</code> и <code>kind delete cluster --name mon</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T1–T4</span></div>
+  <h2>Monitoring · Урок 7 — задания (1/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p>Поднимите stack трейсов: <code>docker compose up -d --build</code>; когда Tempo (<code>:3200/ready</code>) готов — <code>./load.sh</code>. Трейсы должны появиться в Tempo.</p><div class="chk"><code>./lab.sh --check T1</code></div><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></div>
+    <div class="task" data-id="T2"><p>Найдите в Tempo trace <code>POST /checkout</code> (shop-api + payments); запишите traceID в <code>trace.txt</code>.</p><div class="chk"><code>./lab.sh --check T2</code></div><div class="hint"><code>rootTraceName</code> в <code>/api/search?tags=service.name%3Dshop-api</code></div></div>
+    <div class="task" data-id="T3"><p>Какой сервис в этом trace занимает больше всего времени? Запишите имя в <code>slow.txt</code>.</p><div class="chk"><code>./lab.sh --check T3</code></div><div class="hint">сравните длительности span</div></div>
+    <div class="task" data-id="T4"><p>Найдите trace <code>POST /checkout</code>, закончившийся ошибкой (<code>STATUS_CODE_ERROR</code>); запишите traceID в <code>error-trace.txt</code>.</p><div class="chk"><code>./lab.sh --check T4</code></div><div class="hint">каждый 10-й платёж даёт ошибку</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T5–T7</span></div>
+  <h2>Monitoring · Урок 7 — задания (2/2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T5"><p>Кластер <code>kind</code> <code>mon</code>; соберите image <code>shop-api:7</code> и загрузите в кластер; примените <code>k8s/shop.yaml</code>. Deployment <code>shop-api</code> должен быть готов.</p><div class="chk"><code>./lab.sh --check T5</code></div><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></div>
+    <div class="task" data-id="T6"><p>Через <code>helm</code> поставьте kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Pod Prometheus должен быть <code>Running</code>.</p><div class="chk"><code>./lab.sh --check T6</code></div><div class="hint"><code>helm repo add prometheus-community ...</code></div></div>
+    <div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: подключите Service <code>shop-api</code> (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) к Prometheus. <code>up{job="shop-api"}</code> должен быть = 1.</p><div class="chk"><code>./lab.sh --check T7</code></div><div class="hint">selector → matchLabels; endpoints → port, path</div></div>
+  </div>
+  <div class="box">Всё: <code>./lab.sh --check all</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Monitoring · Урок 7 — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ Дополнительно (лаб не проверяет)</b> — напишите объект <code>PrometheusRule</code>: правило <code>HighErrorRate</code> из Урока 5, выполните <code>kubectl apply</code>; посмотрите в Prometheus UI → Alerts.</p></div>
+    <div class="task"><p><b>2. Понятие</b> — на какой вопрос отвечает трейс, а на какие метрика и лог? По одному примеру.</p></div>
+    <div class="task"><p><b>3. Понятие</b> — почему ServiceMonitor смотрит на Service, а не на Pod? Когда нужен PodMonitor?</p></div>
+  </div>
+  <div class="box">Следующий урок: incident response, postmortem, capacity planning и chaos.</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Monitoring · Урок 7 · Итоги</div>
+  <h2>Трейс — «где», ServiceMonitor — «подключение»</h2>
+  <div class="box">Трейс = дерево span, traceID передаётся между сервисами. OpenTelemetry — SDK + OTLP; Tempo — хранит. <code>trace_id</code> связывает лог с трейсом. В Kubernetes: kube-prometheus-stack (Operator, node-exporter, kube-state-metrics); <code>ServiceMonitor</code> — подключает Service к scrape; <code>kubectl top</code> — мгновенно, Prometheus — история.</div>
+</section>
+
+</body>
+</html>
