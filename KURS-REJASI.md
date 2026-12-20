@@ -69,7 +69,7 @@ Linux · Dars 7 dagi (`ip`, `ping`, `ss`, DNS, firewall) mavzular **qayta oʻtil
 | 1 | OSI va TCP/IP, TCP vs UDP, portlar va soketlar, IP manzil va **CIDR / subnet** hisoblash | A |
 | 2 | DNS chuqur (yozuv turlari, TTL, `dig`), HTTP/HTTPS, status kodlar, `curl -v` | A |
 | 3 | **TLS sertifikatlar**: CA, zanjir, `openssl`, Letʼs Encrypt (`certbot`), muddati tugashi | A |
-| 4 | **nginx reverse proxy va load balancer**: upstream, health, sticky; NAT, VPN va CDN — tushuncha | A |
+| 4 | **nginx chuqurroq**: health tekshiruv, sticky, load balancer, TLS bilan; NAT, VPN va CDN — tushuncha (nginx asoslari — `proxy_pass`, `upstream`, `weight`, `nginx -t` / `reload` — GitLab · Dars 7 da oʻtilgan, qayta oʻtilmaydi) | A |
 | 5 | Tarmoq diagnostikasi: `tcpdump`, `mtr`, latency va bandwidth, «sayt sekin» tergovi | Q |
 
 ### 3 · Scripting — 4 dars 🆕
@@ -117,7 +117,7 @@ Barcha 6 dars: tag va branch buyruqlari oʻz darsidan oldin chiqadigan joylarni 
 | 4 | CI/CD nazariyasi (DORA), runner, birinchi pipeline | A | ✅ |
 | 5 | Pipeline chuqurroq: `rules`, `workflow`, `needs`, variables, `cache` | A | ✅ |
 | 6 | Image yigʻish, registry, environments, rollback, schedule + oraliq loyiha | A | ✅ |
-| 7 | **Deploy strategiyalari**: blue-green, canary (ikki slot + nginx vaznlari), smoke tekshiruv, himoyalangan teg (CE da approvals — tushuncha), semver (environments va rollback — GitLab Dars 6 da oʻtilgan) | A | ✅ |
+| 7 | **Deploy strategiyalari**: blue-green, canary (ikki slot + nginx asoslari va vaznlari), smoke tekshiruv, himoyalangan teg (CE da approvals — tushuncha), semver (environments va rollback — GitLab Dars 6 da oʻtilgan) | A | ✅ |
 | 8 | **GitHub Actions va Jenkins** — bir xil pipeline uch vositada, taqqoslash | Q | 🆕 |
 | 9 | Pipeline sifati: testlar, linting, monorepo, child pipeline, keshni tezlashtirish | Q | 🆕 |
 

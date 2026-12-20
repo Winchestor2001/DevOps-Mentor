@@ -47,9 +47,9 @@ on_stop|deployment_tier|environment:\s+name:|Deployments\b	6	(environments)
 \brollback\b	6	(rollback)
 Pipeline schedules|[Cc]ron\b|schedules/	6	(jadval yaratish; rules dagi "schedule" manbasi — Dars 5)
 
-# Dars 7 — Deploy strategiyalari: recreate/rolling/blue-green/canary, slot (hello@blue/green, systemd shablon), nginx upstream vaznlari (tayyor konfig), smoke tekshiruv, protected tag, semver qoidasi
+# Dars 7 — Deploy strategiyalari: recreate/rolling/blue-green/canary, slot (hello@blue/green, systemd shablon), nginx asoslari (reverse proxy, upstream vaznlari), smoke tekshiruv, protected tag, semver qoidasi
 [Bb]lue-?[Gg]reen|[Cc]anary|\brolling\b|[Rr]ecreate	7	(deploy strategiyalari)
-proxy_pass|\bupstream\b|nginx -t|reload nginx|weight=[0-9]	7	(nginx: faqat tayyor konfig; «uyi» Networking · Dars 4)
+proxy_pass|\bupstream\b|nginx -t|reload nginx|weight=[0-9]|[Rr]everse proxy|location /	7	(nginx asoslari: «uyi» shu dars; Networking · Dars 4 — faqat health/sticky/TLS)
 hello@|%i\b|--now hello|slot-deploy|traffic\.sh	7	(slot: systemd shablon birligi va skriptlar)
 \bsmoke\b|[Ss]moke test	7	(deploy dan keyin tekshiruv)
 [Ss]emver.*(MAJOR|PATCH)|MAJOR\.MINOR|breaking change|expand.?contract	7	(versiyalash qoidasi)

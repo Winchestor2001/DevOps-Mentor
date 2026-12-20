@@ -20,7 +20,7 @@
 </style>
 </head>
 <!-- Yangi (shu darsda): deploy strategiyalari (recreate, rolling, blue-green, canary), ikki slot bitta VM da (systemd shablon birligi hello@.service, %i, /opt/hello/slots/<slot>, PORT/HOST env),
-     nginx upstream vaznlari — TAYYOR konfig (proxy_pass, upstream, weight, down, nginx -t, reload; «uyi» keyinroq Networking · Dars 4 da chuqurlashadi), slot-deploy.sh, traffic.sh (canary / promote / abort),
+     nginx asoslari — SHU DARSDA «uyi» (reverse proxy, server/listen/location/proxy_pass, upstream, weight, down, nginx -t, reload); Networking · Dars 4 faqat yangi qismni qoʻshadi (health, sticky, TLS), slot-deploy.sh, traffic.sh (canary / promote / abort),
      smoke tekshiruv (idle slotda, trafikka tegmasdan), manual jobda allow_failure, protected teg (Dars 6 dan eslatma) + Premium dagi deployment approvals (tushuncha), semver qoidasi (MAJOR/MINOR/PATCH, breaking change, expand/contract — tushuncha).
      Kerak boʻladi: GitLab · Dars 6 (Package Registry, SSH deploy, deploy user, sudoers, environments, when: manual, rollback, Protected tags); Dars 5 (rules, needs, $CI_COMMIT_TAG); Dars 4 (DORA, runner);
      Linux · Dars 4 (sort, uniq -c), Dars 5 (chown), Dars 7 (curl, ss), Dars 8 (bash for sikli), Dars 11 (systemd unit, systemctl). Amaliyot — uch VM (GitLab, runner, prod), Docker yoʻq -->
@@ -132,7 +132,39 @@ PORT=8001</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">05 · Kirish eshigi</div>
+  <div class="kicker">05 · nginx: reverse proxy</div>
+  <h2><span class="lat">nginx</span> — ilova oldidagi «kirish eshigi»</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# /etc/nginx/conf.d/hello.conf
+server {
+    listen 8000;                          # qaysi portni tinglaydi
+    location / {                          # qaysi yoʻl uchun
+        proxy_pass http://127.0.0.1:8001; # soʻrovni ilovaga uzatadi
+    }
+}</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo nginx -t
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+$ sudo systemctl reload nginx
+$ curl -si http://localhost:8000/version
+HTTP/1.1 200 OK
+1.1.0
+# xato boʻlsa — sabab shu yerda
+$ sudo tail -n 5 /var/log/nginx/error.log</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Reverse proxy</h4><p>Mijoz <span class="lat">nginx</span> ga ulanadi, <span class="lat">nginx</span> — ilovaga. Ilova tashqariga ochiq emas (<code>127.0.0.1</code>); port, vazn va qayta yoʻnaltirishni <span class="lat">nginx</span> boshqaradi — ilova kodiga tegmasdan.</p></div>
+      <div class="card" data-n="2"><h4>Uch blok</h4><p><code>server</code> — bitta «sayt»; <code>listen</code> — port; <code>location</code> — yoʻl; <code>proxy_pass</code> — soʻrov qayerga ketadi. Ulardan oʻzgarish faqat shu fayl ichida.</p></div>
+      <div class="card" data-n="3"><h4><code>nginx -t</code> va <code>reload</code></h4><p><code>-t</code> — faylni ishga tushirmasdan tekshiradi. <code>reload</code> — ulanishlarni uzmasdan yangi konfigni qoʻllaydi; konfig xato boʻlsa, eskisi ishlayveradi.</p></div>
+      <div class="alert"><b>Keyingi slayd:</b> <code>proxy_pass</code> bitta serverga emas, <code>upstream</code> guruhiga — <code>weight</code> bilan. Strategiya shu vaznlarni oʻzgartirishdan iborat.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Kirish eshigi</div>
   <h2><span class="lat">nginx</span>: <code>upstream</code> vaznlari va yangi <code>sudoers</code></h2>
   <div class="row">
     <div class="col">
@@ -159,13 +191,13 @@ deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello@blue, /usr/bin/syst
       <div class="card" data-n="1"><h4><code>weight</code> va <code>down</code></h4><p>Vazn — nisbat: <code>90</code> va <code>10</code> — 90 % / 10 %. Vazni 0 slot yoziladi <code>server … down;</code> — trafik olmaydi, lekin ishlab turadi.</p></div>
       <div class="card" data-n="2"><h4><code>proxy_pass</code> va <code>X-Upstream</code></h4><p>Soʻrovni <code>upstream hello</code> ga uzatadi; javob sarlavhasi qaysi slot javob berganini koʻrsatadi: <code>curl -si :8000</code>.</p></div>
       <div class="card" data-n="3"><h4>Konfig — faqat <code>reload</code></h4><p>Almashtirishdan oldin <code>nginx -t</code> tekshiradi, <code>reload</code> ulanishlarni uzmasdan yangi vaznni qoʻllaydi. <code>deploy</code> uchun ruxsat — shu toʻrt buyruq, boshqasi yoʻq.</p></div>
-      <div class="alert"><b><span class="lat">nginx</span> haqida:</b> bu yerda tayyor fayl beriladi va faqat <code>weight</code> oʻzgaradi. <span class="lat">nginx</span> ning oʻzi, <code>proxy_pass</code> va yuk taqsimlash chuqur — Networking · Dars 4 da.</div>
+      <div class="alert"><b>Keyinroq:</b> <span class="lat">nginx</span> ning qolgan imkoniyatlari — health tekshiruv, sticky, TLS — Networking · Dars 4 da; bu yerda faqat <code>proxy_pass</code>, <code>upstream</code> va <code>weight</code>.</div>
     </div>
   </div>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">06 · Skript (1): idle slotga deploy</div>
+  <div class="kicker">07 · Skript (1): idle slotga deploy</div>
   <h2><code>slot-deploy.sh</code> — qoʻyish va <span class="lat">smoke</span> tekshiruvi</h2>
   <div class="row">
     <div class="col">
@@ -200,7 +232,7 @@ echo "idle slot: $IDLE · $VERSION · smoke ✓"</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">07 · Skript (2): trafik</div>
+  <div class="kicker">08 · Skript (2): trafik</div>
   <h2><code>traffic.sh</code> — vaznlarni oʻzgartirish</h2>
   <div class="row w64">
     <div class="col">
@@ -243,7 +275,7 @@ esac</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">08 · Pipeline</div>
+  <div class="kicker">09 · Pipeline</div>
   <h2><code>deploy-idle</code> avtomatik, <code>promote</code> — qoʻlda</h2>
   <div class="row">
     <div class="col">
@@ -291,7 +323,7 @@ promote:
 </section>
 
 <section class="slide dense">
-  <div class="kicker">09 · Blue-green amalda</div>
+  <div class="kicker">10 · Blue-green amalda</div>
   <h2>Reliz: <code>v1.2.0</code> — uzilishsiz; qaytish — soniyalarda</h2>
   <div class="row">
     <div class="col">
@@ -325,7 +357,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">10 · Canary</div>
+  <div class="kicker">11 · Canary</div>
   <h2>Avval oz foydalanuvchi: <code>10 %</code> → <code>50 %</code> → <code>100 %</code></h2>
   <div class="row">
     <div class="col">
@@ -368,7 +400,7 @@ $ for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done 
 </section>
 
 <section class="slide dense roomy">
-  <div class="kicker">11 · Canary: nimaga qaraymiz</div>
+  <div class="kicker">12 · Canary: nimaga qaraymiz</div>
   <h2>Oʻtish yoki qaytish qarori — signal ga asoslanadi</h2>
   <div class="row">
     <div class="col">
@@ -395,7 +427,7 @@ $ for i in {1..50}; do curl -s -o /dev/null -w '%{http_code}\n' http://localhost
 </section>
 
 <section class="slide dense">
-  <div class="kicker">12 · Himoya (1): <span class="lat">smoke gate</span></div>
+  <div class="kicker">13 · Himoya (1): <span class="lat">smoke gate</span></div>
   <h2>Buzuq reliz foydalanuvchiga yetib bormasligi kerak</h2>
   <div class="row">
     <div class="col">
@@ -423,7 +455,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">13 · Himoya (2): kim chiqara oladi</div>
+  <div class="kicker">14 · Himoya (2): kim chiqara oladi</div>
   <h2>Dars 6 dan eslatma: reliz — odam qarori</h2>
   <div class="row">
     <div class="col">
@@ -443,7 +475,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">14 · Versiyalash</div>
+  <div class="kicker">15 · Versiyalash</div>
   <h2>Semver: versiya raqami — va'da</h2>
   <div class="row">
     <div class="col">
@@ -467,7 +499,7 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">15 · Tanlash</div>
+  <div class="kicker">16 · Tanlash</div>
   <h2>Qaysi holatda qaysi strategiya</h2>
   <table class="tbl">
     <tr><th>Holat</th><th>Strategiya</th><th>Sabab</th></tr>
@@ -485,7 +517,7 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
 </section>
 
 <section class="slide">
-  <div class="kicker">16 · Tipik xatolar</div>
+  <div class="kicker">17 · Tipik xatolar</div>
   <h2>Deploy strategiyalaridagi 6 ta xato</h2>
   <div class="errs">
     <div class="err"><h4>Idle slotga qoʻymaslik</h4><div class="bad"><span class="uz">trafik olayotgan slotga deploy</span></div><div class="good"><span class="uz">avval idle, tekshiruv, keyin trafik</span></div><p>Yarim yangilangan slot — foydalanuvchiga xato.</p></div>
@@ -513,7 +545,7 @@ $ ./gitlab-part3-lab.sh --task G9
 $ ./gitlab-part3-lab.sh --clean</pre>
     <div class="col">
       <div class="card" data-n="1"><h4>Avval Dars 6</h4><p>G6–G8 oʻtgan boʻlsin: <code>v1.0.0</code> chiqarilgan. <code>prod-setup.sh</code> eski <code>hello.service</code> ni toʻxtatadi: <code>:8000</code> birinchi <code>promote</code> gacha javob bermaydi (birinchi reliz — <code>v1.1.0</code>).</p></div>
-      <div class="card" data-n="2"><h4><code>prod-setup.sh</code> nima qiladi</h4><p>Slayd 4–5 dagi fayllarni yozadi: <code>hello@.service</code>, <span class="lat">nginx</span> konfigi, <code>sudoers</code>, papkalar. Oʻqing — bu darsning yarmi.</p></div>
+      <div class="card" data-n="2"><h4><code>prod-setup.sh</code> nima qiladi</h4><p>Slayd 4–6 dagi fayllarni yozadi: <code>hello@.service</code>, <span class="lat">nginx</span> konfigi, <code>sudoers</code>, papkalar. Oʻqing — bu darsning yarmi.</p></div>
       <div class="card" data-n="3"><h4>Zanjir: <span class="lat">G9</span> → <span class="lat">G10</span> → <span class="lat">G11</span></h4><p>Birinchi reliz <code>v1.1.0</code> — <span class="lat">blue-green</span>; <code>v1.2.0</code> — <span class="lat">canary</span>; <code>v1.2.1</code> — buzuq reliz.</p></div>
     </div>
   </div>
@@ -523,8 +555,8 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Lab · <span class="lat">G9–G10</span> ★</div>
   <h2>GitLab · Dars 7 — murakkab topshiriqlar (1)</h2>
   <div class="tasks">
-    <div class="task" data-id="G9 ★"><p>Ilovani slotlarga tayyorlang: <code>PORT</code> va <code>HOST</code> muhitdan oʻqilsin. Repo ga <code>deploy/slot-deploy.sh</code> va <code>deploy/traffic.sh</code> ni qoʻshing. Dars 6 dagi <code>deploy-prod</code> ni <code>deploy-idle</code> (teg bilan avtomatik, <span class="lat">smoke</span> bilan) va <code>promote</code> (qoʻlda, <code>environment: production</code>) ga almashtiring. <code>v1.1.0</code> ni chiqaring: <code>/version</code> — <code>1.1.0</code>, <code>X-Upstream</code> sarlavhasi bor.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G9</code></div><div class="hint">4–9-slaydlar. Ilova: <code>int(os.environ.get("PORT", "8000"))</code>. <code>deploy-idle</code> da <code>needs: [package]</code>; <code>promote</code> da <code>when: manual</code> va <code>allow_failure</code> yoʻq. Tegni qayta yaratish: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. Prod VM da: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; holat: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></div>
-    <div class="task" data-id="G10 ★"><p><span class="lat">canary</span>: pipeline ga <code>canary</code> (10 %) va <code>abort</code> tugmalarini qoʻshing (<code>allow_failure: true</code>). <code>v1.2.0</code> chiqaring: <code>deploy-idle</code> → <code>canary</code> ▶ → 100 ta soʻrov bilan taqsimotni koʻring (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Natija: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G10</code></div><div class="hint">10–11-slaydlar. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — ikkala versiya ham chiqishi kerak. <code>canary</code> chiqishida <code>canary:</code> satri boʻlsin (skript chop etadi).</div></div>
+    <div class="task" data-id="G9 ★"><p>Ilovani slotlarga tayyorlang: <code>PORT</code> va <code>HOST</code> muhitdan oʻqilsin. Repo ga <code>deploy/slot-deploy.sh</code> va <code>deploy/traffic.sh</code> ni qoʻshing. Dars 6 dagi <code>deploy-prod</code> ni <code>deploy-idle</code> (teg bilan avtomatik, <span class="lat">smoke</span> bilan) va <code>promote</code> (qoʻlda, <code>environment: production</code>) ga almashtiring. <code>v1.1.0</code> ni chiqaring: <code>/version</code> — <code>1.1.0</code>, <code>X-Upstream</code> sarlavhasi bor.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G9</code></div><div class="hint">4–10-slaydlar. Ilova: <code>int(os.environ.get("PORT", "8000"))</code>. <code>deploy-idle</code> da <code>needs: [package]</code>; <code>promote</code> da <code>when: manual</code> va <code>allow_failure</code> yoʻq. Tegni qayta yaratish: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. Prod VM da: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; holat: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></div>
+    <div class="task" data-id="G10 ★"><p><span class="lat">canary</span>: pipeline ga <code>canary</code> (10 %) va <code>abort</code> tugmalarini qoʻshing (<code>allow_failure: true</code>). <code>v1.2.0</code> chiqaring: <code>deploy-idle</code> → <code>canary</code> ▶ → 100 ta soʻrov bilan taqsimotni koʻring (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Natija: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G10</code></div><div class="hint">11–12-slaydlar. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — ikkala versiya ham chiqishi kerak. <code>canary</code> chiqishida <code>canary:</code> satri boʻlsin (skript chop etadi).</div></div>
   </div>
 </section>
 
@@ -532,7 +564,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Lab · <span class="lat">G11</span> ★</div>
   <h2>GitLab · Dars 7 — murakkab topshiriq (2)</h2>
   <div class="tasks">
-    <div class="task" data-id="G11 ★"><p><code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar oʻtsin, lekin ilova notoʻgʻri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. Soʻng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">12-slayd — kutiladigan koʻrinish. Buzuq <code>v1.2.1</code> da <code>package</code> job oʻtadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil boʻladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng boʻlishi kerak.</div></div>
+    <div class="task" data-id="G11 ★"><p><code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar oʻtsin, lekin ilova notoʻgʻri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. Soʻng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">13-slayd — kutiladigan koʻrinish. Buzuq <code>v1.2.1</code> da <code>package</code> job oʻtadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil boʻladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng boʻlishi kerak.</div></div>
   </div>
   <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Pipeline dagi har hodisani jadvalga yozing: <code>main</code> — paket; teg — <code>deploy-idle</code> + tugmalar; jadval — tungi tekshiruv. Oraliq loyihangizda (Dars 6) shu strategiyani qoʻshish — qoʻshimcha ball uchun yaxshi yoʻl.</div>
 </section>

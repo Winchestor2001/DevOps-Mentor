@@ -2,7 +2,7 @@
 # =====================================================================
 #  Fido-Biznes Academy · GitLab · Dars 7 — prod VM ni ikki slotga oʻtkazish
 #  Prod VM da ishga tushiring:  sudo bash prod-setup.sh
-#  Oldin OʻQING — bu fayl Dars 7 slaydlaridagi (4–5) buyruqlarning yigʻindisi.
+#  Oldin OʻQING — bu fayl Dars 7 slaydlaridagi (4–6) buyruqlarning yigʻindisi.
 #
 #  Nima qiladi:
 #   1. nginx oʻrnatadi (agar yoʻq boʻlsa)

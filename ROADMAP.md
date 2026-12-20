@@ -46,7 +46,7 @@
 | 16 | 32 | `GitLab/latn/gitlab_dars04_latn.pdf` | 1–21 | CI/CD, Runner, birinchi pipeline |
 | 17 | 33 | `GitLab/latn/gitlab_dars05_latn.pdf` | 1–23 | Pipeline: rules, variables, cache |
 | 17 | 34 | `GitLab/latn/gitlab_dars06_latn.pdf` | 1–22 | Reliz, paket registry, SSH deploy + loyiha |
-| 18 | 35 | `GitLab/latn/gitlab_dars07_latn.pdf` | 1–23 | Deploy strategiyalari: blue-green, canary |
+| 18 | 35 | `GitLab/latn/gitlab_dars07_latn.pdf` | 1–24 | Deploy strategiyalari: blue-green, canary |
 
 ---
 
@@ -805,10 +805,10 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 ## 18-kun · Dars 35
 
 ### Dars 35 — Deploy strategiyalari: blue-green va canary
-**Fayl:** `GitLab/latn/gitlab_dars07_latn.pdf`, `GitLab/cyrl/gitlab_dars07_cyrl.pdf` · slayd 1–23
+**Fayl:** `GitLab/latn/gitlab_dars07_latn.pdf`, `GitLab/cyrl/gitlab_dars07_cyrl.pdf` · slayd 1–24
 **Lab:** `GitLab/lab/gitlab-part3-lab.sh` — G9–G11; zip: `lab-zips/gitlab-dars7-lab.zip` (ichida `prod-setup.sh`)
-**Kerak (oldingidan):** GitLab · Dars 6 (Package Registry, SSH deploy, `sudoers`, environments, `when: manual`, rollback, Protected tags); Dars 4 (DORA). Linux: `systemd` unit, `curl`, `sort | uniq -c`, `for`. Networking · Dars 4 (nginx) — faqat tayyor konfig, chuqur oʻrgatilmaydi.
-**Yangi:** deploy strategiyalari (`recreate`, `rolling`, `blue-green`, `canary`), `systemd` shablon birligi `hello@.service` (`%i`), ikki slot + `nginx` `upstream` vaznlari (`weight`, `down`, `nginx -t`, `reload`), `slot-deploy.sh` va `traffic.sh` (`canary` / `promote` / `abort`), `smoke` tekshiruv, `allow_failure` (manual job), himoyalangan teg + CE dagi tasdiq tartibi (Premium da *deployment approvals* — tushuncha), semver (`MAJOR/MINOR/PATCH`, `expand / contract`).
+**Kerak (oldingidan):** GitLab · Dars 6 (Package Registry, SSH deploy, `sudoers`, environments, `when: manual`, rollback, Protected tags); Dars 4 (DORA). Linux: `systemd` unit, `curl`, `sort | uniq -c`, `for`. nginx — shu darsda oʻrgatiladi (Networking · Dars 4 keyin faqat health/sticky/TLS ni qoʻshadi).
+**Yangi:** deploy strategiyalari (`recreate`, `rolling`, `blue-green`, `canary`), `systemd` shablon birligi `hello@.service` (`%i`), ikki slot + `nginx` asoslari (reverse proxy, `server`/`listen`/`location`/`proxy_pass`) va `upstream` vaznlari (`weight`, `down`, `nginx -t`, `reload`), `slot-deploy.sh` va `traffic.sh` (`canary` / `promote` / `abort`), `smoke` tekshiruv, `allow_failure` (manual job), himoyalangan teg + CE dagi tasdiq tartibi (Premium da *deployment approvals* — tushuncha), semver (`MAJOR/MINOR/PATCH`, `expand / contract`).
 
 - Deploy ≠ reliz; strategiyalar jadvali va tanlash
 - Stend: bitta prod VM, ikki slot (`blue` 8001, `green` 8002), `nginx` :8000

@@ -132,7 +132,39 @@ PORT=8001</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">05 · Входная дверь</div>
+  <div class="kicker">05 · nginx: reverse proxy</div>
+  <h2><span class="lat">nginx</span> — «входная дверь» перед приложением</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# /etc/nginx/conf.d/hello.conf
+server {
+    listen 8000;                          # какой порт слушает
+    location / {                          # для какого пути
+        proxy_pass http://127.0.0.1:8001; # передаёт запрос приложению
+    }
+}</pre>
+      <pre class="term" style="font-size:9.5px">
+$ sudo nginx -t
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+$ sudo systemctl reload nginx
+$ curl -si http://localhost:8000/version
+HTTP/1.1 200 OK
+1.1.0
+# при ошибке — причина здесь
+$ sudo tail -n 5 /var/log/nginx/error.log</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Reverse proxy</h4><p>Клиент подключается к <span class="lat">nginx</span>, а <span class="lat">nginx</span> — к приложению. Приложение снаружи закрыто (<code>127.0.0.1</code>); порт, веса и перенаправление задаёт <span class="lat">nginx</span> — не трогая код приложения.</p></div>
+      <div class="card" data-n="2"><h4>Три блока</h4><p><code>server</code> — один «сайт»; <code>listen</code> — порт; <code>location</code> — путь; <code>proxy_pass</code> — куда уходит запрос. Менять нужно только этот файл.</p></div>
+      <div class="card" data-n="3"><h4><code>nginx -t</code> и <code>reload</code></h4><p><code>-t</code> проверяет файл, не запуская. <code>reload</code> применяет новый конфиг, не разрывая соединения; если конфиг с ошибкой, продолжает работать старый.</p></div>
+      <div class="alert"><b>Следующий слайд:</b> <code>proxy_pass</code> ведёт не на один сервер, а на группу <code>upstream</code> — с <code>weight</code>. Стратегия — это изменение этих весов.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Входная дверь</div>
   <h2><span class="lat">nginx</span>: веса <code>upstream</code> и новый <code>sudoers</code></h2>
   <div class="row">
     <div class="col">
@@ -159,13 +191,13 @@ deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello@blue, /usr/bin/syst
       <div class="card" data-n="1"><h4><code>weight</code> и <code>down</code></h4><p>Вес — это пропорция: <code>90</code> и <code>10</code> — 90 % / 10 %. Слот с весом 0 записывается как <code>server … down;</code> — трафик не получает, но продолжает работать.</p></div>
       <div class="card" data-n="2"><h4><code>proxy_pass</code> и <code>X-Upstream</code></h4><p>Передаёт запрос в <code>upstream hello</code>; заголовок ответа показывает, какой слот ответил: <code>curl -si :8000</code>.</p></div>
       <div class="card" data-n="3"><h4>Конфиг — только <code>reload</code></h4><p>Перед заменой <code>nginx -t</code> проверяет, а <code>reload</code> применяет новые веса, не разрывая соединения. У <code>deploy</code> права ровно на эти четыре команды, на другие — нет.</p></div>
-      <div class="alert"><b>О <span class="lat">nginx</span>:</b> здесь выдаётся готовый файл, меняется только <code>weight</code>. Сам <span class="lat">nginx</span>, <code>proxy_pass</code> и балансировка нагрузки подробно — в Networking · Урок 4.</div>
+      <div class="alert"><b>Позже:</b> остальные возможности <span class="lat">nginx</span> — health-проверки, sticky, TLS — в Networking · Урок 4; здесь только <code>proxy_pass</code>, <code>upstream</code> и <code>weight</code>.</div>
     </div>
   </div>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">06 · Скрипт (1): deploy в idle-слот</div>
+  <div class="kicker">07 · Скрипт (1): deploy в idle-слот</div>
   <h2><code>slot-deploy.sh</code> — размещение и проверка <span class="lat">smoke</span></h2>
   <div class="row">
     <div class="col">
@@ -200,7 +232,7 @@ echo "idle slot: $IDLE · $VERSION · smoke ✓"</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">07 · Скрипт (2): трафик</div>
+  <div class="kicker">08 · Скрипт (2): трафик</div>
   <h2><code>traffic.sh</code> — изменение весов</h2>
   <div class="row w64">
     <div class="col">
@@ -243,7 +275,7 @@ esac</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">08 · Pipeline</div>
+  <div class="kicker">09 · Pipeline</div>
   <h2><code>deploy-idle</code> автоматически, <code>promote</code> — вручную</h2>
   <div class="row">
     <div class="col">
@@ -291,7 +323,7 @@ promote:
 </section>
 
 <section class="slide dense">
-  <div class="kicker">09 · Blue-green на практике</div>
+  <div class="kicker">10 · Blue-green на практике</div>
   <h2>Релиз: <code>v1.2.0</code> — без простоя; откат — за секунды</h2>
   <div class="row">
     <div class="col">
@@ -325,7 +357,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">10 · Canary</div>
+  <div class="kicker">11 · Canary</div>
   <h2>Сначала немного пользователей: <code>10 %</code> → <code>50 %</code> → <code>100 %</code></h2>
   <div class="row">
     <div class="col">
@@ -368,7 +400,7 @@ $ for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done 
 </section>
 
 <section class="slide dense roomy">
-  <div class="kicker">11 · Canary: на что смотрим</div>
+  <div class="kicker">12 · Canary: на что смотрим</div>
   <h2>Решение «пройти дальше» или «откатиться» — по сигналу</h2>
   <div class="row">
     <div class="col">
@@ -395,7 +427,7 @@ $ for i in {1..50}; do curl -s -o /dev/null -w '%{http_code}\n' http://localhost
 </section>
 
 <section class="slide dense">
-  <div class="kicker">12 · Защита (1): <span class="lat">smoke gate</span></div>
+  <div class="kicker">13 · Защита (1): <span class="lat">smoke gate</span></div>
   <h2>Сломанный релиз не должен дойти до пользователя</h2>
   <div class="row">
     <div class="col">
@@ -423,7 +455,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">13 · Защита (2): кто может выпускать</div>
+  <div class="kicker">14 · Защита (2): кто может выпускать</div>
   <h2>Напоминание из Урока 6: релиз — решение человека</h2>
   <div class="row">
     <div class="col">
@@ -443,7 +475,7 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 </section>
 
 <section class="slide dense">
-  <div class="kicker">14 · Версионирование</div>
+  <div class="kicker">15 · Версионирование</div>
   <h2>Semver: номер версии — обещание</h2>
   <div class="row">
     <div class="col">
@@ -467,7 +499,7 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
 </section>
 
 <section class="slide dense">
-  <div class="kicker">15 · Выбор</div>
+  <div class="kicker">16 · Выбор</div>
   <h2>Какая стратегия — в каком случае</h2>
   <table class="tbl">
     <tr><th>Случай</th><th>Стратегия</th><th>Причина</th></tr>
@@ -485,7 +517,7 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
 </section>
 
 <section class="slide">
-  <div class="kicker">16 · Типичные ошибки</div>
+  <div class="kicker">17 · Типичные ошибки</div>
   <h2>6 ошибок в стратегиях deploy</h2>
   <div class="errs">
     <div class="err"><h4>Не ставить в idle-слот</h4><div class="bad">deploy в слот, принимающий трафик</div><div class="good">сначала idle, проверка, потом трафик</div><p>Наполовину обновлённый слот — ошибка у пользователя.</p></div>
@@ -513,7 +545,7 @@ $ ./gitlab-part3-lab.sh --task G9
 $ ./gitlab-part3-lab.sh --clean</pre>
     <div class="col">
       <div class="card" data-n="1"><h4>Сначала Урок 6</h4><p>G6–G8 должны быть пройдены: <code>v1.0.0</code> выпущен. <code>prod-setup.sh</code> останавливает старый <code>hello.service</code>: <code>:8000</code> не отвечает до первого <code>promote</code> (первый релиз — <code>v1.1.0</code>).</p></div>
-      <div class="card" data-n="2"><h4>Что делает <code>prod-setup.sh</code></h4><p>Записывает файлы из слайдов 4–5: <code>hello@.service</code>, конфиг <span class="lat">nginx</span>, <code>sudoers</code>, папки. Прочитайте — это половина урока.</p></div>
+      <div class="card" data-n="2"><h4>Что делает <code>prod-setup.sh</code></h4><p>Записывает файлы из слайдов 4–6: <code>hello@.service</code>, конфиг <span class="lat">nginx</span>, <code>sudoers</code>, папки. Прочитайте — это половина урока.</p></div>
       <div class="card" data-n="3"><h4>Цепочка: <span class="lat">G9</span> → <span class="lat">G10</span> → <span class="lat">G11</span></h4><p>Первый релиз <code>v1.1.0</code> — <span class="lat">blue-green</span>; <code>v1.2.0</code> — <span class="lat">canary</span>; <code>v1.2.1</code> — сломанный релиз.</p></div>
     </div>
   </div>
@@ -523,8 +555,8 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Лаб · <span class="lat">G9–G10</span> ★</div>
   <h2>GitLab · Урок 7 — сложные задания (1)</h2>
   <div class="tasks">
-    <div class="task" data-id="G9 ★"><p>Подготовьте приложение к слотам: <code>PORT</code> и <code>HOST</code> читаются из окружения. Добавьте в репозиторий <code>deploy/slot-deploy.sh</code> и <code>deploy/traffic.sh</code>. Замените <code>deploy-prod</code> из Урока 6 на <code>deploy-idle</code> (автоматически по тегу, со <span class="lat">smoke</span>) и <code>promote</code> (вручную, <code>environment: production</code>). Выпустите <code>v1.1.0</code>: <code>/version</code> — <code>1.1.0</code>, заголовок <code>X-Upstream</code> присутствует.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G9</code></div><div class="hint">Слайды 4–9. Приложение: <code>int(os.environ.get("PORT", "8000"))</code>. В <code>deploy-idle</code> — <code>needs: [package]</code>; в <code>promote</code> — <code>when: manual</code> и без <code>allow_failure</code>. Пересоздать тег: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. На prod VM: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; состояние: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></div>
-    <div class="task" data-id="G10 ★"><p><span class="lat">canary</span>: добавьте в pipeline кнопки <code>canary</code> (10 %) и <code>abort</code> (<code>allow_failure: true</code>). Выпустите <code>v1.2.0</code>: <code>deploy-idle</code> → <code>canary</code> ▶ → посмотрите распределение по 100 запросам (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Результат: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G10</code></div><div class="hint">Слайды 10–11. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — должны появиться обе версии. В выводе <code>canary</code> должна быть строка <code>canary:</code> (её печатает скрипт).</div></div>
+    <div class="task" data-id="G9 ★"><p>Подготовьте приложение к слотам: <code>PORT</code> и <code>HOST</code> читаются из окружения. Добавьте в репозиторий <code>deploy/slot-deploy.sh</code> и <code>deploy/traffic.sh</code>. Замените <code>deploy-prod</code> из Урока 6 на <code>deploy-idle</code> (автоматически по тегу, со <span class="lat">smoke</span>) и <code>promote</code> (вручную, <code>environment: production</code>). Выпустите <code>v1.1.0</code>: <code>/version</code> — <code>1.1.0</code>, заголовок <code>X-Upstream</code> присутствует.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G9</code></div><div class="hint">Слайды 4–10. Приложение: <code>int(os.environ.get("PORT", "8000"))</code>. В <code>deploy-idle</code> — <code>needs: [package]</code>; в <code>promote</code> — <code>when: manual</code> и без <code>allow_failure</code>. Пересоздать тег: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. На prod VM: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; состояние: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></div>
+    <div class="task" data-id="G10 ★"><p><span class="lat">canary</span>: добавьте в pipeline кнопки <code>canary</code> (10 %) и <code>abort</code> (<code>allow_failure: true</code>). Выпустите <code>v1.2.0</code>: <code>deploy-idle</code> → <code>canary</code> ▶ → посмотрите распределение по 100 запросам (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Результат: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G10</code></div><div class="hint">Слайды 11–12. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — должны появиться обе версии. В выводе <code>canary</code> должна быть строка <code>canary:</code> (её печатает скрипт).</div></div>
   </div>
 </section>
 
@@ -532,7 +564,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Лаб · <span class="lat">G11</span> ★</div>
   <h2>GitLab · Урок 7 — сложное задание (2)</h2>
   <div class="tasks">
-    <div class="task" data-id="G11 ★"><p>Выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">Слайд 12 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></div>
+    <div class="task" data-id="G11 ★"><p>Выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">Слайд 13 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></div>
   </div>
   <div class="box" style="margin-top:10px"><span class="lbl">Дальше</span>Запишите в таблицу каждое событие pipeline: <code>main</code> — пакет; тег — <code>deploy-idle</code> + кнопки; расписание — ночная проверка. Добавить эту стратегию в промежуточный проект (Урок 6) — хороший путь к дополнительным баллам.</div>
 </section>
