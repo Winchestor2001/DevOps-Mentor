@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 7 — Deploy strategiyalari: blue-green va canary · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+/* bo'sh joyli slaydlar: matn va kartochkalar kattaroq (theme.css ga tegmaydi) */
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): deploy strategiyalari (recreate, rolling, blue-green, canary), ikki slot bitta VM da (systemd shablon birligi hello@.service, %i, /opt/hello/slots/<slot>, PORT/HOST env),
+     nginx upstream vaznlari — TAYYOR konfig (proxy_pass, upstream, weight, down, nginx -t, reload; «uyi» keyinroq Networking · Dars 4 da chuqurlashadi), slot-deploy.sh, traffic.sh (canary / promote / abort),
+     smoke tekshiruv (idle slotda, trafikka tegmasdan), manual jobda allow_failure, protected teg (Dars 6 dan eslatma) + Premium dagi deployment approvals (tushuncha), semver qoidasi (MAJOR/MINOR/PATCH, breaking change, expand/contract — tushuncha).
+     Kerak boʻladi: GitLab · Dars 6 (Package Registry, SSH deploy, deploy user, sudoers, environments, when: manual, rollback, Protected tags); Dars 5 (rules, needs, $CI_COMMIT_TAG); Dars 4 (DORA, runner);
+     Linux · Dars 4 (sort, uniq -c), Dars 5 (chown), Dars 7 (curl, ss), Dars 8 (bash for sikli), Dars 11 (systemd unit, systemctl). Amaliyot — uch VM (GitLab, runner, prod), Docker yoʻq -->
+<body data-modul="GitLab" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 7 · 2 soat</div>
+  <h1>Deploy strategiyalari</h1>
+  <div class="sub" style="max-width:640px">Yangi versiyani foydalanuvchilarga qanday yetkazamiz: uzilishsiz, bosqichma-bosqich va xavfni nazorat qilib. <span class="lat">blue-green</span>, <span class="lat">canary</span>, tekshiruv va versiyalash</div>
+  <div class="goal"><b>Bob maqsadi:</b> deploy ni (kodni serverga qoʻyish) <i>reliz</i> dan (trafikni yangi versiyaga oʻtkazish) ajratish; bitta prod VM da ikki slot va <span class="lat">nginx</span> orqali <span class="lat">blue-green</span> va <span class="lat">canary</span> chiqarishni pipeline ga yozish; yangi versiyani trafikka tegmasdan tekshirish (<span class="lat">smoke</span>); chiqarishni himoyalash va versiyani semver bilan boshqarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>strategiyalar</span><span><span class="lat">blue-green</span></span><span><span class="lat">canary</span></span><span>ikki slot</span><span><span class="lat">smoke</span></span><span>himoyalangan teg</span><span>semver</span></div>
+  <div class="date">GitLab · Dars 7 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Maqsad</div>
+  <h2>Deploy — bir narsa, reliz — boshqa narsa</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>teg v1.1.0</b><i>hodisa</i></div><div class="ar w"></div>
+      <div class="nd on"><b>deploy</b><i>idle slotga</i></div><div class="ar w" data-l="smoke"></div>
+      <div class="nd on"><b>tekshiruv</b><i>trafiksiz</i></div><div class="ar w" data-l="▶"></div>
+      <div class="nd or"><b>reliz</b><i>trafik oʻtadi</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Deploy — xavfsiz</h4><p>Yangi versiya serverga qoʻyiladi va ishga tushadi, lekin <i>hech kim</i> unga kirmaydi. Buzilsa — foydalanuvchi sezmaydi.</p></div>
+    <div class="card" data-n="2"><h4>Reliz — qaror</h4><p>Trafikni yangi versiyaga yoʻnaltirish — alohida, boshqariladigan qadam: darrov yoki bosqichma-bosqich. Qaytarish ham shu tugma.</p></div>
+    <div class="card" data-n="3"><h4>Dars 6 dan farq</h4><p>U yerda <code>current</code> symlink almashardi va xizmat <i>qayta ishga tushardi</i> — bir lahza uzilish. Bu darsda yangi versiya ishga tushgach, soʻng oʻtamiz.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Strategiyalar</div>
+  <h2>Toʻrt yoʻl: yangi versiyani qanday almashtiramiz</h2>
+  <table class="tbl">
+    <tr><th>Strategiya</th><th>Qanday ishlaydi</th><th>Uzilish</th><th>Qaytish</th><th>Narxi</th></tr>
+    <tr><td><span class="lat">recreate</span></td><td>eskisini toʻxtat → yangisini ishga tushir (Dars 6 dagi <code>restart</code>)</td><td>bor: toʻxtash va ishga tushish orasi</td><td>eski versiyani qayta qoʻyish — daqiqalar</td><td>eng arzon, 1 nusxa</td></tr>
+    <tr><td><span class="lat">rolling</span></td><td>koʻp nusxadan birin-ketin almashtiriladi</td><td>yoʻq (nusxalar yetarli boʻlsa)</td><td>yana birin-ketin — sekin</td><td>bir necha nusxa; ikki versiya aralash</td></tr>
+    <tr><td><span class="lat">blue-green</span></td><td>yangi nusxa yoniga tayyorlanadi, trafik bir lahzada oʻtkaziladi</td><td>yoʻq</td><td>trafikni orqaga oʻtkazish — soniyalar</td><td>ikki baravar resurs</td></tr>
+    <tr><td><span class="lat">canary</span></td><td>yangi versiyaga avval 10 % trafik, soʻng 50 %, soʻng 100 %</td><td>yoʻq</td><td>trafikni 0 % ga tushirish — soniyalar</td><td>ikki nusxa + kuzatuv</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Tanlov — xavfga bogʻliq</h4><p>Xato narxi past boʻlsa — <span class="lat">recreate</span> yetadi. Xato qimmat boʻlsa — trafikni boshqarish kerak.</p></div>
+    <div class="card" data-n="2"><h4>DORA bilan bogʻliq (Dars 4)</h4><p><i><span class="lat">Change failure rate</span></i> va <i>MTTR</i>: <span class="lat">blue-green</span> va <span class="lat">canary</span> xatoning ommaga tegishini kamaytiradi va tiklanishni soniyalarga tushiradi.</p></div>
+    <div class="box"><span class="lbl">Bu darsda</span>Bitta VM da ikki slot bilan <span class="lat">blue-green</span> va <span class="lat">canary</span> ni amalda qilamiz; <span class="lat">rolling</span> — koʻp nusxali muhitda (Kubernetes) uchraydi.</div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Stend</div>
+  <h2>Bitta prod VM, ikki slot, bitta kirish eshigi</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>foydalanuvchi</b><i>:8000</i></div><div class="ar w"></div>
+      <div class="nd or"><b>nginx</b><i class="lat">upstream hello</i></div><div class="ar w" data-l="90 %"></div>
+      <div class="nd on"><b>blue</b><i>:8001 · 1.1.0</i></div>
+    </div>
+    <div class="flow" style="margin-top:6px">
+      <div class="nd dash"><b>reliz</b><i class="lat">weight</i></div><div class="ar w"></div>
+      <div class="nd or"><b>nginx</b><i class="lat">upstream hello</i></div><div class="ar w" data-l="10 %"></div>
+      <div class="nd on"><b class="lat">green</b><i>:8002 · 1.2.0</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Slot — ilova nusxasi</h4><p>Har slot — alohida papka, alohida port, alohida <code>systemd</code> nusxasi. Ikkalasi bir vaqtda ishlaydi: biri trafik oladi, ikkinchisi — <i>idle</i> (yangi versiya shu yerga qoʻyiladi).</p></div>
+    <div class="card" data-n="2"><h4><span class="lat">nginx</span> — yoʻl koʻrsatuvchi</h4><p><code>:8000</code> da <span class="lat">nginx</span> turadi; u soʻrovlarni slotlarga <b>vazn</b> (<code>weight</code>) boʻyicha taqsimlaydi. Strategiya — shu vaznlarni oʻzgartirish.</p></div>
+    <div class="card" data-n="3"><h4><code>active</code> — bitta fayl</h4><p><code>/opt/hello/active</code> da qaysi slot «asosiy» ekani yoziladi: <code>blue</code> yoki <code>green</code>. Qolgani — <i>idle</i>.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Slotlar</div>
+  <h2>Bitta <code>systemd</code> shablon — ikki nusxa: <code>hello@blue</code>, <code>hello@green</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ sudo tee /etc/systemd/system/hello@.service &lt;&lt;'EOF'
+[Unit]
+Description=FBA hello (%i slot)
+After=network.target
+[Service]
+User=hello
+WorkingDirectory=/opt/hello/slots/%i
+EnvironmentFile=/opt/hello/slots/%i/hello.env
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/python3 -m app.server
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable hello@blue hello@green
+# ishga tushirishni birinchi deploy qiladi (slot hozircha boʻsh)</pre>
+      <pre class="term" style="font-size:9.5px">
+# /opt/hello/slots/blue/hello.env
+APP_VERSION=1.1.0
+PORT=8001</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>hello@.service</code> — shablon</h4><p><code>@</code> dan keyingi nom unit ichida <code>%i</code> boʻlib oʻqiladi: <code>hello@blue</code> — papka <code>slots/blue</code>. Bitta fayl — istalgancha nusxa (Linux · Dars 11 dagi unit ustiga).</p></div>
+      <div class="card" data-n="2"><h4>Port va manzil — muhitdan</h4><p>Ilova <code>PORT</code> va <code>HOST</code> ni <code>os.environ</code> dan oʻqiydi: blue — <code>8001</code>, green — <code>8002</code>. <code>HOST=127.0.0.1</code> — slotga faqat <span class="lat">nginx</span> orqali kiriladi.</p></div>
+      <div class="card" data-n="3"><h4>Versiya — slot ichida</h4><p><code>hello.env</code> dagi <code>APP_VERSION</code> shu slot qaysi relizni ishlatayotganini aytadi; <code>/version</code> uni qaytaradi.</p></div>
+      <div class="alert"><b>Ilova kodi:</b> <code>8000</code> yozilgan joyni <code>int(os.environ.get("PORT", "8000"))</code> ga, <code>"0.0.0.0"</code> ni <code>os.environ.get("HOST", "0.0.0.0")</code> ga almashtiring — lab da shu birinchi qadam.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Kirish eshigi</div>
+  <h2><span class="lat">nginx</span>: <code>upstream</code> vaznlari va yangi <code>sudoers</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# /opt/hello/upstream.conf   (deploy yozadi, nginx oʻqiydi)
+upstream hello {
+    server 127.0.0.1:8001 weight=90;
+    server 127.0.0.1:8002 weight=10;
+}
+# /etc/nginx/conf.d/hello.conf   (bir marta yoziladi)
+include /opt/hello/upstream.conf;
+server {
+    listen 8000;
+    location / {
+        proxy_pass http://hello;
+        add_header X-Upstream $upstream_addr always;
+    }
+}</pre>
+      <pre class="term" style="font-size:9.5px">
+# /etc/sudoers.d/hello — oldingi satrning oʻrniga
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello@blue, /usr/bin/systemctl restart hello@green, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>weight</code> va <code>down</code></h4><p>Vazn — nisbat: <code>90</code> va <code>10</code> — 90 % / 10 %. Vazni 0 slot yoziladi <code>server … down;</code> — trafik olmaydi, lekin ishlab turadi.</p></div>
+      <div class="card" data-n="2"><h4><code>proxy_pass</code> va <code>X-Upstream</code></h4><p>Soʻrovni <code>upstream hello</code> ga uzatadi; javob sarlavhasi qaysi slot javob berganini koʻrsatadi: <code>curl -si :8000</code>.</p></div>
+      <div class="card" data-n="3"><h4>Konfig — faqat <code>reload</code></h4><p>Almashtirishdan oldin <code>nginx -t</code> tekshiradi, <code>reload</code> ulanishlarni uzmasdan yangi vaznni qoʻllaydi. <code>deploy</code> uchun ruxsat — shu toʻrt buyruq, boshqasi yoʻq.</p></div>
+      <div class="alert"><b><span class="lat">nginx</span> haqida:</b> bu yerda tayyor fayl beriladi va faqat <code>weight</code> oʻzgaradi. <span class="lat">nginx</span> ning oʻzi, <code>proxy_pass</code> va yuk taqsimlash chuqur — Networking · Dars 4 da.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Skript (1): idle slotga deploy</div>
+  <h2><code>slot-deploy.sh</code> — qoʻyish va <span class="lat">smoke</span> tekshiruvi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9px">
+#!/usr/bin/env bash
+# deploy/slot-deploy.sh — prod VM da; VERSION muhitdan keladi
+set -euo pipefail
+ACTIVE=$(cat /opt/hello/active)
+if [ "$ACTIVE" = blue ]; then IDLE=green; PORT=8002
+else IDLE=blue; PORT=8001; fi
+D=/opt/hello/slots/$IDLE
+rm -rf "$D/app"; mkdir -p "$D"
+tar xzf /tmp/hello-$VERSION.tar.gz -C "$D"
+printf 'APP_VERSION=%s\nPORT=%s\n' "$VERSION" "$PORT" &gt; "$D/hello.env"
+sudo systemctl restart "hello@$IDLE"
+# smoke: yangi slot trafiksiz tekshiriladi
+for i in {1..10}; do
+  curl -fs "http://127.0.0.1:$PORT/health" &gt;/dev/null &amp;&amp; break
+  sleep 1
+done
+GOT=$(curl -fs "http://127.0.0.1:$PORT/version" || true)
+[ "$GOT" = "$VERSION" ] || { echo "smoke ✗: /version = «$GOT», kerak $VERSION"; exit 1; }
+echo "idle slot: $IDLE · $VERSION · smoke ✓"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Idle ni topish</h4><p><code>active</code> faylidan kerakli slotni va portni aniqlaydi. Trafik oladigan slotga <i>tegmaydi</i> — xavf shundan.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">smoke</span> — «tutun» tekshiruvi</h4><p>Yangi slot <code>127.0.0.1</code> orqali tekshiriladi: <code>/health</code> javob beryaptimi, <code>/version</code> — kutilgan versiyami. Real foydalanuvchi hali yoʻq.</p></div>
+      <div class="card" data-n="3"><h4>Xato — job qizil</h4><p><code>set -e</code> va <code>exit 1</code>: tekshiruv oʻtmasa, pipeline shu yerda toʻxtaydi. Trafik hali eskisida — ishlab turgan xizmat zarar koʻrmaydi.</p></div>
+      <div class="alert"><b>Kutish sikli:</b> ilova ishga tushguncha bir necha soniya oʻtadi. <code>restart</code> dan keyin darrov <code>curl</code> — soxta xato beradi; shu uchun <code>for</code> sikli (Linux · Dars 8).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Skript (2): trafik</div>
+  <h2><code>traffic.sh</code> — vaznlarni oʻzgartirish</h2>
+  <div class="row w64">
+    <div class="col">
+      <pre class="term" style="font-size:7.7px">
+#!/usr/bin/env bash
+# deploy/traffic.sh canary N V | promote V | abort | rollback | status
+set -euo pipefail
+CONF=/opt/hello/upstream.conf
+ACTIVE=$(cat /opt/hello/active)
+if [ "$ACTIVE" = blue ]; then IDLE=green; else IDLE=blue; fi
+ver() { sed -n 's/^APP_VERSION=//p' "/opt/hello/slots/$1/hello.env" 2&gt;/dev/null; }
+need() {   # idle da aynan shu versiya bormi
+  [ "$(ver "$IDLE")" = "$1" ] || { echo "✗ idle: $(ver "$IDLE"), kerak $1"; exit 1; }; }
+port() { [ "$1" = blue ] &amp;&amp; echo 8001 || echo 8002; }
+row() { if [ "$2" -eq 0 ]; then echo "    server 127.0.0.1:$(port "$1") down;"
+        else echo "    server 127.0.0.1:$(port "$1") weight=$2;"; fi; }
+apply() {   # apply SLOT FOIZ
+  cp "$CONF" "$CONF.bak"
+  { echo "upstream hello {"; row "$1" "$2"; row "$([ "$1" = blue ] &amp;&amp; echo green || echo blue)" $((100-$2)); echo "}"; } &gt; "$CONF"
+  if ! sudo nginx -t 2&gt;/dev/null; then cp "$CONF.bak" "$CONF"; echo "nginx -t ✗ — qaytarildi"; exit 1; fi
+  sudo systemctl reload nginx || { cp "$CONF.bak" "$CONF"; echo "reload ✗ — qaytarildi"; exit 1; }
+}
+case "${1:-}" in
+  canary)  need "${3:?versiya kerak}"; apply "$IDLE" "${2:?foiz kerak}"; echo "canary: $IDLE ${2}%" ;;
+  promote) V="${2:?versiya kerak}"
+           [ "$(ver "$ACTIVE")" = "$V" ] &amp;&amp; { echo "promote: $V allaqachon $ACTIVE da"; exit 0; }
+           need "$V"; apply "$IDLE" 100; echo "$IDLE" &gt; /opt/hello/active; echo "promote: $IDLE 100%" ;;
+  abort)   apply "$ACTIVE" 100; echo "abort: $ACTIVE 100%" ;;
+  rollback) apply "$IDLE" 100; echo "$IDLE" &gt; /opt/hello/active; echo "rollback: $IDLE 100% ($(ver "$IDLE"))" ;;
+  status)  cat "$CONF"; echo "active=$ACTIVE" ;;
+  *) echo "traffic.sh canary N V|promote V|abort|rollback|status"; exit 2 ;;
+esac</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Besh buyruq — bitta mexanizm</h4><p><code>canary 10 V</code> — idle ga 10 %; <code>promote V</code> — idle ga 100 % va u <code>active</code> boʻladi; <code>abort</code> — canary ni bekor qiladi; <code>rollback</code> — <code>promote</code> dan keyin eski slotga qaytadi. <span class="lat">blue-green</span> — shunchaki <code>promote</code>.</p></div>
+      <div class="card" data-n="2"><h4>Xavfsiz yozish</h4><p>Avval <code>.bak</code> nusxa, keyin <code>nginx -t</code> va <code>reload</code>. Birortasi xato bersa — konfig qaytariladi. <code>promote V</code> versiyani tekshiradi: ikki marta bosish yoki eski pipeline tugmasi trafikni almashtirib yubormaydi.</p></div>
+      <div class="card" data-n="3"><h4><code>active</code> — oxirida</h4><p>Fayl faqat <code>reload</code> muvaffaqiyatli boʻlgachgina yangilanadi (<code>set -e</code>): holat va <span class="lat">nginx</span> hech qachon bir-biriga zid boʻlmaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Pipeline</div>
+  <h2><code>deploy-idle</code> avtomatik, <code>promote</code> — qoʻlda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:7.8px">
+stages: [build, test, package, deploy, release]
+
+.ssh: &amp;ssh
+  before_script:
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" &gt;&gt; ~/.ssh/known_hosts
+
+deploy-idle:
+  stage: deploy
+  needs: [package]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+    - scp -i "$SSH_PRIVATE_KEY" hello.tar.gz deploy@$PROD_HOST:/tmp/hello-$VERSION.tar.gz
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "VERSION=$VERSION bash -s" &lt; deploy/slot-deploy.sh
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+</pre>
+    </div>
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:7.8px">
+promote:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s promote $VERSION" &lt; deploy/traffic.sh
+  environment: {name: production, url: "http://&lt;prod IP&gt;:8000"}
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+      <div class="card" data-n="1"><h4>Ikki bosqich — ikki job</h4><p><code>deploy-idle</code> — teg bilan avtomatik: paket olinadi, idle slotga qoʻyiladi va tekshiriladi. <code>promote</code> — odam bosadigan tugma: trafik yangi versiyaga oʻtadi.</p></div>
+      <div class="card" data-n="2"><h4><code>environment</code> — faqat reliz da</h4><p>Production deployment yozuvi <code>promote</code> da paydo boʻladi — chunki foydalanuvchi shundan keyin yangi versiyani koʻradi (Dars 6 dagi <b>Environments</b> shu yerda).</p></div>
+            <div class="alert"><b>YAML:</b> <code>&amp;ssh</code> — ankor, <code>&lt;&lt;: *ssh</code> — uni qoʻshish (<code>extends</code> bilan teng, Dars 5). <code>bash -s promote</code> — skript stdin dan, <code>promote</code> — argument. Dars 6 dagi <code>deploy-prod</code> ni olib tashlang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Blue-green amalda</div>
+  <h2>Reliz: <code>v1.2.0</code> — uzilishsiz; qaytish — soniyalarda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+$ git tag v1.2.0 &amp;&amp; git push origin v1.2.0
+# deploy-idle logi
+idle slot: green · 1.2.0 · smoke ✓
+# hali eski versiya javob beradi
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0
+# Pipeline → promote ▶
+promote: green 100%
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.2.0
+$ curl -si http://&lt;prod IP&gt;:8000/ | grep -i x-upstream
+X-Upstream: 127.0.0.1:8002</pre>
+      <pre class="term" style="font-size:9.5px">
+# xato topildi — orqaga (promote dan keyin): rollback
+$ ssh deploy@&lt;prod IP&gt; "bash -s rollback" &lt; deploy/traffic.sh
+rollback: blue 100% (1.1.0)
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Eski slot — oʻchirilmaydi</h4><p><code>1.1.0</code> hamon <code>blue</code> da ishlayapti: reliz dan keyingi birinchi daqiqalar — eng xavfli. Qaytish — qayta deploy emas, faqat vazn.</p></div>
+      <div class="card" data-n="2"><h4>Qaytish nechta versiyaga?</h4><p>Bitta oldingisiga — darrov: <code>rollback</code> (<code>abort</code> faqat <span class="lat">canary</span> paytida, <code>promote</code> dan oldin). Undan oldingisi — registry dan qayta deploy (Dars 6: paketlar saqlanadi).</p></div>
+      <div class="card" data-n="3"><h4>Bir slot — bitta reliz</h4><p>Keyingi deploy idle (eski) slotni <i>ustiga yozadi</i>. Shundan keyin oldingi versiyaga darrov qaytib boʻlmaydi — shuning uchun xato tez bilinishi muhim.</p></div>
+      <div class="box"><span class="lbl">Qoida</span>Reliz dan keyin birinchi daqiqalarda eski slotga tegmang va javob kodlarini kuzating.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Canary</div>
+  <h2>Avval oz foydalanuvchi: <code>10 %</code> → <code>50 %</code> → <code>100 %</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term yml" data-title=".gitlab-ci.yml" style="font-size:8px">
+canary:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s canary 10 $VERSION" &lt; deploy/traffic.sh
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual
+
+abort:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s abort" &lt; deploy/traffic.sh
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Uch tugma — bitta zanjir</h4><p><code>canary</code> (10 %) → kuzatish → <code>promote</code> (hammaga) yoki <code>abort</code> (qaytish). Kerak boʻlsa, 50 % bosqichi ham xuddi shunday qoʻshiladi.</p></div>
+      <div class="card" data-n="2"><h4><code>allow_failure: true</code></h4><p><code>when: manual</code> ichida standart — <code>false</code>: bosilmagan <code>canary</code> pipeline ni «<span class="lat">blocked</span>» qiladi. Ixtiyoriy qadamlar uchun <code>true</code> qoʻying; <code>promote</code> da <code>false</code> qoladi (Dars 6).</p></div>
+      <pre class="term" style="font-size:8.5px">
+# canary ▶ dan keyin: 100 ta soʻrov qaysi versiyaga tushdi
+$ for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c
+     90 1.1.0
+     10 1.2.0</pre>
+      <div class="card" data-n="3"><h4>Vazn — taxminiy</h4><p><code>weight=10</code> — «oʻrtacha» 10 %, aniq har oʻninchi emas. Oz soʻrovda taqsimot farq qiladi; shuning uchun 100 ta soʻrov bilan koʻrinadi.</p></div>
+      <div class="alert"><b>Bir foydalanuvchi — ikki versiya:</b> sahifa bir soʻrovda eski, keyingisida yangi versiyadan kelishi mumkin. Buning oldi olinadi (sessiya bogʻlash) — Networking · Dars 4 da.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense roomy">
+  <div class="kicker">11 · Canary: nimaga qaraymiz</div>
+  <h2>Oʻtish yoki qaytish qarori — signal ga asoslanadi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Signal</th><th>Normal</th><th>Qaytarish sababi</th></tr>
+        <tr><td>Xato javoblar (<code>5xx</code>) ulushi</td><td>eski versiya bilan bir xil</td><td>canary da sezilarli yuqori</td></tr>
+        <tr><td>Javob vaqti</td><td>eski bilan teng</td><td>sekinlashdi</td></tr>
+        <tr><td><code>journalctl -u hello@green</code></td><td>toza</td><td>traceback, qayta ishga tushish</td></tr>
+        <tr><td>Biznes koʻrsatkichi</td><td>oʻzgarmagan</td><td>buyurtmalar kamaydi</td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+# prod VM da, canary slotning logi
+$ journalctl -u hello@green -n 20 --no-pager
+# koʻp soʻrovdan keyin javob kodlari
+$ for i in {1..50}; do curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/; done | sort | uniq -c
+     50 200</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Avval qoida, keyin tugma</h4><p>«10 % da 15 daqiqa, <code>5xx</code> 1 % dan oshmasa — 50 %»: qoidani <i>oldindan</i> yozing. Bosim ostida «yaxshi koʻrinyapti» — ishonchsiz mezon.</p></div>
+      <div class="card" data-n="2"><h4>Koʻp trafik — aniq xulosa</h4><p>Oz foydalanuvchida 10 % — bir necha soʻrov: xato koʻrinmasligi mumkin. <span class="lat">canary</span> yuklama koʻp joyda foydali.</p></div>
+      <div class="box"><span class="lbl">Keyingi bosqich</span>Bu signallarni qoʻlda emas, grafik va alert bilan kuzatamiz — Monitoring moduli. Hozir — qoʻlda, sabab va tushunish uchun.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Himoya (1): <span class="lat">smoke gate</span></div>
+  <h2>Buzuq reliz foydalanuvchiga yetib bormasligi kerak</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# v1.2.1: unit test lar yashil, lekin ilova notoʻgʻri portda ishga tushadi
+deploy-idle  ✗ failed
+  smoke ✗: /version = «», kerak 1.2.1
+promote      ⏸ skipped (needs: deploy-idle)
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.2.0                      # production — oʻzgarmagan</pre>
+      <table class="tbl">
+        <tr><th>Qatlam</th><th>Nimani tutadi</th></tr>
+        <tr><td><code>test</code> (Dars 4–5)</td><td>kod mantiqiy xatosi</td></tr>
+        <tr><td><span class="lat">smoke</span> (idle slotda)</td><td>ishga tushmaydi, port, muhit, ruxsat xatosi</td></tr>
+        <tr><td><span class="lat">canary</span></td><td>faqat real trafikda koʻrinadigan xato</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Testdan oʻtdi — ishlaydi degani emas</h4><p>Unit test <i>funksiyani</i> tekshiradi; <span class="lat">smoke</span> — <i>ishga tushgan xizmatni</i>. Port, <code>EnvironmentFile</code>, huquq xatolari faqat shu yerda chiqadi.</p></div>
+      <div class="card" data-n="2"><h4>Shartnoma</h4><p><code>/health</code> — «tirikman» (<code>ok</code>), <code>/version</code> — «men aynan shu versiyaman». Bu ikki endpoint — deploy zanjirining «koʻzi».</p></div>
+      <div class="card" data-n="3"><h4>Xato — sovuq</h4><p>Idle slot buzilsa — trafik oqimi tegmaydi, pipeline qizil, hech kim bezovta boʻlmaydi. Aynan shu uchun «avval idle, keyin trafik».</p></div>
+      <div class="alert"><b>Yangi versiya bilan tuzating:</b> <code>v1.2.1</code> ni qayta yozmang — <code>v1.2.2</code> chiqaring (Dars 6 dagi qoida).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">13 · Himoya (2): kim chiqara oladi</div>
+  <h2>Tasdiq: himoyalangan teg va qoʻlda tugma</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Imkoniyat</th><th>Qayerda</th><th>Nima qiladi</th></tr>
+        <tr><td>Himoyalangan teg <code>v*</code></td><td>barcha tarif, shu jumladan CE</td><td>teg yaratishni faqat <b>Maintainer</b> ga beradi</td></tr>
+        <tr><td><code>when: manual</code> + himoyalangan ref</td><td>CE</td><td>tugmani faqat shu ref ga ruxsati bor foydalanuvchi bosadi</td></tr>
+        <tr><td>Himoyalangan branch + MR</td><td>CE</td><td>kod <code>main</code> ga MR orqali kiradi (Dars 5)</td></tr>
+        <tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td><td>deploy uchun belgilangan sondagi tasdiq</td></tr>
+      </table>
+      <pre class="term yml" data-title="Settings → Repository → Protected tags" style="font-size:9.5px">
+Tag:                 v*
+Allowed to create:   Maintainers</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>«Ikki kishi» qoidasi</h4><p>Reliz chiqarish — bir kishi kod yozadi va MR ochadi, boshqasi qabul qiladi va teg qoʻyadi. Bir kishi hammasini qila olmasligi kerak.</p></div>
+      <div class="card" data-n="2"><h4>Bizning CE da</h4><p>Tasdiq — tartib bilan: MR <b>Maintainer</b> tomonidan qabul qilinadi, teg faqat Maintainer yaratadi, <code>promote</code> — qoʻlda. <i>Deployment approvals</i> — pullik tarifda, bu yerda faqat tushuncha.</p></div>
+      <div class="alert"><b>Dars 6 dan eslatma:</b> himoyalanmagan teg pipeline ida protected variable (<code>SSH_PRIVATE_KEY</code>) boʻsh boʻladi — himoya ikki tomonlama ishlaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">14 · Versiyalash</div>
+  <h2>Semver: versiya raqami — va'da</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qism</th><th>Qachon oshadi</th><th>Misol</th></tr>
+        <tr><td><code>MAJOR</code></td><td><i>breaking change</i>: eski mijoz ishlamay qoladi</td><td><code>1.4.2 → 2.0.0</code></td></tr>
+        <tr><td><code>MINOR</code></td><td>yangi imkoniyat, eskisi oʻzgarmaydi</td><td><code>1.4.2 → 1.5.0</code></td></tr>
+        <tr><td><code>PATCH</code></td><td>faqat xatoni tuzatish</td><td><code>1.4.2 → 1.4.3</code></td></tr>
+      </table>
+      <pre class="term" style="font-size:9.5px">
+v1.2.1   teg → paket hello/1.2.1 → /version = 1.2.1
+          ↑ bir marta chiqqach — oʻzgarmaydi
+main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Raqam — ommaga va'da</h4><p><code>PATCH</code> «xavfsiz yangilang» degani, <code>MAJOR</code> — «oʻqing va tekshiring». Raqamni notoʻgʻri qoʻysangiz, ishonch yoʻqoladi.</p></div>
+      <div class="card" data-n="2"><h4><span class="lat">canary</span> da ikki versiya birga</h4><p>Reliz paytida eski va yangi kod bir vaqtda ishlaydi — bir bazani ishlatadi. Shuning uchun baza oʻzgarishi <b>ikki bosqichda</b>: avval ustun qoʻshiladi (eski kod sezmaydi), keyingi relizda eskisi olib tashlanadi (<span class="lat">expand / contract</span>).</p></div>
+      <div class="card" data-n="3"><h4>Teg — yagona manba</h4><p>Versiya faqat tegdan olinadi (<code>${CI_COMMIT_TAG#v}</code>): kod ichida qoʻlda yozilmaydi — pipeline, paket va <code>/version</code> bir xil raqamni koʻrsatadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">15 · Tanlash</div>
+  <h2>Qaysi holatda qaysi strategiya</h2>
+  <table class="tbl">
+    <tr><th>Holat</th><th>Strategiya</th><th>Sabab</th></tr>
+    <tr><td>Ichki xizmat, bir necha daqiqa uzilish — mayli</td><td><span class="lat">recreate</span></td><td>eng sodda, qoʻshimcha resurs yoʻq</td></tr>
+    <tr><td>Uzilish mumkin emas, oʻzgarish kichik va oldindan ishonchli</td><td><span class="lat">blue-green</span></td><td>darrov oʻtish va darrov qaytish</td></tr>
+    <tr><td>Yangi xatti-harakat, noaniq yuklama, katta auditoriya</td><td><span class="lat">canary</span></td><td>xato oz foydalanuvchiga tegadi</td></tr>
+    <tr><td>Baza sxemasi oʻzgaradi</td><td>ikki bosqichli reliz (<span class="lat">expand / contract</span>) + istalgan strategiya</td><td>eski va yangi kod bir bazada ishlaydi</td></tr>
+    <tr><td>Koʻp nusxali muhit (Kubernetes)</td><td><span class="lat">rolling</span></td><td>platforma oʻzi birin-ketin almashtiradi</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Murakkablik — narx</h4><p>Strategiya qanchalik ilgʻor boʻlsa, shunchalik koʻp resurs va koʻp qism harakatda. Kerak boʻlmagan joyda qoʻllamang.</p></div>
+    <div class="card" data-n="2"><h4>Bir xil pipeline</h4><p>Strategiya — pipeline ning oxirgi bosqichi; test va paket zanjiri hamma holatda bir xil qoladi.</p></div>
+    <div class="box"><span class="lbl">Eslab qoling</span>Strategiyani <i>xato narxi</i> belgilaydi, moda emas.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">16 · Tipik xatolar</div>
+  <h2>Deploy strategiyalaridagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Idle slotga qoʻymaslik</h4><div class="bad"><span class="uz">trafik olayotgan slotga deploy</span></div><div class="good"><span class="uz">avval idle, tekshiruv, keyin trafik</span></div><p>Yarim yangilangan slot — foydalanuvchiga xato.</p></div>
+    <div class="err"><h4>Tekshiruvsiz reliz</h4><div class="bad"><span class="uz">deploy → darrov</span> <code>promote</code></div><div class="good"><span class="lat">smoke</span> <span class="uz">oʻtmaguncha trafik yoʻq</span></div><p>Port yoki muhit xatosi real foydalanuvchida bilinadi.</p></div>
+    <div class="err"><h4>Eski slotni oʻchirish</h4><div class="bad"><span class="uz">reliz dan keyin darrov</span> <code>stop</code></div><div class="good"><span class="uz">kuzatish tugaguncha ishlab tursin</span></div><p>Qaytish yoʻli — ishlab turgan eski slot.</p></div>
+    <div class="err"><h4><code>allow_failure</code> esdan chiqdi</h4><div class="bad"><span class="uz">ixtiyoriy tugma — pipeline «</span><span class="lat">blocked</span>»</div><div class="good"><code>allow_failure: true</code></div><p><code>canary</code>/<code>abort</code> bosilmasa ham pipeline tugasin.</p></div>
+    <div class="err"><h4>Baza sxemasi bir qadamda</h4><div class="bad"><span class="uz">ustunni qoʻshish va eskisini olib tashlash bitta relizda</span></div><div class="good"><span class="lat">expand / contract</span></div><p>Ikki versiya birga ishlaganda biri sinadi.</p></div>
+    <div class="err"><h4>Versiyani qayta yozish</h4><div class="bad"><span class="uz">v1.2.1 ni tuzatib qayta push</span></div><div class="good"><span class="uz">yangi teg v1.2.2</span></div><p>Bir raqam — ikki xil kod: izlanuvchanlik yoʻqoladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: prod VM da ikki slot</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# GitLab VM da — avval Dars 6 holatini tekshiring
+$ ./gitlab-part3-lab.sh --check G7
+# prod VM da: oʻqing, soʻng ishga tushiring (nginx, hello@, sudoers)
+$ less prod-setup.sh
+$ sudo bash prod-setup.sh
+# GitLab VM da
+$ ./gitlab-part3-lab.sh --task G9
+# tozalash — modul oxirida (GitLab VM da)
+$ ./gitlab-part3-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Avval Dars 6</h4><p>G6–G8 oʻtgan boʻlsin: <code>v1.0.0</code> chiqarilgan. <code>prod-setup.sh</code> eski <code>hello.service</code> ni toʻxtatadi: <code>:8000</code> birinchi <code>promote</code> gacha javob bermaydi (birinchi reliz — <code>v1.1.0</code>).</p></div>
+      <div class="card" data-n="2"><h4><code>prod-setup.sh</code> nima qiladi</h4><p>Slayd 4–5 dagi fayllarni yozadi: <code>hello@.service</code>, <span class="lat">nginx</span> konfigi, <code>sudoers</code>, papkalar. Oʻqing — bu darsning yarmi.</p></div>
+      <div class="card" data-n="3"><h4>Zanjir: <span class="lat">G9</span> → <span class="lat">G10</span> → <span class="lat">G11</span></h4><p>Birinchi reliz <code>v1.1.0</code> — <span class="lat">blue-green</span>; <code>v1.2.0</code> — <span class="lat">canary</span>; <code>v1.2.1</code> — buzuq reliz.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G9–G10</span> ★</div>
+  <h2>GitLab · Dars 7 — murakkab topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G9 ★"><p>Ilovani slotlarga tayyorlang: <code>PORT</code> va <code>HOST</code> muhitdan oʻqilsin. Repo ga <code>deploy/slot-deploy.sh</code> va <code>deploy/traffic.sh</code> ni qoʻshing. Dars 6 dagi <code>deploy-prod</code> ni <code>deploy-idle</code> (teg bilan avtomatik, <span class="lat">smoke</span> bilan) va <code>promote</code> (qoʻlda, <code>environment: production</code>) ga almashtiring. <code>v1.1.0</code> ni chiqaring: <code>/version</code> — <code>1.1.0</code>, <code>X-Upstream</code> sarlavhasi bor.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G9</code></div><div class="hint">4–9-slaydlar. Ilova: <code>int(os.environ.get("PORT", "8000"))</code>. <code>deploy-idle</code> da <code>needs: [package]</code>; <code>promote</code> da <code>when: manual</code> va <code>allow_failure</code> yoʻq. Tegni qayta yaratish: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. Prod VM da: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; holat: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></div>
+    <div class="task" data-id="G10 ★"><p><span class="lat">canary</span>: pipeline ga <code>canary</code> (10 %) va <code>abort</code> tugmalarini qoʻshing (<code>allow_failure: true</code>). <code>v1.2.0</code> chiqaring: <code>deploy-idle</code> → <code>canary</code> ▶ → 100 ta soʻrov bilan taqsimotni koʻring (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Natija: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk"><code>./gitlab-part3-lab.sh --check G10</code></div><div class="hint">10–11-slaydlar. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — ikkala versiya ham chiqishi kerak. <code>canary</code> chiqishida <code>canary:</code> satri boʻlsin (skript chop etadi).</div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G11</span> ★</div>
+  <h2>GitLab · Dars 7 — murakkab topshiriq (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G11 ★"><p>Reliz ni himoyalang: <code>v*</code> teglarini faqat <b>Maintainer</b> yarata olsin. Keyin <code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar oʻtsin, lekin ilova notoʻgʻri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. Soʻng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">13-slayd: Settings → Repository → Protected tags, <b>Allowed to create: Maintainers</b>. 12-slayd — kutiladigan koʻrinish. Buzuq <code>v1.2.1</code> da <code>package</code> job oʻtadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil boʻladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng boʻlishi kerak.</div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Pipeline dagi har hodisani jadvalga yozing: <code>main</code> — paket; teg — <code>deploy-idle</code> + tugmalar; jadval — tungi tekshiruv. Oraliq loyihangizda (Dars 6) shu strategiyani qoʻshish — qoʻshimcha ball uchun yaxshi yoʻl.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 7 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">G9–G11</span>: <code>./gitlab-part3-lab.sh --check G</code> (G1–G11 hammasi ✓ boʻlsin). Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. 50 % bosqichi</h4><p><code>canary</code> ga <code>canary-50</code> ni qoʻshing: 10 % → 50 % → <code>promote</code>. Har bosqichdan keyin 100 ta soʻrov taqsimotini yozib boring.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Oʻz loyihangiz uchun qaror</h4><ul class="dots">
+      <li>Oraliq loyihangiz (Dars 6) uchun strategiyani tanlang va <b>nega</b> shuni tanlaganingizni README ga yozing (xato narxi, uzilish, resurs).</li>
+      <li>Reliz va qaytarish qoidasini yozing: qaysi signalda <code>abort</code>, kim bosadi.</li>
+      <li>Baza oʻzgarishi boʻlsa, uni <span class="lat">expand / contract</span> ikki relizga ajrating (qogʻozda ham boʻladi).</li></ul></div>
+  </div>
+  <div class="next">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 7</div>
+  <h2>Deploy strategiyalari — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Strategiyalar</h5><dl>
+      <dt><span class="lat">recreate</span></dt><dd>toʻxtat → ishga tushir</dd>
+      <dt><span class="lat">rolling</span></dt><dd>nusxalar birin-ketin</dd>
+      <dt><span class="lat">blue-green</span></dt><dd>ikki slot, trafik bir lahzada</dd>
+      <dt><span class="lat">canary</span></dt><dd>10 % → 50 % → 100 %</dd></dl></div>
+    <div class="cs"><h5>Prod VM</h5><dl>
+      <dt><code>hello@.service</code> · <code>%i</code></dt><dd>shablon birligi</dd>
+      <dt><code>/opt/hello/slots/&lt;slot&gt;</code> · <code>active</code></dt><dd>slot va asosiy</dd>
+      <dt><code>upstream hello { weight=… / down }</code></dt><dd>vaznlar</dd>
+      <dt><code>nginx -t</code> · <code>systemctl reload nginx</code></dt><dd>tekshir, qoʻlla</dd></dl></div>
+    <div class="cs"><h5>Pipeline</h5><dl>
+      <dt><code>deploy-idle</code> → <code>canary</code> → <code>promote</code> / <code>abort</code></dt><dd>zanjir</dd>
+      <dt><code>when: manual</code> + <code>allow_failure: true</code></dt><dd>ixtiyoriy tugma</dd>
+      <dt><code>bash -s promote V &lt; deploy/traffic.sh</code></dt><dd>argument + stdin</dd>
+      <dt><code>sort | uniq -c</code></dt><dd>taqsimotni sanash</dd></dl></div>
+    <div class="cs"><h5>Himoya va versiya</h5><dl>
+      <dt><span class="lat">smoke</span>: <code>/health</code> · <code>/version</code></dt><dd>trafiksiz tekshiruv</dd>
+      <dt>Protected tags: <code>v*</code> → Maintainers</dt><dd>kim chiqaradi</dd>
+      <dt><code>MAJOR.MINOR.PATCH</code></dt><dd>breaking · yangi · tuzatish</dd>
+      <dt><span class="lat">expand / contract</span></dt><dd>baza — ikki relizda</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 7 · Xulosa</div>
+  <h2>Avval deploy, keyin reliz — va ikkalasi ham qaytariladigan</h2>
+  <p class="lead">Yangi versiya foydalanuvchisiz idle slotga qoʻyiladi va <span class="lat">smoke</span> tekshiruvidan oʻtadi; trafik esa <span class="lat">nginx</span> vaznlari bilan alohida boshqariladi — bir lahzada (<span class="lat">blue-green</span>) yoki bosqichma-bosqich (<span class="lat">canary</span>). Eski slot ishlab turgani uchun qaytish soniyalar ichida. Reliz himoyalangan teg va qoʻlda tugma bilan chiqariladi, versiya esa semver va'dasi boʻyicha.</p>
+  <div class="points"><div>deploy ≠ reliz</div><div>avval tekshir, keyin trafik</div><div>qaytish — bitta tugma</div></div>
+</section>
+
+</body>
+</html>

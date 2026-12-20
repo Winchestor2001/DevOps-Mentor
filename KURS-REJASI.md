@@ -117,7 +117,7 @@ Barcha 6 dars: tag va branch buyruqlari oʻz darsidan oldin chiqadigan joylarni 
 | 4 | CI/CD nazariyasi (DORA), runner, birinchi pipeline | A | ✅ |
 | 5 | Pipeline chuqurroq: `rules`, `workflow`, `needs`, variables, `cache` | A | ✅ |
 | 6 | Image yigʻish, registry, environments, rollback, schedule + oraliq loyiha | A | ✅ |
-| 7 | **Deploy strategiyalari**: approvals, blue-green, canary, versioning (environments va rollback — GitLab Dars 6 da oʻtilgan) | A | 🆕 |
+| 7 | **Deploy strategiyalari**: blue-green, canary (ikki slot + nginx vaznlari), smoke tekshiruv, himoyalangan teg (CE da approvals — tushuncha), semver (environments va rollback — GitLab Dars 6 da oʻtilgan) | A | ✅ |
 | 8 | **GitHub Actions va Jenkins** — bir xil pipeline uch vositada, taqqoslash | Q | 🆕 |
 | 9 | Pipeline sifati: testlar, linting, monorepo, child pipeline, keshni tezlashtirish | Q | 🆕 |
 
@@ -208,13 +208,13 @@ Kod → GitLab CI (test + SAST + image skan) → registry → Terraform (Proxmox
 | Scripting | 4 | 🆕 |
 | Git | 6 | 🔧 |
 | Docker | 9 + lab | 🔧 |
-| GitLab va CI/CD | 9 | 6 ✅ · 3 🆕 |
+| GitLab va CI/CD | 9 | 7 ✅ · 2 🆕 |
 | Cloud | 8 | 🆕 |
 | IaC | 7 | 🆕 |
 | Kubernetes | 11 | 🆕 |
 | Monitoring | 8 | ✅ |
 | DevSecOps | 7 | ✅ |
-| **Jami** | **≈ 90 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 46 tayyor · 44 yangi |
+| **Jami** | **≈ 90 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 47 tayyor · 43 yangi |
 
 Faqat **A** darslar bilan — taxminan 75 dars (≈ 8.5 oy). Mentor Q darslarni olib tashlab yoki ikki darsni bitta kunga siqib, kursni guruhga moslaydi.
 

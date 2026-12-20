@@ -3,7 +3,7 @@
 **Format:** haftada 1 kun × 4 soat → Dars A (2 soat) → ☕ coffee break (15 daq) → Dars B (2 soat)
 **Nisbat:** 30 % nazariya / 70 % amaliyot
 **Yoʻllar:** tayyor darslar `DevOps-UZB/` ga, `presantations/` esa `~/my-projects/DevOps-course-afb/presantations/` ga nisbatan.
-**Mavjud material:** 34 dars / 17 kun ≈ 3.9 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
+**Mavjud material:** 35 dars / 18 kun ≈ 4 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
 
 ---
 
@@ -46,6 +46,7 @@
 | 16 | 32 | `GitLab/latn/gitlab_dars04_latn.pdf` | 1–21 | CI/CD, Runner, birinchi pipeline |
 | 17 | 33 | `GitLab/latn/gitlab_dars05_latn.pdf` | 1–23 | Pipeline: rules, variables, cache |
 | 17 | 34 | `GitLab/latn/gitlab_dars06_latn.pdf` | 1–22 | Reliz, paket registry, SSH deploy + loyiha |
+| 18 | 35 | `GitLab/latn/gitlab_dars07_latn.pdf` | 1–23 | Deploy strategiyalari: blue-green, canary |
 
 ---
 
@@ -702,9 +703,9 @@
 
 ---
 
-# 4-BOSQICH · GITLAB (15–17 kun)
+# 4-BOSQICH · GITLAB (15–18 kun)
 
-Modul ikki qism: **A — self-hosted GitLab ni oʻzimiz koʻtaramiz** (Dars 29–31), **B — CI/CD** (Dars 32–34). Xarita: `tools/maps/gitlab.tsv`. PDF lar: `GitLab/latn/gitlab_dars01..06_latn.pdf` va `GitLab/cyrl/gitlab_dars01..06_cyrl.pdf`. Lablar: `GitLab/lab/` — uchta skript: `gitlab-part1-lab.sh` (A1–A6, Dars 1–3), `gitlab-part2-lab.sh` (C1–C9, serversiz simulyator, Dars 4–5), `gitlab-part3-lab.sh` (G1–G8, haqiqiy GitLab VM va runner/prod VM lar, Dars 4–6). Stend (Dars 2 dan): GitLab VM (Omnibus), runner VM (apt paket, executor `shell`), prod VM (SSH + systemd); Docker faqat Dars 1 da. HTML manbalar: `slaydlar/GitLab/gitlab_dars01..06.html`.
+Modul ikki qism: **A — self-hosted GitLab ni oʻzimiz koʻtaramiz** (Dars 29–31), **B — CI/CD** (Dars 32–35). Xarita: `tools/maps/gitlab.tsv`. PDF lar: `GitLab/latn/gitlab_dars01..07_latn.pdf` va `GitLab/cyrl/gitlab_dars01..07_cyrl.pdf`. Lablar: `GitLab/lab/` — uchta skript: `gitlab-part1-lab.sh` (A1–A6, Dars 1–3), `gitlab-part2-lab.sh` (C1–C9, serversiz simulyator, Dars 4–5), `gitlab-part3-lab.sh` (G1–G8, haqiqiy GitLab VM va runner/prod VM lar, Dars 4–6). Stend (Dars 2 dan): GitLab VM (Omnibus), runner VM (apt paket, executor `shell`), prod VM (SSH + systemd); Docker faqat Dars 1 da. HTML manbalar: `slaydlar/GitLab/gitlab_dars01..06.html`.
 
 ## 15-kun · Dars 29–30
 
@@ -801,6 +802,24 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 
 ---
 
+## 18-kun · Dars 35
+
+### Dars 35 — Deploy strategiyalari: blue-green va canary
+**Fayl:** `GitLab/latn/gitlab_dars07_latn.pdf`, `GitLab/cyrl/gitlab_dars07_cyrl.pdf` · slayd 1–23
+**Lab:** `GitLab/lab/gitlab-part3-lab.sh` — G9–G11; zip: `lab-zips/gitlab-dars7-lab.zip` (ichida `prod-setup.sh`)
+**Kerak (oldingidan):** GitLab · Dars 6 (Package Registry, SSH deploy, `sudoers`, environments, `when: manual`, rollback, Protected tags); Dars 4 (DORA). Linux: `systemd` unit, `curl`, `sort | uniq -c`, `for`. Networking · Dars 4 (nginx) — faqat tayyor konfig, chuqur oʻrgatilmaydi.
+**Yangi:** deploy strategiyalari (`recreate`, `rolling`, `blue-green`, `canary`), `systemd` shablon birligi `hello@.service` (`%i`), ikki slot + `nginx` `upstream` vaznlari (`weight`, `down`, `nginx -t`, `reload`), `slot-deploy.sh` va `traffic.sh` (`canary` / `promote` / `abort`), `smoke` tekshiruv, `allow_failure` (manual job), himoyalangan teg + CE dagi tasdiq tartibi (Premium da *deployment approvals* — tushuncha), semver (`MAJOR/MINOR/PATCH`, `expand / contract`).
+
+- Deploy ≠ reliz; strategiyalar jadvali va tanlash
+- Stend: bitta prod VM, ikki slot (`blue` 8001, `green` 8002), `nginx` :8000
+- Slot, `nginx`, `sudoers`; `slot-deploy.sh` (idle ga qoʻyish + `smoke`); `traffic.sh`
+- Pipeline: `deploy-idle` (avtomatik) → `canary` / `promote` / `abort` (qoʻlda)
+- `smoke` darvozasi, himoyalangan teg, semver
+
+**Amaliyot:** G9–G11 ★: `v1.1.0` (blue-green) → `v1.2.0` (canary 10 % → promote) → buzuq `v1.2.1` (smoke toʻxtatadi) → `v1.2.2`. Uy vazifasi: 50 % bosqichi va oʻz loyihasi uchun strategiya tanlash (README).
+
+---
+
 # Keyingi bosqich (17–26 haftalar)
 
 Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
@@ -818,6 +837,6 @@ Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
 - Dars raqami roadmap boʻyicha umumiy; PDF ichidagi raqam modul boʻyicha (masalan, roadmap Dars 23 = Docker · Dars 5).
 - `linux_dars08` (Bash skriptlar) roadmap jadvalida alohida kunga ega emas — «8+» sifatida belgilangan.
 - Slaydsiz darslar: Dars 28 — yakuniy lab va mini-loyiha. `CMDvsENTRY.md` diskda topilmadi.
-- GitLab bloki (Dars 29–34) — `GitLab/` papkasida: 6 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar); oʻqituvchi javoblari yaratilmaydi.
+- GitLab bloki (Dars 29–35) — `GitLab/` papkasida: 7 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar); oʻqituvchi javoblari yaratilmaydi.
 - `presantations/docker-cli.pptx` va `presantations/docker-compose-.pdf` — shpargalkalar, oʻquvchilarga tarqatib berish uchun.
 - Har dars oxirida uy vazifasi: shu bobning 10 ta amaliyotidan bajarilmaganlari.

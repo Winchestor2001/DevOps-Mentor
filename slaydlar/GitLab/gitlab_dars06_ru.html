@@ -30,7 +30,7 @@
   <div class="brand">Fido-Biznes Academy</div>
   <div class="meta">GitLab · Урок 6 · 2 часа</div>
   <h1>Релиз, package registry и deploy</h1>
-  <div class="sub" style="max-width:620px">Код — пакет — registry — production: теперь pipeline доставляет продукт на настоящий сервер. Модуль завершается промежуточным проектом</div>
+  <div class="sub" style="max-width:620px">Код — пакет — registry — production: теперь pipeline доставляет продукт на настоящий сервер. Промежуточный проект — вы соберёте эту цепочку сами</div>
   <div class="goal"><b>Цель блока:</b> версионировать artifact релиза и загружать в Package Registry, подготовить prod-сервер с <code>systemd</code> и минимальными правами, написать deploy по SSH и rollback, настроить <code>environment</code> и ручной production, создать pipeline по расписанию и собрать всю цепочку в промежуточном проекте.</div>
   <div class="chips">Разберём: <span>Package Registry</span><span><code>sha</code> · semver</span><span><code>systemd</code></span><span><code>sudoers</code></span><span>deploy по SSH</span><span>environments</span><span>rollback</span><span>schedule</span><span>промежуточный проект</span></div>
   <div class="date">GitLab · Урок 6 · 2026</div>
@@ -512,7 +512,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
       <li>Опишите в <code>README.md</code> схему pipeline, порядок подготовки prod VM и rollback.</li>
       <li>Соберите скриншоты pipeline MR, <code>main</code>, тега и расписания и сдайте группе.</li></ul></div>
   </div>
-  <div class="next">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</div>
+  <div class="next">Следующий урок: Стратегии deploy — blue-green и canary.</div>
 </section>
 
 <section class="slide">
@@ -545,7 +545,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
 <section class="slide summary">
   <div class="kicker">GitLab · Урок 6 · Итоги</div>
   <h2>От события до production — в одном pipeline</h2>
-  <p class="lead">Пакет собирается один раз, попадает в Package Registry с версией <code>sha</code> или semver, и именно этот файл по SSH кладётся на prod-сервер: новая папка релиза, symlink <code>current</code>, перезапуск <code>systemd</code>. Production — с ручным подтверждением, rollback — возврат на старый релиз; расписание проверяет ночью. На этом модуль GitLab завершается: полная цепочка CI/CD на ваших серверах.</p>
+  <p class="lead">Пакет собирается один раз, попадает в Package Registry с версией <code>sha</code> или semver, и именно этот файл по SSH кладётся на prod-сервер: новая папка релиза, symlink <code>current</code>, перезапуск <code>systemd</code>. Production — с ручным подтверждением, rollback — возврат на старый релиз; расписание проверяет ночью. Полная цепочка CI/CD на ваших серверах готова; в следующем уроке к ней добавятся стратегии безопасного релиза.</p>
   <div class="points"><div>один пакет — везде</div><div>prod — решение человека</div><div>CI — минимальные права</div></div>
 </section>
 

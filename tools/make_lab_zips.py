@@ -35,6 +35,10 @@ add(GL, "GitLab", 5, "rules, needs, variable, MR, cache", [("gitlab-part2-lab.sh
 add(GL, "GitLab", 6, "Package Registry, SSH deploy, schedule", [("gitlab-part3-lab.sh", "G", rng("G", 6, 8), "G6 G7 G8")],
     "GitLab VM, runner (4-dars) va production VM (SSH orqali deploy).", "G6–G8 4–5-darslardagi stendga tayanadi: runner va ishlaydigan pipeline kerak.")
 
+add(GL, "GitLab", 7, "Deploy strategiyalari: blue-green, canary", [("gitlab-part3-lab.sh", "G", rng("G", 9, 11), "G9 G10 G11")],
+    "GitLab VM, runner (4-dars) va production VM — Dars 6 holati: G6–G8 oʻtgan (`./gitlab-part3-lab.sh --check G7`), `v1.0.0` chiqarilgan.",
+    "Avval prod VM da `sudo bash prod-setup.sh` (zipdagi fayl; oldin oʻqing): nginx, `hello@.service`, `sudoers`. Birinchi reliz (v1.1.0) gacha `:8000` javob bermaydi — bu normal. G9–G11 ketma-ket: v1.1.0 (blue-green) → v1.2.0 (canary) → v1.2.1 (buzuq) → v1.2.2.")
+
 IAC = "Terraform (`terraform version`), Proxmox qiymatlari `~/.fba-iac.env` da (zipdagi `.env.example` dan nusxa: `cp .env.example ~/.fba-iac.env && chmod 600 ~/.fba-iac.env`)."
 IAC_L = "Dars 1–2 da Proxmox siz mashq ham bor: `--target local` (local_file resursi) — `./check.sh --target local` hammasiga uzatiladi."
 add("IaC", "IaC", 1, "Terraform asoslari", [("iac-part1-lab.sh", "T", rng("T", 1, 5), "all")], IAC, IAC_L + " Tartib: T1–T4 → apply holati → T5 destroy (T1–T4 destroy dan keyin oʻtmaydi).")
@@ -63,6 +67,8 @@ for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"
         ("linux-part3-lab.sh", "", "B", "Bash skriptlar"), ("linux-part3-lab.sh", "", "C", "Cron"),
         ("linux-part4-lab.sh", "A", "A", "Arxivlash va zaxira"), ("linux-part4-lab.sh", "S", "S", "systemd"), ("linux-part4-lab.sh", "K", "K", "Disklar, LVM, RAID")], 1):
     add(LX, "Linux", n, t, [(s, a, rng(b, 1, 10), b)], lx, "")
+
+EXTRA = {("GitLab", 7): ["prod-setup.sh"]}   # skriptdan tashqari lab fayllari (lab/ dan nusxalanadi)
 
 def readme(mod, folder, n, title, parts, pre, note):
     name = f"{folder.lower()}-dars{n}-lab" if n != "final" else f"{folder.lower()}-final-lab"
@@ -111,6 +117,8 @@ for mod, folder, n, title, parts, pre, note in L:
     for s in {p[0] for p in parts}:
         shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", s), d)
         os.chmod(os.path.join(d, s), 0o755)
+    for ex in EXTRA.get((mod, n), []):
+        shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ex), d); os.chmod(os.path.join(d, ex), 0o755)
     if mod == "IaC": shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ".env.example"), d)
     cp = os.path.join(d, "check.sh"); open(cp, "w").write(check_sh(parts)); os.chmod(cp, 0o755)
     z = d + ".zip"

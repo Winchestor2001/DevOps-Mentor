@@ -30,7 +30,7 @@
   <div class="brand">Fido-Biznes Academy</div>
   <div class="meta">GitLab · Dars 6 · 2 soat</div>
   <h1>Reliz, paket registry va deploy</h1>
-  <div class="sub" style="max-width:620px">Kod — paket — registry — production: pipeline endi mahsulotni haqiqiy serverga yetkazib beradi. Modulning oraliq loyihasi bilan yakun</div>
+  <div class="sub" style="max-width:620px">Kod — paket — registry — production: pipeline endi mahsulotni haqiqiy serverga yetkazib beradi. Oraliq loyiha — shu zanjirni oʻzingiz yigʻasiz</div>
   <div class="goal"><b>Bob maqsadi:</b> reliz artefaktini versiyalab Package Registry ga yuklash, prod serverni <code>systemd</code> va eng kam huquq bilan tayyorlash, SSH orqali deploy va rollback yozish, <code>environment</code> va qoʻlda production sozlash, jadval pipeline yaratish va butun zanjirni oraliq loyihada birlashtirish.</div>
   <div class="chips">Koʻrib chiqamiz: <span>Package Registry</span><span><code>sha</code> · semver</span><span><code>systemd</code></span><span><code>sudoers</code></span><span>SSH deploy</span><span>environments</span><span>rollback</span><span>schedule</span><span>oraliq loyiha</span></div>
   <div class="date">GitLab · Dars 6 · 2026</div>
@@ -512,7 +512,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
       <li><code>README.md</code> ga pipeline sxemasini, prod VM tayyorlash va rollback tartibini yozing.</li>
       <li>MR, <code>main</code>, teg va jadval pipeline larining skrinshotlarini toʻplang va guruhga topshiring.</li></ul></div>
   </div>
-  <div class="next">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</div>
+  <div class="next">Keyingi dars: Deploy strategiyalari — blue-green va canary.</div>
 </section>
 
 <section class="slide">
@@ -545,7 +545,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
 <section class="slide summary">
   <div class="kicker">GitLab · Dars 6 · Xulosa</div>
   <h2>Kod hodisadan production gacha — bitta pipeline da</h2>
-  <p class="lead">Paket bir marta yigʻiladi, <code>sha</code> yoki semver versiya bilan Package Registry ga tushadi va aynan oʻsha fayl SSH orqali prod serverga qoʻyiladi: yangi reliz papkasi, <code>current</code> symlink, <code>systemd</code> qayta ishga tushiradi. Production — qoʻlda tasdiq bilan, rollback — eski relizga qaytish; jadval kechasi tekshiradi. GitLab moduli shu bilan yakunlanadi: oʻz serverlaringizda toʻliq CI/CD zanjiri.</p>
+  <p class="lead">Paket bir marta yigʻiladi, <code>sha</code> yoki semver versiya bilan Package Registry ga tushadi va aynan oʻsha fayl SSH orqali prod serverga qoʻyiladi: yangi reliz papkasi, <code>current</code> symlink, <code>systemd</code> qayta ishga tushiradi. Production — qoʻlda tasdiq bilan, rollback — eski relizga qaytish; jadval kechasi tekshiradi. Oʻz serverlaringizda toʻliq CI/CD zanjiri tayyor; keyingi darsda unga xavfsiz reliz strategiyalari qoʻshiladi.</p>
   <div class="points"><div>bir paket — hamma joyga</div><div>prod — odam qarori</div><div>CI — eng kam huquq</div></div>
 </section>
 
