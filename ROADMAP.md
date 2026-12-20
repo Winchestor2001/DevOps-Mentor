@@ -3,7 +3,7 @@
 **Format:** haftada 1 kun × 4 soat → Dars A (2 soat) → ☕ coffee break (15 daq) → Dars B (2 soat)
 **Nisbat:** 30 % nazariya / 70 % amaliyot
 **Yoʻllar:** tayyor darslar `DevOps-UZB/` ga, `presantations/` esa `~/my-projects/DevOps-course-afb/presantations/` ga nisbatan.
-**Mavjud material:** 35 dars / 18 kun ≈ 4 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
+**Mavjud material:** 36 dars / 18 kun ≈ 4 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
 
 ---
 
@@ -47,6 +47,7 @@
 | 17 | 33 | `GitLab/latn/gitlab_dars05_latn.pdf` | 1–23 | Pipeline: rules, variables, cache |
 | 17 | 34 | `GitLab/latn/gitlab_dars06_latn.pdf` | 1–22 | Reliz, paket registry, SSH deploy + loyiha |
 | 18 | 35 | `GitLab/latn/gitlab_dars07_latn.pdf` | 1–24 | Deploy strategiyalari: blue-green, canary |
+| 18 | 36 | `GitLab/latn/gitlab_dars08_latn.pdf` | 1–22 | GitHub Actions va Jenkins |
 
 ---
 
@@ -802,7 +803,7 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 
 ---
 
-## 18-kun · Dars 35
+## 18-kun · Dars 35–36
 
 ### Dars 35 — Deploy strategiyalari: blue-green va canary
 **Fayl:** `GitLab/latn/gitlab_dars07_latn.pdf`, `GitLab/cyrl/gitlab_dars07_cyrl.pdf` · slayd 1–24
@@ -817,6 +818,19 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 - `smoke` darvozasi, himoyalangan teg, semver
 
 **Amaliyot:** G9–G11 ★: `v1.1.0` (blue-green) → `v1.2.0` (canary 10 % → promote) → buzuq `v1.2.1` (smoke toʻxtatadi) → `v1.2.2`. Uy vazifasi: 50 % bosqichi va oʻz loyihasi uchun strategiya tanlash (README).
+
+### Dars 36 — GitHub Actions va Jenkins
+**Fayl:** `GitLab/latn/gitlab_dars08_latn.pdf`, `GitLab/cyrl/gitlab_dars08_cyrl.pdf` · slayd 1–22 (belgi: Q)
+**Lab:** `GitLab/lab/gitlab-part4-lab.sh` — G12–G14; zip: `lab-zips/gitlab-dars8-lab.zip`. Skript Jenkins VM da ishlaydi; GitHub API va Jenkins API orqali tekshiradi (`~/.fba-lab/cicd.env`: token, prod manzili)
+**Kerak (oldingidan):** GitLab · Dars 4–7 (`stage`/`job`/`script`, `rules`, `needs`, variables, artifact, runner, SSH deploy, `slot-deploy.sh` / `traffic.sh`, `when: manual`, smoke); Git (remote, push, teg); Docker (`Dockerfile`, `docker build` / `run`, volume); Linux (`systemd`, `ssh`, `sudoers`).
+**Yangi:** GitHub Actions (`workflow`, `on`, `jobs`/`steps`, `uses`/`run`, `runs-on`, `${{ }}`, `secrets`, `permissions`, `upload`/`download-artifact`, `environment` + Required reviewers, self-hosted runner), Jenkins (controller/agent, Docker da ishga tushirish, plugin, `Jenkinsfile`: `pipeline`/`agent`/`parameters`/`stages`, `credentials`, `withCredentials`, `input`, `archiveArtifacts`, Pipeline from SCM), uch vositani solishtirish va tanlash.
+
+- Umumiy model: bir tushuncha — uch nom (GitLab CI ↔ Actions ↔ Jenkins)
+- Actions: workflow fayli, test + paket (teg bilan), self-hosted runner (prod VM yopiq tarmoqda), `environment` (qoʻlda tasdiq), sirlar va xavfsizlik
+- Jenkins: Docker da, `Dockerfile` (python3, ssh, plugin), credentials, `Jenkinsfile` (test, package, deploy-idle, promote + `input`), Pipeline from SCM
+- Taqqoslash va tanlash; tipik xatolar
+
+**Amaliyot:** G12–G14 ★: `v1.3.0` — Actions da test + paket; self-hosted runner va `promote` (tasdiq bilan); `1.4.0` — Jenkins da shu pipeline. Uy vazifasi: `workflow_dispatch`, uch vositani taqqoslash va jamoa uchun qaror (README).
 
 ---
 
@@ -837,6 +851,6 @@ Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
 - Dars raqami roadmap boʻyicha umumiy; PDF ichidagi raqam modul boʻyicha (masalan, roadmap Dars 23 = Docker · Dars 5).
 - `linux_dars08` (Bash skriptlar) roadmap jadvalida alohida kunga ega emas — «8+» sifatida belgilangan.
 - Slaydsiz darslar: Dars 28 — yakuniy lab va mini-loyiha. `CMDvsENTRY.md` diskda topilmadi.
-- GitLab bloki (Dars 29–35) — `GitLab/` papkasida: 7 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar); oʻqituvchi javoblari yaratilmaydi.
+- GitLab bloki (Dars 29–36) — `GitLab/` papkasida: 8 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar; 4-qism — GitHub Actions va Jenkins, Jenkins VM da, GitHub va Jenkins API orqali); oʻqituvchi javoblari yaratilmaydi.
 - `presantations/docker-cli.pptx` va `presantations/docker-compose-.pdf` — shpargalkalar, oʻquvchilarga tarqatib berish uchun.
 - Har dars oxirida uy vazifasi: shu bobning 10 ta amaliyotidan bajarilmaganlari.

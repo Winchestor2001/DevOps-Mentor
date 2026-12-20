@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 8 — GitHub Actions va Jenkins · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): GitHub Actions (workflow, on, jobs, steps, uses, runs-on, needs, if, ${{ }}, secrets, GITHUB_TOKEN permissions, upload/download-artifact, environment + required reviewers, self-hosted runner),
+     Jenkins (controller/agent, Docker da ishga tushirish, plugin, Jenkinsfile: pipeline/agent/parameters/stages/steps/post, credentials, withCredentials, input, archiveArtifacts, Pipeline from SCM),
+     uch vositani solishtirish va tanlash.
+     Kerak boʻladi: GitLab · Dars 4–7 (stage/job/script, rules, needs, variables, artifact, runner, SSH deploy, slot-deploy.sh / traffic.sh, when: manual, smoke);
+     Git (remote, push, teg); Docker (Dockerfile, docker build/run, volume, port); Linux (systemd, ssh, sudoers). Amaliyot — GitHub (shaxsiy akkaunt, ommaviy repo), prod VM (self-hosted runner) va Docker bor VM (Jenkins) -->
+<body data-modul="GitLab" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 8 · 2 soat</div>
+  <h1>GitHub Actions va Jenkins</h1>
+  <div class="sub" style="max-width:640px">Bir xil pipeline — uch vositada: <span class="lat">test → paket → deploy-idle → promote</span>. Vosita almashadi, gʻoya qoladi.</div>
+  <div class="goal"><b>Bob maqsadi:</b> Dars 4–7 dagi <span class="lat">hello</span> pipeline ini <span class="lat">GitHub Actions</span> va <span class="lat">Jenkins</span> da qayta yozish; ular orasidagi umumiy modelni koʻrish; vositani xavf, narx va jamoaga qarab tanlay olish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><span class="lat">workflow</span></span><span><span class="lat">self-hosted runner</span></span><span><span class="lat">environment</span></span><span><span class="lat">Jenkinsfile</span></span><span><span class="lat">credentials</span></span><span>taqqoslash</span></div>
+  <div class="date">GitLab · Dars 8 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Maqsad</div>
+  <h2>Pipeline — gʻoya; vosita — qobiq</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>teg v1.3.0</b><i>hodisa</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>kod tekshiruvi</i></div><div class="ar w"></div>
+      <div class="nd on"><b>paket</b><i>hello.tar.gz</i></div><div class="ar w"></div>
+      <div class="nd on"><b>deploy-idle</b><i>smoke bilan</i></div><div class="ar w" data-l="qoʻlda"></div>
+      <div class="nd or"><b>promote</b><i>production</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Nega boshqa vositalar</h4><p>Ish joyingiz <span class="lat">GitLab</span> ni ishlatmasligi mumkin: kod <span class="lat">GitHub</span> da, quruvchilar esa <span class="lat">Jenkins</span> da. Siz uchala vositada ham oʻzingizni erkin his qilishingiz kerak.</p></div>
+    <div class="card" data-n="2"><h4>Nimani oʻzgartirmaymiz</h4><p>Ilova, <code>slot-deploy.sh</code>, <code>traffic.sh</code>, <span class="lat">nginx</span> va slotlar — Dars 7 dagidek. Faqat <i>kim va qanday ishga tushiradi</i> oʻzgaradi.</p></div>
+    <div class="card" data-n="3"><h4>Bu darsda</h4><p><span class="lat">Actions</span> da — test, paket, <span class="lat">self-hosted runner</span>, qoʻlda tasdiq. <span class="lat">Jenkins</span> da — <code>Jenkinsfile</code>, <span class="lat">credentials</span>, <code>input</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Umumiy model</div>
+  <h2>Bir xil tushuncha — uch xil nom</h2>
+  <table class="tbl">
+    <tr><th>Tushuncha</th><th><span class="lat">GitLab CI</span> (Dars 4–7)</th><th><span class="lat">GitHub Actions</span></th><th><span class="lat">Jenkins</span></th></tr>
+    <tr><td>Pipeline fayli</td><td><code>.gitlab-ci.yml</code></td><td><code>.github/workflows/*.yml</code> — <i>workflow</i></td><td><code>Jenkinsfile</code> (Groovy)</td></tr>
+    <tr><td>Qachon ishlaydi</td><td><code>rules</code></td><td><code>on:</code></td><td><code>parameters</code>, trigger</td></tr>
+    <tr><td>Bosqich</td><td><code>stage</code></td><td><code>jobs</code> + <code>needs</code></td><td><code>stage('…')</code></td></tr>
+    <tr><td>Qadam</td><td><code>script</code></td><td><code>steps</code> (<code>run</code> / <code>uses</code>)</td><td><code>steps</code> (<code>sh</code>)</td></tr>
+    <tr><td>Ijrochi</td><td><span class="lat">runner</span></td><td><code>runs-on</code> — <span class="lat">runner</span></td><td><code>agent</code></td></tr>
+    <tr><td>Sir</td><td>masked / protected variable</td><td><code>secrets</code></td><td><span class="lat">credentials</span></td></tr>
+    <tr><td>Fayl uzatish</td><td><code>artifacts</code></td><td><code>upload-artifact</code></td><td><code>archiveArtifacts</code></td></tr>
+    <tr><td>Qoʻlda tasdiq</td><td><code>when: manual</code></td><td><code>environment</code> + reviewers</td><td><code>input</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Yodlamang — moslang</h4><p>Yangi vositada har qatorni oʻzingiz bilgan nomga bogʻlang: «bu menda <code>needs</code> edi».</p></div>
+    <div class="card" data-n="2"><h4>Farq — joylashuvda</h4><p><span class="lat">GitLab</span> va <span class="lat">GitHub</span> — kod bilan birga xizmat; <span class="lat">Jenkins</span> — alohida server, kodni olib keladi.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Actions: anatomiya</div>
+  <h2><span class="lat">GitHub Actions</span>: <span class="lat">workflow</span> fayli</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml" style="font-size:9.5px">
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pytest -q
+          .venv/bin/ruff check .</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>on:</code> — hodisa</h4><p><code>push</code> (branch yoki teg), <code>pull_request</code> (MR ning oʻrnida), qoʻlda — <code>workflow_dispatch</code>. Bitta fayl — bir nechta hodisa.</p></div>
+      <div class="card" data-n="2"><h4><code>jobs</code> → <code>steps</code></h4><p>Har <i>job</i> — toza mashina; <i>step</i> — <code>run</code> (shell) yoki <code>uses</code> (tayyor <i>action</i>).</p></div>
+      <div class="card" data-n="3"><h4><code>actions/checkout@v4</code></h4><p>GitLab da repo avtomatik olinardi; bu yerda <code>checkout</code> step ini oʻzingiz yozasiz. <code>@v4</code> — action versiyasi.</p></div>
+      <div class="alert"><b>Joylashuv:</b> repo ildizida <code>.github/workflows/</code>; push dan soʻng <i>Actions</i> yorligʻida pipeline paydo boʻladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Actions: test va paket</div>
+  <h2>Teg bilan paket: <code>needs</code>, <code>if</code> va artefakt</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml (davomi)" style="font-size:9.3px">
+  package:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p dist && cp -r app dist/
+          tar czf hello.tar.gz -C dist app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-${{ github.ref_name }}
+          path: hello.tar.gz</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>${{ … }}</code> — ifoda</h4><p>GitLab dagi <code>$CI_COMMIT_TAG</code> oʻrnida: <code>github.ref_name</code> — <code>v1.3.0</code>, <code>github.sha</code> — commit, <code>github.ref</code> — toʻliq nom.</p></div>
+      <div class="card" data-n="2"><h4><code>needs</code> va <code>if</code></h4><p><code>needs: test</code> — Dars 5 dagi bilan bir xil. <code>if:</code> — <code>rules</code> oʻrnida: bu job faqat teg bilan ishlaydi.</p></div>
+      <div class="card" data-n="3"><h4>Artefakt — job lar orasida</h4><p>Har job — toza mashina, shuning uchun fayl <code>upload-artifact</code> bilan saqlanadi, keyingi job <code>download-artifact</code> bilan oladi.</p></div>
+      <div class="box"><span class="lbl">GitLab da</span>Paket — Package Registry da turardi. Bu yerda — <span class="lat">workflow</span> artefakti; muddati — repo sozlamasida (standart 90 kun).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Actions: self-hosted runner</div>
+  <h2>Prod VM yopiq tarmoqda — runner shu yerda ishlaydi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.3px">
+# prod VM da, deploy foydalanuvchisi bilan
+# GitHub: repo → Settings → Actions → Runners → New self-hosted runner
+$ mkdir ~/actions-runner &amp;&amp; cd ~/actions-runner
+$ curl -L -o r.tar.gz &lt;havola — GitHub sahifasidan&gt;
+$ tar xzf r.tar.gz
+$ ./config.sh --url https://github.com/&lt;login&gt;/hello \
+    --token &lt;bir martalik token&gt; --labels prod
+$ ./run.sh
+√ Connected to GitHub
+Listening for Jobs
+# doimiy xizmat sifatida (systemd)
+$ sudo ./svc.sh install deploy
+$ sudo ./svc.sh start</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega kerak</h4><p><span class="lat">GitHub</span> ning oʻz mashinalari internetda; prod VM esa yopiq akademiya tarmogʻida — ularga SSH bilan kirib boʻlmaydi. Shuning uchun runner — prod VM da, u <i>GitHub ga oʻzi ulanadi</i> (chiqish yoʻnalishida).</p></div>
+      <div class="card" data-n="2"><h4><code>runs-on</code> — yorliq</h4><p><code>runs-on: [self-hosted, prod]</code> — faqat shu runner. Dars 4 dagi <code>tags</code> ning oʻrni.</p></div>
+      <div class="card" data-n="3"><h4>Deploy lokal</h4><p>Runner <code>deploy</code> bilan ishlaydi: <code>sudoers</code> dagi buyruqlar tayyor, SSH kerak emas — <code>slot-deploy.sh</code> shu yerning oʻzida ishlaydi.</p></div>
+      <div class="alert"><b>Xavf:</b> ommaviy repo + <span class="lat">self-hosted</span> — begona <i>fork</i> kodi serveringizda ishlamasin. Deploy job ni faqat <code>push</code> tegiga bogʻlang; 7-slaydga qarang.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Actions: deploy va promote</div>
+  <h2><code>environment</code> — qoʻlda tugma oʻrnida</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml (davomi)" style="font-size:9px">
+  deploy-idle:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, prod]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hello-${{ github.ref_name }}
+      - run: |
+          V="${GITHUB_REF_NAME#v}"
+          cp hello.tar.gz /tmp/hello-$V.tar.gz
+          VERSION=$V bash deploy/slot-deploy.sh
+
+  promote:
+    needs: deploy-idle
+    runs-on: [self-hosted, prod]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V="${GITHUB_REF_NAME#v}"
+          bash deploy/traffic.sh promote $V</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>environment: production</code></h4><p><span class="lat">GitHub</span> da muhit alohida obyekt: <i>Settings → Environments → production → Required reviewers</i>. Tasdiqlovchi bosmaguncha <code>promote</code> kutadi.</p></div>
+      <div class="card" data-n="2"><h4>GitLab bilan farq</h4><p>U yerda <code>when: manual</code> — pipeline da tugma. Bu yerda esa — <i>muhit qoidasi</i>: kim tasdiqlaydi, repo sozlamasida turadi, fayl da emas.</p></div>
+      <div class="card" data-n="3"><h4>Ommaviy repo — shart</h4><p>Bepul tarifda <i>required reviewers</i> faqat ommaviy repo da ishlaydi. Pullik tarifda — yopiq repo da ham.</p></div>
+      <div class="box"><span class="lbl">Ketma-ketlik</span>teg → <code>test</code> → <code>package</code> → <code>deploy-idle</code> ✓ → <span class="lat">Review deployments</span> → <code>promote</code></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Actions: sirlar va xavfsizlik</div>
+  <h2><code>secrets</code>, <code>permissions</code> va uchinchi tomon action lari</h2>
+  <table class="tbl">
+    <tr><th>Mavzu</th><th>Qanday</th><th>Nima uchun</th></tr>
+    <tr><td><code>secrets</code></td><td><i>Settings → Secrets and variables → Actions</i>; step da <code>${{ secrets.DEPLOY_KEY }}</code></td><td>loglarda avtomatik <code>***</code> ga almashtiriladi (masked kabi)</td></tr>
+    <tr><td><code>permissions:</code></td><td><code>permissions: {contents: read}</code> — workflow yoki job darajasida</td><td>avtomatik <code>GITHUB_TOKEN</code> ga eng kam huquq</td></tr>
+    <tr><td>Fork va <code>pull_request</code></td><td>fork dan kelgan PR da sirlar <b>berilmaydi</b></td><td>begona kod sirlaringizni oʻqiy olmasin</td></tr>
+    <tr><td>Uchinchi tomon <code>uses:</code></td><td><code>@v4</code> oʻrniga commit <code>SHA</code> bilan mahkamlash</td><td>action muallifi keyin kodni oʻzgartira olmaydi</td></tr>
+    <tr><td><span class="lat">self-hosted</span></td><td>deploy job — faqat <code>push</code> tegi; fork PR lari <code>ubuntu-latest</code> da</td><td>server begona kodni ishga tushirmasin</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Dars 5 va 6 bilan bogʻliq</h4><p>Masked / protected variable va CI kaliti qoidalari shu yerda ham amal qiladi: sir repo da emas, platformada.</p></div>
+    <div class="card" data-n="2"><h4>Bizning deploy da</h4><p>Runner serverda, SSH kaliti kerak emas — saqlanadigan sir soni kamayadi. Bu — <span class="lat">self-hosted</span> ning afzalligi.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Jenkins: ishga tushirish</div>
+  <h2><span class="lat">Jenkins</span> — Docker konteynerida</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.3px">
+# Dockerfile — Jenkins + bizga kerak vositalar
+FROM jenkins/jenkins:lts-jdk17
+USER root
+RUN apt-get update &amp;&amp; apt-get install -y \
+    python3 python3-venv openssh-client \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+USER jenkins
+RUN jenkins-plugin-cli --plugins \
+    workflow-aggregator git credentials-binding \
+    pipeline-stage-view
+
+$ docker build -t fba-jenkins .
+$ docker run -d --name jenkins --restart unless-stopped \
+    -p 8080:8080 -v jenkins_home:/var/jenkins_home fba-jenkins
+$ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Controller va agent</h4><p><i>Controller</i> — veb-interfeys va navbat; ishni <i>agent</i> bajaradi. Bizda bitta konteyner ikkalasini ham oʻynaydi (<code>agent any</code>).</p></div>
+      <div class="card" data-n="2"><h4>Plugin — imkoniyat</h4><p><span class="lat">Jenkins</span> oʻzi kam narsani biladi: pipeline, <span class="lat">git</span>, <span class="lat">credentials</span> — plugin lar. Roʻyxatni <code>Dockerfile</code> da qotiramiz.</p></div>
+      <div class="card" data-n="3"><h4>Holat — volume da</h4><p><code>jenkins_home</code> — hamma sozlama, job va sirlar. Volume boʻlmasa, konteyner oʻchsa hammasi yoʻqoladi (Docker · Dars 5).</p></div>
+      <div class="alert"><b>Nega oʻz image:</b> tayyor image da <code>python3</code> va <code>ssh</code> yoʻq — testlar va deploy shu konteyner ichida ishlaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Jenkins: dastlabki sozlash</div>
+  <h2>Admin, API token va <span class="lat">credentials</span></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Qayerda</th></tr>
+        <tr><td>Kirish: <code>initialAdminPassword</code>, «Install suggested plugins»</td><td><code>http://&lt;VM IP&gt;:8080</code></td></tr>
+        <tr><td>Admin foydalanuvchi yaratish</td><td>oʻrnatish ustasi</td></tr>
+        <tr><td>API token (lab skripti uchun)</td><td>foydalanuvchi → <i>Security → API Token</i></td></tr>
+        <tr><td>SSH kalit — <i>SSH Username with private key</i>, ID <code>prod-ssh</code></td><td><i>Manage Jenkins → Credentials → Global</i></td></tr>
+        <tr><td>Matn sir — <i>Secret text</i>, ID <code>prod-host</code></td><td>shu yer</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>ID — pipeline ning havolasi</h4><p><code>Jenkinsfile</code> da sirning oʻzi emas, uning <i>ID</i> si yoziladi. Qiymat repo ga tushmaydi.</p></div>
+      <div class="card" data-n="2"><h4>Prod VM da kalit</h4><p>Dars 6 dagi <code>deploy</code> kalitining ochiq qismi <code>authorized_keys</code> da turibdi; yopiq qismini <span class="lat">credentials</span> ga qoʻyasiz.</p></div>
+      <div class="alert"><b>Himoya:</b> admin parol <i>va</i> API token — sir. Jenkins 8080 portini real serverda ochiq qoldirmang: HTTPS bilan (Dars 2–3 dagi sertifikat qoidasi).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Jenkinsfile (1)</div>
+  <h2><code>Jenkinsfile</code>: <code>pipeline</code>, <code>agent</code>, <code>stages</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title="Jenkinsfile" style="font-size:8.4px">
+pipeline {
+  agent any
+  parameters {
+    string(name: 'VERSION', defaultValue: '1.4.0')
+  }
+  environment { VERSION = "${params.VERSION}" }
+  stages {
+    stage('test') {
+      steps {
+        sh '''
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pytest -q
+          .venv/bin/ruff check .
+        '''
+      }
+    }
+    stage('package') {
+      steps {
+        sh 'mkdir -p dist &amp;&amp; cp -r app dist/'
+        sh 'tar czf hello.tar.gz -C dist app'
+        archiveArtifacts artifacts: 'hello.tar.gz'
+      }
+    }
+    // deploy-idle, promote — 11-slayd
+  }
+}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Declarative — bizning tanlov</h4><p><code>pipeline { … }</code> — qoidali, oʻqiladigan shakl. (Groovy ning erkin <i>scripted</i> shakli ham bor; yangi loyihada kerak emas.)</p></div>
+      <div class="card" data-n="2"><h4><code>parameters</code> va <code>environment</code></h4><p><code>${params.VERSION}</code> — versiya; <code>environment</code> uni shell ga <code>$VERSION</code> qilib beradi. Teg hodisasi oʻrniga — «Build with Parameters» tugmasi.</p></div>
+      <div class="card" data-n="3"><h4><code>archiveArtifacts</code></h4><p>Fayl build sahifasida qoladi: <code>upload-artifact</code> va <code>artifacts:</code> ning <span class="lat">Jenkins</span> dagi ekvivalenti.</p></div>
+          </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Jenkinsfile (2)</div>
+  <h2><code>withCredentials</code> va <code>input</code> — qoʻlda tasdiq</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title="Jenkinsfile (davomi)" style="font-size:8.2px">
+    stage('deploy-idle') {
+      steps {
+        withCredentials([
+          sshUserPrivateKey(credentialsId: 'prod-ssh', keyFileVariable: 'KEY'),
+          string(credentialsId: 'prod-host', variable: 'HOST')
+        ]) {
+          sh '''
+            O="-i $KEY -o StrictHostKeyChecking=accept-new"
+            scp $O hello.tar.gz deploy@$HOST:/tmp/hello-$VERSION.tar.gz
+            ssh $O deploy@$HOST "VERSION=$VERSION bash -s" \
+              < deploy/slot-deploy.sh
+          '''
+        }
+      }
+    }
+    stage('promote') {
+      steps {
+        input message: "v${params.VERSION} ni productionga oʻtkazamizmi?"
+        withCredentials([ /* yuqoridagi ikkita sir */ ]) {
+          sh 'ssh -i $KEY -o StrictHostKeyChecking=accept-new deploy@$HOST "bash -s promote $VERSION" < deploy/traffic.sh'
+        }
+      }
+    }</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>withCredentials</code></h4><p>Sir faqat blok ichida mavjud va logda <code>****</code> boʻladi. Kalit — vaqtinchalik fayl (GitLab dagi <i>File</i> variable kabi).</p></div>
+      <div class="card" data-n="2"><h4><code>input</code> — tasdiq</h4><p>Pipeline shu joyda <i>toʻxtaydi</i> va «Proceed» ni kutadi. <code>when: manual</code> va <span class="lat">reviewers</span> ning <span class="lat">Jenkins</span> dagi shakli.</p></div>
+      <div class="card" data-n="3"><h4>Deploy — SSH bilan</h4><p><span class="lat">Jenkins</span> agent i yopiq tarmoqda va prod VM ga kira oladi — Dars 6 dagi <code>ssh</code>/<code>scp</code> aynan oʻshandek.</p></div>
+      
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Jenkins: job va ishga tushirish</div>
+  <h2>Job — <i>Pipeline from SCM</i>, trigger — qoʻlda</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Qiymat</th></tr>
+        <tr><td><i>New Item</i></td><td><code>hello</code> · <i>Pipeline</i></td></tr>
+        <tr><td><i>Definition</i></td><td><i>Pipeline script from SCM</i></td></tr>
+        <tr><td><i>SCM</i></td><td><span class="lat">Git</span> · repo manzili (GitHub, ommaviy)</td></tr>
+        <tr><td><i>Branch</i></td><td><code>*/main</code></td></tr>
+        <tr><td><i>Script Path</i></td><td><code>Jenkinsfile</code></td></tr>
+      </table>
+      <pre class="term" style="font-size:9.3px;margin-top:8px">
+Build with Parameters → VERSION = 1.4.0 → Build
+ test ✓ → package ✓ → deploy-idle ✓ → promote ⏸
+   «v1.4.0 ni productionga oʻtkazamizmi?»  [Proceed] [Abort]
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.4.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Jenkinsfile — repo da</h4><p>Pipeline kodi ilova bilan birga versiyalanadi (GitLab dagi <code>.gitlab-ci.yml</code> kabi). Qoʻlda formada yozish — eski usul.</p></div>
+      <div class="card" data-n="2"><h4>Trigger</h4><p>Qoʻlda tugma yoki <i>Poll SCM</i> (jadval boʻyicha tekshiradi). Webhook — tashqaridan ulanish kerak; yopiq tarmoqda ishlamaydi.</p></div>
+      <div class="card" data-n="3"><h4>Birinchi build</h4><p>Birinchi «Build Now» faqat <code>parameters</code> ni roʻyxatga oladi: keyin «Build with Parameters» paydo boʻladi. <code>VERSION=1.4.0</code> bilan ikkinchi build ishga tushiring; <code>input</code> da <i>kutish</i> Stage View da koʻrinadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">13 · Taqqoslash</div>
+  <h2>Uch vosita yonma-yon</h2>
+  <table class="tbl">
+    <tr><th></th><th><span class="lat">GitLab CI</span></th><th><span class="lat">GitHub Actions</span></th><th><span class="lat">Jenkins</span></th></tr>
+    <tr><td>Qayerda</td><td>oʻz serveringizda (CE) yoki bulutda</td><td>bulutda; <span class="lat">self-hosted</span> runner</td><td>faqat oʻz serveringizda</td></tr>
+    <tr><td>Konfiguratsiya</td><td>YAML</td><td>YAML</td><td>Groovy (<code>Jenkinsfile</code>)</td></tr>
+    <tr><td>Kod bilan aloqa</td><td>bitta platforma — repo, MR, CI, registry</td><td>bitta platforma (<span class="lat">GitHub</span>)</td><td>alohida; <span class="lat">git</span> ni integratsiya qilasiz</td></tr>
+    <tr><td>Kengaytma</td><td><code>include</code>, <code>extends</code></td><td>tayyor <i>action</i> lar marketplace i</td><td>koʻp ming plugin</td></tr>
+    <tr><td>Tasdiq</td><td><code>when: manual</code>, environments</td><td><code>environment</code> + reviewers</td><td><code>input</code></td></tr>
+    <tr><td>Saqlash/yangilash</td><td>GitLab ni yangilaysiz (Dars 3)</td><td>yoʻq — GitHub qiladi</td><td>Jenkins + plugin lar — oʻzingiz</td></tr>
+    <tr><td>Kuchli tomoni</td><td>hammasi bir joyda, oʻz serverda</td><td>tayyor action lar, oson boshlash</td><td>cheksiz moslashuv, eski loyihalar</td></tr>
+  </table>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">14 · Tanlash</div>
+  <h2>Qaysi vositani qachon tanlaymiz</h2>
+  <table class="tbl">
+    <tr><th>Holat</th><th>Tanlov</th><th>Sabab</th></tr>
+    <tr><td>Kod ham, jamoa ham oʻz serveringizda</td><td><span class="lat">GitLab CI</span></td><td>repo, MR, CI, registry — bitta tizim; ruxsatlar bir joyda</td></tr>
+    <tr><td>Kod <span class="lat">GitHub</span> da, tez boshlash kerak</td><td><span class="lat">GitHub Actions</span></td><td>qoʻshimcha server yoʻq; tayyor action lar</td></tr>
+    <tr><td>Eski loyihalar, maxsus qadamlar, koʻp turli ish</td><td><span class="lat">Jenkins</span></td><td>moslashuvchan; mavjud pipeline lar koʻp</td></tr>
+    <tr><td>Yangi loyiha, tanlash erkin</td><td>kod turgan joydagisi</td><td>kamroq tizim — kamroq qism, kamroq xavf</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Moslik — narx</h4><p>Ikkita tizim = ikki marta sir, ruxsat, yangilash. Aralash muhitda har qadam uchun yagona <i>qoida</i> kerak.</p></div>
+    <div class="card" data-n="2"><h4>Koʻchish — qayta yozish emas</h4><p>Bu darsda koʻrdingiz: gʻoya bir xil; ilova skriptlari (<code>slot-deploy.sh</code>) hamma joyda ishlaydi. Shuning uchun logikani <i>skriptga</i> yozing, YAML ga emas.</p></div>
+    <div class="box"><span class="lbl">Eslab qoling</span>Vositani jamoa va kod turgan joy belgilaydi, moda emas.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Tipik xatolar</div>
+  <h2>GitHub Actions va Jenkins dagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Sirni repo ga yozish</h4><div class="bad"><span class="uz">kalit </span><code>Jenkinsfile</code> <span class="uz">yoki</span> <code>ci.yml</code> <span class="uz">ichida</span></div><div class="good"><code>secrets</code> / <span class="lat">credentials</span></div><p>Repo ommaviy; kalit hamma uchun ochiq. Almashtiring va tarixdan oʻchiring.</p></div>
+    <div class="err"><h4>Fork PR da self-hosted</h4><div class="bad"><code>pull_request</code> <span class="uz">+</span> <code>runs-on: self-hosted</code></div><div class="good"><span class="uz">deploy — faqat teg </span><code>push</code> <span class="uz">da</span></div><p>Begona kod serveringizda ishlaydi va deploy kalitini oʻqiydi.</p></div>
+    <div class="err"><h4>Muhit qoidasi yoʻq</h4><div class="bad"><code>environment: production</code> <span class="uz">himoyasiz</span></div><div class="good"><span class="lat">Required reviewers</span></div><p>Reviewers qoʻyilmasa, <code>promote</code> darrov ishlaydi — qoʻlda qaror yoʻqoladi.</p></div>
+    <div class="err"><h4>Docker image da vosita yoʻq</h4><div class="bad"><span class="uz">tayyor </span><span class="lat">jenkins</span> <span class="uz">image: </span><code>python3: not found</code></div><div class="good"><span class="uz">oʻz </span><code>Dockerfile</code></div><p>Agent da kerakli vositalar boʻlishi shart: <code>python3</code>, <code>ssh</code>.</p></div>
+    <div class="err"><h4>Volume siz Jenkins</h4><div class="bad"><code>docker run</code> <span class="uz">-v siz</span></div><div class="good"><code>-v jenkins_home:…</code></div><p>Konteyner qayta yaratilsa, job, sir va sozlamalar yoʻqoladi.</p></div>
+    <div class="err"><h4>Mantiq YAML da</h4><div class="bad"><span class="uz">deploy buyruqlari uchala vositada alohida</span></div><div class="good"><code>deploy/*.sh</code> <span class="uz">— bitta nusxa</span></div><p>Skript bitta — vosita almashsa ham ishlayveradi; xato bir joyda tuzatiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: GitHub, prod VM va Jenkins VM</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# Jenkins VM da (Docker bor): lab skripti shu yerda
+$ ./gitlab-part4-lab.sh --setup G
+$ nano ~/.fba-lab/cicd.env     # GitHub, Jenkins qiymatlari
+$ ./gitlab-part4-lab.sh --task G12
+# prod VM da: runner (G13) — 5-slayd
+# Jenkins (G14): Dockerfile + docker run — 8-slayd
+# tozalash — modul oxirida
+$ ./gitlab-part4-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Avval Dars 7</h4><p>Prod VM da ikki slot ishlab turishi kerak (<code>prod-setup.sh</code> bajarilgan), <code>deploy/slot-deploy.sh</code> va <code>traffic.sh</code> repo da bor.</p></div>
+      <div class="card" data-n="2"><h4>GitHub: oʻz akkauntingiz</h4><p>Ommaviy repo <code>hello</code> yarating; kod — GitLab dagi <code>fba/hello</code> dan (<code>git remote add github …</code>). Tekshiruv uchun token — <i>Actions</i>, <i>Contents</i> va <i>Administration</i> — faqat <i>read</i>.</p></div>
+      <div class="card" data-n="3"><h4>Zanjir: <span class="lat">G12</span> → <span class="lat">G13</span> → <span class="lat">G14</span></h4><p><code>v1.3.0</code> — <span class="lat">Actions</span> da test, paket va deploy; <code>1.4.0</code> — <span class="lat">Jenkins</span> da shu pipeline.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G12–G13</span> ★</div>
+  <h2>GitLab · Dars 8 — murakkab topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G12 ★"><p>GitHub da ommaviy <code>hello</code> repo yarating va kodni yuboring. <code>.github/workflows/ci.yml</code>: <code>push</code> (main va <code>v*</code> teglar) va <code>pull_request</code> da <code>test</code> (pytest + ruff); <code>v*</code> tegida <code>package</code> — <code>hello.tar.gz</code> ni <code>hello-&lt;teg&gt;</code> nomli artefakt qiling. <code>v1.3.0</code> tegini push qiling.</p><div class="chk">TEKSHIRISH <code>./gitlab-part4-lab.sh --check G12</code></div></div>
+    <div class="task" data-id="G13 ★"><p>Prod VM da <span class="lat">self-hosted runner</span> (yorliq <code>prod</code>, <code>deploy</code> bilan, xizmat sifatida) oʻrnating. <code>deploy-idle</code> va <code>promote</code> job larini qoʻshing; <code>production</code> muhitiga <span class="lat">Required reviewers</span> (oʻzingiz) qoʻying. Teg <code>v1.3.0</code> ishlasin: <code>deploy-idle</code> avtomatik, <code>promote</code> — tasdiqdan soʻng. Natija: <code>/version</code> — <code>1.3.0</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part4-lab.sh --check G13</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G14</span> ★</div>
+  <h2>GitLab · Dars 8 — murakkab topshiriq (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G14 ★"><p>Jenkins VM da oʻz <code>Dockerfile</code> (python3, ssh, plugin lar) dan image yigʻing va <code>jenkins_home</code> volume bilan ishga tushiring. <code>prod-ssh</code> va <code>prod-host</code> <span class="lat">credentials</span> ni qoʻshing. Repo ga <code>Jenkinsfile</code> (<code>test</code>, <code>package</code>, <code>deploy-idle</code>, <code>promote</code> — <code>input</code> bilan) qoʻshing, <code>hello</code> job ini <i>Pipeline from SCM</i> sifatida yarating. <code>VERSION=1.4.0</code> bilan ishga tushiring va <code>promote</code> ni tasdiqlang. Natija: <code>/version</code> — <code>1.4.0</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part4-lab.sh --check G14</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Uch vositadagi pipeline ni jadvalga yozing: hodisa, job lar, sir, tasdiq. Farqni oʻz soʻzingiz bilan bitta abzatsda tushuntiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 8 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">G12–G14</span>: <code>./gitlab-part4-lab.sh --check G</code> (hammasi ✓ boʻlsin). Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. <code>workflow_dispatch</code></h4><p>Workflow ga qoʻlda ishga tushirish (<code>on: workflow_dispatch</code>) va <code>VERSION</code> kiritish maydonini qoʻshing — Jenkins dagi <code>parameters</code> kabi.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Taqqoslash va qaror</h4><ul class="dots">
+      <li>Oraliq loyihangizdagi pipeline uchun uch vositaning har biridagi <b>kamchilik</b> va <b>afzallik</b> ni jadvalga yozing.</li>
+      <li>Jamoangiz uchun vosita tanlang va README da <b>nega</b> shuni tanlaganingizni asoslang (xato narxi, qayerda ishlaydi, kim saqlaydi).</li>
+      <li>Pipeline dagi sirlar roʻyxatini tuzing: qayerda turadi, kim oʻqiy oladi, qanday almashtiriladi.</li></ul></div>
+  </div>
+  <div class="next">Keyingi dars: Pipeline sifati — testlar, linting, child pipeline va keshni tezlashtirish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 8</div>
+  <h2>GitHub Actions va Jenkins — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Actions: fayl</h5><dl>
+      <dt><code>.github/workflows/ci.yml</code></dt><dd>workflow</dd>
+      <dt><code>on: push / pull_request / workflow_dispatch</code></dt><dd>hodisa</dd>
+      <dt><code>jobs.&lt;id&gt;.runs-on / needs / if</code></dt><dd>ijrochi, tartib, shart</dd>
+      <dt><code>steps: uses / run</code></dt><dd>action yoki shell</dd></dl></div>
+    <div class="cs"><h5>Actions: ifoda va sir</h5><dl>
+      <dt><code>${{ github.ref_name }}</code></dt><dd>teg nomi</dd>
+      <dt><code>${{ secrets.NOM }}</code></dt><dd>sir</dd>
+      <dt><code>upload-artifact</code> · <code>download-artifact</code></dt><dd>fayl uzatish</dd>
+      <dt><code>environment: production</code> + reviewers</dt><dd>qoʻlda tasdiq</dd></dl></div>
+    <div class="cs"><h5>Runner</h5><dl>
+      <dt><code>./config.sh --url … --token … --labels prod</code></dt><dd>roʻyxatdan oʻtkazish</dd>
+      <dt><code>sudo ./svc.sh install deploy</code> · <code>start</code></dt><dd>xizmat</dd>
+      <dt><code>runs-on: [self-hosted, prod]</code></dt><dd>yorliq</dd></dl></div>
+    <div class="cs"><h5>Jenkins</h5><dl>
+      <dt><code>pipeline { agent any; stages { stage('x') { steps { sh '…' } } } }</code></dt><dd>skelet</dd>
+      <dt><code>parameters { string(name: 'VERSION') }</code></dt><dd>kirish</dd>
+      <dt><code>withCredentials([…]) { … }</code> · <code>input message: '…'</code></dt><dd>sir · tasdiq</dd>
+      <dt><code>archiveArtifacts</code> · <code>docker run -v jenkins_home:…</code></dt><dd>fayl · holat</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 8 · Xulosa</div>
+  <h2>Vosita almashadi — pipeline gʻoyasi qoladi</h2>
+  <p class="lead">Hodisa, bosqich, ijrochi, sir, artefakt va qoʻlda tasdiq — uchala vositada ham bor; farq — nomda va <i>kim saqlashida</i>. <span class="lat">Actions</span> da <span class="lat">self-hosted runner</span> va <span class="lat">environment</span> qoidasi, <span class="lat">Jenkins</span> da <code>Jenkinsfile</code>, <span class="lat">credentials</span> va <code>input</code> — Dars 7 dagi deploy ni oʻzgartirmay ishlatadi.</p>
+  <div class="points"><div>gʻoya bir — vosita boshqa</div><div>sirlar repo da emas</div><div>mantiq — skriptda</div></div>
+</section>
+
+</body>
+</html>

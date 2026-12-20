@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Урок 8 — GitHub Actions и Jenkins · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): GitHub Actions (workflow, on, jobs, steps, uses, runs-on, needs, if, ${{ }}, secrets, GITHUB_TOKEN permissions, upload/download-artifact, environment + required reviewers, self-hosted runner),
+     Jenkins (controller/agent, Docker da ishga tushirish, plugin, Jenkinsfile: pipeline/agent/parameters/stages/steps/post, credentials, withCredentials, input, archiveArtifacts, Pipeline from SCM),
+     uch vositani solishtirish va tanlash.
+     Kerak boʻladi: GitLab · Dars 4–7 (stage/job/script, rules, needs, variables, artifact, runner, SSH deploy, slot-deploy.sh / traffic.sh, when: manual, smoke);
+     Git (remote, push, teg); Docker (Dockerfile, docker build/run, volume, port); Linux (systemd, ssh, sudoers). Amaliyot — GitHub (shaxsiy akkaunt, ommaviy repo), prod VM (self-hosted runner) va Docker bor VM (Jenkins) -->
+<body data-modul="GitLab" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Урок 8 · 2 часа</div>
+  <h1>GitHub Actions и Jenkins</h1>
+  <div class="sub" style="max-width:640px">Один и тот же pipeline — в трёх инструментах: <span class="lat">test → paket → deploy-idle → promote</span>. Инструмент меняется, идея остаётся.</div>
+  <div class="goal"><b>Цель раздела:</b> переписать pipeline <span class="lat">hello</span> из Уроков 4–7 на <span class="lat">GitHub Actions</span> и <span class="lat">Jenkins</span>; увидеть общую модель между ними; уметь выбирать инструмент по риску, стоимости и команде.</div>
+  <div class="chips">Разберём: <span><span class="lat">workflow</span></span><span><span class="lat">self-hosted runner</span></span><span><span class="lat">environment</span></span><span><span class="lat">Jenkinsfile</span></span><span><span class="lat">credentials</span></span><span>сравнение</span></div>
+  <div class="date">GitLab · Урок 8 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Цель</div>
+  <h2>Pipeline — идея; инструмент — оболочка</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>тег v1.3.0</b><i>событие</i></div><div class="ar w"></div>
+      <div class="nd on"><b>test</b><i>проверка кода</i></div><div class="ar w"></div>
+      <div class="nd on"><b>пакет</b><i>hello.tar.gz</i></div><div class="ar w"></div>
+      <div class="nd on"><b>deploy-idle</b><i>со smoke</i></div><div class="ar w" data-l="qoʻlda"></div>
+      <div class="nd or"><b>promote</b><i>production</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Зачем другие инструменты</h4><p>На работе может не быть <span class="lat">GitLab</span>: код — в <span class="lat">GitHub</span>, а сборки — в <span class="lat">Jenkins</span>. Вам нужно уверенно чувствовать себя во всех трёх инструментах.</p></div>
+    <div class="card" data-n="2"><h4>Что не меняем</h4><p>Приложение, <code>slot-deploy.sh</code>, <code>traffic.sh</code>, <span class="lat">nginx</span> и слоты — как в Уроке 7. Меняется только <i>кто и как запускает</i>.</p></div>
+    <div class="card" data-n="3"><h4>На этом уроке</h4><p><span class="lat">Actions</span> — test, пакет, <span class="lat">self-hosted runner</span>, ручное подтверждение. <span class="lat">Jenkins</span> — <code>Jenkinsfile</code>, <span class="lat">credentials</span>, <code>input</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Общая модель</div>
+  <h2>Одно понятие — три названия</h2>
+  <table class="tbl">
+    <tr><th>Понятие</th><th><span class="lat">GitLab CI</span> (Уроки 4–7)</th><th><span class="lat">GitHub Actions</span></th><th><span class="lat">Jenkins</span></th></tr>
+    <tr><td>Файл pipeline</td><td><code>.gitlab-ci.yml</code></td><td><code>.github/workflows/*.yml</code> — <i>workflow</i></td><td><code>Jenkinsfile</code> (Groovy)</td></tr>
+    <tr><td>Когда запускается</td><td><code>rules</code></td><td><code>on:</code></td><td><code>parameters</code>, trigger</td></tr>
+    <tr><td>Этап</td><td><code>stage</code></td><td><code>jobs</code> + <code>needs</code></td><td><code>stage('…')</code></td></tr>
+    <tr><td>Шаг</td><td><code>script</code></td><td><code>steps</code> (<code>run</code> / <code>uses</code>)</td><td><code>steps</code> (<code>sh</code>)</td></tr>
+    <tr><td>Исполнитель</td><td><span class="lat">runner</span></td><td><code>runs-on</code> — <span class="lat">runner</span></td><td><code>agent</code></td></tr>
+    <tr><td>Секрет</td><td>masked / protected variable</td><td><code>secrets</code></td><td><span class="lat">credentials</span></td></tr>
+    <tr><td>Передача файлов</td><td><code>artifacts</code></td><td><code>upload-artifact</code></td><td><code>archiveArtifacts</code></td></tr>
+    <tr><td>Ручное подтверждение</td><td><code>when: manual</code></td><td><code>environment</code> + reviewers</td><td><code>input</code></td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Не зубрите — сопоставляйте</h4><p>В новом инструменте привязывайте каждую строку к знакомому названию: «это у меня было <code>needs</code>».</p></div>
+    <div class="card" data-n="2"><h4>Разница — в размещении</h4><p><span class="lat">GitLab</span> и <span class="lat">GitHub</span> — сервис вместе с кодом; <span class="lat">Jenkins</span> — отдельный сервер, который забирает код.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Actions: анатомия</div>
+  <h2><span class="lat">GitHub Actions</span>: файл <span class="lat">workflow</span></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml" style="font-size:9.5px">
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pytest -q
+          .venv/bin/ruff check .</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>on:</code> — событие</h4><p><code>push</code> (ветка или тег), <code>pull_request</code> (вместо MR), вручную — <code>workflow_dispatch</code>. Один файл — несколько событий.</p></div>
+      <div class="card" data-n="2"><h4><code>jobs</code> → <code>steps</code></h4><p>Каждый <i>job</i> — чистая машина; <i>step</i> — <code>run</code> (shell) или <code>uses</code> (готовый <i>action</i>).</p></div>
+      <div class="card" data-n="3"><h4><code>actions/checkout@v4</code></h4><p>В GitLab репозиторий забирался автоматически; здесь шаг <code>checkout</code> пишете сами. <code>@v4</code> — версия action.</p></div>
+      <div class="alert"><b>Расположение:</b> в корне репозитория <code>.github/workflows/</code>; после push на вкладке <i>Actions</i> появится pipeline.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Actions: test и пакет</div>
+  <h2>Пакет по тегу: <code>needs</code>, <code>if</code> и artifact</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml (davomi)" style="font-size:9.3px">
+  package:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p dist && cp -r app dist/
+          tar czf hello.tar.gz -C dist app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-${{ github.ref_name }}
+          path: hello.tar.gz</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>${{ … }}</code> — выражение</h4><p>Вместо <code>$CI_COMMIT_TAG</code> из GitLab: <code>github.ref_name</code> — <code>v1.3.0</code>, <code>github.sha</code> — commit, <code>github.ref</code> — полное имя.</p></div>
+      <div class="card" data-n="2"><h4><code>needs</code> и <code>if</code></h4><p><code>needs: test</code> — как в Уроке 5. <code>if:</code> — вместо <code>rules</code>: этот job работает только по тегу.</p></div>
+      <div class="card" data-n="3"><h4>Artifact — между job</h4><p>Каждый job — чистая машина, поэтому файл сохраняется через <code>upload-artifact</code>, а следующий job берёт его через <code>download-artifact</code>.</p></div>
+      <div class="box"><span class="lbl">В GitLab</span>Пакет лежал в Package Registry. Здесь — artifact <span class="lat">workflow</span>; срок хранения — в настройках репозитория (по умолчанию 90 дней).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Actions: self-hosted runner</div>
+  <h2>Prod VM в закрытой сети — runner работает прямо на ней</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.3px">
+# на prod VM, от пользователя deploy
+# GitHub: repo → Settings → Actions → Runners → New self-hosted runner
+$ mkdir ~/actions-runner &amp;&amp; cd ~/actions-runner
+$ curl -L -o r.tar.gz &lt;havola — GitHub sahifasidan&gt;
+$ tar xzf r.tar.gz
+$ ./config.sh --url https://github.com/&lt;login&gt;/hello \
+    --token &lt;bir martalik token&gt; --labels prod
+$ ./run.sh
+√ Connected to GitHub
+Listening for Jobs
+# как постоянная служба (systemd)
+$ sudo ./svc.sh install deploy
+$ sudo ./svc.sh start</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Зачем нужен</h4><p>Машины <span class="lat">GitHub</span> находятся в интернете, а prod VM — в закрытой сети академии: по SSH к ней не подключиться. Поэтому runner стоит на prod VM и <i>сам подключается к GitHub</i> (исходящее соединение).</p></div>
+      <div class="card" data-n="2"><h4><code>runs-on</code> — метка</h4><p><code>runs-on: [self-hosted, prod]</code> — только этот runner. Заменяет <code>tags</code> из Урока 4.</p></div>
+      <div class="card" data-n="3"><h4>Deploy локально</h4><p>Runner работает от <code>deploy</code>: команды в <code>sudoers</code> готовы, SSH не нужен — <code>slot-deploy.sh</code> запускается прямо здесь.</p></div>
+      <div class="alert"><b>Риск:</b> публичный репозиторий + <span class="lat">self-hosted</span> — чужой код из <i>fork</i> не должен запускаться на вашем сервере. Привяжите deploy job только к <code>push</code> тега; см. слайд 7.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Actions: deploy и promote</div>
+  <h2><code>environment</code> — вместо ручной кнопки</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".github/workflows/ci.yml (davomi)" style="font-size:9px">
+  deploy-idle:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, prod]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hello-${{ github.ref_name }}
+      - run: |
+          V="${GITHUB_REF_NAME#v}"
+          cp hello.tar.gz /tmp/hello-$V.tar.gz
+          VERSION=$V bash deploy/slot-deploy.sh
+
+  promote:
+    needs: deploy-idle
+    runs-on: [self-hosted, prod]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V="${GITHUB_REF_NAME#v}"
+          bash deploy/traffic.sh promote $V</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>environment: production</code></h4><p>В <span class="lat">GitHub</span> окружение — отдельный объект: <i>Settings → Environments → production → Required reviewers</i>. Пока утверждающий не нажмёт, <code>promote</code> ждёт.</p></div>
+      <div class="card" data-n="2"><h4>Отличие от GitLab</h4><p>Там <code>when: manual</code> — кнопка в pipeline. Здесь — <i>правило окружения</i>: кто утверждает, задаётся в настройках репозитория, а не в файле.</p></div>
+      <div class="card" data-n="3"><h4>Публичный репозиторий — условие</h4><p>В бесплатном тарифе <i>required reviewers</i> работает только в публичном репозитории. В платном — и в приватном.</p></div>
+      <div class="box"><span class="lbl">Последовательность</span>тег → <code>test</code> → <code>package</code> → <code>deploy-idle</code> ✓ → <span class="lat">Review deployments</span> → <code>promote</code></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Actions: секреты и безопасность</div>
+  <h2><code>secrets</code>, <code>permissions</code> и сторонние action</h2>
+  <table class="tbl">
+    <tr><th>Тема</th><th>Как</th><th>Зачем</th></tr>
+    <tr><td><code>secrets</code></td><td><i>Settings → Secrets and variables → Actions</i>; в step — <code>${{ secrets.DEPLOY_KEY }}</code></td><td>в логах автоматически заменяется на <code>***</code> (как masked)</td></tr>
+    <tr><td><code>permissions:</code></td><td><code>permissions: {contents: read}</code> — на уровне workflow или job</td><td>минимальные права для автоматического <code>GITHUB_TOKEN</code></td></tr>
+    <tr><td>Fork и <code>pull_request</code></td><td>в PR из fork секреты <b>не выдаются</b></td><td>чужой код не должен прочитать ваши секреты</td></tr>
+    <tr><td>Сторонний <code>uses:</code></td><td>вместо <code>@v4</code> — закрепить по <code>SHA</code> commit</td><td>автор action потом не сможет подменить код</td></tr>
+    <tr><td><span class="lat">self-hosted</span></td><td>deploy job — только <code>push</code> тега; PR из fork — на <code>ubuntu-latest</code></td><td>сервер не должен запускать чужой код</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Связь с Уроками 5 и 6</h4><p>Правила masked / protected variable и CI-ключа действуют и здесь: секрет — не в репозитории, а на платформе.</p></div>
+    <div class="card" data-n="2"><h4>В нашем deploy</h4><p>Runner на сервере, SSH-ключ не нужен — хранимых секретов становится меньше. Это — плюс <span class="lat">self-hosted</span>.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Jenkins: запуск</div>
+  <h2><span class="lat">Jenkins</span> — в контейнере Docker</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.3px">
+# Dockerfile — Jenkins + нужные нам инструменты
+FROM jenkins/jenkins:lts-jdk17
+USER root
+RUN apt-get update &amp;&amp; apt-get install -y \
+    python3 python3-venv openssh-client \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+USER jenkins
+RUN jenkins-plugin-cli --plugins \
+    workflow-aggregator git credentials-binding \
+    pipeline-stage-view
+
+$ docker build -t fba-jenkins .
+$ docker run -d --name jenkins --restart unless-stopped \
+    -p 8080:8080 -v jenkins_home:/var/jenkins_home fba-jenkins
+$ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Controller и agent</h4><p><i>Controller</i> — веб-интерфейс и очередь; работу выполняет <i>agent</i>. У нас один контейнер играет обе роли (<code>agent any</code>).</p></div>
+      <div class="card" data-n="2"><h4>Plugin — возможность</h4><p>Сам <span class="lat">Jenkins</span> умеет мало: pipeline, <span class="lat">git</span>, <span class="lat">credentials</span> — это plugin. Список фиксируем в <code>Dockerfile</code>.</p></div>
+      <div class="card" data-n="3"><h4>Состояние — в volume</h4><p><code>jenkins_home</code> — все настройки, job и секреты. Без volume при удалении контейнера всё пропадёт (Docker · Урок 5).</p></div>
+      <div class="alert"><b>Зачем свой image:</b> в готовом image нет <code>python3</code> и <code>ssh</code> — тесты и deploy выполняются внутри этого контейнера.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Jenkins: первичная настройка</div>
+  <h2>Admin, API token и <span class="lat">credentials</span></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Шаг</th><th>Где</th></tr>
+        <tr><td>Вход: <code>initialAdminPassword</code>, «Install suggested plugins»</td><td><code>http://&lt;VM IP&gt;:8080</code></td></tr>
+        <tr><td>Создание пользователя-админа</td><td>мастер установки</td></tr>
+        <tr><td>API token (для lab-скрипта)</td><td>пользователь → <i>Security → API Token</i></td></tr>
+        <tr><td>SSH-ключ — <i>SSH Username with private key</i>, ID <code>prod-ssh</code></td><td><i>Manage Jenkins → Credentials → Global</i></td></tr>
+        <tr><td>Текстовый секрет — <i>Secret text</i>, ID <code>prod-host</code></td><td>там же</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>ID — ссылка из pipeline</h4><p>В <code>Jenkinsfile</code> пишется не сам секрет, а его <i>ID</i>. Значение в репозиторий не попадает.</p></div>
+      <div class="card" data-n="2"><h4>Ключ на prod VM</h4><p>Открытая часть ключа <code>deploy</code> из Урока 6 лежит в <code>authorized_keys</code>; закрытую часть вы кладёте в <span class="lat">credentials</span>.</p></div>
+      <div class="alert"><b>Защита:</b> пароль админа <i>и</i> API token — секрет. Не оставляйте порт 8080 Jenkins открытым на реальном сервере: HTTPS (правило о сертификатах из Уроков 2–3).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Jenkinsfile (1)</div>
+  <h2><code>Jenkinsfile</code>: <code>pipeline</code>, <code>agent</code>, <code>stages</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title="Jenkinsfile" style="font-size:8.4px">
+pipeline {
+  agent any
+  parameters {
+    string(name: 'VERSION', defaultValue: '1.4.0')
+  }
+  environment { VERSION = "${params.VERSION}" }
+  stages {
+    stage('test') {
+      steps {
+        sh '''
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pytest -q
+          .venv/bin/ruff check .
+        '''
+      }
+    }
+    stage('package') {
+      steps {
+        sh 'mkdir -p dist &amp;&amp; cp -r app dist/'
+        sh 'tar czf hello.tar.gz -C dist app'
+        archiveArtifacts artifacts: 'hello.tar.gz'
+      }
+    }
+    // deploy-idle, promote — 11-slayd
+  }
+}</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Declarative — наш выбор</h4><p><code>pipeline { … }</code> — строгая, читаемая форма. (Есть и свободная <i>scripted</i> форма Groovy; в новом проекте не нужна.)</p></div>
+      <div class="card" data-n="2"><h4><code>parameters</code> и <code>environment</code></h4><p><code>${params.VERSION}</code> — версия; <code>environment</code> передаёт её в shell как <code>$VERSION</code>. Вместо события тега — кнопка «Build with Parameters».</p></div>
+      <div class="card" data-n="3"><h4><code>archiveArtifacts</code></h4><p>Файл остаётся на странице сборки: аналог <code>upload-artifact</code> и <code>artifacts:</code> в <span class="lat">Jenkins</span>.</p></div>
+          </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Jenkinsfile (2)</div>
+  <h2><code>withCredentials</code> и <code>input</code> — ручное подтверждение</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title="Jenkinsfile (davomi)" style="font-size:8.2px">
+    stage('deploy-idle') {
+      steps {
+        withCredentials([
+          sshUserPrivateKey(credentialsId: 'prod-ssh', keyFileVariable: 'KEY'),
+          string(credentialsId: 'prod-host', variable: 'HOST')
+        ]) {
+          sh '''
+            O="-i $KEY -o StrictHostKeyChecking=accept-new"
+            scp $O hello.tar.gz deploy@$HOST:/tmp/hello-$VERSION.tar.gz
+            ssh $O deploy@$HOST "VERSION=$VERSION bash -s" \
+              < deploy/slot-deploy.sh
+          '''
+        }
+      }
+    }
+    stage('promote') {
+      steps {
+        input message: "v${params.VERSION} ni productionga oʻtkazamizmi?"
+        withCredentials([ /* yuqoridagi ikkita sir */ ]) {
+          sh 'ssh -i $KEY -o StrictHostKeyChecking=accept-new deploy@$HOST "bash -s promote $VERSION" < deploy/traffic.sh'
+        }
+      }
+    }</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>withCredentials</code></h4><p>Секрет существует только внутри блока и в логе показывается как <code>****</code>. Ключ — временный файл (как <i>File</i> variable в GitLab).</p></div>
+      <div class="card" data-n="2"><h4><code>input</code> — подтверждение</h4><p>Pipeline <i>останавливается</i> здесь и ждёт «Proceed». Форма <code>when: manual</code> и <span class="lat">reviewers</span> в <span class="lat">Jenkins</span>.</p></div>
+      <div class="card" data-n="3"><h4>Deploy — по SSH</h4><p>Agent <span class="lat">Jenkins</span> находится в закрытой сети и может зайти на prod VM — <code>ssh</code>/<code>scp</code> из Урока 6 один в один.</p></div>
+      
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Jenkins: job и запуск</div>
+  <h2>Job — <i>Pipeline from SCM</i>, триггер — вручную</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Поле</th><th>Значение</th></tr>
+        <tr><td><i>New Item</i></td><td><code>hello</code> · <i>Pipeline</i></td></tr>
+        <tr><td><i>Definition</i></td><td><i>Pipeline script from SCM</i></td></tr>
+        <tr><td><i>SCM</i></td><td><span class="lat">Git</span> · адрес репозитория (GitHub, публичный)</td></tr>
+        <tr><td><i>Branch</i></td><td><code>*/main</code></td></tr>
+        <tr><td><i>Script Path</i></td><td><code>Jenkinsfile</code></td></tr>
+      </table>
+      <pre class="term" style="font-size:9.3px;margin-top:8px">
+Build with Parameters → VERSION = 1.4.0 → Build
+ test ✓ → package ✓ → deploy-idle ✓ → promote ⏸
+   «v1.4.0 ni productionga oʻtkazamizmi?»  [Proceed] [Abort]
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.4.0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Jenkinsfile — в репозитории</h4><p>Код pipeline версионируется вместе с приложением (как <code>.gitlab-ci.yml</code> в GitLab). Писать вручную в форме — старый способ.</p></div>
+      <div class="card" data-n="2"><h4>Триггер</h4><p>Кнопка вручную или <i>Poll SCM</i> (проверяет по расписанию). Webhook требует входящего соединения снаружи; в закрытой сети не работает.</p></div>
+      <div class="card" data-n="3"><h4>Stage View</h4><p>Первый «Build Now» лишь регистрирует <code>parameters</code>: после него появится «Build with Parameters». Запустите вторую сборку с <code>VERSION=1.4.0</code>; <i>ожидание</i> на <code>input</code> видно в Stage View.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">13 · Сравнение</div>
+  <h2>Три инструмента рядом</h2>
+  <table class="tbl">
+    <tr><th></th><th><span class="lat">GitLab CI</span></th><th><span class="lat">GitHub Actions</span></th><th><span class="lat">Jenkins</span></th></tr>
+    <tr><td>Где</td><td>на своём сервере (CE) или в облаке</td><td>в облаке; <span class="lat">self-hosted</span> runner</td><td>только на своём сервере</td></tr>
+    <tr><td>Конфигурация</td><td>YAML</td><td>YAML</td><td>Groovy (<code>Jenkinsfile</code>)</td></tr>
+    <tr><td>Связь с кодом</td><td>одна платформа — repo, MR, CI, registry</td><td>одна платформа (<span class="lat">GitHub</span>)</td><td>отдельно; <span class="lat">git</span> подключаете вы</td></tr>
+    <tr><td>Расширение</td><td><code>include</code>, <code>extends</code></td><td>магазин готовых <i>action</i></td><td>многие тысячи plugin</td></tr>
+    <tr><td>Подтверждение</td><td><code>when: manual</code>, environments</td><td><code>environment</code> + reviewers</td><td><code>input</code></td></tr>
+    <tr><td>Обслуживание/обновление</td><td>обновляете GitLab сами (Урок 3)</td><td>нет — делает GitHub</td><td>Jenkins + plugin — вы сами</td></tr>
+    <tr><td>Сильная сторона</td><td>всё в одном месте, на своём сервере</td><td>готовые action, лёгкий старт</td><td>безграничная гибкость, старые проекты</td></tr>
+  </table>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">14 · Выбор</div>
+  <h2>Какой инструмент когда выбирать</h2>
+  <table class="tbl">
+    <tr><th>Ситуация</th><th>Выбор</th><th>Причина</th></tr>
+    <tr><td>И код, и команда на вашем сервере</td><td><span class="lat">GitLab CI</span></td><td>repo, MR, CI, registry — одна система; права в одном месте</td></tr>
+    <tr><td>Код в <span class="lat">GitHub</span>, нужен быстрый старт</td><td><span class="lat">GitHub Actions</span></td><td>нет лишнего сервера; готовые action</td></tr>
+    <tr><td>Старые проекты, особые шаги, много разных задач</td><td><span class="lat">Jenkins</span></td><td>гибкий; много существующих pipeline</td></tr>
+    <tr><td>Новый проект, выбор свободен</td><td>тот, где лежит код</td><td>меньше систем — меньше частей, меньше риска</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Совместимость — цена</h4><p>Две системы = дважды секреты, права, обновления. В смешанной среде для каждого шага нужно единое <i>правило</i>.</p></div>
+    <div class="card" data-n="2"><h4>Переход — не переписывание</h4><p>На этом уроке вы увидели: идея одна; скрипты приложения (<code>slot-deploy.sh</code>) работают везде. Поэтому логику пишите в <i>скрипте</i>, а не в YAML.</p></div>
+    <div class="box"><span class="lbl">Запомните</span>Инструмент определяют команда и место, где лежит код, а не мода.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Типичные ошибки</div>
+  <h2>6 ошибок в GitHub Actions и Jenkins</h2>
+  <div class="errs">
+    <div class="err"><h4>Секрет в репозитории</h4><div class="bad"><span class="uz">ключ в </span><code>Jenkinsfile</code> <span class="uz">или</span> <code>ci.yml</code> <span class="uz">внутри</span></div><div class="good"><code>secrets</code> / <span class="lat">credentials</span></div><p>Репозиторий публичный; ключ открыт всем. Замените его и удалите из истории.</p></div>
+    <div class="err"><h4>Self-hosted при PR из fork</h4><div class="bad"><code>pull_request</code> <span class="uz">+</span> <code>runs-on: self-hosted</code></div><div class="good"><span class="uz">deploy — только по </span><code>push</code> <span class="uz">тега</span></div><p>Чужой код запускается на вашем сервере и читает ключ deploy.</p></div>
+    <div class="err"><h4>Нет правила окружения</h4><div class="bad"><code>environment: production</code> <span class="uz">без защиты</span></div><div class="good"><span class="lat">Required reviewers</span></div><p>Без reviewers <code>promote</code> запускается сразу — ручное решение пропадает.</p></div>
+    <div class="err"><h4>В Docker image нет инструмента</h4><div class="bad"><span class="uz">готовый image </span><span class="lat">jenkins</span><span class="uz">: </span><code>python3: not found</code></div><div class="good"><span class="uz">свой </span><code>Dockerfile</code></div><p>В agent должны быть нужные инструменты: <code>python3</code>, <code>ssh</code>.</p></div>
+    <div class="err"><h4>Jenkins без volume</h4><div class="bad"><code>docker run</code> <span class="uz">без -v</span></div><div class="good"><code>-v jenkins_home:…</code></div><p>При пересоздании контейнера пропадут job, секреты и настройки.</p></div>
+    <div class="err"><h4>Логика в YAML</h4><div class="bad"><span class="uz">команды deploy отдельно в каждом из трёх инструментов</span></div><div class="good"><code>deploy/*.sh</code> <span class="uz">— одна копия</span></div><p>Скрипт один — работает и при смене инструмента; ошибка исправляется в одном месте.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Окружение лабы: GitHub, prod VM и Jenkins VM</h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# на Jenkins VM (есть Docker): lab-скрипт здесь
+$ ./gitlab-part4-lab.sh --setup G
+$ nano ~/.fba-lab/cicd.env     # значения GitHub, Jenkins
+$ ./gitlab-part4-lab.sh --task G12
+# на prod VM: runner (G13) — слайд 5
+# Jenkins (G14): Dockerfile + docker run — слайд 8
+# очистка — в конце модуля
+$ ./gitlab-part4-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Сначала Урок 7</h4><p>На prod VM должны работать два слота (выполнен <code>prod-setup.sh</code>), а <code>deploy/slot-deploy.sh</code> и <code>traffic.sh</code> — быть в репозитории.</p></div>
+      <div class="card" data-n="2"><h4>GitHub: ваш аккаунт</h4><p>Создайте публичный репозиторий <code>hello</code>; код — из <code>fba/hello</code> в GitLab (<code>git remote add github …</code>). Токен для проверки — <i>Actions</i>, <i>Contents</i> и <i>Administration</i> — только <i>read</i>.</p></div>
+      <div class="card" data-n="3"><h4>Zanjir: <span class="lat">G12</span> → <span class="lat">G13</span> → <span class="lat">G14</span></h4><p><code>v1.3.0</code> — test, пакет и deploy в <span class="lat">Actions</span>; <code>1.4.0</code> — тот же pipeline в <span class="lat">Jenkins</span>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G12–G13</span> ★</div>
+  <h2>GitLab · Урок 8 — сложные задания (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G12 ★"><p>Создайте на GitHub публичный репозиторий <code>hello</code> и отправьте код. <code>.github/workflows/ci.yml</code>: по <code>push</code> (main и теги <code>v*</code>) и <code>pull_request</code> — job <code>test</code> (pytest + ruff); по тегу <code>v*</code> — job <code>package</code>: загрузите <code>hello.tar.gz</code> как artifact с именем <code>hello-&lt;teg&gt;</code>. Отправьте тег <code>v1.3.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part4-lab.sh --check G12</code></div></div>
+    <div class="task" data-id="G13 ★"><p>Установите на prod VM <span class="lat">self-hosted runner</span> (метка <code>prod</code>, от <code>deploy</code>, как службу). Добавьте job <code>deploy-idle</code> и <code>promote</code>; для окружения <code>production</code> задайте <span class="lat">Required reviewers</span> (себя). Запустите тег <code>v1.3.0</code>: <code>deploy-idle</code> — автоматически, <code>promote</code> — после подтверждения. Результат: <code>/version</code> — <code>1.3.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part4-lab.sh --check G13</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G14</span> ★</div>
+  <h2>GitLab · Урок 8 — сложное задание (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G14 ★"><p>На Jenkins VM соберите image из своего <code>Dockerfile</code> (python3, ssh, plugin) и запустите с volume <code>jenkins_home</code>. Добавьте <span class="lat">credentials</span> <code>prod-ssh</code> и <code>prod-host</code>. Добавьте в репозиторий <code>Jenkinsfile</code> (<code>test</code>, <code>package</code>, <code>deploy-idle</code>, <code>promote</code> — с <code>input</code>), создайте job <code>hello</code> как <i>Pipeline from SCM</i>. Запустите с <code>VERSION=1.4.0</code> и подтвердите <code>promote</code>. Результат: <code>/version</code> — <code>1.4.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part4-lab.sh --check G14</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Затем</span>Запишите pipeline трёх инструментов в таблицу: событие, job, секрет, подтверждение. Объясните разницу своими словами одним абзацем.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>GitLab · Урок 8, домашнее задание</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ задания</h4><p><span class="lat">G12–G14</span>: <code>./gitlab-part4-lab.sh --check G</code> (все ✓). Результат — группе.</p></div>
+      <div class="card" data-n="⚡"><h4>2. <code>workflow_dispatch</code></h4><p>Добавьте в workflow ручной запуск (<code>on: workflow_dispatch</code>) и поле ввода <code>VERSION</code> — как <code>parameters</code> в Jenkins.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Сравнение и решение</h4><ul class="dots">
+      <li>Для pipeline вашего промежуточного проекта запишите в таблицу <b>недостатки</b> и <b>преимущества</b> каждого из трёх инструментов.</li>
+      <li>Выберите инструмент для своей команды и обоснуйте в README, <b>почему</b> именно его (цена ошибки, где работает, кто обслуживает).</li>
+      <li>Составьте список секретов pipeline: где хранится, кто может прочитать, как заменить.</li></ul></div>
+  </div>
+  <div class="next">Следующий урок: качество pipeline — тесты, linting, child pipeline и ускорение кэша.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · GitLab 8</div>
+  <h2>GitHub Actions и Jenkins — на одной странице</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Actions: файл</h5><dl>
+      <dt><code>.github/workflows/ci.yml</code></dt><dd>workflow</dd>
+      <dt><code>on: push / pull_request / workflow_dispatch</code></dt><dd>событие</dd>
+      <dt><code>jobs.&lt;id&gt;.runs-on / needs / if</code></dt><dd>исполнитель, порядок, условие</dd>
+      <dt><code>steps: uses / run</code></dt><dd>action или shell</dd></dl></div>
+    <div class="cs"><h5>Actions: выражения и секреты</h5><dl>
+      <dt><code>${{ github.ref_name }}</code></dt><dd>имя тега</dd>
+      <dt><code>${{ secrets.NOM }}</code></dt><dd>секрет</dd>
+      <dt><code>upload-artifact</code> · <code>download-artifact</code></dt><dd>передача файлов</dd>
+      <dt><code>environment: production</code> + reviewers</dt><dd>ручное подтверждение</dd></dl></div>
+    <div class="cs"><h5>Runner</h5><dl>
+      <dt><code>./config.sh --url … --token … --labels prod</code></dt><dd>регистрация</dd>
+      <dt><code>sudo ./svc.sh install deploy</code> · <code>start</code></dt><dd>служба</dd>
+      <dt><code>runs-on: [self-hosted, prod]</code></dt><dd>метка</dd></dl></div>
+    <div class="cs"><h5>Jenkins</h5><dl>
+      <dt><code>pipeline { agent any; stages { stage('x') { steps { sh '…' } } } }</code></dt><dd>скелет</dd>
+      <dt><code>parameters { string(name: 'VERSION') }</code></dt><dd>вход</dd>
+      <dt><code>withCredentials([…]) { … }</code> · <code>input message: '…'</code></dt><dd>секрет · подтверждение</dd>
+      <dt><code>archiveArtifacts</code> · <code>docker run -v jenkins_home:…</code></dt><dd>файл · состояние</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Урок 8 · Итог</div>
+  <h2>Инструмент меняется — идея pipeline остаётся</h2>
+  <p class="lead">Событие, этап, исполнитель, секрет, artifact и ручное подтверждение есть во всех трёх инструментах; отличие — в названии и в том, <i>кто это обслуживает</i>. Правило <span class="lat">self-hosted runner</span> и <span class="lat">environment</span> в <span class="lat">Actions</span>, <code>Jenkinsfile</code>, <span class="lat">credentials</span> и <code>input</code> в <span class="lat">Jenkins</span> запускают deploy из Урока 7 без изменений.</p>
+  <div class="points"><div>идея одна — инструмент другой</div><div>секреты не в репозитории</div><div>логика — в скрипте</div></div>
+</section>
+
+</body>
+</html>

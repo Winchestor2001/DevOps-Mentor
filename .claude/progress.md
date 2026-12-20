@@ -1,8 +1,8 @@
 # Progress
 ## Active
 (none)
-
 ## Done
+- 2026-12-21 GitLab · Dars 8 (GitHub Actions + Jenkins) — deck latn+cyrl+ru (22 slayd), lab G12–G14 (gitlab-part4-lab.sh) + zip, map, ROADMAP/KURS-REJASI, sayt 8-bo‘lim; reviewer topilmalari tuzatildi (curl -g, sayt data-n, token huquqi, birinchi Jenkins build). Haqiqiy GitHub/Jenkins da sinalmagan (uncommitted)
 - 2026-12-20 GitLab · Dars 7 (deploy strategiyalari: blue-green, canary) — deck latn+cyrl+ru (23 slayd), lab G9–G11 + zip + prod-setup.sh, map, ROADMAP/KURS-REJASI, sayt Fayllar bloki; reviewer toʻgʻrilandi (rollback/promote versiya bilan). Real GitLab da sinalmagan; nginx — Networking · Dars 4 ga forward ref (qaror kerak); G11 protected-tag qismi Dars 6 bilan takror; saytda Dars 7 bobi yoʻq (uncommitted)
 - 2026-12-20 Linux + Kirish RU deck — 11 dars + disklar + devops_intro: uz HTML PDF dan qayta tiklandi (slaydlar/Linux, slaydlar/devops_intro.html) + *_ru.html → DevOps-UZB/Linux/ru/*.pdf, devops_intro_ru.pdf; mavjud latn/cyrl PDF tegilmagan (uncommitted)
 - 2026-12-19 Sayt: katta ekran masshtabi — site.css oxirida @media min-width 1600/1920/2560/3200 → html{zoom:1.15/1.3/1.6/2}; headless Chrome 375/834/1920/2560 ✓; sticky sidebar skroll holati, Firefox <126 va haqiqiy TV da sinalmagan (uncommitted)

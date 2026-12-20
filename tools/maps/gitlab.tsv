@@ -53,3 +53,9 @@ proxy_pass|\bupstream\b|nginx -t|reload nginx|weight=[0-9]|[Rr]everse proxy|loca
 hello@|%i\b|--now hello|slot-deploy|traffic\.sh	7	(slot: systemd shablon birligi va skriptlar)
 \bsmoke\b|[Ss]moke test	7	(deploy dan keyin tekshiruv)
 [Ss]emver.*(MAJOR|PATCH)|MAJOR\.MINOR|breaking change|expand.?contract	7	(versiyalash qoidasi)
+
+# Dars 8 — GitHub Actions va Jenkins: workflow, runs-on, secrets, environment + reviewers, self-hosted runner; Jenkinsfile, credentials, input
+\.github/workflows|workflow_dispatch|runs-on|uses: ?actions/|\$\{\{|github\.(ref|ref_name|sha)\b|upload-artifact|download-artifact|GITHUB_TOKEN	8	(GitHub Actions: workflow fayli, ifodalar, artefakt)
+\bGitHub Actions\b|self-hosted|[Rr]equired reviewers|Review deployments|svc\.sh|config\.sh	8	(GitHub Actions: runner, muhit, tasdiq)
+Jenkinsfile|pipeline \{|agent (any|\{)|stages \{|stage\('|withCredentials|credentialsId|archiveArtifacts|\binput message|jenkins-plugin-cli|jenkins_home	8	(Jenkins: Jenkinsfile, credentials, input)
+\bJenkins\b	8	(Jenkins)

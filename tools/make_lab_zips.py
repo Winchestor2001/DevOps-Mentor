@@ -39,6 +39,10 @@ add(GL, "GitLab", 7, "Deploy strategiyalari: blue-green, canary", [("gitlab-part
     "GitLab VM, runner (4-dars) va production VM — Dars 6 holati: G6–G8 oʻtgan (`./gitlab-part3-lab.sh --check G7`), `v1.0.0` chiqarilgan.",
     "Avval prod VM da `sudo bash prod-setup.sh` (zipdagi fayl; oldin oʻqing): nginx, `hello@.service`, `sudoers`. Birinchi reliz (v1.1.0) gacha `:8000` javob bermaydi — bu normal. G9–G11 ketma-ket: v1.1.0 (blue-green) → v1.2.0 (canary) → v1.2.1 (buzuq) → v1.2.2.")
 
+add(GL, "GitLab", 8, "GitHub Actions va Jenkins", [("gitlab-part4-lab.sh", "G", rng("G", 12, 14), "G12 G13 G14")],
+    "GitHub akkaunti (ommaviy repo), prod VM (Dars 7 holati: ikki slot) va Docker bor VM (Jenkins). Skript Jenkins VM da ishlaydi, internet kerak (GitHub API).",
+    "Avval `./gitlab-part4-lab.sh --setup G`, keyin `~/.fba-lab/cicd.env` ni toʻldiring (GitHub token, prod manzili, Jenkins login/API token). G12 → G13 → G14: v1.3.0 (Actions) → 1.4.0 (Jenkins).")
+
 IAC = "Terraform (`terraform version`), Proxmox qiymatlari `~/.fba-iac.env` da (zipdagi `.env.example` dan nusxa: `cp .env.example ~/.fba-iac.env && chmod 600 ~/.fba-iac.env`)."
 IAC_L = "Dars 1–2 da Proxmox siz mashq ham bor: `--target local` (local_file resursi) — `./check.sh --target local` hammasiga uzatiladi."
 add("IaC", "IaC", 1, "Terraform asoslari", [("iac-part1-lab.sh", "T", rng("T", 1, 5), "all")], IAC, IAC_L + " Tartib: T1–T4 → apply holati → T5 destroy (T1–T4 destroy dan keyin oʻtmaydi).")

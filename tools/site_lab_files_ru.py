@@ -7,7 +7,7 @@ src = open(os.path.join(R, "tools", "make_lab_zips.py")).read().split("for mod, 
 ns = {"__file__": os.path.join(R, "tools", "make_lab_zips.py")}; exec(src, ns)
 TITLES_RU = {
  "gitlab": {1: "стенд GitLab", 2: "установка Omnibus (VM)", 3: "управление, бэкап, способ установки", 4: "Runner и первый pipeline",
-            5: "rules, needs, variable, MR, cache", 6: "Package Registry, SSH-деплой, schedule", 7: "стратегии deploy: blue-green, canary"},
+            5: "rules, needs, variable, MR, cache", 6: "Package Registry, SSH-деплой, schedule", 7: "стратегии deploy: blue-green, canary", 8: "GitHub Actions и Jenkins"},
  "iac": {1: "основы Terraform", 2: "variables, outputs, data, locals, for_each / count", 3: "state: remote (GitLab), import, drift",
          4: "модули, окружения, workspaces, CI", 5: "основы Ansible", 6: "roles, templates, handlers, Vault, Terraform → inventory", 7: "итоговая лаба"},
  "kubernetes": {1: "кластер и kubectl", 2: "Pod и манифест", 3: "Deployment, rolling update, rollback", 4: "Services и DNS", 5: "Namespace, ConfigMap, Secret",
