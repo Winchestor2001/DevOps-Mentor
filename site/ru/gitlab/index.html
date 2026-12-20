@@ -1537,7 +1537,7 @@ ok</pre>
 <div class="box bad"><span class="lbl">Помните</span>Если pipeline в <code>main</code> красный — это первое, что нужно исправить. Если секреты окажутся в repo, оценка уменьшается вдвое: замените их.</div>
 <h3><small>6.16</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> G6–G8: <code>./gitlab-part3-lab.sh --check G</code>, затем <code>--check all</code> (все три скрипта лабы). Результат — в группу.</li><li><b>2. Проверка rollback.</b> Выпустите <code>v1.0.1</code> нарочно сломанной, затем вернитесь на <code>1.0.0</code> через Re-deploy. После этого сделайте то же на prod VM через <code>ln -sfn</code>. На каждом шаге записывайте результат <code>curl</code>. Сначала выполните <code>--check G7</code>: после rollback он требует <code>1.0.0</code>.</li><li><b>3. Промежуточный проект (100 баллов).</b> Перенесите приложение в GitLab: пишите <code>.gitlab-ci.yml</code> поэтапно (дорожная карта из 6.15).</li><li>Вынесите секреты в masked / protected переменные; в repo не должно остаться ни одного секрета.</li><li>Опишите в <code>README.md</code> схему pipeline, порядок подготовки prod VM и rollback.</li><li>Соберите скриншоты pipeline MR, <code>main</code>, тега и расписания и сдайте в группу.</li></ul>
-<p class="later">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</p>
+<p class="later">Следующий раздел: Стратегии deploy — blue-green и canary.</p>
 <h3><small>6.17</small>Шпаргалка</h3>
   <div class="cheat">
     <div class="cs"><h5>Пакет и версия</h5><dl><dt><code>curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file …</code></dt><dd>загрузка</dd><dt><code>$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/&lt;v&gt;/…</code></dt><dd>адрес</dd><dt><code>${CI_COMMIT_TAG#v}</code></dt><dd><code>v1.0.0</code> → <code>1.0.0</code></dd><dt><code>0.0.0-$CI_COMMIT_SHORT_SHA</code></dt><dd>для <code>main</code></dd></dl></div>
@@ -1545,7 +1545,366 @@ ok</pre>
     <div class="cs"><h5>SSH из CI и deploy</h5><dl><dt><code>SSH_PRIVATE_KEY</code> (File) · <code>SSH_KNOWN_HOSTS</code></dt><dd>variable</dd><dt><code>ssh-keyscan &lt;IP&gt;</code></dt><dd>host key</dd><dt><code>environment: {name: production, url: …}</code></dt><dd>среда</dd><dt><code>rules: [{if: …, when: manual}]</code> · <code>needs: [package]</code></dt><dd>вручную ▶</dd></dl></div>
     <div class="cs"><h5>Расписание и диагностика</h5><dl><dt>Build → Pipeline schedules</dt><dd><code>0 2 * * *</code> · <code>Asia/Tashkent</code></dd><dt><code>if: $CI_PIPELINE_SOURCE == "schedule"</code></dt><dd>только по расписанию</dd><dt><code>journalctl -u gitlab-runner</code> · <code>-u hello</code></dt><dd>лог runner · приложения</dd><dt>Operate → Environments → Re-deploy</dt><dd>rollback</dd></dl></div>
   </div>
-<div class="sum"><div class="kicker">Итог модуля</div><p>Код от события до production — в одном pipeline. Пакет собирается один раз, попадает в Package Registry с версией sha или semver, и именно этот файл по SSH кладётся на prod-сервер: новая папка релиза, symlink <code>current</code>, перезапуск systemd. Production — с ручным подтверждением, rollback — возврат к старому релизу; расписание проверяет ночью. На этом модуль GitLab завершён: полная цепочка CI/CD на ваших серверах. <b>Один пакет — везде</b>; prod — решение человека; CI — минимальные права.</p></div>
+<div class="sum"><div class="kicker">Итог модуля</div><p>Код от события до production — в одном pipeline. Пакет собирается один раз, попадает в Package Registry с версией sha или semver, и именно этот файл по SSH кладётся на prod-сервер: новая папка релиза, symlink <code>current</code>, перезапуск systemd. Production — с ручным подтверждением, rollback — возврат к старому релизу; расписание проверяет ночью. Полная цепочка CI/CD на ваших серверах готова; в следующем разделе к ней добавятся стратегии безопасного релиза. <b>Один пакет — везде</b>; prod — решение человека; CI — минимальные права.</p></div>
+</section>
+
+<section class="sec" id="strategiyalar" data-n="07" data-sum="стратегии deploy, blue-green, canary, nginx upstream, два слота, smoke, semver">
+  <div class="sec-head">
+    <div class="kicker">Раздел 07</div>
+    <h2>Стратегии deploy: blue-green и canary</h2>
+    <p class="lead">Как доставлять новую версию пользователям: без простоя, поэтапно и под контролем риска. Отделяем deploy (размещение кода на сервере) от релиза (переключение трафика на новую версию): описываем в pipeline blue-green и canary выпуск через два слота и nginx на одной prod VM, проверяем новую версию, не трогая трафик (smoke), защищаем выпуск и управляем версией по semver.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 6: Package Registry, SSH deploy, <code>sudoers</code>, environments, <code>when: manual</code>, rollback, защищённый тег; раздел 4: DORA; модуль Linux: unit <code>systemd</code>, <code>curl</code>, <code>sort | uniq -c</code>, <code>for</code></span><span class="chip new"><b>Новое</b>recreate · rolling · blue-green · canary, <code>hello@.service</code> (<code>%i</code>), nginx (reverse proxy, <code>upstream</code>, <code>weight</code>), <code>slot-deploy.sh</code> · <code>traffic.sh</code>, smoke, <code>allow_failure</code>, semver</span></div>
+  </div>
+<h3><small>7.1</small>Deploy — одно, релиз — другое</h3>
+  <div class="flow"><div class="nd"><b>тег v1.1.0</b><i>событие</i></div><div class="ar">→</div><div class="nd on"><b>deploy</b><i>в idle-слот</i></div><div class="ar">smoke<br>→</div><div class="nd on"><b>проверка</b><i>без трафика</i></div><div class="ar">▶<br>→</div><div class="nd or"><b>релиз</b><i>трафик переходит</i></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Deploy — безопасен</h4><p>Новая версия размещается на сервере и запускается, но <i>никто</i> к ней не обращается. Сломалась — пользователь не заметит.</p></div><div class="card" data-n="2"><h4>Релиз — решение</h4><p>Переключение трафика на новую версию — отдельный управляемый шаг: сразу или поэтапно. Откат — та же кнопка.</p></div><div class="card" data-n="3"><h4>Отличие от Урока 6</h4><p>Там симлинк <code>current</code> менялся, а сервис <i>перезапускался</i> — мгновение простоя. Здесь мы переключаемся только после того, как новая версия уже запущена.</p></div></div>
+<h3><small>7.2</small>Четыре пути: как заменить версию</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Стратегия</th><th>Как работает</th><th>Простой</th><th>Откат</th><th>Цена</th></tr>
+<tr><td><span class="lat">recreate</span></td><td>остановить старую → запустить новую (<code>restart</code> из Урока 6)</td><td>есть: между остановкой и запуском</td><td>заново поставить старую версию — минуты</td><td>самая дешёвая, 1 экземпляр</td></tr>
+<tr><td><span class="lat">rolling</span></td><td>из многих экземпляров заменяются по одному</td><td>нет (если экземпляров достаточно)</td><td>снова по одному — медленно</td><td>несколько экземпляров; две версии одновременно</td></tr>
+<tr><td><span class="lat">blue-green</span></td><td>новый экземпляр готовится рядом, трафик переключается мгновенно</td><td>нет</td><td>вернуть трафик назад — секунды</td><td>вдвое больше ресурсов</td></tr>
+<tr><td><span class="lat">canary</span></td><td>сначала 10 % трафика на новую версию, затем 50 %, затем 100 %</td><td>нет</td><td>снизить трафик до 0 % — секунды</td><td>два экземпляра + наблюдение</td></tr>
+</table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Выбор зависит от риска</h4><p>Если цена ошибки низкая — хватит <span class="lat">recreate</span>. Если ошибка дорогая — нужно управлять трафиком.</p></div><div class="card" data-n="2"><h4>Связь с DORA (Урок 4)</h4><p><i><span class="lat">Change failure rate</span></i> и <i>MTTR</i>: <span class="lat">blue-green</span> и <span class="lat">canary</span> уменьшают долю пользователей, которых задевает ошибка, и сокращают восстановление до секунд.</p></div></div>
+<div class="box good"><span class="lbl">В этом уроке</span><span class="lat">blue-green</span> и <span class="lat">canary</span> делаем на практике с двумя слотами на одной VM; <span class="lat">rolling</span> встречается в средах со многими экземплярами (Kubernetes).</div>
+<h3><small>7.3</small>Одна prod VM, два слота, одна входная дверь</h3>
+  <div class="flow"><div class="nd"><b>пользователь</b><i>:8000</i></div><div class="ar">→</div><div class="nd or"><b>nginx</b><i class="lat">upstream hello</i></div><div class="ar">90 %<br>→</div><div class="nd on"><b>blue</b><i>:8001 · 1.1.0</i></div></div>
+  <div class="flow"><div class="nd dash"><b>релиз</b><i class="lat">weight</i></div><div class="ar">→</div><div class="nd or"><b>nginx</b><i class="lat">upstream hello</i></div><div class="ar">10 %<br>→</div><div class="nd on"><b>green</b><i>:8002 · 1.2.0</i></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Слот — копия приложения</h4><p>У каждого слота своя папка, свой порт и свой экземпляр <code>systemd</code>. Работают оба одновременно: один принимает трафик, второй — <i>idle</i> (новая версия ставится сюда).</p></div><div class="card" data-n="2"><h4><span class="lat">nginx</span> — указатель пути</h4><p>На <code>:8000</code> стоит <span class="lat">nginx</span>; он распределяет запросы по слотам по <b>весу</b> (<code>weight</code>). Стратегия — это изменение этих весов.</p></div><div class="card" data-n="3"><h4><code>active</code> — один файл</h4><p>В <code>/opt/hello/active</code> записано, какой слот «основной»: <code>blue</code> или <code>green</code>. Остальной — <i>idle</i>.</p></div></div>
+<h3><small>7.4</small>Один шаблон <code>systemd</code> — два экземпляра: <code>hello@blue</code>, <code>hello@green</code></h3>
+  <pre class="term" data-title="">
+$ sudo tee /etc/systemd/system/hello@.service &lt;&lt;'EOF'
+[Unit]
+Description=FBA hello (%i slot)
+After=network.target
+[Service]
+User=hello
+WorkingDirectory=/opt/hello/slots/%i
+EnvironmentFile=/opt/hello/slots/%i/hello.env
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/python3 -m app.server
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable hello@blue hello@green
+# запуск выполнит первый deploy (слот пока пуст)</pre>
+  <pre class="term raw" data-title="">
+# /opt/hello/slots/blue/hello.env
+APP_VERSION=1.1.0
+PORT=8001</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>hello@.service</code> — шаблон</h4><p>Имя после <code>@</code> внутри unit читается как <code>%i</code>: <code>hello@blue</code> — папка <code>slots/blue</code>. Один файл — сколько угодно экземпляров (поверх unit из Linux · Урок 11).</p></div><div class="card" data-n="2"><h4>Порт и адрес — из окружения</h4><p>Приложение читает <code>PORT</code> и <code>HOST</code> из <code>os.environ</code>: blue — <code>8001</code>, green — <code>8002</code>. <code>HOST=127.0.0.1</code> — к слоту обращаются только через <span class="lat">nginx</span>.</p></div><div class="card" data-n="3"><h4>Версия — внутри слота</h4><p><code>APP_VERSION</code> в <code>hello.env</code> говорит, какой релиз запущен в этом слоте; <code>/version</code> возвращает его.</p></div></div>
+<div class="box bad"><span class="lbl">Код приложения</span>замените <code>8000</code> на <code>int(os.environ.get("PORT", "8000"))</code>, а <code>"0.0.0.0"</code> — на <code>os.environ.get("HOST", "0.0.0.0")</code> — это первый шаг лаб.</div>
+<h3><small>7.5</small><span class="lat">nginx</span> — «входная дверь» перед приложением</h3>
+  <pre class="term raw" data-title="">
+# /etc/nginx/conf.d/hello.conf
+server {
+    listen 8000;                          # какой порт слушает
+    location / {                          # для какого пути
+        proxy_pass http://127.0.0.1:8001; # передаёт запрос приложению
+    }
+}</pre>
+  <pre class="term" data-title="">
+$ sudo nginx -t
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+$ sudo systemctl reload nginx
+$ curl -si http://localhost:8000/version
+HTTP/1.1 200 OK
+1.1.0
+# при ошибке — причина здесь
+$ sudo tail -n 5 /var/log/nginx/error.log</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Reverse proxy</h4><p>Клиент подключается к <span class="lat">nginx</span>, а <span class="lat">nginx</span> — к приложению. Приложение снаружи закрыто (<code>127.0.0.1</code>); порт, веса и перенаправление задаёт <span class="lat">nginx</span> — не трогая код приложения.</p></div><div class="card" data-n="2"><h4>Три блока</h4><p><code>server</code> — один «сайт»; <code>listen</code> — порт; <code>location</code> — путь; <code>proxy_pass</code> — куда уходит запрос. Менять нужно только этот файл.</p></div><div class="card" data-n="3"><h4><code>nginx -t</code> и <code>reload</code></h4><p><code>-t</code> проверяет файл, не запуская. <code>reload</code> применяет новый конфиг, не разрывая соединения; если конфиг с ошибкой, продолжает работать старый.</p></div></div>
+<div class="box bad"><span class="lbl">Следующий слайд</span><code>proxy_pass</code> ведёт не на один сервер, а на группу <code>upstream</code> — с <code>weight</code>. Стратегия — это изменение этих весов.</div>
+<h3><small>7.6</small><span class="lat">nginx</span>: веса <code>upstream</code> и новый <code>sudoers</code></h3>
+  <pre class="term raw" data-title="">
+# /opt/hello/upstream.conf   (пишет deploy, читает nginx)
+upstream hello {
+    server 127.0.0.1:8001 weight=90;
+    server 127.0.0.1:8002 weight=10;
+}
+# /etc/nginx/conf.d/hello.conf   (пишется один раз)
+include /opt/hello/upstream.conf;
+server {
+    listen 8000;
+    location / {
+        proxy_pass http://hello;
+        add_header X-Upstream $upstream_addr always;
+    }
+}</pre>
+  <pre class="term raw" data-title="">
+# /etc/sudoers.d/hello — вместо прежней строки
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart hello@blue, /usr/bin/systemctl restart hello@green, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>weight</code> и <code>down</code></h4><p>Вес — это пропорция: <code>90</code> и <code>10</code> — 90 % / 10 %. Слот с весом 0 записывается как <code>server … down;</code> — трафик не получает, но продолжает работать.</p></div><div class="card" data-n="2"><h4><code>proxy_pass</code> и <code>X-Upstream</code></h4><p>Передаёт запрос в <code>upstream hello</code>; заголовок ответа показывает, какой слот ответил: <code>curl -si :8000</code>.</p></div><div class="card" data-n="3"><h4>Конфиг — только <code>reload</code></h4><p>Перед заменой <code>nginx -t</code> проверяет, а <code>reload</code> применяет новые веса, не разрывая соединения. У <code>deploy</code> права ровно на эти четыре команды, на другие — нет.</p></div></div>
+<div class="box bad"><span class="lbl">Позже</span>остальные возможности <span class="lat">nginx</span> — health-проверки, sticky, TLS — в Networking · Урок 4; здесь только <code>proxy_pass</code>, <code>upstream</code> и <code>weight</code>.</div>
+<h3><small>7.7</small><code>slot-deploy.sh</code> — размещение и проверка <span class="lat">smoke</span></h3>
+  <pre class="term raw" data-title="">
+#!/usr/bin/env bash
+# deploy/slot-deploy.sh — на prod VM; VERSION приходит из окружения
+set -euo pipefail
+ACTIVE=$(cat /opt/hello/active)
+if [ "$ACTIVE" = blue ]; then IDLE=green; PORT=8002
+else IDLE=blue; PORT=8001; fi
+D=/opt/hello/slots/$IDLE
+rm -rf "$D/app"; mkdir -p "$D"
+tar xzf /tmp/hello-$VERSION.tar.gz -C "$D"
+printf 'APP_VERSION=%s\nPORT=%s\n' "$VERSION" "$PORT" &gt; "$D/hello.env"
+sudo systemctl restart "hello@$IDLE"
+# smoke: новый слот проверяется без трафика
+for i in {1..10}; do
+  curl -fs "http://127.0.0.1:$PORT/health" &gt;/dev/null &amp;&amp; break
+  sleep 1
+done
+GOT=$(curl -fs "http://127.0.0.1:$PORT/version" || true)
+[ "$GOT" = "$VERSION" ] || { echo "smoke ✗: /version = «$GOT», kerak $VERSION"; exit 1; }
+echo "idle slot: $IDLE · $VERSION · smoke ✓"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Найти idle</h4><p>По файлу <code>active</code> определяет нужный слот и порт. Слот, принимающий трафик, <i>не трогает</i> — в этом и защита.</p></div><div class="card" data-n="2"><h4><span class="lat">smoke</span> — «проверка на дым»</h4><p>Новый слот проверяется через <code>127.0.0.1</code>: отвечает ли <code>/health</code>, и совпадает ли <code>/version</code> с ожидаемой. Реальных пользователей пока нет.</p></div><div class="card" data-n="3"><h4>Ошибка — job красный</h4><p><code>set -e</code> и <code>exit 1</code>: если проверка не прошла, pipeline останавливается здесь. Трафик всё ещё на старой версии — работающий сервис не пострадает.</p></div></div>
+<div class="box bad"><span class="lbl">Цикл ожидания</span>приложению нужно несколько секунд на запуск. <code>curl</code> сразу после <code>restart</code> даст ложную ошибку; поэтому цикл <code>for</code> (Linux · Урок 8).</div>
+<h3><small>7.8</small><code>traffic.sh</code> — изменение весов</h3>
+  <pre class="term raw" data-title="">
+#!/usr/bin/env bash
+# deploy/traffic.sh canary N V | promote V | abort | rollback | status
+set -euo pipefail
+CONF=/opt/hello/upstream.conf
+ACTIVE=$(cat /opt/hello/active)
+if [ "$ACTIVE" = blue ]; then IDLE=green; else IDLE=blue; fi
+ver() { sed -n 's/^APP_VERSION=//p' "/opt/hello/slots/$1/hello.env" 2&gt;/dev/null; }
+need() {   # idle da aynan shu versiya bormi
+  [ "$(ver "$IDLE")" = "$1" ] || { echo "✗ idle: $(ver "$IDLE"), kerak $1"; exit 1; }; }
+port() { [ "$1" = blue ] &amp;&amp; echo 8001 || echo 8002; }
+row() { if [ "$2" -eq 0 ]; then echo "    server 127.0.0.1:$(port "$1") down;"
+        else echo "    server 127.0.0.1:$(port "$1") weight=$2;"; fi; }
+apply() {   # apply SLOT ПРОЦЕНТ — SLOT получает ПРОЦЕНТ %, остальное — второму
+  cp "$CONF" "$CONF.bak"
+  { echo "upstream hello {"; row "$1" "$2"; row "$([ "$1" = blue ] &amp;&amp; echo green || echo blue)" $((100-$2)); echo "}"; } &gt; "$CONF"
+  if ! sudo nginx -t 2&gt;/dev/null; then cp "$CONF.bak" "$CONF"; echo "nginx -t ✗ — qaytarildi"; exit 1; fi
+  sudo systemctl reload nginx || { cp "$CONF.bak" "$CONF"; echo "reload ✗ — qaytarildi"; exit 1; }
+}
+case "${1:-}" in
+  canary)  need "${3:?versiya kerak}"; apply "$IDLE" "${2:?foiz kerak}"; echo "canary: $IDLE ${2}%" ;;
+  promote) V="${2:?versiya kerak}"
+           [ "$(ver "$ACTIVE")" = "$V" ] &amp;&amp; { echo "promote: $V allaqachon $ACTIVE da"; exit 0; }
+           need "$V"; apply "$IDLE" 100; echo "$IDLE" &gt; /opt/hello/active; echo "promote: $IDLE 100%" ;;
+  abort)   apply "$ACTIVE" 100; echo "abort: $ACTIVE 100%" ;;
+  rollback) apply "$IDLE" 100; echo "$IDLE" &gt; /opt/hello/active; echo "rollback: $IDLE 100% ($(ver "$IDLE"))" ;;
+  status)  cat "$CONF"; echo "active=$ACTIVE" ;;
+  *) echo "traffic.sh canary N V|promote V|abort|rollback|status"; exit 2 ;;
+esac</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Пять команд — один механизм</h4><p><code>canary 10 V</code> — 10 % в idle; <code>promote V</code> — 100 % в idle, и он становится <code>active</code>; <code>abort</code> — отменяет canary; <code>rollback</code> — после <code>promote</code> возвращает на старый слот. <span class="lat">blue-green</span> — это просто <code>promote</code>.</p></div><div class="card" data-n="2"><h4>Безопасная запись</h4><p>Сначала копия <code>.bak</code>, затем <code>nginx -t</code> и <code>reload</code>. При любой ошибке конфиг возвращается. <code>promote V</code> проверяет версию: двойное нажатие или кнопка из старого pipeline не переключат трафик случайно.</p></div><div class="card" data-n="3"><h4><code>active</code> — в самом конце</h4><p>Файл обновляется только после успешного <code>reload</code> (<code>set -e</code>): состояние и <span class="lat">nginx</span> никогда не расходятся.</p></div></div>
+<h3><small>7.9</small><code>deploy-idle</code> автоматически, <code>promote</code> — вручную</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+stages: [build, test, package, deploy, release]
+
+.ssh: &amp;ssh
+  before_script:
+    - chmod 600 "$SSH_PRIVATE_KEY"
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" &gt;&gt; ~/.ssh/known_hosts
+
+deploy-idle:
+  stage: deploy
+  needs: [package]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - 'curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" --output hello.tar.gz
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/hello/$VERSION/hello.tar.gz"'
+    - scp -i "$SSH_PRIVATE_KEY" hello.tar.gz deploy@$PROD_HOST:/tmp/hello-$VERSION.tar.gz
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "VERSION=$VERSION bash -s" &lt; deploy/slot-deploy.sh
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+</pre>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+promote:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s promote $VERSION" &lt; deploy/traffic.sh
+  environment: {name: production, url: "http://&lt;prod IP&gt;:8000"}
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Две стадии — два job</h4><p><code>deploy-idle</code> — автоматически по тегу: пакет скачивается, ставится в idle-слот и проверяется. <code>promote</code> — кнопка для человека: трафик переходит на новую версию.</p></div><div class="card" data-n="2"><h4><code>environment</code> — только у релиза</h4><p>Запись о production deployment появляется у <code>promote</code> — именно после него пользователь видит новую версию (<b>Environments</b> из Урока 6 — здесь).</p></div></div>
+<div class="box bad"><span class="lbl">YAML</span><code>&amp;ssh</code> — якорь, <code>&lt;&lt;: *ssh</code> — его подключение (равносильно <code>extends</code>, Урок 5). <code>bash -s promote</code> — скрипт со stdin, <code>promote</code> — аргумент. Удалите <code>deploy-prod</code> из Урока 6.</div>
+<h3><small>7.10</small>Релиз: <code>v1.2.0</code> — без простоя; откат — за секунды</h3>
+  <pre class="term" data-title="">
+$ git tag v1.2.0 &amp;&amp; git push origin v1.2.0
+# лог deploy-idle
+idle slot: green · 1.2.0 · smoke ✓
+# пока отвечает старая версия
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0
+# Pipeline → promote ▶
+promote: green 100%
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.2.0
+$ curl -si http://&lt;prod IP&gt;:8000/ | grep -i x-upstream
+X-Upstream: 127.0.0.1:8002</pre>
+  <pre class="term" data-title="">
+# обнаружена ошибка — назад (после promote): rollback
+$ ssh deploy@&lt;prod IP&gt; "bash -s rollback" &lt; deploy/traffic.sh
+rollback: blue 100% (1.1.0)
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.1.0</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Старый слот не удаляется</h4><p><code>1.1.0</code> по-прежнему работает в <code>blue</code>: первые минуты после релиза — самые опасные. Откат — это не повторный deploy, а только вес.</p></div><div class="card" data-n="2"><h4>На сколько версий можно откатиться?</h4><p>На одну предыдущую — мгновенно: <code>rollback</code> (<code>abort</code> — только во время <span class="lat">canary</span>, до <code>promote</code>). На более раннюю — повторный deploy из registry (Урок 6: пакеты сохраняются).</p></div><div class="card" data-n="3"><h4>Один слот — один релиз</h4><p>Следующий deploy <i>перезаписывает</i> idle (старый) слот. После этого мгновенно вернуться к предыдущей версии нельзя — поэтому важно быстро заметить ошибку.</p></div></div>
+<div class="box good"><span class="lbl">Правило</span>В первые минуты после релиза не трогайте старый слот и следите за кодами ответов.</div>
+<h3><small>7.11</small>Сначала немного пользователей: <code>10 %</code> → <code>50 %</code> → <code>100 %</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+canary:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s canary 10 $VERSION" &lt; deploy/traffic.sh
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual
+
+abort:
+  stage: release
+  needs: [deploy-idle]
+  &lt;&lt;: *ssh
+  script:
+    - ssh -i "$SSH_PRIVATE_KEY" deploy@$PROD_HOST "bash -s abort" &lt; deploy/traffic.sh
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+      when: manual</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Три кнопки — одна цепочка</h4><p><code>canary</code> (10 %) → наблюдение → <code>promote</code> (всем) или <code>abort</code> (откат). При необходимости этап 50 % добавляется так же.</p></div><div class="card" data-n="2"><h4><code>allow_failure: true</code></h4><p>По умолчанию внутри <code>when: manual</code> — <code>false</code>: нажатая не была <code>canary</code> делает pipeline «<span class="lat">blocked</span>». Для необязательных шагов ставьте <code>true</code>; у <code>promote</code> остаётся <code>false</code> (Урок 6).</p></div></div>
+  <pre class="term" data-title="">
+# после canary ▶: на какую версию попали 100 запросов
+$ for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c
+     90 1.1.0
+     10 1.2.0</pre>
+<div class="cards"><div class="card" data-n="3"><h4>Вес — приблизительно</h4><p><code>weight=10</code> — «в среднем» 10 %, а не строго каждый десятый. На малом числе запросов распределение отличается; поэтому картина видна на 100 запросах.</p></div></div>
+<div class="box bad"><span class="lbl">Один пользователь — две версии</span>страница в одном запросе может прийти от старой версии, в следующем — от новой. Это предотвращается (привязка сессии) — в Networking · Урок 4.</div>
+<h3><small>7.12</small>Решение «пройти дальше» или «откатиться» — по сигналу</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Сигнал</th><th>Норма</th><th>Причина отката</th></tr>
+<tr><td>Доля ошибочных ответов (<code>5xx</code>)</td><td>как у старой версии</td><td>в canary заметно выше</td></tr>
+<tr><td>Время ответа</td><td>как у старой</td><td>замедлилось</td></tr>
+<tr><td><code>journalctl -u hello@green</code></td><td>чисто</td><td>traceback, перезапуски</td></tr>
+<tr><td>Бизнес-показатель</td><td>не изменился</td><td>заказов стало меньше</td></tr>
+</table></div>
+  <pre class="term" data-title="">
+# на prod VM, лог canary-слота
+$ journalctl -u hello@green -n 20 --no-pager
+# коды ответов после множества запросов
+$ for i in {1..50}; do curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/; done | sort | uniq -c
+     50 200</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Сначала правило, потом кнопка</h4><p>«15 минут на 10 %, если <code>5xx</code> не выше 1 % — 50 %»: правило записывайте <i>заранее</i>. Под давлением «вроде хорошо выглядит» — ненадёжный критерий.</p></div><div class="card" data-n="2"><h4>Много трафика — точный вывод</h4><p>10 % от малого числа пользователей — это несколько запросов: ошибка может не проявиться. <span class="lat">canary</span> полезен там, где нагрузка большая.</p></div></div>
+<div class="box good"><span class="lbl">Следующий этап</span>Эти сигналы мы будем отслеживать не вручную, а графиками и alert — модуль Monitoring. Сейчас — вручную, чтобы понять причину и суть.</div>
+<h3><small>7.13</small>Сломанный релиз не должен дойти до пользователя</h3>
+  <pre class="term" data-title="">
+# v1.2.1: unit-тесты зелёные, но приложение запускается на неверном порту
+deploy-idle  ✗ failed
+  smoke ✗: /version = «», kerak 1.2.1
+promote      ⏸ skipped (needs: deploy-idle)
+$ curl -s http://&lt;prod IP&gt;:8000/version
+1.2.0                      # production — без изменений</pre>
+  <div class="tw"><table class="tbl">
+<tr><th>Уровень</th><th>Что ловит</th></tr>
+<tr><td><code>test</code> (Урок 4–5)</td><td>логическая ошибка кода</td></tr>
+<tr><td><span class="lat">smoke</span> (в idle-слоте)</td><td>не запускается, ошибки порта, окружения, прав</td></tr>
+<tr><td><span class="lat">canary</span></td><td>ошибка, видимая только на реальном трафике</td></tr>
+</table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Прошёл тесты — не значит, что работает</h4><p>Unit-тест проверяет <i>функцию</i>; <span class="lat">smoke</span> — <i>запущенный сервис</i>. Ошибки порта, <code>EnvironmentFile</code>, прав проявляются только здесь.</p></div><div class="card" data-n="2"><h4>Контракт</h4><p><code>/health</code> — «я жив» (<code>ok</code>), <code>/version</code> — «я именно эта версия». Эти два endpoint — «глаза» цепочки deploy.</p></div><div class="card" data-n="3"><h4>Ошибка — «холодная»</h4><p>Если idle-слот сломался — поток трафика не затронут, pipeline красный, никто не беспокоится. Именно поэтому «сначала idle, потом трафик».</p></div></div>
+<div class="box bad"><span class="lbl">Исправляйте новой версией</span>не перезаписывайте <code>v1.2.1</code> — выпустите <code>v1.2.2</code> (правило из Урока 6).</div>
+<h3><small>7.14</small>Напоминание из Урока 6: релиз — решение человека</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Возможность</th><th>Где</th></tr>
+<tr><td>Защищённый тег <code>v*</code> (Урок 6): создавать тег — только <b>Maintainer</b></td><td>CE</td></tr>
+<tr><td><code>when: manual</code> + защищённый ref: кнопку нажимают те, у кого есть права</td><td>CE</td></tr>
+<tr><td>Защищённая ветка + MR (Урок 5)</td><td>CE</td></tr>
+<tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td></tr>
+</table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Правило «двух людей»</h4><p>Код пишет один, MR принимает и тег ставит другой; <code>promote</code> — вручную. <i>Deployment approvals</i> — в платном тарифе, здесь только понятие.</p></div></div>
+<div class="box bad"><span class="lbl">Из Урока 6</span>в pipeline незащищённого тега protected variable (<code>SSH_PRIVATE_KEY</code>) пуста — ничего нового настраивать не нужно.</div>
+<h3><small>7.15</small>Semver: номер версии — обещание</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Часть</th><th>Когда растёт</th><th>Пример</th></tr>
+<tr><td><code>MAJOR</code></td><td><i>breaking change</i>: старый клиент перестаёт работать</td><td><code>1.4.2 → 2.0.0</code></td></tr>
+<tr><td><code>MINOR</code></td><td>новая возможность, старое не меняется</td><td><code>1.4.2 → 1.5.0</code></td></tr>
+<tr><td><code>PATCH</code></td><td>только исправление ошибки</td><td><code>1.4.2 → 1.4.3</code></td></tr>
+</table></div>
+  <pre class="term" data-title="">
+v1.2.1   teg → paket hello/1.2.1 → /version = 1.2.1
+          ↑ после выхода — не меняется
+main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Номер — обещание публике</h4><p><code>PATCH</code> значит «обновляйтесь спокойно», <code>MAJOR</code> — «прочитайте и проверьте». Поставите номер неверно — потеряете доверие.</p></div><div class="card" data-n="2"><h4><span class="lat">canary</span>: две версии одновременно</h4><p>Во время релиза старый и новый код работают одновременно — с одной базой. Поэтому изменение базы делается <b>в два этапа</b>: сначала добавляется столбец (старый код не замечает), в следующем релизе старое удаляется (<span class="lat">expand / contract</span>).</p></div><div class="card" data-n="3"><h4>Тег — единственный источник</h4><p>Версия берётся только из тега (<code>${CI_COMMIT_TAG#v}</code>): в коде вручную не пишется — pipeline, пакет и <code>/version</code> показывают один и тот же номер.</p></div></div>
+<h3><small>7.16</small>Какая стратегия — в каком случае</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Случай</th><th>Стратегия</th><th>Причина</th></tr>
+<tr><td>Внутренний сервис, несколько минут простоя — допустимы</td><td><span class="lat">recreate</span></td><td>проще всего, лишних ресурсов нет</td></tr>
+<tr><td>Простой недопустим, изменение небольшое и заранее надёжное</td><td><span class="lat">blue-green</span></td><td>мгновенный переход и мгновенный возврат</td></tr>
+<tr><td>Новое поведение, неясная нагрузка, большая аудитория</td><td><span class="lat">canary</span></td><td>ошибка затронет немногих пользователей</td></tr>
+<tr><td>Меняется схема базы</td><td>релиз в два этапа (<span class="lat">expand / contract</span>) + любая стратегия</td><td>старый и новый код работают на одной базе</td></tr>
+<tr><td>Среда со многими экземплярами (Kubernetes)</td><td><span class="lat">rolling</span></td><td>платформа сама заменяет по одному</td></tr>
+</table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Сложность — это цена</h4><p>Чем «продвинутее» стратегия, тем больше ресурсов и подвижных частей. Не применяйте там, где это не нужно.</p></div><div class="card" data-n="2"><h4>Один и тот же pipeline</h4><p>Стратегия — последний этап pipeline; цепочка тестов и пакета остаётся одинаковой во всех случаях.</p></div></div>
+<div class="box good"><span class="lbl">Запомните</span>Стратегию определяет <i>цена ошибки</i>, а не мода.</div>
+<h3><small>7.17</small>6 ошибок в стратегиях deploy</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>deploy в слот, принимающий трафик</td><td>сначала idle, проверка, потом трафик</td><td>Наполовину обновлённый слот — ошибка у пользователя.</td></tr>
+    <tr><td>deploy → сразу <code>promote</code></td><td>пока <span class="lat">smoke</span> не пройден, трафика нет</td><td>Ошибка порта или окружения обнаруживается на реальном пользователе.</td></tr>
+    <tr><td><code>stop</code> сразу после релиза</td><td>пусть работает, пока не закончится наблюдение</td><td>Путь отката — работающий старый слот.</td></tr>
+    <tr><td>необязательная кнопка — pipeline «<span class="lat">blocked</span>»</td><td><code>allow_failure: true</code></td><td>Даже если <code>canary</code>/<code>abort</code> не нажаты, pipeline должен завершиться.</td></tr>
+    <tr><td>добавить столбец и удалить старый в одном релизе</td><td><span class="lat">expand / contract</span></td><td>Когда две версии работают вместе, одна из них ломается.</td></tr>
+    <tr><td>исправить v1.2.1 и снова push</td><td>новый тег v1.2.2</td><td>Один номер — два разных кода: прослеживаемость теряется.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · G9–G11 ★ — два слота, blue-green, canary</h3>
+    <p>На prod VM сначала <code>sudo bash prod-setup.sh</code> (файл из zip; прочитайте до запуска): nginx, <code>hello@.service</code>, <code>sudoers</code>. Состояние Урока 6 должно быть пройдено: <code>./gitlab-part3-lab.sh --check G7</code>. До первого релиза (<code>v1.1.0</code>) <code>:8000</code> не отвечает — это нормально. Цепочка: G9 (<code>v1.1.0</code>, blue-green) → G10 (<code>v1.2.0</code>, canary) → G11 (сломанный <code>v1.2.1</code>, затем <code>v1.2.2</code>). В конце модуля очистка (на VM GitLab): <code>./gitlab-part3-lab.sh --clean</code>.</p>
+    <pre class="term" data-title="">
+# на GitLab VM — сначала проверьте состояние Урока 6
+$ ./gitlab-part3-lab.sh --check G7
+# на prod VM: прочитайте, затем запустите (nginx, hello@, sudoers)
+$ less prod-setup.sh
+$ sudo bash prod-setup.sh
+# на GitLab VM
+$ ./gitlab-part3-lab.sh --task G9
+# очистка — в конце модуля (на GitLab VM)
+$ ./gitlab-part3-lab.sh --clean</pre>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="G9"><p>Подготовьте приложение к слотам: <code>PORT</code> и <code>HOST</code> читаются из окружения. Добавьте в репозиторий <code>deploy/slot-deploy.sh</code> и <code>deploy/traffic.sh</code>. Замените <code>deploy-prod</code> из Урока 6 на <code>deploy-idle</code> (автоматически по тегу, со <span class="lat">smoke</span>) и <code>promote</code> (вручную, <code>environment: production</code>). Выпустите <code>v1.1.0</code>: <code>/version</code> — <code>1.1.0</code>, заголовок <code>X-Upstream</code> присутствует.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G9</code></div><details><summary>Подсказка</summary><div class="hint">Слайды 4–10. Приложение: <code>int(os.environ.get("PORT", "8000"))</code>. В <code>deploy-idle</code> — <code>needs: [package]</code>; в <code>promote</code> — <code>when: manual</code> и без <code>allow_failure</code>. Пересоздать тег: <code>git tag -d v1.1.0; git push origin :v1.1.0</code>. На prod VM: <code>systemctl status hello@green</code>, <code>journalctl -u hello@green</code>; состояние: <code>ssh deploy@&lt;prod IP&gt; "bash -s status" &lt; deploy/traffic.sh</code>.</div></details></div>
+      <div class="task" data-id="G10"><p><span class="lat">canary</span>: добавьте в pipeline кнопки <code>canary</code> (10 %) и <code>abort</code> (<code>allow_failure: true</code>). Выпустите <code>v1.2.0</code>: <code>deploy-idle</code> → <code>canary</code> ▶ → посмотрите распределение по 100 запросам (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Результат: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G10</code></div><details><summary>Подсказка</summary><div class="hint">Слайды 11–12. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — должны появиться обе версии. В выводе <code>canary</code> должна быть строка <code>canary:</code> (её печатает скрипт).</div></details></div>
+      <div class="task" data-id="G11"><p>Выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G11</code></div><details><summary>Подсказка</summary><div class="hint">Слайд 13 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></details></div>
+    </div>
+  </div>
+<h3><small>7.18</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. Задания ★.</b> G9–G11: <code>./gitlab-part3-lab.sh --check G</code> (все G1–G11 должны быть ✓). Результат — группе.</li><li><b>2. Этап 50 %.</b> Добавьте к <code>canary</code> шаг <code>canary-50</code>: 10 % → 50 % → <code>promote</code>. После каждого этапа записывайте распределение по 100 запросам.</li><li><b>3. Решение для вашего проекта.</b> Для вашего промежуточного проекта (раздел 6) выберите стратегию и запишите в README, <b>почему</b> именно её (цена ошибки, простой, ресурсы).</li><li>Опишите правило релиза и отката: по какому сигналу <code>abort</code> и кто нажимает.</li><li>Если есть изменение базы, разделите его на два релиза expand / contract (можно и на бумаге).</li></ul>
+<p class="later">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</p>
+<h3><small>7.19</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Стратегии</h5><dl>
+<dt><span class="lat">recreate</span></dt><dd>остановить → запустить</dd>
+<dt><span class="lat">rolling</span></dt><dd>экземпляры по одному</dd>
+<dt><span class="lat">blue-green</span></dt><dd>два слота, трафик мгновенно</dd>
+<dt><span class="lat">canary</span></dt><dd>10 % → 50 % → 100 %</dd></dl></div>
+    <div class="cs"><h5>Prod VM</h5><dl>
+<dt><code>hello@.service</code> · <code>%i</code></dt><dd>шаблонный unit</dd>
+<dt><code>/opt/hello/slots/&lt;slot&gt;</code> · <code>active</code></dt><dd>слот и основной</dd>
+<dt><code>upstream hello { weight=… / down }</code></dt><dd>веса</dd>
+<dt><code>nginx -t</code> · <code>systemctl reload nginx</code></dt><dd>проверь, примени</dd></dl></div>
+    <div class="cs"><h5>Pipeline</h5><dl>
+<dt><code>deploy-idle</code> → <code>canary</code> → <code>promote</code> / <code>abort</code></dt><dd>цепочка</dd>
+<dt><code>when: manual</code> + <code>allow_failure: true</code></dt><dd>необязательная кнопка</dd>
+<dt><code>bash -s promote V &lt; deploy/traffic.sh</code></dt><dd>аргумент + stdin</dd>
+<dt><code>sort | uniq -c</code></dt><dd>подсчёт распределения</dd></dl></div>
+    <div class="cs"><h5>Защита и версия</h5><dl>
+<dt><span class="lat">smoke</span>: <code>/health</code> · <code>/version</code></dt><dd>проверка без трафика</dd>
+<dt>Protected tags: <code>v*</code> → Maintainers</dt><dd>кто выпускает</dd>
+<dt><code>MAJOR.MINOR.PATCH</code></dt><dd>breaking · новое · исправление</dd>
+<dt><span class="lat">expand / contract</span></dt><dd>база — в два релиза</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог модуля</div><p>Новая версия ставится в idle-слот без пользователей и проходит проверку smoke; трафиком же отдельно управляют веса nginx — мгновенно (blue-green) или поэтапно (canary). Старый слот продолжает работать, поэтому откат занимает секунды. Релиз выпускается через защищённый тег и ручную кнопку, а версия — по обещанию semver. <b>deploy ≠ релиз</b>; сначала проверь, потом трафик; откат — одна кнопка.</p></div>
 </section>
 
 <footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · GitLab</span><a href="../">← Модули</a></footer>
