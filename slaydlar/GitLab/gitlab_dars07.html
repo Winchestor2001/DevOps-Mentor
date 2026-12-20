@@ -424,24 +424,20 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 
 <section class="slide dense">
   <div class="kicker">13 · Himoya (2): kim chiqara oladi</div>
-  <h2>Tasdiq: himoyalangan teg va qoʻlda tugma</h2>
+  <h2>Dars 6 dan eslatma: reliz — odam qarori</h2>
   <div class="row">
     <div class="col">
       <table class="tbl">
-        <tr><th>Imkoniyat</th><th>Qayerda</th><th>Nima qiladi</th></tr>
-        <tr><td>Himoyalangan teg <code>v*</code></td><td>barcha tarif, shu jumladan CE</td><td>teg yaratishni faqat <b>Maintainer</b> ga beradi</td></tr>
-        <tr><td><code>when: manual</code> + himoyalangan ref</td><td>CE</td><td>tugmani faqat shu ref ga ruxsati bor foydalanuvchi bosadi</td></tr>
-        <tr><td>Himoyalangan branch + MR</td><td>CE</td><td>kod <code>main</code> ga MR orqali kiradi (Dars 5)</td></tr>
-        <tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td><td>deploy uchun belgilangan sondagi tasdiq</td></tr>
+        <tr><th>Imkoniyat</th><th>Qayerda</th></tr>
+        <tr><td>Himoyalangan teg <code>v*</code> (Dars 6): teg yaratish — faqat <b>Maintainer</b></td><td>CE</td></tr>
+        <tr><td><code>when: manual</code> + himoyalangan ref: tugmani ruxsati borlar bosadi</td><td>CE</td></tr>
+        <tr><td>Himoyalangan branch + MR (Dars 5)</td><td>CE</td></tr>
+        <tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td></tr>
       </table>
-      <pre class="term yml" data-title="Settings → Repository → Protected tags" style="font-size:9.5px">
-Tag:                 v*
-Allowed to create:   Maintainers</pre>
     </div>
     <div class="col">
-      <div class="card" data-n="1"><h4>«Ikki kishi» qoidasi</h4><p>Reliz chiqarish — bir kishi kod yozadi va MR ochadi, boshqasi qabul qiladi va teg qoʻyadi. Bir kishi hammasini qila olmasligi kerak.</p></div>
-      <div class="card" data-n="2"><h4>Bizning CE da</h4><p>Tasdiq — tartib bilan: MR <b>Maintainer</b> tomonidan qabul qilinadi, teg faqat Maintainer yaratadi, <code>promote</code> — qoʻlda. <i>Deployment approvals</i> — pullik tarifda, bu yerda faqat tushuncha.</p></div>
-      <div class="alert"><b>Dars 6 dan eslatma:</b> himoyalanmagan teg pipeline ida protected variable (<code>SSH_PRIVATE_KEY</code>) boʻsh boʻladi — himoya ikki tomonlama ishlaydi.</div>
+      <div class="card" data-n="1"><h4>«Ikki kishi» qoidasi</h4><p>Kodni bir kishi yozadi, boshqasi MR ni qabul qiladi va teg qoʻyadi; <code>promote</code> — qoʻlda. <i>Deployment approvals</i> — pullik tarifda, bu yerda faqat tushuncha.</p></div>
+      <div class="alert"><b>Dars 6 dan:</b> himoyalanmagan teg pipeline ida protected variable (<code>SSH_PRIVATE_KEY</code>) boʻsh boʻladi — yangi sozlash kerak emas.</div>
     </div>
   </div>
 </section>
@@ -536,7 +532,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Lab · <span class="lat">G11</span> ★</div>
   <h2>GitLab · Dars 7 — murakkab topshiriq (2)</h2>
   <div class="tasks">
-    <div class="task" data-id="G11 ★"><p>Reliz ni himoyalang: <code>v*</code> teglarini faqat <b>Maintainer</b> yarata olsin. Keyin <code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar oʻtsin, lekin ilova notoʻgʻri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. Soʻng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">13-slayd: Settings → Repository → Protected tags, <b>Allowed to create: Maintainers</b>. 12-slayd — kutiladigan koʻrinish. Buzuq <code>v1.2.1</code> da <code>package</code> job oʻtadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil boʻladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng boʻlishi kerak.</div></div>
+    <div class="task" data-id="G11 ★"><p><code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar oʻtsin, lekin ilova notoʻgʻri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. Soʻng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">12-slayd — kutiladigan koʻrinish. Buzuq <code>v1.2.1</code> da <code>package</code> job oʻtadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil boʻladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng boʻlishi kerak.</div></div>
   </div>
   <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Pipeline dagi har hodisani jadvalga yozing: <code>main</code> — paket; teg — <code>deploy-idle</code> + tugmalar; jadval — tungi tekshiruv. Oraliq loyihangizda (Dars 6) shu strategiyani qoʻshish — qoʻshimcha ball uchun yaxshi yoʻl.</div>
 </section>

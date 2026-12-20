@@ -424,24 +424,20 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
 
 <section class="slide dense">
   <div class="kicker">13 · Защита (2): кто может выпускать</div>
-  <h2>Подтверждение: защищённый тег и ручная кнопка</h2>
+  <h2>Напоминание из Урока 6: релиз — решение человека</h2>
   <div class="row">
     <div class="col">
       <table class="tbl">
-        <tr><th>Возможность</th><th>Где</th><th>Что делает</th></tr>
-        <tr><td>Защищённый тег <code>v*</code></td><td>все тарифы, включая CE</td><td>разрешает создавать тег только <b>Maintainer</b></td></tr>
-        <tr><td><code>when: manual</code> + защищённый ref</td><td>CE</td><td>кнопку нажимает только пользователь с правами на этот ref</td></tr>
-        <tr><td>Защищённая ветка + MR</td><td>CE</td><td>код попадает в <code>main</code> через MR (Урок 5)</td></tr>
-        <tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td><td>подтверждение заданным числом людей перед deploy</td></tr>
+        <tr><th>Возможность</th><th>Где</th></tr>
+        <tr><td>Защищённый тег <code>v*</code> (Урок 6): создавать тег — только <b>Maintainer</b></td><td>CE</td></tr>
+        <tr><td><code>when: manual</code> + защищённый ref: кнопку нажимают те, у кого есть права</td><td>CE</td></tr>
+        <tr><td>Защищённая ветка + MR (Урок 5)</td><td>CE</td></tr>
+        <tr><td>Protected environment + <i>Deployment approvals</i></td><td>Premium / Ultimate</td></tr>
       </table>
-      <pre class="term yml" data-title="Settings → Repository → Protected tags" style="font-size:9.5px">
-Tag:                 v*
-Allowed to create:   Maintainers</pre>
     </div>
     <div class="col">
-      <div class="card" data-n="1"><h4>Правило «двух людей»</h4><p>Выпуск релиза — один человек пишет код и открывает MR, другой принимает и ставит тег. Один человек не должен уметь всё сразу.</p></div>
-      <div class="card" data-n="2"><h4>В нашем CE</h4><p>Подтверждение — через порядок: MR принимает <b>Maintainer</b>, тег создаёт только Maintainer, <code>promote</code> — вручную. <i>Deployment approvals</i> — в платном тарифе, здесь только понятие.</p></div>
-      <div class="alert"><b>Напоминание из Урока 6:</b> в pipeline незащищённого тега protected variable (<code>SSH_PRIVATE_KEY</code>) пуста — защита работает с двух сторон.</div>
+      <div class="card" data-n="1"><h4>Правило «двух людей»</h4><p>Код пишет один, MR принимает и тег ставит другой; <code>promote</code> — вручную. <i>Deployment approvals</i> — в платном тарифе, здесь только понятие.</p></div>
+      <div class="alert"><b>Из Урока 6:</b> в pipeline незащищённого тега protected variable (<code>SSH_PRIVATE_KEY</code>) пуста — ничего нового настраивать не нужно.</div>
     </div>
   </div>
 </section>
@@ -536,7 +532,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
   <div class="kicker">Лаб · <span class="lat">G11</span> ★</div>
   <h2>GitLab · Урок 7 — сложное задание (2)</h2>
   <div class="tasks">
-    <div class="task" data-id="G11 ★"><p>Защитите релиз: тег <code>v*</code> может создавать только <b>Maintainer</b>. Затем выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">Слайд 13: Settings → Repository → Protected tags, <b>Allowed to create: Maintainers</b>. Слайд 12 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></div>
+    <div class="task" data-id="G11 ★"><p>Выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk"><code>./gitlab-part3-lab.sh --check G11</code></div><div class="hint">Слайд 12 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></div>
   </div>
   <div class="box" style="margin-top:10px"><span class="lbl">Дальше</span>Запишите в таблицу каждое событие pipeline: <code>main</code> — пакет; тег — <code>deploy-idle</code> + кнопки; расписание — ночная проверка. Добавить эту стратегию в промежуточный проект (Урок 6) — хороший путь к дополнительным баллам.</div>
 </section>
