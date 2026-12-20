@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 6 — Jarayonlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): PID/PPID, jarayon holatlari, ps, top/htop, pgrep/pidof/pstree, /proc/PID, signallar (kill/pkill/killall), &, jobs, bg/fg, nohup, disown, nice/renice, lsof, ss -ltnp
+     Kerak boʻladi: Linux · Dars 1–5 (|, grep, sort, sudo, huquqlar) -->
+<body data-modul="Linux" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 6 · 2 soat</div>
+  <h1>Jarayonlar</h1>
+  <div class="sub">Serverda nima ishlayapti, nima resurs yeyapti va uni qanday toʻxtatish kerak</div>
+  <div class="goal"><b>Bob maqsadi:</b> Jarayonlarni topish va kuzatish, signal bilan toʻgʻri toʻxtatish, fon vazifalari va prioritetlarni boshqarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>PID / PPID</span><span>holatlar</span><span><code>ps</code>, <code>top</code>, <code>htop</code></span><span><code>/proc</code></span><span>signallar</span><span><code>kill</code>, <code>pkill</code></span><span><code>&amp;</code>, <code>jobs</code>, <code>nohup</code></span><span><code>nice</code></span><span>lab</span></div>
+  <div class="date">Linux · Dars 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Jarayon nima</div>
+  <h2>Jarayon — ishlab turgan dastur</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Holat</th><th>Maʼnosi</th></tr>
+        <tr><td><code>R</code></td><td>ishlayapti</td></tr>
+        <tr><td><code>S</code></td><td>kutyapti (<code>sleep</code>, <code>read</code>)</td></tr>
+        <tr><td><code>D</code></td><td>disk kutyapti</td></tr>
+        <tr><td><code>T</code></td><td>toʻxtatilgan (<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <code>STOP</code>; davom — <code>CONT</code> / <code>fg</code>)</td></tr>
+        <tr><td><code>Z</code></td><td>zombi (<code>exit</code>, ota hali <code>wait()</code> qilmagan)</td></tr>
+      </table>
+      <div class="small muted"><code>ps aux</code> → <code>STAT</code> ustuni: R, S, D, T, Z (+ <code>s</code>, <code>l</code>, <code>&lt;</code> kabi qoʻshimcha belgilar)</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>PID va PPID</h4><p>Har bir jarayonning raqami (PID) va uni yaratgan ota jarayon raqami (PPID) bor.</p></div>
+      <div class="card" data-n="2"><h4>Egasi</h4><p>Jarayon kim nomidan ishlasa — oʻsha foydalanuvchi huquqlari bilan ishlaydi (Dars 5).</p></div>
+      <div class="card" data-n="3"><h4>Zombi Z</h4><p>Tugagan, lekin otasi natijasini olmagan. Resurs yemaydi, <code>kill</code> qilib boʻlmaydi — otasini tuzatish kerak.</p></div>
+      <div class="card" data-n="4"><h4>D holati</h4><p>Disk yoki tarmoq diskini kutyapti. <code>kill -9</code> ham yordam bermaydi — sababini qidiring (NFS, oʻlayotgan disk).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ps</div>
+  <h2>Jarayonlar roʻyxati</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ps aux | head -4
+USER PID %CPU %MEM    VSZ   RSS STAT COMMAND
+root    1 0.0 0.3 168204 12900 Ss /sbin/init
+root  812 0.0 0.2  15432  9100 Ss sshd
+www   906 0.1 0.4  55880 17200 S  nginx: worker
+$ ps -eo pid,ppid,stat,%mem,cmd --sort=-%mem
+$ ps -ef --forest | less</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Ustun</th><th>Maʼnosi</th></tr>
+        <tr><td><code>%CPU</code> / <code>%MEM</code></td><td>protsessor / xotira ulushi</td></tr>
+        <tr><td><code>RSS</code></td><td>haqiqatda band xotira (KB)</td></tr>
+        <tr><td><code>VSZ</code></td><td>virtual xotira — odatda katta, xavotir emas</td></tr>
+        <tr><td><code>STAT</code></td><td>holat: <code>R S D T Z</code> + <code>s</code> (lider), <code>N</code> (past prioritet)</td></tr>
+        <tr><td><code>TTY</code></td><td><code>?</code> — terminalsiz (servis)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Chiqish qisqartirilgan (<code>TTY</code>, <code>START</code>, <code>TIME</code> ustunlari yoʻq). <code>ps aux</code> — BSD uslubi, <code>ps -ef</code> — POSIX. Ikkalasi ham ishlaydi; skriptlarda aniq ustunlar uchun <code>ps -eo …</code> qulay.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Daraxt</div>
+  <h2>Har bir jarayonning otasi bor</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+systemd (1)
+├─ sshd (812)
+│   └─ sshd: dev (2101)
+│       └─ bash (2120)
+│           └─ ps -ef --forest (2240)
+└─ nginx: master (905)
+    ├─ nginx: worker (906)
+    └─ nginx: worker (907)</pre>
+      <div class="small muted">har bir jarayonning otasi bor (PPID); ildiz — PID 1</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>fork + exec</h4><p>Shell avval oʻzidan nusxa oladi (<code>fork</code>), keyin nusxa oʻrniga kerakli dasturni yuklaydi (<code>exec</code>).</p></div>
+      <div class="card" data-n="2"><h4>PID 1 — systemd</h4><p>Tizimdagi birinchi jarayon. Otasi oʻlgan «yetim» jarayonlarni oʻziga oladi.</p></div>
+      <div class="card" data-n="3"><h4>Koʻrish</h4><p><code>pstree -p</code>, <code>ps -ef --forest</code>, <code>htop</code> da <kbd>F5</kbd>.</p></div>
+    </div>
+  </div>
+  <div class="alert">SSH sessiya yopilsa, <code>bash</code> va uning bolalari <code>SIGHUP</code> oladi va tugaydi. Uzoq ishlar uchun — <code>nohup</code>, <code>tmux</code> yoki systemd servisi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · top va htop</div>
+  <h2>Real vaqtda kuzatish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ top
+top - 10:12 up 3 days, load average: 2.10, 1.35, 0.80
+Tasks: 142 total, 2 running, 1 zombie
+%Cpu(s): 48.5 us, 1.2 sy, 49.9 id
+MiB Mem: 3911 total, 812 free, 1650 used
+  PID USER PR NI %CPU %MEM COMMAND
+ 2681 dev  30 10 99.7  0.1 fba-hog</pre>
+      <div class="small muted"><code>load average</code> — 1, 5, 15 daqiqalik oʻrtacha navbat. <code>nproc</code> dan katta boʻlsa, CPU yetmayapti.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Nima</th><th><code>top</code></th><th><code>htop</code></th></tr>
+        <tr><td>CPU / xotira boʻyicha</td><td><code>P</code> / <code>M</code></td><td><kbd>F6</kbd></td></tr>
+        <tr><td>har bir yadro</td><td><code>1</code></td><td>sukut boʻyicha</td></tr>
+        <tr><td>daraxt</td><td><code>V</code></td><td><kbd>F5</kbd></td></tr>
+        <tr><td>kill / renice</td><td><code>k</code> / <code>r</code></td><td><kbd>F9</kbd> / <kbd>F7</kbd>, <kbd>F8</kbd></td></tr>
+        <tr><td>filtr</td><td><code>o</code></td><td><kbd>F4</kbd></td></tr>
+        <tr><td>chiqish</td><td><code>q</code></td><td><code>q</code> / <kbd>F10</kbd></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Qidirish va /proc</div>
+  <h2>PID ni topish va jarayon ichiga qarash</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>pgrep nginx</code></td><td>nomi boʻyicha PID lar</td></tr>
+        <tr><td><code>pgrep -af python</code></td><td>toʻliq buyruq qatori boʻyicha, koʻrsatib</td></tr>
+        <tr><td><code>pgrep -u www-data</code></td><td>foydalanuvchi boʻyicha</td></tr>
+        <tr><td><code>pidof sshd</code></td><td>dastur nomi boʻyicha</td></tr>
+        <tr><td><code>ps -o pid,ppid,ni,cmd -p 906</code></td><td>aniq jarayon</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls /proc/906
+cmdline cwd environ exe fd limits status …
+$ grep -E 'State|PPid|VmRSS' /proc/906/status
+State:  S (sleeping)
+PPid:   905
+VmRSS:  17200 kB
+$ sudo ls -l /proc/906/fd | head -3
+lrwx------ … 0 -&gt; /dev/null
+l-wx------ … 2 -&gt; /var/log/nginx/error.log</pre>
+    </div>
+  </div>
+  <div class="box"><code>ps aux | grep nginx</code> natijasida <code>grep</code> ning oʻzi ham chiqadi — <code>pgrep</code> bunday qilmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Signallar</div>
+  <h2>Jarayonga xabar yuborish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Signal</th><th>№</th><th>Maʼnosi</th><th>Ushlash mumkinmi</th></tr>
+        <tr><td><code>TERM</code></td><td>15</td><td>iltimos, toʻxta (sukut)</td><td>ha — toʻgʻri yakunlaydi</td></tr>
+        <tr><td><code>INT</code></td><td>2</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>ha</td></tr>
+        <tr><td><code>HUP</code></td><td>1</td><td>terminal yopildi / konfigni qayta oʻqi</td><td>ha</td></tr>
+        <tr><td><code>KILL</code></td><td>9</td><td>darhol oʻldirish (yadro)</td><td>yoʻq</td></tr>
+        <tr><td><code>STOP</code> / <code>CONT</code></td><td>19 / 18</td><td>pauza / davom (<kbd>Ctrl</kbd>+<kbd>Z</kbd> → <code>TSTP</code>)</td><td><code>STOP</code> — yoʻq</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ kill 2681              # TERM
+$ kill -HUP 905          # konfig qayta oʻqiladi
+$ pkill -f 'python3 app.py'
+$ killall -9 node        # psmisc
+$ kill -l | head -2</pre>
+      <div class="alert">Avval <code>TERM</code> — jarayon fayllarni yopadi, tranzaksiyani tugatadi. <code>kill -9</code> — faqat javob bermasa.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Fon vazifalari</div>
+  <h2><code>&amp;</code>, <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <code>jobs</code>, <code>nohup</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sleep 600 &amp;
+[1] 3120
+$ tail -f app.log
+^Z
+[2]+ Stopped     tail -f app.log
+$ jobs
+[1]- Running     sleep 600 &amp;
+[2]+ Stopped     tail -f app.log
+$ bg %2      # fonda davom
+$ fg %1      # old planga
+$ nohup ./backup.sh &gt; backup.log 2&gt;&amp;1 &amp;
+$ disown -h %1</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>cmd &amp;</code></td><td>fonda ishga tushirish</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>pauza (<code>T</code> holati)</td></tr>
+        <tr><td><code>jobs</code></td><td>joriy shell vazifalari</td></tr>
+        <tr><td><code>bg %N</code> / <code>fg %N</code></td><td>fonda / old planda davom</td></tr>
+        <tr><td><code>nohup cmd &amp;</code></td><td><code>SIGHUP</code> ni eʼtiborsiz qoldiradi — SSH yopilsa ham ishlaydi</td></tr>
+        <tr><td><code>disown</code></td><td>vazifani shell roʻyxatidan chiqarish</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Doimiy servislar uchun <code>nohup</code> emas — systemd (Dars 11). <code>nohup</code> — bir martalik uzoq ish uchun.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · nice</div>
+  <h2>Prioritet: kim birinchi CPU oladi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ nice -n 10 tar -czf backup.tgz /srv/data &amp;
+$ ps -o pid,ni,cmd -p $!
+  PID NI CMD
+ 3301 10 tar -czf backup.tgz /srv/data
+$ renice -n 19 -p 3301
+3301 (process ID) old priority 10, new priority 19
+$ sudo renice -n -5 -p 905</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Diapazon</h4><p><code>-20</code> (eng yuqori) … <code>0</code> (sukut) … <code>19</code> (eng past). Raqam katta — jarayon «xushmuomala».</p></div>
+      <div class="card" data-n="2"><h4>Kim nima qila oladi</h4><p>Oddiy foydalanuvchi faqat oshira oladi (prioritetni pasaytiradi). Manfiy qiymat — faqat <code>root</code>.</p></div>
+      <div class="card" data-n="3"><h4>Qachon</h4><p>Backup, arxivlash, hisobot — <code>nice -n 10</code>. Disk uchun — <code>ionice -c3</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · lsof va portlar</div>
+  <h2>Qaysi jarayon faylni yoki portni ushlab turibdi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ss -ltnp | grep 8080
+LISTEN 0 511 0.0.0.0:8080 … users:(("node",pid=4120,fd=21))
+$ sudo lsof -i :8080
+COMMAND PID USER FD TYPE NODE NAME
+node   4120 app  21u IPv4 TCP *:8080 (LISTEN)
+$ sudo lsof +L1 | head -3     # oʻchirilgan, lekin ochiq
+$ sudo lsof /var/log/app.log</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>«Address already in use»</h4><p>Port band — <code>ss -ltnp</code> yoki <code>lsof -i :PORT</code> bilan kimligini toping.</p></div>
+      <div class="card" data-n="2"><h4>Disk toʻla, du kam koʻrsatadi</h4><p>Oʻchirilgan log faylni jarayon hali ochib turibdi. <code>lsof +L1</code> — topadi; servisni qayta ishga tushiring.</p></div>
+      <div class="card" data-n="3"><h4>Paket</h4><p><code>lsof</code> yoʻq boʻlsa: <code>sudo apt install lsof</code> (Rocky: <code>dnf</code>). <code>ss</code> — har doim bor, Dars 7 da batafsil.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Real holat</div>
+  <h2>«Server sekinlashdi» — 5 daqiqalik tekshiruv</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ uptime                           # 1. yuklama
+ 10:14 up 3 days, load average: 7.92, 6.10, 3.05
+$ nproc
+2
+$ ps aux --sort=-%cpu | head -4    # 2. kim CPU yeyapti
+$ ps aux --sort=-%mem | head -4    # 3. kim xotira yeyapti
+$ free -h                          # 4. swap ishlatilyaptimi
+$ sudo journalctl -k | grep -i 'killed process'   # 5. OOM</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>OOM killer.</b> Xotira tugasa, yadro eng «ogʻir» jarayonni oʻldiradi. Servis «oʻzidan oʻzi» oʻchgan boʻlsa — avval shu logga qarang.</div>
+      <div class="card" data-n="→"><h4>Keyin nima</h4><p>Sababni topib, <code>kill</code> / <code>renice</code> — vaqtinchalik choralar. Doimiy yechim: resurs limiti, ilovani tuzatish, server kattalashtirish.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>Jarayonlarda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Darhol kill -9</h4><div class="bad">kill -9 $(pgrep postgres)</div><div class="good">systemctl stop postgresql</div><p>Maʼlumotlar yozilmay qoladi; servisni systemd orqali toʻxtating.</p></div>
+    <div class="err"><h4>grep oʻzini topadi</h4><div class="bad">ps aux | grep nginx | wc -l</div><div class="good">pgrep -c nginx</div><p>Natijaga <code>grep nginx</code> qatori ham qoʻshiladi.</p></div>
+    <div class="err"><h4>Zombini oʻldirish</h4><div class="bad">kill -9 &lt;zombie PID&gt;</div><div class="good">kill &lt;PPID&gt;</div><p>Zombi allaqachon oʻlik — otasi <code>wait</code> qilishi kerak.</p></div>
+    <div class="err"><h4>SSH dan chiqib ketish</h4><div class="bad">./migrate.sh &amp;; exit</div><div class="good">nohup ./migrate.sh &gt; m.log 2&gt;&amp;1 &amp;</div><p>Sessiya yopilsa, <code>SIGHUP</code> vazifani oʻldiradi.</p></div>
+    <div class="err"><h4>Manfiy nice sudo siz</h4><div class="bad">renice -n -5 -p 905</div><div class="good">sudo renice -n -5 -p 905</div><p>«Permission denied» — prioritetni oshirish faqat <code>root</code> uchun.</p></div>
+    <div class="err"><h4>VSZ dan qoʻrqish</h4><div class="bad">ps -o vsz,cmd <span class="uz"># 2 GB?!</span></div><div class="good">ps -o rss,cmd</div><p>Virtual xotira — rezerv; haqiqiy foydalanish — <code>RSS</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup P
+✓ ~/proc-lab/javoblar.txt
+✓ fon jarayonlari: fba-sleeper, fba-hog,
+  fba-zparent, fba-web, fba-stubborn, fba-http
+! fba-hog bitta CPU yadrosini 100% band qiladi
+$ pgrep -af fba
+$ ./linux-part2-lab.sh --task P1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/proc-lab/javoblar.txt</code>: <code>P1:</code>, <code>P2:</code>, <code>P6:</code>, <code>P9:</code>, <code>P10:</code>.</p></div>
+      <div class="card" data-n="2"><h4>Qayta boshlash</h4><p><code>--setup P</code> jarayonlarni qaytadan ishga tushiradi — PID lar oʻzgaradi, javoblarni yangilang.</p></div>
+      <div class="card" data-n="3"><h4>Tozalash</h4><p>Dars oxirida: <code>./linux-part2-lab.sh --clean P</code> — barcha lab jarayonlari toʻxtatiladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P1–P5</span></div>
+  <h2>Dars 6 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p><code>fba-sleeper</code> jarayonining PID i → <code>P1:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P1</code></div><div class="hint"><code>pgrep -af fba-sleeper</code> yoki <code>ps aux | grep fba-sleeper</code>.</div></div>
+    <div class="task" data-id="P2"><p>Hozir eng koʻp CPU ishlatayotgan jarayonning PID i → <code>P2:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P2</code></div><div class="hint"><code>top</code> → <code>P</code>, yoki <code>ps aux --sort=-%cpu | head -3</code>.</div></div>
+    <div class="task" data-id="P3"><p><code>fba-web</code> ga <code>HUP</code> yuboring: konfigni qayta oʻqisin, lekin toʻxtamasin.</p><div class="chk"><code>./linux-part2-lab.sh --check P3</code></div><div class="hint"><code>pkill -HUP -f fba-web</code>. Natija: <code>tail ~/proc-lab/web.log</code>.</div></div>
+    <div class="task" data-id="P4"><p><code>fba-sleeper</code> ning <code>nice</code> qiymatini <code>19</code> qiling.</p><div class="chk"><code>./linux-part2-lab.sh --check P4</code></div><div class="hint"><code>renice -n 19 -p &lt;PID&gt;</code>, tekshirish: <code>ps -o pid,ni,cmd -p &lt;PID&gt;</code>.</div></div>
+    <div class="task" data-id="P5"><p><code>fba-hog</code> ni <code>TERM</code> bilan toʻxtating.</p><div class="chk"><code>./linux-part2-lab.sh --check P5</code></div><div class="hint"><code>kill &lt;PID&gt;</code> — sukut boʻyicha <code>TERM</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">P6–P10</span> ★</div>
+  <h2>Dars 6 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p>Zombi jarayonning otasi PID i → <code>P6:</code>. Keyin zombini yoʻqoting.</p><div class="chk"><code>./linux-part2-lab.sh --check P6</code></div><div class="hint"><code>ps -eo pid,ppid,stat,cmd | awk '$3 ~ /Z/'</code>. Zombini emas — otasini toʻxtating.</div></div>
+    <div class="task" data-id="P7 ★"><p><code>fba-web</code> ni toʻgʻri toʻxtating — logga <code>stopped gracefully</code> yozib chiqsin.</p><div class="chk"><code>./linux-part2-lab.sh --check P7</code></div><div class="hint"><code>kill -TERM &lt;PID&gt;</code>. <code>-9</code> dan keyin hech narsa yozilmaydi.</div></div>
+    <div class="task" data-id="P8 ★"><p><code>~/proc-lab/bin/long.sh</code> ni SSH yopilsa ham ishlaydigan qilib ishga tushiring, chiqish — <code>~/proc-lab/long.log</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P8</code></div><div class="hint"><code>nohup … &gt; ~/proc-lab/long.log 2&gt;&amp;1 &amp;</code>. Tekshirish: chiqib, qayta kirib <code>pgrep -af long.sh</code>.</div></div>
+    <div class="task" data-id="P9 ★"><p><code>127.0.0.1:8088</code> ni tinglayotgan jarayon PID i → <code>P9:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P9</code></div><div class="hint"><code>ss -ltnp | grep 8088</code> yoki <code>lsof -i :8088</code>.</div></div>
+    <div class="task" data-id="P10 ★"><p><code>fba-stubborn</code> ni toʻxtating. Qaysi signal raqami uni toʻxtatdi? → <code>P10:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P10</code></div><div class="hint">Avval <code>kill &lt;PID&gt;</code> — tirik qoladi. Ushlab boʻlmaydigan signal qaysi?</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 6 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — P6–P10: <code>./linux-part2-lab.sh --check P</code>. Natija va kod — guruhga. Oxirida <code>--clean P</code>.</p></div>
+    <div class="task"><p><b>2. Oʻz serveringiz</b> — <code>pstree -p</code> dan SSH sessiyangizgacha boʻlgan zanjirni yozing: <code>systemd(1) → … → bash(PID)</code>.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: «server sekin» hisoboti</b> — <code>stress</code> yoki <code>yes &gt; /dev/null &amp;</code> bilan 2 ta CPU yuklama yarating (keyin oʻchiring!). 5 daqiqalik tekshiruv slaydidagi buyruqlar bilan <code>~/triage.txt</code> tuzing: <code>uptime</code>, <code>nproc</code>, top-3 CPU va top-3 xotira jarayonlari. Har bir topilgan jarayon uchun qaror yozing: <code>kill</code> / <code>renice</code> / tegmaslik — va nega. Yuklama jarayonlarini <code>TERM</code> bilan toʻxtating, <code>uptime</code> dagi load average kamayganini koʻrsating. Isbot: <code>cat ~/triage.txt</code> skrinshoti.</p></div>
+  </div>
+  <div class="box">Keyingi dars: tarmoq — <code>ip</code>, <code>ss</code>, DNS, <code>curl</code>, <code>ufw</code> / <code>firewalld</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 6</div>
+  <h2>Jarayonlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Koʻrish</h5><dl>
+      <dt><code>ps aux</code></dt><dd>hammasi</dd>
+      <dt><code>ps -ef --forest</code></dt><dd>daraxt</dd>
+      <dt><code>ps aux --sort=-%cpu</code></dt><dd>CPU boʻyicha</dd>
+      <dt><code>top</code> | <code>htop</code></dt><dd>real vaqt</dd>
+      <dt><code>uptime</code></dt><dd>load average</dd></dl></div>
+    <div class="cs"><h5>Topish</h5><dl>
+      <dt><code>pgrep -af name</code></dt><dd>PID + buyruq</dd>
+      <dt><code>pidof sshd</code></dt><dd>dastur PID i</dd>
+      <dt><code>pstree -p</code></dt><dd>daraxt</dd>
+      <dt><code>/proc/PID/status</code></dt><dd>holat, xotira</dd>
+      <dt><code>lsof -i :8080</code></dt><dd>port egasi</dd></dl></div>
+    <div class="cs"><h5>Signallar</h5><dl>
+      <dt><code>kill PID</code></dt><dd>TERM (15)</dd>
+      <dt><code>kill -HUP PID</code></dt><dd>konfig qayta</dd>
+      <dt><code>kill -9 PID</code></dt><dd>oxirgi chora</dd>
+      <dt><code>pkill -f pattern</code></dt><dd>nom boʻyicha</dd>
+      <dt><code>kill -l</code></dt><dd>roʻyxat</dd></dl></div>
+    <div class="cs"><h5>Fon</h5><dl>
+      <dt><code>cmd &amp;</code></dt><dd>fonda</dd>
+      <dt><code>Ctrl+Z</code></dt><dd>pauza</dd>
+      <dt><code>jobs</code> | <code>bg</code> | <code>fg</code></dt><dd>boshqarish</dd>
+      <dt><code>nohup cmd &gt; log 2&gt;&amp;1 &amp;</code></dt><dd>SSH dan keyin ham</dd>
+      <dt><code>disown -h %1</code></dt><dd>roʻyxatdan chiqarish</dd></dl></div>
+    <div class="cs"><h5>Prioritet</h5><dl>
+      <dt><code>nice -n 10 cmd</code></dt><dd>past prioritet</dd>
+      <dt><code>renice -n 19 -p PID</code></dt><dd>oʻzgartirish</dd>
+      <dt><code>sudo renice -n -5 …</code></dt><dd>oshirish</dd>
+      <dt><code>ionice -c3 cmd</code></dt><dd>disk uchun</dd>
+      <dt><code>ps -o pid,ni,cmd</code></dt><dd>tekshirish</dd></dl></div>
+    <div class="cs"><h5>Tashxis</h5><dl>
+      <dt><code>free -h</code></dt><dd>xotira</dd>
+      <dt><code>nproc</code></dt><dd>yadrolar</dd>
+      <dt><code>journalctl -k | grep -i killed</code></dt><dd>OOM killer</dd>
+      <dt><code>lsof +L1</code></dt><dd>oʻchirilgan, ochiq</dd>
+      <dt><code>ss -ltnp</code></dt><dd>portlar</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 6 · Xulosa</div>
+  <h2>Avval qarang, keyin toʻxtating</h2>
+  <p class="lead">Har bir muammoda tartib bir xil: <code>uptime</code> → <code>top</code> / <code>ps --sort</code> → sababni toping → <code>TERM</code>, faqat oxirida <code>KILL</code>. Uzoq ishlar — <code>nohup</code> bilan, doimiy servislar — systemd bilan.</p>
+  <div class="points"><div><code>ps</code>, <code>top</code>, <code>pgrep</code> — topish</div><div><code>kill</code> → <code>TERM</code>, <code>HUP</code>, oxirida <code>KILL</code></div><div><code>&amp;</code>, <code>nohup</code>, <code>nice</code> — boshqarish</div></div>
+</section>
+
+</body>
+</html>

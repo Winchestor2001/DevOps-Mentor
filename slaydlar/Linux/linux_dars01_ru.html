@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 1 — Первые шаги в Linux · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): tarix, distributivlar, yadro/shell/terminal, prompt, whoami/hostname/pwd/ls/cd/date/uptime/uname/echo/clear, Tab va tezkor tugmalar, man/--help/type/which/help, history/!!/alias/source, nano, vim
+     Kerak boʻladi: — (kursning birinchi darsi) -->
+<body data-modul="Linux" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Глава 1 · Урок 1 · 2 часа</div>
+  <h1>Первые шаги в Linux</h1>
+  <div class="sub">Терминал — основное рабочее место DevOps-инженера</div>
+  <div class="goal"><b>Цель главы:</b> понять, как устроен Linux, уверенно писать команды в терминале, самостоятельно находить справку и редактировать файлы в <code>nano</code> / <code>vim</code>.</div>
+  <div class="chips">Разберём: <span>история и дистрибутивы</span><span>ядро и shell</span><span>структура команды</span><span>горячие клавиши</span><span><code>man</code> и <code>--help</code></span><span><code>history</code>, <code>alias</code></span><span><code>nano</code></span><span><code>vim</code></span><span>лаба</span></div>
+  <div class="date">Linux · часть 1 · день 1 · 2026</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · История</div>
+  <h2>От UNIX до Ubuntu 24.04 — 55 лет</h2>
+  <table class="tbl">
+    <tr><th>1969</th><th>1983</th><th>1991</th><th>1993</th><th>1995</th><th>2004</th><th>2010</th><th>2021</th><th>2024</th></tr>
+    <tr><td><b>UNIX</b><br>Bell Labs</td><td><b>Проект GNU</b><br>Р. Столлман</td><td><b>Ядро Linux</b><br>Л. Торвальдс</td><td><b>Debian</b></td><td><b>Red Hat Linux</b></td><td><b>Ubuntu</b></td><td><b>systemd</b></td><td><b>Rocky Linux</b><br>вместо CentOS</td><td><b>Ubuntu 24.04 LTS</b><br>ОС курса</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1991 · Линус Торвальдс</h4><p>Студентом написал ядро «для хобби». Сегодня оно работает на большинстве серверов, в Android и на всех суперкомпьютерах.</p></div>
+    <div class="card" data-n="2"><h4>GNU + Linux</h4><p>Утилиты проекта GNU (<code>bash</code>, <code>ls</code>, <code>cp</code>) + ядро Linux = полноценная ОС. Свободная лицензия — GPL.</p></div>
+    <div class="card" data-n="3"><h4>Почему это важно для DevOps</h4><p>Облако, Docker, Kubernetes — внутри везде Linux. Без терминала DevOps не бывает.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Дистрибутивы</div>
+  <h2>Дистрибутив = ядро + утилиты + менеджер пакетов</h2>
+  <table class="tbl">
+    <tr><th>Семейство</th><th>Дистрибутивы</th><th>Пакеты</th><th>Где в DevOps</th></tr>
+    <tr><td>Debian</td><td>Debian, <b>Ubuntu</b></td><td><code>apt</code> · <code>.deb</code></td><td>облачные ВМ, Docker-образы — самое распространённое</td></tr>
+    <tr><td>Red Hat</td><td>RHEL, <b>Rocky</b>, AlmaLinux, Fedora</td><td><code>dnf</code> · <code>.rpm</code></td><td>банки, корпоративные серверы</td></tr>
+    <tr><td>Alpine</td><td>Alpine Linux</td><td><code>apk</code></td><td>маленькие Docker-образы (~5 МБ)</td></tr>
+    <tr><td>Прочие</td><td>Arch, SUSE, NixOS</td><td><code>pacman</code>, <code>zypper</code></td><td>реже — личное или специальное применение</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Что такое LTS?</h4><p>Long Term Support — обновления безопасности 5 лет (Ubuntu) или 10 лет (RHEL / Rocky). Для серверов — только LTS.</p></div>
+    <div class="card" data-n="2"><h4>В курсе</h4><p>Основной — <b>Ubuntu 24.04 LTS</b>. Где есть отличия, показана и команда для Rocky 9.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Устройство</div>
+  <h2>Ядро, shell и терминал — кто что делает</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk">Вы — пишете команду</div>
+          <div class="blk">Shell (bash) + утилиты<br><span class="small">ls, cp, grep, systemctl …</span></div>
+          <div class="blk o">Ядро (Kernel)<br><span class="small">процессы · память · файловая система · сеть</span></div>
+          <div class="blk o">Железо<br><span class="small">CPU · RAM · диск · сетевая карта</span></div>
+        </div>
+      </div>
+      <div class="small muted">команда → system call</div>
+      <pre class="term">
+$ echo $SHELL
+/bin/bash
+$ uname -r
+6.8.0-45-generic</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ядро (Kernel)</h4><p>Управляет железом: процессы, память, диск, сеть. Напрямую вы с ним не общаетесь.</p></div>
+      <div class="card" data-n="2"><h4>Shell (оболочка)</h4><p>Программа, которая понимает введённую вами команду и передаёт её ядру. Стандартный — <code>bash</code>; другие: <code>zsh</code>, <code>fish</code>.</p></div>
+      <div class="card" data-n="3"><h4>Терминал</h4><p>Окно для работы с shell: приложение «Терминал» на ноутбуке или SSH-сессия.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Приглашение</div>
+  <h2>Что говорит вам командная строка</h2>
+  <pre class="term">
+dev@web01:~/app$ ls -la /etc</pre>
+  <table class="tbl">
+    <tr><th>Часть</th><th>Значение</th></tr>
+    <tr><td><code>dev</code></td><td>пользователь</td></tr>
+    <tr><td><code>web01</code></td><td>имя хоста</td></tr>
+    <tr><td><code>~/app</code></td><td>текущая папка</td></tr>
+    <tr><td><code>$</code> / <code>#</code></td><td><code>$</code> — обычный пользователь; <code>#</code> — root (осторожно!)</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Структура команды</h4><p><code>команда [опции] [аргументы]</code> — например <code>ls -l /etc</code>. Пробел — разделитель.</p></div>
+    <div class="card" data-n="2"><h4>Короткие и длинные опции</h4><p><code>-a</code> = <code>--all</code>. Короткие можно объединять: <code>ls -l -a -h</code> = <code>ls -lah</code>.</p></div>
+    <div class="card" data-n="3"><h4>Регистр букв</h4><p>В Linux <code>ls</code> ≠ <code>LS</code>, <code>File.txt</code> ≠ <code>file.txt</code>. Команды пишутся строчными буквами.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Первые команды</div>
+  <h2>Знакомство с сервером — 10 команд</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>whoami</code></td><td>кто я (имя пользователя)</td></tr>
+        <tr><td><code>hostname</code></td><td>имя сервера</td></tr>
+        <tr><td><code>pwd</code></td><td>в какой папке я сейчас</td></tr>
+        <tr><td><code>ls -lah</code></td><td>файлы, включая скрытые</td></tr>
+        <tr><td><code>cd /etc</code> · <code>cd ~</code> · <code>cd -</code></td><td>перейти в папку · домой · назад</td></tr>
+        <tr><td><code>date</code></td><td>текущие дата и время</td></tr>
+        <tr><td><code>uptime</code></td><td>время работы и нагрузка</td></tr>
+        <tr><td><code>uname -a</code></td><td>версия ядра и архитектура</td></tr>
+        <tr><td><code>echo "matn"</code></td><td>вывести текст</td></tr>
+        <tr><td><code>clear</code> (<kbd>Ctrl</kbd>+<kbd>L</kbd>)</td><td>очистить экран</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ whoami
+dev
+$ hostname
+devops-ali
+$ pwd
+/home/dev
+$ uptime
+ 14:05:12 up 2:31,  1 user,  load average: 0.08, 0.03, 0.01
+$ cat /etc/os-release | head -2
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"</pre>
+      <div class="small muted">Сохранить вывод в файл: <code>uname -r &gt; os.txt</code> (перезаписывает), <code>date &gt;&gt; os.txt</code> (дописывает). Подробнее — на 3-м уроке.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Горячие клавиши</div>
+  <h2>Быстрая работа в терминале — без мыши</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Клавиша</th><th>Что делает</th></tr>
+        <tr><td><kbd>Tab</kbd></td><td>автодополнение команды и пути; 2× — варианты</td></tr>
+        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>предыдущие команды</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>поиск по истории (печатайте — найдёт)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>остановить выполняющуюся команду</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>очистить экран</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Клавиша</th><th>Что делает</th></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>начало / конец строки</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>удалить до курсора / после курсора</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>удалить предыдущее слово</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>выйти из сессии (<code>exit</code>)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>копировать / вставить (в приложении-терминале)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Главное</span><kbd>Tab</kbd>. Не дописывайте путь до конца: <code>cd /et</code> + <kbd>Tab</kbd> → <code>cd /etc/</code>. Ошибок тоже меньше.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Справка</div>
+  <h2>Не знаете команду — умейте найти справку</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Когда используется</th></tr>
+        <tr><td><code>man ls</code></td><td>полное руководство: <code>/</code> — поиск, <code>n</code> — следующее, <code>q</code> — выход</td></tr>
+        <tr><td><code>ls --help</code></td><td>краткая справка — список опций</td></tr>
+        <tr><td><code>type cd</code></td><td>тип команды: встроенная в shell (<code>builtin</code>), alias или файл</td></tr>
+        <tr><td><code>which ls</code></td><td>полный путь к исполняемому файлу</td></tr>
+        <tr><td><code>man -k disk</code> (<code>apropos</code>)</td><td>не знаете название? — поиск по описанию</td></tr>
+        <tr><td><code>help cd</code></td><td>справка по встроенным командам shell</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ type cd
+cd is a shell builtin
+$ type ls
+ls is aliased to `ls --color=auto'
+$ which ls
+/usr/bin/ls
+$ man -k "free disk"
+df (1)  - report file system space usage</pre>
+      <div class="small muted">Разделы <code>man</code>: 1 — команды, 5 — конфигурационные файлы, 8 — команды администрирования. Например: <code>man 5 crontab</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · История и alias</div>
+  <h2><code>history</code>, <code>!!</code> и собственные сокращения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ history | tail -3
+  101  cd /etc
+  102  ls -lah
+  103  history | tail -3
+$ !102
+ls -lah
+$ apt update
+E: Could not open lock file …
+$ sudo !!
+sudo apt update</pre>
+      <div class="small muted"><code>!102</code> — повторяет 102-ю команду из истории. <code>sudo !!</code> — повторяет последнюю команду с <code>sudo</code>.</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+# добавьте в конец ~/.bashrc:
+alias ll='ls -alF'
+alias ..='cd ..'
+alias ports='ss -tulpn'</pre>
+      <pre class="term">
+$ source ~/.bashrc
+$ alias</pre>
+      <div class="small muted"><code>source ~/.bashrc</code> — применяет изменения сразу; <code>alias</code> — показывает все. Alias, введённый в терминале, живёт только в этой сессии — чтобы он был постоянным, добавьте его в <code>~/.bashrc</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · nano</div>
+  <h2>nano — простой и понятный редактор</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда / клавиша</th><th>Что делает</th></tr>
+        <tr><td><code>nano file.txt</code></td><td>открыть файл (если нет — создаст)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd></td><td>сохранить</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>X</kbd></td><td>выход (если не сохранено — спросит)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>поиск</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>U</kbd></td><td>вырезать / вставить строку</td></tr>
+        <tr><td><kbd>Alt</kbd>+<kbd>U</kbd></td><td>отмена (undo)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Подсказка внизу</h4><p><code>^X</code> = <kbd>Ctrl</kbd>+<kbd>X</kbd>, <code>M-U</code> = <kbd>Alt</kbd>+<kbd>U</kbd>. nano всегда показывает нужные клавиши внизу экрана.</p></div>
+      <div class="card" data-n="2"><h4>Когда nano</h4><p>Быстрая правка: изменить одну строку в конфиге, <code>crontab -e</code>, небольшой скрипт.</p></div>
+      <div class="card" data-n="3"><h4>С sudo</h4><p>Системные файлы: <code>sudo nano /etc/hosts</code>. Обычный пользователь не сможет их сохранить.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · vim</div>
+  <h2>vim — редактор, который есть на каждом сервере</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>INSERT</b><i>ввод текста</i></div><div class="ar w" data-l="i a o"></div>
+          <div class="nd or"><b>NORMAL</b><i>команды (<code>Esc</code>)</i></div><div class="ar w" data-l=":"></div>
+          <div class="nd"><b>:COMMAND</b><i><code>Enter</code> / <code>Esc</code> — возврат</i></div>
+        </div>
+        <div class="flow-sub"><b>VISUAL</b> — из NORMAL клавишей <code>v</code>: выделение</div>
+      </div>
+      <div class="box"><span class="lbl">Важно</span>vim всегда открывается в режиме NORMAL — чтобы печатать, сначала нажмите <code>i</code>.</div>
+      <div class="small muted">Практика: <code>vimtutor</code> — интерактивный урок на 30 минут (в домашнем задании).</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Клавиша</th><th>Что делает</th></tr>
+        <tr><td><code>i</code></td><td>начать ввод перед курсором</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>вернуться в режим NORMAL</td></tr>
+        <tr><td><code>:w</code> / <code>:q</code> / <code>:wq</code></td><td>сохранить / выйти / сохранить и выйти</td></tr>
+        <tr><td><code>:q!</code></td><td>выйти без сохранения — «побег из vim»</td></tr>
+        <tr><td><code>dd</code> / <code>u</code></td><td>удалить строку / отменить</td></tr>
+        <tr><td><code>/soʻz</code> <code>n</code></td><td>поиск / следующее совпадение</td></tr>
+        <tr><td><code>G</code> / <code>gg</code> / <code>o</code></td><td>в конец / в начало / новая строка</td></tr>
+        <tr><td><code>:%s/eski/yangi/g</code></td><td>заменить везде</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 ошибок, которые в первый день делают все</h2>
+  <div class="errs">
+    <div class="err"><h4>Заглавные буквы</h4><div class="bad">LS -la</div><div class="good">ls -la</div><p><code>LS: command not found</code> — Linux различает регистр.</p></div>
+    <div class="err"><h4>Пробел в имени</h4><div class="bad">cd My Folder</div><div class="good">cd "My Folder"</div><p>Пробел — разделитель. Используйте кавычки или <kbd>Tab</kbd>.</p></div>
+    <div class="err"><h4>Не выйти из vim</h4><div class="bad">Ctrl+C … Ctrl+Z …</div><div class="good">Esc :q! Enter</div><p><kbd>Ctrl</kbd>+<kbd>Z</kbd> не закрывает программу, а лишь отправляет её в фон.</p></div>
+    <div class="err"><h4>Пароль не виден</h4><div class="bad">sudo: <span class="uz">…пароль не вводится?</span></div><div class="good"><span class="uz">продолжайте печатать,</span> Enter</div><p>Из соображений безопасности символы пароля не отображаются.</p></div>
+    <div class="err"><h4>Нет пакета</h4><div class="bad">htop: command not found</div><div class="good">sudo apt install -y htop</div><p>Команды не существует — сначала установите пакет.</p></div>
+    <div class="err"><h4>Нет прав</h4><div class="bad">Permission denied</div><div class="good">sudo !!</div><p>Системный файл или порт — нужен <code>sudo</code>. Но делайте это осознанно.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения — 2 минуты</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part1-lab.sh --setup
+$ ls ~/lab1
+javoblar.txt  vim-me.txt
+$ cat ~/lab1/javoblar.txt
+2:
+3:
+4:
+7:
+8:</pre>
+      <div class="small muted">Если скрипта ещё нет на ВМ — см. слайд «Lab · Шаги» во Введении.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Правила</h4><ul class="dots">
+        <li>Все файлы — в папке <code>~/lab1/</code>.</li>
+        <li>Ответы на теоретические вопросы — в <code>~/lab1/javoblar.txt</code>, в виде <code>N: ответ</code>.</li>
+        <li>Файлы редактируйте в <code>nano</code> или <code>vim</code>.</li>
+        <li>После каждого задания: <code>--check L1</code> … <code>--check L10</code>.</li></ul></div>
+      <div class="card" data-n="2"><h4>Посмотреть задание</h4>
+        <pre class="term">
+$ ./linux-part1-lab.sh --task L6
+$ ./linux-part1-lab.sh --hint L6</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">L1–L5</span></div>
+  <h2>Базовые задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p><code>~/lab1/os.txt</code>: в 1-й строке версия ядра (<code>uname -r</code>), во 2-й — полное название дистрибутива (<code>PRETTY_NAME</code> из <code>/etc/os-release</code>).</p><div class="chk"><code>./linux-part1-lab.sh --check L1</code></div><div class="hint"><code>uname -r &gt; ~/lab1/os.txt</code>, затем добавьте название в <code>nano</code>.</div></div>
+    <div class="task" data-id="L2"><p>Найдите в <code>man ls</code> короткую опцию, сортирующую файлы по размеру → в строку <code>2:</code> файла <code>javoblar.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L2</code></div><div class="hint"><code>man ls</code>, затем <code>/size</code> и <code>n</code>.</div></div>
+    <div class="task" data-id="L3"><p>Какого типа команда <code>cd</code>? → в строку <code>3:</code> одно слово.</p><div class="chk"><code>./linux-part1-lab.sh --check L3</code></div><div class="hint"><code>type cd</code></div></div>
+    <div class="task" data-id="L4"><p>Где на диске находится программа <code>ls</code>? → в строку <code>4:</code> полный путь.</p><div class="chk"><code>./linux-part1-lab.sh --check L4</code></div><div class="hint"><code>which ls</code></div></div>
+    <div class="task" data-id="L5"><p>Создайте в <code>nano</code> файл <code>~/lab1/hello.txt</code>: 1-я строка — ваше имя, 2-я — <code>DevOps</code>, 3-я — сегодняшняя дата <code>YYYY-MM-DD</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L5</code></div><div class="hint"><code>nano ~/lab1/hello.txt</code> → печатайте → <kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd> → <kbd>Ctrl</kbd>+<kbd>X</kbd>. Дата: <code>date +%F</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L6–L10</span> ★</div>
+  <h2>Сложные задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="L6 ★"><p><code>vim ~/lab1/vim-me.txt</code>: удалите строку <code>DELETE ME</code>, замените везде <code>develop</code> → <code>production</code>, добавьте в конец <code>debug=false</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L6</code></div><div class="hint"><code>/DELETE</code> → <code>dd</code>; <code>:%s/develop/production/g</code>; <code>G</code> → <code>o</code> → печатайте → <kbd>Esc</kbd>; <code>:wq</code>.</div></div>
+    <div class="task" data-id="L7 ★"><p>Найдите через <code>man -k</code> команду, показывающую, кто сейчас вошёл в систему → в строку <code>7:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L7</code></div><div class="hint"><code>man -k logged</code> или <code>apropos "logged in"</code>.</div></div>
+    <div class="task" data-id="L8 ★"><p>Формат <code>date</code>, который выводит только номер дня в году (001–366) → в строку <code>8:</code> (например <code>+%…</code>).</p><div class="chk"><code>./linux-part1-lab.sh --check L8</code></div><div class="hint"><code>man date</code> → <code>/day of year</code>.</div></div>
+    <div class="task" data-id="L9 ★"><p>Добавьте в <code>~/.bashrc</code> постоянный alias: <code>lab</code> → <code>cd ~/lab1 &amp;&amp; ls -la</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L9</code></div><div class="hint"><code>nano ~/.bashrc</code> → в конец <code>alias lab='cd ~/lab1 &amp;&amp; ls -la'</code> → <code>source ~/.bashrc</code>.</div></div>
+    <div class="task" data-id="L10 ★"><p>Сохраните последние 20 введённых команд в <code>~/lab1/history.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L10</code></div><div class="hint"><code>history 20 &gt; ~/lab1/history.txt</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>До следующего урока</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Оставшиеся задания</b> — E1–E10 и L1–L10: всё зелёное, <code>--check all</code>. Отправьте в группу результат и скриншот кода.</p></div>
+    <div class="task"><p><b>2. vimtutor</b> — <code>vimtutor</code>, 30 минут. В конце запомните команды глав 1–3.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: паспорт сервера</b> — создайте в <code>vim</code> файл <code>~/lab1/passport.txt</code>. Внутри: имя хоста, название и версия ОС, ядро, число CPU, RAM, размер диска, IP-адрес, часовой пояс. Рядом с каждым значением укажите, какой командой вы его нашли (<code>hostname</code>, <code>nproc</code>, <code>free -h</code>, <code>df -h /</code>, <code>ip -br a</code>, <code>timedatectl</code>). Новые команды найдите сами через <code>man</code> и <code>--help</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: файловая система (FHS), навигация, работа с файлами и пакеты (<code>apt</code> / <code>dnf</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 1</div>
+  <h2>Первые шаги в Linux — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Данные</h5><dl>
+      <dt><code>whoami</code> | <code>hostname</code></dt><dd>пользователь / хост</dd>
+      <dt><code>uname -r</code></dt><dd>версия ядра</dd>
+      <dt><code>cat /etc/os-release</code></dt><dd>название ОС</dd>
+      <dt><code>uptime</code></dt><dd>время работы, нагрузка</dd>
+      <dt><code>date +%F</code></dt><dd>дата YYYY-MM-DD</dd></dl></div>
+    <div class="cs"><h5>Навигация</h5><dl>
+      <dt><code>pwd</code></dt><dd>текущая папка</dd>
+      <dt><code>ls -lah</code></dt><dd>всё, подробно</dd>
+      <dt><code>cd /etc</code> | <code>cd ~</code></dt><dd>в папку / домой</dd>
+      <dt><code>cd -</code></dt><dd>предыдущая папка</dd>
+      <dt><code>clear</code> | <code>Ctrl+L</code></dt><dd>очистить экран</dd></dl></div>
+    <div class="cs"><h5>Справка</h5><dl>
+      <dt><code>man X</code></dt><dd>руководство (q — выход)</dd>
+      <dt><code>X --help</code></dt><dd>краткая справка</dd>
+      <dt><code>type X</code></dt><dd>тип команды</dd>
+      <dt><code>which X</code></dt><dd>путь к файлу</dd>
+      <dt><code>man -k soʻz</code></dt><dd>поиск по описанию</dd></dl></div>
+    <div class="cs"><h5>История</h5><dl>
+      <dt><code>history</code></dt><dd>история команд</dd>
+      <dt><code>Ctrl+R</code></dt><dd>поиск по истории</dd>
+      <dt><code>!!</code> | <code>sudo !!</code></dt><dd>повторить последнюю</dd>
+      <dt><code>!102</code></dt><dd>102-я команда</dd>
+      <dt><code>alias ll='ls -alF'</code></dt><dd>сокращение</dd></dl></div>
+    <div class="cs"><h5>nano</h5><dl>
+      <dt><code>nano f.txt</code></dt><dd>открыть</dd>
+      <dt><code>Ctrl+O</code>, <code>Enter</code></dt><dd>сохранить</dd>
+      <dt><code>Ctrl+X</code></dt><dd>выход</dd>
+      <dt><code>Ctrl+W</code></dt><dd>поиск</dd>
+      <dt><code>Ctrl+K</code> / <code>Ctrl+U</code></dt><dd>вырезать / вставить</dd></dl></div>
+    <div class="cs"><h5>vim</h5><dl>
+      <dt><code>i</code> | <code>Esc</code></dt><dd>ввод / NORMAL</dd>
+      <dt><code>:wq</code> | <code>:q!</code></dt><dd>сохранить и выйти / выйти без сохранения</dd>
+      <dt><code>dd</code> | <code>u</code></dt><dd>удалить / undo</dd>
+      <dt><code>/soʻz</code> <code>n</code></dt><dd>поиск</dd>
+      <dt><code>:%s/a/b/g</code></dt><dd>замена</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">День 1 · Итоги</div>
+  <h2>Терминал — ваше рабочее место</h2>
+  <p class="lead">Сегодня вы получили свой сервер, вошли на него по SSH-ключу и набрали первые команды. Теперь любую новую команду вы можете изучить сами через <code>man</code> и <code>--help</code>.</p>
+  <div class="points"><div>Сервер: ВМ + SSH-ключ</div><div>Справка: <code>man</code>, <code>--help</code>, <code>type</code></div><div>Редакторы: <code>nano</code> и <code>vim</code></div></div>
+</section>
+
+</body>
+</html>

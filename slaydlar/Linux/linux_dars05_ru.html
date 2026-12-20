@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 5 — Пользователи и права · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): /etc/passwd, shadow, group, useradd/usermod/userdel/passwd, groupadd/gpasswd/newgrp, rwx, chmod, chown/chgrp, umask, SUID/SGID/sticky, sudo/visudo/sudoers.d, ACL (setfacl/getfacl), namei, install -d
+     Kerak boʻladi: Linux · Dars 1–4 (ls -l, find, stat, nano) -->
+<body data-modul="Linux" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 5 · 2 часа</div>
+  <h1>Пользователи и права</h1>
+  <div class="sub">Кто что может читать, записывать и запускать</div>
+  <div class="goal"><b>Цель главы:</b> создавать пользователей и группы, настраивать права на файлы через <code>chmod</code> / <code>chown</code>, безопасно выдавать <code>sudo</code>.</div>
+  <div class="chips">Разберём: <span><code>/etc/passwd</code></span><span><code>useradd</code>, <code>usermod</code></span><span>группы</span><span><code>rwx</code></span><span><code>chmod</code>, <code>chown</code></span><span>SUID, SGID, sticky</span><span><code>sudo</code></span><span>ACL</span><span>лаба</span></div>
+  <div class="date">Linux · Урок 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем нужно</div>
+  <h2>Принцип наименьших привилегий</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Каждый сервис — свой пользователь</h4><p><code>nginx</code> — <code>www-data</code>, PostgreSQL — <code>postgres</code>. Если сервис взломают, атакующий получит права только этого пользователя, а не <code>root</code>.</p></div>
+      <div class="card" data-n="2"><h4>Люди — с личными учётками</h4><p>Общего админского пароля нет. Каждый входит под своим логином, при необходимости — <code>sudo</code>, и всё остаётся в логе.</p></div>
+      <div class="card" data-n="3"><h4>Deploy — отдельный пользователь</h4><p>CI/CD заходит на сервер как <code>deploy</code> и может писать только в <code>/srv/app</code>.</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ps -eo user,comm | sort -u | head -6
+USER     COMMAND
+dev      bash
+postgres postgres
+root     sshd
+systemd+ systemd-resolve
+www-data nginx</pre>
+      <div class="alert">Реальная ситуация: <code>chmod -R 777 /var/www</code> — не «заработало», а «открыто для всех».</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · /etc/passwd</div>
+  <h2>Где хранится пользователь</h2>
+  <pre class="term">
+dev:x:1001:1001:Dev User:/home/dev:/bin/bash</pre>
+  <div class="small muted"><code>login</code> : <code>x</code> (пароль → <code>/etc/shadow</code>) : <code>UID</code> : <code>GID</code> : комментарий (GECOS) : домашняя папка : shell</div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Файл</th><th>Что внутри</th><th>Кто читает</th></tr>
+        <tr><td><code>/etc/passwd</code></td><td>login, UID, GID, домашняя папка, shell</td><td>все</td></tr>
+        <tr><td><code>/etc/shadow</code></td><td>хеш пароля, сроки</td><td>только root</td></tr>
+        <tr><td><code>/etc/group</code></td><td>группы и их участники</td><td>все</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>UID</th><th>Кто</th></tr>
+        <tr><td><code>0</code></td><td>root — без ограничений</td></tr>
+        <tr><td><code>1–999</code></td><td>системные / сервисные пользователи</td></tr>
+        <tr><td><code>1000+</code></td><td>люди (в Rocky так же)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Не правьте файлы вручную — для этого есть <code>useradd</code>, <code>usermod</code>, <code>vipw</code>. Для чтения: <code>getent passwd dev</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Создание пользователя</div>
+  <h2><code>useradd</code>, <code>passwd</code>, <code>usermod</code>, <code>userdel</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>sudo useradd -m -s /bin/bash ali</code></td><td>с домашней папкой (<code>-m</code>) и shell</td></tr>
+        <tr><td><code>sudo passwd ali</code></td><td>задать пароль</td></tr>
+        <tr><td><code>sudo usermod -aG sudo ali</code></td><td>добавить в дополнительную группу (Rocky: <code>wheel</code>)</td></tr>
+        <tr><td><code>sudo usermod -L ali</code> | <code>-U</code></td><td>заблокировать / разблокировать</td></tr>
+        <tr><td><code>sudo userdel -r ali</code></td><td>удалить вместе с домашней папкой</td></tr>
+        <tr><td><code>sudo useradd -r -s /usr/sbin/nologin app</code></td><td>сервисный пользователь: системный UID, без входа</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ id ali
+uid=1001(ali) gid=1001(ali) groups=1001(ali),27(sudo)</pre>
+      <div class="alert"><b>Разница Ubuntu и Rocky.</b> В Ubuntu <code>useradd</code> не создаёт домашнюю папку, а shell будет <code>/bin/sh</code> — <code>-m -s</code> обязательны. В Rocky оба параметра есть по умолчанию.</div>
+      <div class="card" data-n="i"><h4>adduser</h4><p>В Ubuntu — удобный скрипт с вопросами-ответами. В Rocky — это сам <code>useradd</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Группы</div>
+  <h2>Группа — способ дать права нескольким людям</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>sudo groupadd devteam</code></td><td>создать группу</td></tr>
+        <tr><td><code>sudo usermod -aG devteam ali</code></td><td>добавить (<code>-a</code> — чтобы остальные группы сохранились!)</td></tr>
+        <tr><td><code>sudo gpasswd -d ali devteam</code></td><td>убрать из группы</td></tr>
+        <tr><td><code>id ali</code> | <code>groups ali</code></td><td>посмотреть членство</td></tr>
+        <tr><td><code>getent group devteam</code></td><td>участники группы</td></tr>
+        <tr><td><code>newgrp devteam</code></td><td>перейти в новую группу без повторного входа</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo usermod -aG devteam $USER
+$ id -nG
+dev sudo
+$ exit                        # войдите заново
+$ id -nG
+dev sudo devteam</pre>
+      <div class="small muted">Новая группа не видна в текущей сессии — войдите заново или <code>newgrp</code>. С группой Docker происходит то же самое.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · rwx</div>
+  <h2>3 вида «кто» × 3 вида прав</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Право</th><th>На файл</th><th>На папку</th></tr>
+        <tr><td><code>r</code> — read</td><td>читать содержимое (<code>cat</code>)</td><td>список имён (<code>ls</code>)</td></tr>
+        <tr><td><code>w</code> — write</td><td>изменять</td><td>создавать / удалять / переименовывать внутри</td></tr>
+        <tr><td><code>x</code> — execute</td><td>запускать как программу</td><td>входить внутрь (<code>cd</code>) и обращаться к файлам</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls -l deploy.sh
+-rwxr-x--- 1 dev devteam 812 Oct 26 10:02 deploy.sh
+$ ls -ld /srv/app
+drwxr-s--- 2 deploy devteam 4096 Oct 26 10:05 /srv/app</pre>
+      <div class="small muted">Linux проверяет: вы владелец → член группы → остальные. Срабатывает первое совпадение. Для <code>root</code> ограничений нет.</div>
+    </div>
+  </div>
+  <div class="alert">Если у папки нет <code>x</code>, войти в неё нельзя, даже если у файла внутри есть <code>r</code>. Удаление файла определяется правом на папку (<code>w</code>), а не на файл.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · chmod</div>
+  <h2>Изменение прав: буквы и цифры</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>u</code> владелец</th><th><code>g</code> группа</th><th><code>o</code> остальные</th></tr>
+        <tr><td>буквы</td><td><code>r w x</code></td><td><code>r - x</code></td><td><code>r - -</code></td></tr>
+        <tr><td>цифры</td><td><code>4 2 1</code></td><td><code>4 0 1</code></td><td><code>4 0 0</code></td></tr>
+        <tr><td>сумма</td><td><code>7</code></td><td><code>5</code></td><td><code>4</code></td></tr>
+      </table>
+      <div class="box"><code>chmod 754 deploy.sh</code> = <code>chmod u=rwx,g=rx,o=r deploy.sh</code></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Результат</th></tr>
+        <tr><td><code>chmod u+x s.sh</code></td><td>выполнение для владельца</td></tr>
+        <tr><td><code>chmod g-w,o= f</code></td><td>убрать запись у группы, остальным — ничего</td></tr>
+        <tr><td><code>chmod 640 app.conf</code></td><td><code>rw-r-----</code> — конфиг</td></tr>
+        <tr><td><code>chmod 600 ~/.ssh/id_ed25519</code></td><td>только владелец — SSH-ключ</td></tr>
+        <tr><td><code>chmod 755 dir</code></td><td><code>rwxr-xr-x</code> — обычная папка</td></tr>
+        <tr><td><code>chmod -R g+rX dir</code></td><td><code>X</code> — только для папок и исполняемых файлов</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Чаще всего: <code>644</code> файл, <code>755</code> папка/скрипт, <code>640</code> конфиг, <code>600</code> ключ и <code>.env</code>. <code>777</code> — почти никогда.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · chown и umask</div>
+  <h2>Смена владельца и права по умолчанию</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>sudo chown deploy f</code></td><td>сменить владельца</td></tr>
+        <tr><td><code>sudo chown deploy:devteam f</code></td><td>владелец и группа</td></tr>
+        <tr><td><code>sudo chown -R www-data: /var/www/app</code></td><td>рекурсивно, группа = основная группа пользователя</td></tr>
+        <tr><td><code>sudo chgrp devteam f</code></td><td>только группа</td></tr>
+        <tr><td><code>stat -c '%U:%G %a %n' f</code></td><td>владелец и права цифрами</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ umask
+0022
+$ touch f &amp;&amp; mkdir d &amp;&amp; ls -ld f d
+-rw-r--r-- 1 dev dev    0 Oct 26 10:10 f
+drwxr-xr-x 2 dev dev 4096 Oct 26 10:10 d
+$ umask 027 &amp;&amp; touch g &amp;&amp; ls -l g
+-rw-r----- 1 dev dev    0 Oct 26 10:10 g</pre>
+      <div class="small muted"><code>umask</code> — права, которые вычитаются у нового файла: <code>666 − 022 = 644</code> (файл), <code>777 − 022 = 755</code> (папка).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Специальные биты</div>
+  <h2>SUID, SGID и sticky bit</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Бит</th><th>Где</th><th>Что делает</th><th>Установка</th></tr>
+        <tr><td>SUID <code>s</code></td><td>на файле</td><td>программа запускается с правами владельца (<code>/usr/bin/passwd</code>)</td><td><code>chmod u+s</code> · <code>4xxx</code></td></tr>
+        <tr><td>SGID <code>s</code></td><td>на папке</td><td>новые файлы наследуют группу папки</td><td><code>chmod g+s</code> · <code>2xxx</code></td></tr>
+        <tr><td>sticky <code>t</code></td><td>на папке</td><td>удалить файл может только его владелец (<code>/tmp</code>)</td><td><code>chmod +t</code> · <code>1xxx</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls -l /usr/bin/passwd
+-rwsr-xr-x 1 root root 64152 /usr/bin/passwd
+$ ls -ld /tmp
+drwxrwxrwt 18 root root 4096 /tmp
+$ sudo chmod 2775 /srv/app &amp;&amp; ls -ld /srv/app
+drwxrwsr-x 2 deploy devteam 4096 /srv/app</pre>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Рецепт</span>Командная папка: <code>chown :devteam</code> + <code>chmod 2775</code> — каждый создаваемый файл автоматически окажется в группе <code>devteam</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · sudo</div>
+  <h2>Безопасная выдача прав root</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo visudo -f /etc/sudoers.d/deploy
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart myapp
+%devteam ALL=(ALL) ALL
+$ sudo -l -U deploy
+    (root) NOPASSWD: /usr/bin/systemctl restart myapp
+$ sudo -i            # root shell (вместо su -)</pre>
+      <table class="tbl">
+        <tr><th>Часть</th><th>Значение</th></tr>
+        <tr><td><code>deploy</code> / <code>%devteam</code></td><td>кто (пользователь / группа)</td></tr>
+        <tr><td><code>ALL=</code></td><td>на каком хосте</td></tr>
+        <tr><td><code>(root)</code></td><td>от чьего имени</td></tr>
+        <tr><td><code>NOPASSWD:</code></td><td>без пароля (только для конкретной команды!)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Только visudo</h4><p><code>sudoers</code> с синтаксической ошибкой — и никто не сможет выполнить <code>sudo</code>. <code>visudo</code> проверяет файл перед сохранением.</p></div>
+      <div class="card" data-n="2"><h4>/etc/sudoers.d/</h4><p>Пишите отдельный файл, а не правьте основной. В имени не должно быть точки — <code>deploy.conf</code> будет проигнорирован.</p></div>
+      <div class="card" data-n="3"><h4>Аудит</h4><p>Кто что делал: Ubuntu <code>/var/log/auth.log</code>, Rocky <code>/var/log/secure</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · ACL и namei</div>
+  <h2>Исключение для одного пользователя и «где закрыто?»</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo setfacl -m u:backup:rX /srv/app
+$ getfacl /srv/app
+# владелец: deploy
+# группа: devteam
+user::rwx
+user:backup:r-x
+group::rwx
+$ ls -ld /srv/app
+drwxrwsr-x+ 2 deploy devteam 4096 /srv/app</pre>
+      <div class="small muted">Знак <code>+</code> — у файла есть ACL. Удаление: <code>setfacl -x u:backup dir</code>.</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ namei -l /srv/app/config/db.env
+f: /srv/app/config/db.env
+drwxr-xr-x root   root    /
+drwxr-xr-x root   root    srv
+drwxrws--- deploy devteam app
+drwx------ deploy deploy  config
+-rw-r----- deploy devteam db.env</pre>
+      <div class="small muted">«Permission denied» — показывает каждую папку на пути. Здесь папка <code>config</code> закрыта для группы.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Практика</div>
+  <h2>Подготовка сервера для пользователя deploy</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo groupadd devteam
+$ sudo useradd -m -s /bin/bash -G devteam deploy
+$ sudo install -d -o deploy -g devteam -m 2775 /srv/app
+$ sudo install -d -m 700 -o deploy -g deploy ~deploy/.ssh
+$ sudo cp ci_key.pub ~deploy/.ssh/authorized_keys
+$ sudo chown deploy: ~deploy/.ssh/authorized_keys
+$ sudo chmod 600 ~deploy/.ssh/authorized_keys
+$ sudo visudo -f /etc/sudoers.d/deploy</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>install -d</h4><p>Создаёт папку и сразу задаёт владельца и права одной командой — вместо <code>mkdir</code> + <code>chown</code> + <code>chmod</code>.</p></div>
+      <div class="card" data-n="2"><h4>Ключ, а не пароль</h4><p>Не задавайте <code>deploy</code> пароль. CI входит только по SSH-ключу; <code>sshd</code> отвергнет ключ, если права на <code>.ssh</code> неверны.</p></div>
+      <div class="card" data-n="3"><h4>Одна команда</h4><p>В <code>sudoers</code> — только <code>systemctl restart myapp</code>, больше ничего.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с правами</h2>
+  <div class="errs">
+    <div class="err"><h4>usermod -G без -a</h4><div class="bad">usermod -G docker ali</div><div class="good">usermod -aG docker ali</div><p>Без <code>-a</code> ali выйдет из всех остальных групп (и из <code>sudo</code> тоже!).</p></div>
+    <div class="err"><h4>«Не работает — 777»</h4><div class="bad">chmod -R 777 /var/www</div><div class="good">chown -R www-data: /var/www; chmod 750</div><p>Скрывает проблему и открывает запись для всех.</p></div>
+    <div class="err"><h4>sudoers в nano</h4><div class="bad">sudo nano /etc/sudoers</div><div class="good">sudo visudo -f /etc/sudoers.d/x</div><p>Одна ошибка — и <code>sudo</code> перестанет работать совсем.</p></div>
+    <div class="err"><h4>Нет x на папке</h4><div class="bad">chmod 644 /srv/app</div><div class="good">chmod 755 /srv/app</div><p>В папку без <code>x</code> не войти — файлы внутри тоже закрыты.</p></div>
+    <div class="err"><h4>Группа нужна сразу</h4><div class="bad">usermod -aG …; docker ps</div><div class="good"><span class="uz">войти заново или</span> newgrp</div><p>Группы загружаются только при входе.</p></div>
+    <div class="err"><h4>Права на SSH-ключ</h4><div class="bad">chmod 644 ~/.ssh/id_ed25519</div><div class="good">chmod 600 ~/.ssh/id_ed25519</div><p><code>ssh</code> откажется использовать открытый ключ: <code>UNPROTECTED PRIVATE KEY FILE</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup U
+[sudo] password for dev:
+✓ ~/perm-lab/javoblar.txt
+✓ ~/perm-lab/www   (hammasi 777 — U7 uchun)
+✓ /srv/share/docs/file1..3.txt
+✓ /srv/puzzle/…/secret.txt   (U10)
+$ sudo -v                    # перед проверкой
+$ ./linux-part2-lab.sh --check U1</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>Нужен sudo.</b> Эта лаба создаёт системных пользователей — выполняйте её только на своей ВМ.</div>
+      <div class="card" data-n="1"><h4>Перед проверкой <code>sudo -v</code></h4><p>Некоторые проверки работают через <code>sudo -n</code> — введите пароль заранее один раз.</p></div>
+      <div class="card" data-n="2"><h4>Очистка</h4><p>После лабораторной: <code>./linux-part2-lab.sh --clean U</code> — созданные пользователи и папки удаляются.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">U1–U5</span></div>
+  <h2>Урок 5 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="U1"><p>Создайте пользователя <code>dev_user</code>: с домашней папкой, shell <code>/bin/bash</code>, пароль задан.</p><div class="chk"><code>./linux-part2-lab.sh --check U1</code></div><div class="hint"><code>sudo useradd -m -s /bin/bash dev_user</code> и <code>sudo passwd dev_user</code>. Проверка: <code>id dev_user</code>.</div></div>
+    <div class="task" data-id="U2"><p>Группа <code>app_team</code>; добавьте в неё <code>dev_user</code> и себя (остальные ваши группы должны сохраниться).</p><div class="chk"><code>./linux-part2-lab.sh --check U2</code></div><div class="hint"><code>groupadd</code>, затем <code>usermod -aG app_team …</code> — два раза.</div></div>
+    <div class="task" data-id="U3"><p>Группа <code>/srv/share</code> — <code>app_team</code>, включён бит SGID, группа может писать.</p><div class="chk"><code>./linux-part2-lab.sh --check U3</code></div><div class="hint"><code>sudo chgrp app_team /srv/share</code>, <code>sudo chmod 2775 /srv/share</code>. Проверка: <code>ls -ld</code>.</div></div>
+    <div class="task" data-id="U4"><p><code>/srv/share/docs/file1.txt</code>: владелец читает и пишет, группа только читает, остальным — ничего.</p><div class="chk"><code>./linux-part2-lab.sh --check U4</code></div><div class="hint"><code>sudo chmod 640 …</code> или <code>u=rw,g=r,o=</code>. Проверка: <code>stat -c '%a' …</code>.</div></div>
+    <div class="task" data-id="U5"><p>Сервисный пользователь <code>appsvc</code>: системный UID (&lt; 1000), без домашней папки, shell <code>/usr/sbin/nologin</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U5</code></div><div class="hint"><code>sudo useradd -r -s /usr/sbin/nologin appsvc</code>. Проверка: <code>getent passwd appsvc</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">U6–U10</span> ★</div>
+  <h2>Урок 5 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="U6 ★"><p><code>dev_user</code> должен без пароля выполнять только <code>systemctl restart nginx</code> — в отдельном файле <code>/etc/sudoers.d/dev_user</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U6</code></div><div class="hint"><code>sudo visudo -f /etc/sudoers.d/dev_user</code> → <code>dev_user ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx</code>. Проверка: <code>sudo -l -U dev_user</code>.</div></div>
+    <div class="task" data-id="U7 ★"><p>В <code>~/perm-lab/www</code> всё <code>777</code>. Исправьте: папки <code>750</code>, файлы <code>640</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U7</code></div><div class="hint"><code>find … -type d -exec chmod 750 {} +</code> и <code>640</code> для <code>-type f</code>.</div></div>
+    <div class="task" data-id="U8 ★"><p><code>/srv/deploy</code>: группа <code>deployers</code>, права <code>3770</code> (SGID + sticky, закрыто для остальных).</p><div class="chk"><code>./linux-part2-lab.sh --check U8</code></div><div class="hint"><code>groupadd</code>, <code>install -d -g deployers -m 3770 /srv/deploy</code> или <code>chgrp</code> + <code>chmod</code>.</div></div>
+    <div class="task" data-id="U9 ★"><p>Пользователь <code>auditor</code> должен только читать <code>/srv/share/docs</code> — не меняя владельца и группу.</p><div class="chk"><code>./linux-part2-lab.sh --check U9</code></div><div class="hint">ACL: <code>sudo setfacl -m u:auditor:rX /srv/share/docs</code>. Проверка: <code>getfacl</code>.</div></div>
+    <div class="task" data-id="U10 ★"><p><code>dev_user</code> не может прочитать <code>/srv/puzzle/a/b/c/secret.txt</code>. Какая папка мешает? → <code>U10:</code>. Затем исправьте, не давая остальным права на запись.</p><div class="chk"><code>./linux-part2-lab.sh --check U10</code></div><div class="hint"><code>namei -l</code> покажет преграду. Исправление: <code>o+x</code> (или ACL). Проверка: <code>sudo -u dev_user cat …</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 5</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — U6–U10: <code>sudo -v</code>, затем <code>./linux-part2-lab.sh --check U</code>. Результат и код — в группу.</p></div>
+    <div class="task"><p><b>2. Ваш сервер</b> — <code>find / -perm -4000 -type f 2&gt;/dev/null</code> — список SUID-файлов. Напишите, зачем нужен SUID для 3 из них.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: командный сервер</b> — <code>alice</code> и <code>bob</code> — в группе <code>devteam</code>, <code>carol</code> — в группе <code>qa</code>. <code>/srv/project</code>: <code>devteam</code> пишет (SGID), <code>qa</code> только читает (ACL), остальным — ничего. Файл, созданный <code>bob</code>, должна уметь редактировать <code>alice</code> (обратите внимание на <code>umask</code>). <code>alice</code> должна выполнять через <code>sudo</code> только <code>systemctl restart nginx</code>. Доказательство: вывод <code>namei -l</code>, <code>getfacl /srv/project</code>, <code>sudo -l -U alice</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: процессы — <code>ps</code>, <code>top</code>, сигналы, фоновые задачи, <code>nice</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 5</div>
+  <h2>Пользователи и права — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Пользователь</h5><dl>
+      <dt><code>useradd -m -s /bin/bash u</code></dt><dd>создать</dd>
+      <dt><code>passwd u</code></dt><dd>пароль</dd>
+      <dt><code>usermod -aG g u</code></dt><dd>добавить в группу</dd>
+      <dt><code>usermod -L u</code></dt><dd>заблокировать</dd>
+      <dt><code>userdel -r u</code></dt><dd>удалить</dd></dl></div>
+    <div class="cs"><h5>Группа и сведения</h5><dl>
+      <dt><code>groupadd g</code></dt><dd>группа</dd>
+      <dt><code>gpasswd -d u g</code></dt><dd>убрать</dd>
+      <dt><code>id u</code> | <code>groups u</code></dt><dd>членство</dd>
+      <dt><code>getent passwd u</code></dt><dd>запись</dd>
+      <dt><code>newgrp g</code></dt><dd>без повторного входа</dd></dl></div>
+    <div class="cs"><h5>Права</h5><dl>
+      <dt><code>chmod 640 f</code></dt><dd>цифрами</dd>
+      <dt><code>chmod u+x,o= f</code></dt><dd>буквами</dd>
+      <dt><code>chmod -R g+rX d</code></dt><dd>рекурсивно, X</dd>
+      <dt><code>chown u:g f</code></dt><dd>владелец</dd>
+      <dt><code>umask 027</code></dt><dd>по умолчанию</dd></dl></div>
+    <div class="cs"><h5>Специальные биты</h5><dl>
+      <dt><code>chmod u+s</code> | <code>4755</code></dt><dd>SUID</dd>
+      <dt><code>chmod g+s</code> | <code>2775</code></dt><dd>SGID на папке</dd>
+      <dt><code>chmod +t</code> | <code>1777</code></dt><dd>sticky</dd>
+      <dt><code>find / -perm -4000</code></dt><dd>поиск SUID</dd>
+      <dt><code>ls -ld dir</code></dt><dd>права папки</dd></dl></div>
+    <div class="cs"><h5>sudo</h5><dl>
+      <dt><code>visudo -f /etc/sudoers.d/…</code></dt><dd>правило</dd>
+      <dt><code>u ALL=(root) NOPASSWD:…</code></dt><dd>формат</dd>
+      <dt><code>sudo -l -U u</code></dt><dd>разрешения</dd>
+      <dt><code>sudo -i</code></dt><dd>root shell</dd>
+      <dt><code>auth.log</code> | <code>secure</code></dt><dd>аудит</dd></dl></div>
+    <div class="cs"><h5>ACL и диагностика</h5><dl>
+      <dt><code>setfacl -m u:x:rX d</code></dt><dd>добавить ACL</dd>
+      <dt><code>getfacl d</code></dt><dd>посмотреть</dd>
+      <dt><code>setfacl -x u:x d</code></dt><dd>удалить</dd>
+      <dt><code>namei -l /path</code></dt><dd>права на путь</dd>
+      <dt><code>stat -c '%a %U:%G' f</code></dt><dd>число + владелец</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 5 · Итоги</div>
+  <h2>Нужное право — нужному человеку</h2>
+  <p class="lead">У каждого сервиса и человека — свой пользователь; команда — через группу; <code>root</code> — только через <code>sudo</code> и с записью в лог. Не <code>777</code>, а точные права.</p>
+  <div class="points"><div><code>useradd -m -s</code>, <code>usermod -aG</code></div><div><code>chmod 640</code>, <code>chown</code>, папка с SGID</div><div><code>visudo -f /etc/sudoers.d/…</code></div></div>
+</section>
+
+</body>
+</html>

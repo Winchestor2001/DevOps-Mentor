@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 5 — Foydalanuvchilar va huquqlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): /etc/passwd, shadow, group, useradd/usermod/userdel/passwd, groupadd/gpasswd/newgrp, rwx, chmod, chown/chgrp, umask, SUID/SGID/sticky, sudo/visudo/sudoers.d, ACL (setfacl/getfacl), namei, install -d
+     Kerak boʻladi: Linux · Dars 1–4 (ls -l, find, stat, nano) -->
+<body data-modul="Linux" data-dars="5">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 5 · 2 soat</div>
+  <h1>Foydalanuvchilar va huquqlar</h1>
+  <div class="sub">Kim nimani oʻqiy, yoza va ishga tushira oladi</div>
+  <div class="goal"><b>Bob maqsadi:</b> Foydalanuvchi va guruhlarni yaratish, fayl huquqlarini <code>chmod</code> / <code>chown</code> bilan sozlash, <code>sudo</code> ni xavfsiz berish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>/etc/passwd</code></span><span><code>useradd</code>, <code>usermod</code></span><span>guruhlar</span><span><code>rwx</code></span><span><code>chmod</code>, <code>chown</code></span><span>SUID, SGID, sticky</span><span><code>sudo</code></span><span>ACL</span><span>lab</span></div>
+  <div class="date">Linux · Dars 5 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega kerak</div>
+  <h2>Eng kam imtiyoz tamoyili</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Har bir servis — oʻz foydalanuvchisi</h4><p><code>nginx</code> — <code>www-data</code>, PostgreSQL — <code>postgres</code>. Servis buzilsa, hujumchi faqat oʻsha foydalanuvchi huquqlarini oladi, <code>root</code> ni emas.</p></div>
+      <div class="card" data-n="2"><h4>Odamlar — shaxsiy akkaunt bilan</h4><p>Umumiy admin paroli yoʻq. Har kim oʻz login i bilan kiradi, kerak boʻlsa <code>sudo</code> — va hammasi logda.</p></div>
+      <div class="card" data-n="3"><h4>Deploy — alohida foydalanuvchi</h4><p>CI/CD serverga <code>deploy</code> sifatida kiradi va faqat <code>/srv/app</code> ga yoza oladi.</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ps -eo user,comm | sort -u | head -6
+USER     COMMAND
+dev      bash
+postgres postgres
+root     sshd
+systemd+ systemd-resolve
+www-data nginx</pre>
+      <div class="alert">Real holat: <code>chmod -R 777 /var/www</code> — «ishladi» degani emas, «hamma uchun ochiq» degani.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · /etc/passwd</div>
+  <h2>Foydalanuvchi qayerda saqlanadi</h2>
+  <pre class="term">
+dev:x:1001:1001:Dev User:/home/dev:/bin/bash</pre>
+  <div class="small muted"><code>login</code> : <code>x</code> (parol → <code>/etc/shadow</code>) : <code>UID</code> : <code>GID</code> : izoh (GECOS) : uy papka : shell</div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Fayl</th><th>Nima bor</th><th>Kim oʻqiydi</th></tr>
+        <tr><td><code>/etc/passwd</code></td><td>login, UID, GID, uy papka, shell</td><td>hamma</td></tr>
+        <tr><td><code>/etc/shadow</code></td><td>parol xeshi, muddatlar</td><td>faqat root</td></tr>
+        <tr><td><code>/etc/group</code></td><td>guruhlar va aʼzolari</td><td>hamma</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>UID</th><th>Kim</th></tr>
+        <tr><td><code>0</code></td><td>root — cheklovsiz</td></tr>
+        <tr><td><code>1–999</code></td><td>tizim / servis foydalanuvchilari</td></tr>
+        <tr><td><code>1000+</code></td><td>odamlar (Rocky da ham shunday)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Fayllarni qoʻlda tahrirlamang — buning uchun <code>useradd</code>, <code>usermod</code>, <code>vipw</code> bor. Oʻqish uchun: <code>getent passwd dev</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Foydalanuvchi yaratish</div>
+  <h2><code>useradd</code>, <code>passwd</code>, <code>usermod</code>, <code>userdel</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>sudo useradd -m -s /bin/bash ali</code></td><td>uy papka (<code>-m</code>) va shell bilan</td></tr>
+        <tr><td><code>sudo passwd ali</code></td><td>parol oʻrnatish</td></tr>
+        <tr><td><code>sudo usermod -aG sudo ali</code></td><td>qoʻshimcha guruhga qoʻshish (Rocky: <code>wheel</code>)</td></tr>
+        <tr><td><code>sudo usermod -L ali</code> | <code>-U</code></td><td>bloklash / ochish</td></tr>
+        <tr><td><code>sudo userdel -r ali</code></td><td>uy papkasi bilan oʻchirish</td></tr>
+        <tr><td><code>sudo useradd -r -s /usr/sbin/nologin app</code></td><td>servis foydalanuvchisi: tizim UID, kirish yoʻq</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ id ali
+uid=1001(ali) gid=1001(ali) groups=1001(ali),27(sudo)</pre>
+      <div class="alert"><b>Ubuntu va Rocky farqi.</b> Ubuntu <code>useradd</code> uy papka yaratmaydi va shell <code>/bin/sh</code> boʻladi — <code>-m -s</code> majburiy. Rocky da ikkalasi sukut boʻyicha bor.</div>
+      <div class="card" data-n="i"><h4>adduser</h4><p>Ubuntu da — savol-javobli qulay skript. Rocky da — <code>useradd</code> ning oʻzi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Guruhlar</div>
+  <h2>Guruh — huquqlarni bir necha kishiga berish usuli</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>sudo groupadd devteam</code></td><td>guruh yaratish</td></tr>
+        <tr><td><code>sudo usermod -aG devteam ali</code></td><td>qoʻshish (<code>-a</code> — boshqa guruhlar saqlansin!)</td></tr>
+        <tr><td><code>sudo gpasswd -d ali devteam</code></td><td>guruhdan chiqarish</td></tr>
+        <tr><td><code>id ali</code> | <code>groups ali</code></td><td>aʼzolikni koʻrish</td></tr>
+        <tr><td><code>getent group devteam</code></td><td>guruh aʼzolari</td></tr>
+        <tr><td><code>newgrp devteam</code></td><td>qayta kirmasdan yangi guruhga oʻtish</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo usermod -aG devteam $USER
+$ id -nG
+dev sudo
+$ exit                        # qayta kiring
+$ id -nG
+dev sudo devteam</pre>
+      <div class="small muted">Yangi guruh joriy sessiyada koʻrinmaydi — qayta kiring yoki <code>newgrp</code>. Docker guruhida ham xuddi shu holat boʻladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · rwx</div>
+  <h2>Uch xil kim × uch xil huquq</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Huquq</th><th>Faylda</th><th>Papkada</th></tr>
+        <tr><td><code>r</code> — read</td><td>ichini oʻqish (<code>cat</code>)</td><td>nomlar roʻyxati (<code>ls</code>)</td></tr>
+        <tr><td><code>w</code> — write</td><td>oʻzgartirish</td><td>ichida yaratish / oʻchirish / nomini oʻzgartirish</td></tr>
+        <tr><td><code>x</code> — execute</td><td>dastur sifatida ishga tushirish</td><td>ichiga kirish (<code>cd</code>) va fayllarga murojaat</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls -l deploy.sh
+-rwxr-x--- 1 dev devteam 812 Oct 26 10:02 deploy.sh
+$ ls -ld /srv/app
+drwxr-s--- 2 deploy devteam 4096 Oct 26 10:05 /srv/app</pre>
+      <div class="small muted">Linux tekshiradi: siz egasimisiz → guruh aʼzosimisiz → boshqa. Birinchi mos kelgani ishlaydi. <code>root</code> uchun cheklov yoʻq.</div>
+    </div>
+  </div>
+  <div class="alert">Papkada <code>x</code> boʻlmasa, ichidagi faylga <code>r</code> boʻlsa ham kira olmaysiz. Fayl oʻchirish — papka huquqi (<code>w</code>), fayl huquqi emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · chmod</div>
+  <h2>Huquqlarni oʻzgartirish: harflar va raqamlar</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th><code>u</code> egasi</th><th><code>g</code> guruh</th><th><code>o</code> boshqalar</th></tr>
+        <tr><td>harflar</td><td><code>r w x</code></td><td><code>r - x</code></td><td><code>r - -</code></td></tr>
+        <tr><td>raqamlar</td><td><code>4 2 1</code></td><td><code>4 0 1</code></td><td><code>4 0 0</code></td></tr>
+        <tr><td>yigʻindi</td><td><code>7</code></td><td><code>5</code></td><td><code>4</code></td></tr>
+      </table>
+      <div class="box"><code>chmod 754 deploy.sh</code> = <code>chmod u=rwx,g=rx,o=r deploy.sh</code></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Natija</th></tr>
+        <tr><td><code>chmod u+x s.sh</code></td><td>egasiga bajarish</td></tr>
+        <tr><td><code>chmod g-w,o= f</code></td><td>guruhdan yozishni olib, boshqalarga hech narsa</td></tr>
+        <tr><td><code>chmod 640 app.conf</code></td><td><code>rw-r-----</code> — konfig</td></tr>
+        <tr><td><code>chmod 600 ~/.ssh/id_ed25519</code></td><td>faqat egasi — SSH kalit</td></tr>
+        <tr><td><code>chmod 755 dir</code></td><td><code>rwxr-xr-x</code> — oddiy papka</td></tr>
+        <tr><td><code>chmod -R g+rX dir</code></td><td><code>X</code> — faqat papka va bajariladigan fayllarga</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Tez-tez: <code>644</code> fayl, <code>755</code> papka/skript, <code>640</code> konfig, <code>600</code> kalit va <code>.env</code>. <code>777</code> — deyarli hech qachon.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · chown va umask</div>
+  <h2>Egasini almashtirish va sukut huquqlari</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>sudo chown deploy f</code></td><td>egasini almashtirish</td></tr>
+        <tr><td><code>sudo chown deploy:devteam f</code></td><td>egasi va guruhi</td></tr>
+        <tr><td><code>sudo chown -R www-data: /var/www/app</code></td><td>rekursiv, guruh = foydalanuvchining asosiy guruhi</td></tr>
+        <tr><td><code>sudo chgrp devteam f</code></td><td>faqat guruhi</td></tr>
+        <tr><td><code>stat -c '%U:%G %a %n' f</code></td><td>egasi va huquq raqamda</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ umask
+0022
+$ touch f &amp;&amp; mkdir d &amp;&amp; ls -ld f d
+-rw-r--r-- 1 dev dev    0 Oct 26 10:10 f
+drwxr-xr-x 2 dev dev 4096 Oct 26 10:10 d
+$ umask 027 &amp;&amp; touch g &amp;&amp; ls -l g
+-rw-r----- 1 dev dev    0 Oct 26 10:10 g</pre>
+      <div class="small muted"><code>umask</code> — yangi fayldan olib tashlanadigan huquqlar: <code>666 − 022 = 644</code> (fayl), <code>777 − 022 = 755</code> (papka).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Maxsus bitlar</div>
+  <h2>SUID, SGID va sticky bit</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Bit</th><th>Qayerda</th><th>Nima qiladi</th><th>Belgilash</th></tr>
+        <tr><td>SUID <code>s</code></td><td>faylda</td><td>dastur egasining huquqi bilan ishlaydi (<code>/usr/bin/passwd</code>)</td><td><code>chmod u+s</code> · <code>4xxx</code></td></tr>
+        <tr><td>SGID <code>s</code></td><td>papkada</td><td>yangi fayllar papka guruhini meros oladi</td><td><code>chmod g+s</code> · <code>2xxx</code></td></tr>
+        <tr><td>sticky <code>t</code></td><td>papkada</td><td>faylni faqat egasi oʻchira oladi (<code>/tmp</code>)</td><td><code>chmod +t</code> · <code>1xxx</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls -l /usr/bin/passwd
+-rwsr-xr-x 1 root root 64152 /usr/bin/passwd
+$ ls -ld /tmp
+drwxrwxrwt 18 root root 4096 /tmp
+$ sudo chmod 2775 /srv/app &amp;&amp; ls -ld /srv/app
+drwxrwsr-x 2 deploy devteam 4096 /srv/app</pre>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Retsept</span>Jamoa papkasi: <code>chown :devteam</code> + <code>chmod 2775</code> — hamma yaratgan fayl avtomatik <code>devteam</code> guruhida boʻladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · sudo</div>
+  <h2>Root huquqini xavfsiz berish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo visudo -f /etc/sudoers.d/deploy
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart myapp
+%devteam ALL=(ALL) ALL
+$ sudo -l -U deploy
+    (root) NOPASSWD: /usr/bin/systemctl restart myapp
+$ sudo -i            # root shell (su - oʻrniga)</pre>
+      <table class="tbl">
+        <tr><th>Qism</th><th>Maʼnosi</th></tr>
+        <tr><td><code>deploy</code> / <code>%devteam</code></td><td>kim (foydalanuvchi / guruh)</td></tr>
+        <tr><td><code>ALL=</code></td><td>qaysi hostda</td></tr>
+        <tr><td><code>(root)</code></td><td>kimning nomidan</td></tr>
+        <tr><td><code>NOPASSWD:</code></td><td>parolsiz (faqat aniq buyruqqa!)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Faqat visudo</h4><p>Sintaksis xatosi bilan saqlangan <code>sudoers</code> — hech kim <code>sudo</code> qila olmaydi. <code>visudo</code> saqlashdan oldin tekshiradi.</p></div>
+      <div class="card" data-n="2"><h4>/etc/sudoers.d/</h4><p>Asosiy faylni emas, alohida fayl yozing. Nomida nuqta boʻlmasin — <code>deploy.conf</code> eʼtiborsiz qoldiriladi.</p></div>
+      <div class="card" data-n="3"><h4>Audit</h4><p>Kim nima qilgani: Ubuntu <code>/var/log/auth.log</code>, Rocky <code>/var/log/secure</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · ACL va namei</div>
+  <h2>Bitta foydalanuvchiga istisno va «qayerda yopiq?»</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo setfacl -m u:backup:rX /srv/app
+$ getfacl /srv/app
+# owner: deploy
+# group: devteam
+user::rwx
+user:backup:r-x
+group::rwx
+$ ls -ld /srv/app
+drwxrwsr-x+ 2 deploy devteam 4096 /srv/app</pre>
+      <div class="small muted"><code>+</code> belgisi — faylda ACL bor. Oʻchirish: <code>setfacl -x u:backup dir</code>.</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ namei -l /srv/app/config/db.env
+f: /srv/app/config/db.env
+drwxr-xr-x root   root    /
+drwxr-xr-x root   root    srv
+drwxrws--- deploy devteam app
+drwx------ deploy deploy  config
+-rw-r----- deploy devteam db.env</pre>
+      <div class="small muted">«Permission denied» — yoʻldagi har bir papkani koʻrsatadi. Bu yerda <code>config</code> papkasi guruhga yopiq.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Real holat</div>
+  <h2>Deploy foydalanuvchisi uchun server tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo groupadd devteam
+$ sudo useradd -m -s /bin/bash -G devteam deploy
+$ sudo install -d -o deploy -g devteam -m 2775 /srv/app
+$ sudo install -d -m 700 -o deploy -g deploy ~deploy/.ssh
+$ sudo cp ci_key.pub ~deploy/.ssh/authorized_keys
+$ sudo chown deploy: ~deploy/.ssh/authorized_keys
+$ sudo chmod 600 ~deploy/.ssh/authorized_keys
+$ sudo visudo -f /etc/sudoers.d/deploy</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>install -d</h4><p>Papkani bir buyruqda yaratib, egasi va huquqini birdan beradi — <code>mkdir</code> + <code>chown</code> + <code>chmod</code> oʻrniga.</p></div>
+      <div class="card" data-n="2"><h4>Kalit, parol emas</h4><p><code>deploy</code> ga parol bermang. CI faqat SSH kalit bilan kiradi; <code>sshd</code> <code>.ssh</code> huquqlari notoʻgʻri boʻlsa kalitni rad etadi.</p></div>
+      <div class="card" data-n="3"><h4>Bitta buyruq</h4><p><code>sudoers</code> da faqat <code>systemctl restart myapp</code> — boshqa hech narsa.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Huquqlarda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>-a siz usermod -G</h4><div class="bad">usermod -G docker ali</div><div class="good">usermod -aG docker ali</div><p><code>-a</code> siz ali boshqa barcha guruhlardan (<code>sudo</code> ham!) chiqib ketadi.</p></div>
+    <div class="err"><h4>«Ishlamayapti — 777»</h4><div class="bad">chmod -R 777 /var/www</div><div class="good">chown -R www-data: /var/www; chmod 750</div><p>Muammoni yashiradi va hammaga yozishni ochadi.</p></div>
+    <div class="err"><h4>sudoers ni nano bilan</h4><div class="bad">sudo nano /etc/sudoers</div><div class="good">sudo visudo -f /etc/sudoers.d/x</div><p>Bitta xato — <code>sudo</code> butunlay ishlamay qoladi.</p></div>
+    <div class="err"><h4>Papkada x yoʻq</h4><div class="bad">chmod 644 /srv/app</div><div class="good">chmod 755 /srv/app</div><p>Papkaga <code>x</code> siz kirib boʻlmaydi — ichidagi fayllar ham yopiq.</p></div>
+    <div class="err"><h4>Guruh darhol kutiladi</h4><div class="bad">usermod -aG …; docker ps</div><div class="good"><span class="uz">qayta kirish yoki</span> newgrp</div><p>Guruhlar faqat kirishda yuklanadi.</p></div>
+    <div class="err"><h4>SSH kalit huquqi</h4><div class="bad">chmod 644 ~/.ssh/id_ed25519</div><div class="good">chmod 600 ~/.ssh/id_ed25519</div><p><code>ssh</code> ochiq kalitni ishlatishdan bosh tortadi: <code>UNPROTECTED PRIVATE KEY FILE</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup U
+[sudo] password for dev:
+✓ ~/perm-lab/javoblar.txt
+✓ ~/perm-lab/www   (hammasi 777 — U7 uchun)
+✓ /srv/share/docs/file1..3.txt
+✓ /srv/puzzle/…/secret.txt   (U10)
+$ sudo -v                    # tekshiruvdan oldin
+$ ./linux-part2-lab.sh --check U1</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>sudo kerak.</b> Bu lab tizim foydalanuvchilarini yaratadi — faqat oʻz VM ingizda bajaring.</div>
+      <div class="card" data-n="1"><h4>Tekshiruvdan oldin <code>sudo -v</code></h4><p>Baʼzi tekshiruvlar <code>sudo -n</code> bilan ishlaydi — parolni avval bir marta kiriting.</p></div>
+      <div class="card" data-n="2"><h4>Tozalash</h4><p>Laboratoriyadan keyin: <code>./linux-part2-lab.sh --clean U</code> — yaratilgan foydalanuvchi va papkalar oʻchiriladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">U1–U5</span></div>
+  <h2>Dars 5 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="U1"><p><code>dev_user</code> foydalanuvchisini yarating: uy papka bilan, shell <code>/bin/bash</code>, parol oʻrnatilgan.</p><div class="chk"><code>./linux-part2-lab.sh --check U1</code></div><div class="hint"><code>sudo useradd -m -s /bin/bash dev_user</code> va <code>sudo passwd dev_user</code>. Tekshirish: <code>id dev_user</code>.</div></div>
+    <div class="task" data-id="U2"><p><code>app_team</code> guruhi; unga <code>dev_user</code> va oʻzingizni qoʻshing (boshqa guruhlaringiz saqlansin).</p><div class="chk"><code>./linux-part2-lab.sh --check U2</code></div><div class="hint"><code>groupadd</code>, keyin <code>usermod -aG app_team …</code> — ikki marta.</div></div>
+    <div class="task" data-id="U3"><p><code>/srv/share</code> guruhi — <code>app_team</code>, SGID bit yoqilgan, guruh yoza oladi.</p><div class="chk"><code>./linux-part2-lab.sh --check U3</code></div><div class="hint"><code>sudo chgrp app_team /srv/share</code>, <code>sudo chmod 2775 /srv/share</code>. Tekshirish: <code>ls -ld</code>.</div></div>
+    <div class="task" data-id="U4"><p><code>/srv/share/docs/file1.txt</code>: egasi oʻqiydi/yozadi, guruh faqat oʻqiydi, boshqalar — hech narsa.</p><div class="chk"><code>./linux-part2-lab.sh --check U4</code></div><div class="hint"><code>sudo chmod 640 …</code> yoki <code>u=rw,g=r,o=</code>. Tekshirish: <code>stat -c '%a' …</code>.</div></div>
+    <div class="task" data-id="U5"><p>Servis foydalanuvchisi <code>appsvc</code>: tizim UID (&lt; 1000), uy papkasiz, shell <code>/usr/sbin/nologin</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U5</code></div><div class="hint"><code>sudo useradd -r -s /usr/sbin/nologin appsvc</code>. Tekshirish: <code>getent passwd appsvc</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">U6–U10</span> ★</div>
+  <h2>Dars 5 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="U6 ★"><p><code>dev_user</code> faqat <code>systemctl restart nginx</code> ni parolsiz bajara olsin — alohida fayl <code>/etc/sudoers.d/dev_user</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U6</code></div><div class="hint"><code>sudo visudo -f /etc/sudoers.d/dev_user</code> → <code>dev_user ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx</code>. Tekshirish: <code>sudo -l -U dev_user</code>.</div></div>
+    <div class="task" data-id="U7 ★"><p><code>~/perm-lab/www</code> ichida hammasi <code>777</code>. Tuzating: papkalar <code>750</code>, fayllar <code>640</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check U7</code></div><div class="hint"><code>find … -type d -exec chmod 750 {} +</code> va <code>-type f</code> uchun <code>640</code>.</div></div>
+    <div class="task" data-id="U8 ★"><p><code>/srv/deploy</code>: guruh <code>deployers</code>, huquq <code>3770</code> (SGID + sticky, boshqalarga yopiq).</p><div class="chk"><code>./linux-part2-lab.sh --check U8</code></div><div class="hint"><code>groupadd</code>, <code>install -d -g deployers -m 3770 /srv/deploy</code> yoki <code>chgrp</code> + <code>chmod</code>.</div></div>
+    <div class="task" data-id="U9 ★"><p><code>auditor</code> foydalanuvchisi <code>/srv/share/docs</code> ni faqat oʻqiy olsin — egasi va guruhini oʻzgartirmasdan.</p><div class="chk"><code>./linux-part2-lab.sh --check U9</code></div><div class="hint">ACL: <code>sudo setfacl -m u:auditor:rX /srv/share/docs</code>. Tekshirish: <code>getfacl</code>.</div></div>
+    <div class="task" data-id="U10 ★"><p><code>dev_user</code> <code>/srv/puzzle/a/b/c/secret.txt</code> ni oʻqiy olmaydi. Toʻsiq qaysi papka? → <code>U10:</code>. Keyin boshqalarga yozish huquqini bermasdan tuzating.</p><div class="chk"><code>./linux-part2-lab.sh --check U10</code></div><div class="hint"><code>namei -l</code> toʻsiqni koʻrsatadi. Tuzatish: <code>o+x</code> (yoki ACL). Tekshirish: <code>sudo -u dev_user cat …</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 5 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — U6–U10: <code>sudo -v</code>, keyin <code>./linux-part2-lab.sh --check U</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Oʻz serveringiz</b> — <code>find / -perm -4000 -type f 2&gt;/dev/null</code> — SUID fayllar roʻyxati. Ulardan 3 tasi nima uchun SUID ekanini yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: jamoa serveri</b> — <code>alice</code> va <code>bob</code> — <code>devteam</code> guruhida, <code>carol</code> — <code>qa</code> guruhida. <code>/srv/project</code>: <code>devteam</code> yozadi (SGID), <code>qa</code> faqat oʻqiydi (ACL), boshqalar — hech narsa. <code>bob</code> yaratgan faylni <code>alice</code> tahrirlay olsin (<code>umask</code> ga eʼtibor bering). <code>alice</code> faqat <code>systemctl restart nginx</code> ni <code>sudo</code> bilan bajara olsin. Isbot: <code>namei -l</code>, <code>getfacl /srv/project</code>, <code>sudo -l -U alice</code> chiqishi.</p></div>
+  </div>
+  <div class="box">Keyingi dars: jarayonlar — <code>ps</code>, <code>top</code>, signallar, fon vazifalari, <code>nice</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 5</div>
+  <h2>Foydalanuvchilar va huquqlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Foydalanuvchi</h5><dl>
+      <dt><code>useradd -m -s /bin/bash u</code></dt><dd>yaratish</dd>
+      <dt><code>passwd u</code></dt><dd>parol</dd>
+      <dt><code>usermod -aG g u</code></dt><dd>guruhga qoʻshish</dd>
+      <dt><code>usermod -L u</code></dt><dd>bloklash</dd>
+      <dt><code>userdel -r u</code></dt><dd>oʻchirish</dd></dl></div>
+    <div class="cs"><h5>Guruh va maʼlumot</h5><dl>
+      <dt><code>groupadd g</code></dt><dd>guruh</dd>
+      <dt><code>gpasswd -d u g</code></dt><dd>chiqarish</dd>
+      <dt><code>id u</code> | <code>groups u</code></dt><dd>aʼzolik</dd>
+      <dt><code>getent passwd u</code></dt><dd>yozuv</dd>
+      <dt><code>newgrp g</code></dt><dd>qayta kirmasdan</dd></dl></div>
+    <div class="cs"><h5>Huquqlar</h5><dl>
+      <dt><code>chmod 640 f</code></dt><dd>raqamda</dd>
+      <dt><code>chmod u+x,o= f</code></dt><dd>harflarda</dd>
+      <dt><code>chmod -R g+rX d</code></dt><dd>rekursiv, X</dd>
+      <dt><code>chown u:g f</code></dt><dd>egasi</dd>
+      <dt><code>umask 027</code></dt><dd>sukut</dd></dl></div>
+    <div class="cs"><h5>Maxsus bitlar</h5><dl>
+      <dt><code>chmod u+s</code> | <code>4755</code></dt><dd>SUID</dd>
+      <dt><code>chmod g+s</code> | <code>2775</code></dt><dd>SGID papka</dd>
+      <dt><code>chmod +t</code> | <code>1777</code></dt><dd>sticky</dd>
+      <dt><code>find / -perm -4000</code></dt><dd>SUID qidirish</dd>
+      <dt><code>ls -ld dir</code></dt><dd>papka huquqi</dd></dl></div>
+    <div class="cs"><h5>sudo</h5><dl>
+      <dt><code>visudo -f /etc/sudoers.d/…</code></dt><dd>qoida</dd>
+      <dt><code>u ALL=(root) NOPASSWD:…</code></dt><dd>format</dd>
+      <dt><code>sudo -l -U u</code></dt><dd>ruxsatlar</dd>
+      <dt><code>sudo -i</code></dt><dd>root shell</dd>
+      <dt><code>auth.log</code> | <code>secure</code></dt><dd>audit</dd></dl></div>
+    <div class="cs"><h5>ACL va tashxis</h5><dl>
+      <dt><code>setfacl -m u:x:rX d</code></dt><dd>ACL qoʻshish</dd>
+      <dt><code>getfacl d</code></dt><dd>koʻrish</dd>
+      <dt><code>setfacl -x u:x d</code></dt><dd>oʻchirish</dd>
+      <dt><code>namei -l /path</code></dt><dd>yoʻl huquqlari</dd>
+      <dt><code>stat -c '%a %U:%G' f</code></dt><dd>raqam + egasi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 5 · Xulosa</div>
+  <h2>Kerakli huquq — kerakli odamga</h2>
+  <p class="lead">Har bir servis va odam — oʻz foydalanuvchisi; jamoa — guruh orqali; <code>root</code> — faqat <code>sudo</code> bilan va logda. <code>777</code> emas, aniq huquq.</p>
+  <div class="points"><div><code>useradd -m -s</code>, <code>usermod -aG</code></div><div><code>chmod 640</code>, <code>chown</code>, SGID papka</div><div><code>visudo -f /etc/sudoers.d/…</code></div></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 7 — Сеть · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): IP/CIDR/shlyuz, ip a/link/route/neigh, ping/tracepath/mtr, DNS (dig, getent, resolvectl), ss, nc, curl, netplan/nmcli, ufw/firewalld
+     Kerak boʻladi: Linux · Dars 1–6 (sudo, |, grep, ss/lsof bilan tanishuv — Dars 6) -->
+<body data-modul="Linux" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 7 · 2 часа</div>
+  <h1>Сеть</h1>
+  <div class="sub">IP, маршрут, DNS, порты и firewall — ответ на вопрос «сайт не открывается»</div>
+  <div class="goal"><b>Цель главы:</b> проверять сеть сервера, диагностировать DNS и порты, тестировать HTTP через <code>curl</code>, безопасно настраивать правила в <code>ufw</code> / <code>firewalld</code>.</div>
+  <div class="chips">Разберём: <span>IP, CIDR, шлюз</span><span><code>ip</code></span><span><code>ping</code>, <code>tracepath</code></span><span>DNS, <code>dig</code></span><span><code>ss</code></span><span><code>curl</code></span><span><code>netplan</code> / <code>nmcli</code></span><span><code>ufw</code> / <code>firewalld</code></span><span>лаба</span></div>
+  <div class="date">Linux · Урок 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Основы</div>
+  <h2>Как пакет находит путь</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Ваша ВМ</b><i>10.0.2.15/24 · IP + маска (CIDR)</i></div><div class="ar w" data-l="ip route"></div>
+      <div class="nd or"><b>Шлюз (router)</b><i>10.0.2.2 · default route</i></div><div class="ar w" data-l="tracepath"></div>
+      <div class="nd"><b>Интернет</b><i>много маршрутизаторов</i></div><div class="ar w" data-l="dig · ss · curl"></div>
+      <div class="nd on"><b>DNS-сервер</b><i>1.1.1.1:53/udp — 1) имя → IP</i></div>
+    </div>
+    <div class="flow-sub">2) <code>api.example.com</code> → <code>203.0.113.10:443/tcp</code> — подключение к IP:порт. Проверка: <code>ip -br a</code></div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Понятие</th><th>Пример</th><th>Значение</th></tr>
+        <tr><td>IP + CIDR</td><td><code>10.0.2.15/24</code></td><td>адрес + размер сети (<code>/24</code> = 256 адресов)</td></tr>
+        <tr><td>Шлюз</td><td><code>10.0.2.2</code></td><td>выход за пределы своей сети</td></tr>
+        <tr><td>DNS</td><td><code>1.1.1.1</code></td><td>превращает имя в IP</td></tr>
+        <tr><td>Порт</td><td><code>22</code>, <code>80</code>, <code>443</code>, <code>5432</code></td><td>номер сервиса на одном IP</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Диапазон</th><th>Чей</th></tr>
+        <tr><td><code>10/8</code>, <code>172.16/12</code>, <code>192.168/16</code></td><td>внутренние (private)</td></tr>
+        <tr><td><code>127.0.0.0/8</code></td><td>localhost</td></tr>
+        <tr><td><code>8.8.8.8</code> / <code>1.1.1.1</code></td><td>DNS Google / Cloudflare</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ip</div>
+  <h2>Интерфейсы и IP-адреса</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ip -br link
+lo      UNKNOWN 00:00:00:00:00:00
+enp0s3  UP      08:00:27:4e:66:a1
+$ ip -br a
+lo      UNKNOWN 127.0.0.1/8 ::1/128
+enp0s3  UP      10.0.2.15/24 fe80::a00:27ff/64
+$ ip -4 addr show enp0s3
+$ sudo ip link set enp0s3 down      # ⚠ SSH оборвётся</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>ip -br a</code></td><td>кратко: интерфейс, состояние, IP</td></tr>
+        <tr><td><code>ip -br link</code></td><td>интерфейс и MAC</td></tr>
+        <tr><td><code>ip -4 a</code> / <code>ip -6 a</code></td><td>только IPv4 / IPv6</td></tr>
+        <tr><td><code>ip neigh</code></td><td>соседи (таблица ARP)</td></tr>
+        <tr><td><code>sudo ip addr add 10.0.2.50/24 dev enp0s3</code></td><td>временный IP (до перезагрузки)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Старый способ: <code>ifconfig</code>, <code>route</code> (пакет <code>net-tools</code>) — в новых системах не установлен. Основной инструмент — <code>ip</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Маршрут</div>
+  <h2><code>ip route</code> — куда уходит пакет</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ip route
+default via 10.0.2.2 dev enp0s3 proto dhcp metric 100
+10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15
+$ ip route get 1.1.1.1
+1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
+$ sudo ip route add 10.99.0.0/16 via 10.0.2.2   # временные файлы</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>default via</h4><p>Всё, что не подошло ни под одну другую строку, уходит на шлюз. Нет default-маршрута — нет интернета.</p></div>
+      <div class="card" data-n="2"><h4>ip route get</h4><p>Показывает, через какой интерфейс и с каким <code>src</code> IP пойдёт пакет на конкретный адрес — очень полезно на сервере с несколькими интерфейсами.</p></div>
+      <div class="alert"><b>Временно!</b> <code>ip route add</code> / <code>ip addr add</code> пропадают после перезагрузки. Постоянная настройка — <code>netplan</code> / <code>nmcli</code> (слайд «Постоянная настройка»).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Проверка связи</div>
+  <h2><code>ping</code>, <code>tracepath</code>, <code>mtr</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ping -c 3 10.0.2.2
+64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=0.4 ms
+3 packets transmitted, 3 received, 0% packet loss
+$ ping -c 3 1.1.1.1
+$ tracepath -n 1.1.1.1
+ 1:  10.0.2.2        0.5ms
+ 2:  192.168.1.1     2.1ms
+ …
+$ mtr -rwc 10 1.1.1.1      # режим отчёта</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Последовательность</h4><p>Шлюз → внешний IP (<code>1.1.1.1</code>) → имя (<code>ping google.com</code>). На каком шаге перестало работать — на том уровне и проблема.</p></div>
+      <div class="card" data-n="2"><h4>Даже если <code>ping</code> не работает…</h4><p>Многие облака и firewall блокируют ICMP. Сервер может работать — проверьте порт через <code>nc -zv</code> / <code>curl</code>.</p></div>
+      <div class="card" data-n="3"><h4>Пакеты</h4><p><code>tracepath</code> — <code>iputils</code>; <code>traceroute</code> и <code>mtr</code> возможно придётся доустановить (<code>mtr-tiny</code> / <code>mtr</code>).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · DNS</div>
+  <h2>Как имя превращается в IP</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ getent hosts github.com            # как видит система
+140.82.121.4    github.com
+$ dig +short github.com
+140.82.121.4
+$ dig @1.1.1.1 github.com A +short   # через конкретный сервер
+$ dig github.com MX +short
+$ resolvectl status | grep -A2 'DNS Servers'
+$ cat /etc/resolv.conf               # Ubuntu
+nameserver 127.0.0.53</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Порядок</h4><p>Сначала <code>/etc/hosts</code>, затем DNS-сервер (строка <code>hosts:</code> в <code>/etc/nsswitch.conf</code>).</p></div>
+      <div class="card" data-n="2"><h4>Ubuntu 24.04</h4><p><code>127.0.0.53</code> — локальный <code>systemd-resolved</code>. Реальные серверы — в <code>resolvectl status</code>. Rocky: <code>resolv.conf</code> пишет NetworkManager.</p></div>
+      <div class="card" data-n="3"><h4>Пакет</h4><p><code>dig</code>: Ubuntu — <code>dnsutils</code>, Rocky — <code>bind-utils</code>. <code>nslookup</code> — старый способ.</p></div>
+    </div>
+  </div>
+  <div class="box"><code>8.8.8.8</code> — Google, <code>1.1.1.1</code> — Cloudflare. («Cloudflare 8.8.8.8» в старых материалах — ошибка.)</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · ss</div>
+  <h2>Какие порты открыты и кто слушает</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ss -tulpn
+Netid State  Local Address:Port  Process
+tcp   LISTEN 0.0.0.0:22          users:(("sshd",pid=812))
+tcp   LISTEN 127.0.0.1:5432      users:(("postgres",pid=951))
+tcp   LISTEN *:80                users:(("nginx",pid=905))
+udp   UNCONN 127.0.0.53%lo:53    users:(("systemd-resolve",…))
+$ ss -tn state established        # активные соединения
+$ nc -zv 10.0.2.20 5432
+Connection to 10.0.2.20 5432 port [tcp/postgresql] succeeded!</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг / адрес</th><th>Значение</th></tr>
+        <tr><td><code>-t</code> <code>-u</code></td><td>TCP / UDP</td></tr>
+        <tr><td><code>-l</code></td><td>только слушающие</td></tr>
+        <tr><td><code>-p</code></td><td>процесс (для чужих — <code>sudo</code>)</td></tr>
+        <tr><td><code>-n</code></td><td>числа, без имён</td></tr>
+        <tr><td><code>0.0.0.0</code> / <code>*</code></td><td>открыто на всех интерфейсах</td></tr>
+        <tr><td><code>127.0.0.1</code></td><td>только с самого сервера</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Старый способ: <code>netstat -tulpn</code> (<code>net-tools</code>). «Приложение работает, но снаружи не подключиться» — часто слушает только <code>127.0.0.1</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · curl</div>
+  <h2>Проверка HTTP из терминала</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что даёт</th></tr>
+        <tr><td><code>curl -I https://site</code></td><td>только заголовки (статус, сервер)</td></tr>
+        <tr><td><code>curl -sv https://site -o /dev/null</code></td><td>TLS, заголовки — подробно</td></tr>
+        <tr><td><code>curl -s -o /dev/null -w '%{http_code}'</code></td><td>только код статуса</td></tr>
+        <tr><td><code>curl -w '%{time_total}'</code></td><td>время ответа</td></tr>
+        <tr><td><code>curl --resolve site:443:10.0.2.20 https://site</code></td><td>в обход DNS, на конкретный сервер</td></tr>
+        <tr><td><code>curl --connect-timeout 3 -o f URL</code></td><td>не зависнуть, сохранить в файл</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ curl -I http://127.0.0.1
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Content-Type: text/html
+$ curl -s -o /dev/null \
+    -w '%{http_code} %{time_total}s\n' https://example.com
+200 0.412s</pre>
+    </div>
+  </div>
+  <div class="box">«Smoke test» после деплоя — именно это: <code>curl -fsS</code> + код статуса. В CI/CD <code>-f</code> при коде ошибки останавливает pipeline.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Постоянная настройка</div>
+  <h2><code>netplan</code> (Ubuntu) и <code>nmcli</code> (Rocky)</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ cat /etc/netplan/50-cloud-init.yaml
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      addresses: [10.0.2.50/24]
+      routes:
+        - to: default
+          via: 10.0.2.2
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
+$ sudo netplan try   # если не подтвердить за 120 с — откат</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ nmcli con show
+NAME    UUID TYPE     DEVICE
+enp0s3  …    ethernet enp0s3
+$ sudo nmcli con mod enp0s3 \
+    ipv4.addresses 10.0.2.50/24 \
+    ipv4.gateway 10.0.2.2 \
+    ipv4.dns "1.1.1.1 8.8.8.8" \
+    ipv4.method manual
+$ sudo nmcli con up enp0s3</pre>
+      <div class="small muted">Ubuntu: в YAML отступы пробелами, не табами. <code>netplan try</code> — если SSH оборвётся, автоматически откатит.</div>
+    </div>
+  </div>
+  <div class="alert">Менять сеть на удалённом сервере — риск потерять SSH. Сначала убедитесь, что есть доступ к консоли (окно ВМ).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Firewall</div>
+  <h2><code>ufw</code> (Ubuntu) и <code>firewalld</code> (Rocky)</h2>
+  <table class="tbl">
+    <tr><th>Задача</th><th>Ubuntu — <code>ufw</code></th><th>Rocky — <code>firewalld</code></th></tr>
+    <tr><td>состояние</td><td><code>sudo ufw status verbose</code></td><td><code>sudo firewall-cmd --list-all</code></td></tr>
+    <tr><td>включить</td><td><code>sudo ufw enable</code></td><td><code>sudo systemctl enable --now firewalld</code></td></tr>
+    <tr><td>SSH</td><td><code>sudo ufw allow OpenSSH</code></td><td><code>ssh</code> по умолчанию есть в зоне <code>public</code></td></tr>
+    <tr><td>открыть порт</td><td><code>sudo ufw allow 8080/tcp</code></td><td><code>--permanent --add-port=8080/tcp</code> + <code>--reload</code></td></tr>
+    <tr><td>сервис</td><td><code>sudo ufw allow 'Nginx Full'</code></td><td><code>--permanent --add-service=http</code></td></tr>
+    <tr><td>по источнику</td><td><code>ufw allow from 10.0.0.0/24 to any port 5432</code></td><td>rich rule или <code>--zone=trusted --add-source=…</code></td></tr>
+    <tr><td>удалить</td><td><code>sudo ufw status numbered</code> → <code>ufw delete N</code></td><td><code>--permanent --remove-port=8080/tcp</code></td></tr>
+  </table>
+  <div class="row">
+    <div class="alert"><b>Правило №1:</b> перед включением firewall разрешите SSH. Иначе сессия оборвётся, и на сервер можно будет попасть только через консоль.</div>
+    <div class="box">Порты, открытые Docker через <code>-p</code>, обходят правила <code>ufw</code> (у него своя цепочка <code>iptables</code>). Это разберём в блоке Docker.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · ufw</div>
+  <h2>Ubuntu: простой firewall</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ufw default deny incoming
+$ sudo ufw default allow outgoing
+$ sudo ufw allow OpenSSH
+$ sudo ufw allow 80,443/tcp
+$ sudo ufw allow from 10.10.10.0/24 to any port 5432 proto tcp
+$ sudo ufw enable
+$ sudo ufw status numbered
+     To           Action  From
+[ 1] OpenSSH      ALLOW IN Anywhere
+[ 2] 80,443/tcp   ALLOW IN Anywhere
+[ 3] 5432/tcp     ALLOW IN 10.10.10.0/24
+$ sudo ufw delete 2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Политика по умолчанию</h4><p>Входящие — всё закрыто, исходящие — открыто. Затем открываете только нужное.</p></div>
+      <div class="card" data-n="2"><h4>Профиль</h4><p><code>ufw app list</code> — имена, добавленные пакетами (<code>OpenSSH</code>, <code>Nginx Full</code>). Нет профиля — <code>22/tcp</code>.</p></div>
+      <div class="card" data-n="3"><h4>Лог</h4><p><code>sudo ufw logging on</code>, заблокированное — <code>journalctl -k | grep UFW</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · firewalld</div>
+  <h2>Rocky: зоны, runtime и permanent</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo firewall-cmd --get-active-zones
+public
+  interfaces: enp0s3
+$ sudo firewall-cmd --permanent --add-service=http
+$ sudo firewall-cmd --permanent --add-port=8080/tcp
+$ sudo firewall-cmd --permanent --add-rich-rule=\
+  'rule family=ipv4 source address=10.10.10.0/24 port port=5432 protocol=tcp accept'
+$ sudo firewall-cmd --reload
+$ sudo firewall-cmd --list-all
+public (active)
+  services: cockpit dhcpv6-client http ssh
+  ports: 8080/tcp</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Runtime и permanent</h4><p>Без <code>--permanent</code> — действует сразу, но пропадает при <code>--reload</code> / перезагрузке. С <code>--permanent</code> — заработает только после <code>--reload</code>.</p></div>
+      <div class="card" data-n="2"><h4>Зона</h4><p>Набор правил, привязанный к интерфейсу или IP-источнику: <code>public</code>, <code>trusted</code>, <code>dmz</code>, <code>drop</code>.</p></div>
+      <div class="alert"><b>forward-port.</b> Работает только для трафика, пришедшего снаружи — на самом сервере проверить через <code>curl localhost</code> нельзя.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Диагностика</div>
+  <h2>«Сайт не открывается» — снизу вверх</h2>
+  <table class="tbl">
+    <tr><th>1 Интерфейс</th><th>2 IP-адрес</th><th>3 Маршрут</th><th>4 DNS</th><th>5 Порт</th><th>6 Firewall</th><th>7 Приложение</th></tr>
+    <tr><td><code>ip -br link</code></td><td><code>ip -br a</code></td><td><code>ip route get IP</code></td><td><code>dig +short nom</code></td><td><code>nc -zv host port</code></td><td><code>ufw</code> / <code>firewall-cmd</code></td><td><code>curl -v</code> · <code>ss -ltnp</code></td></tr>
+  </table>
+  <div class="small muted">Снизу вверх: первый неработающий шаг — там и проблема</div>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ curl -v http://10.0.2.20:8080
+*   Trying 10.0.2.20:8080...
+* connect to 10.0.2.20 port 8080 failed: Connection refused</pre>
+      <div class="small muted"><b>Connection refused</b> — хост есть, но на порту никто не слушает (или слушает только <code>127.0.0.1</code>).</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ curl -v --connect-timeout 3 http://10.0.2.20:8080
+*   Trying 10.0.2.20:8080...
+* Connection timed out after 3001 milliseconds</pre>
+      <div class="small muted"><b>Timed out</b> — пакет потерялся без ответа: firewall, маршрут или хост выключен.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в сети</h2>
+  <div class="errs">
+    <div class="err"><h4>ufw enable без SSH</h4><div class="bad">sudo ufw enable</div><div class="good">sudo ufw allow OpenSSH &amp;&amp; sudo ufw enable</div><p>Сессия оборвётся — на сервер только через консоль.</p></div>
+    <div class="err"><h4>Забыли --permanent</h4><div class="bad">firewall-cmd --add-port=8080/tcp</div><div class="good">… --permanent --add-port=8080/tcp; --reload</div><p>После перезагрузки порт снова закрыт.</p></div>
+    <div class="err"><h4>Приложение на 127.0.0.1</h4><div class="bad">app.run(host='127.0.0.1')</div><div class="good">host='0.0.0.0' + firewall</div><p>Снаружи <code>Connection refused</code>; видно в <code>ss -ltn</code>.</p></div>
+    <div class="err"><h4>«Постоянная» настройка через ip</h4><div class="bad">ip addr add 10.0.2.50/24 dev enp0s3</div><div class="good">netplan / nmcli</div><p>Пропадёт после перезагрузки.</p></div>
+    <div class="err"><h4>ping = «сервер мёртв»</h4><div class="bad">ping 1.2.3.4 → 100% loss</div><div class="good">nc -zv 1.2.3.4 443</div><p>ICMP может быть заблокирован; проверьте порт.</p></div>
+    <div class="err"><h4>resolv.conf вручную</h4><div class="bad">sudo nano /etc/resolv.conf</div><div class="good">netplan nameservers / nmcli ipv4.dns</div><p><code>systemd-resolved</code> / NetworkManager перепишет его.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup N
+✓ ~/net-lab/javoblar.txt
+✓ fba-net servisi ishga tushdi (portni oʻzingiz toping — N3)
+✓ xavfsizlik devori: ufw
+! N6, N7, N10 — firewall ni oʻzgartiradi. Faqat VM da!
+$ sudo -v
+$ ./linux-part2-lab.sh --check N1</pre>
+      <div class="alert">В WSL и контейнерах firewall может не работать — задания N6, N7, N10 выполняйте на ВМ VirtualBox / Multipass.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>fba-net</h4><p>Маленький HTTP-сервис, только на <code>127.0.0.1</code>: <code>/</code>, <code>/secret.txt</code>, <code>/health</code>, <code>/slow</code>. Порт каждый находит сам.</p></div>
+      <div class="card" data-n="2"><h4>Пакеты</h4><p>Нужно: <code>iproute2</code>, <code>curl</code>, <code>dig</code> (Ubuntu <code>dnsutils</code>, Rocky <code>bind-utils</code>), <code>python3</code>.</p></div>
+      <div class="card" data-n="3"><h4>Очистка</h4><p><code>--clean N</code> останавливает сервис. Правила firewall и строку в <code>/etc/hosts</code> верните сами.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">N1–N5</span></div>
+  <h2>Урок 7 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N1"><p>Основной IPv4-адрес ВМ (без маски) → <code>N1:</code> в <code>~/net-lab/javoblar.txt</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N1</code></div><div class="hint"><code>ip -br a</code> или <code>ip route get 1.1.1.1</code> → <code>src</code>.</div></div>
+    <div class="task" data-id="N2"><p>IP-адрес шлюза по умолчанию → <code>N2:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N2</code></div><div class="hint"><code>ip route</code> → <code>default via …</code>.</div></div>
+    <div class="task" data-id="N3"><p>Какой TCP-порт слушает <code>fba-net</code>? → <code>N3:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N3</code></div><div class="hint"><code>ss -ltnp</code> — число после <code>127.0.0.1:</code>.</div></div>
+    <div class="task" data-id="N4"><p>Скачайте <code>/secret.txt</code> из <code>fba-net</code> в <code>~/net-lab/secret.txt</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N4</code></div><div class="hint"><code>curl -s http://127.0.0.1:&lt;PORT&gt;/secret.txt -o ~/net-lab/secret.txt</code></div></div>
+    <div class="task" data-id="N5"><p>Имя <code>shop.lab.local</code> должно резолвиться в <code>127.0.0.1</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N5</code></div><div class="hint">Строка в <code>/etc/hosts</code> — через <code>sudo tee -a</code> (Урок 3). Проверка: <code>getent hosts shop.lab.local</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">N6–N10</span> ★</div>
+  <h2>Урок 7 — сложные задания (дома, только на ВМ)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N6 ★"><p>Включите firewall так, чтобы SSH остался открыт (Ubuntu <code>ufw</code>, Rocky <code>firewalld</code>).</p><div class="chk"><code>./linux-part2-lab.sh --check N6</code></div><div class="hint">Ubuntu: сначала <code>ufw allow OpenSSH</code>, затем <code>ufw enable</code>. Rocky: <code>systemctl enable --now firewalld</code>.</div></div>
+    <div class="task" data-id="N7 ★"><p>Откройте <code>8080/tcp</code> на постоянной основе.</p><div class="chk"><code>./linux-part2-lab.sh --check N7</code></div><div class="hint"><code>ufw allow 8080/tcp</code> или <code>--permanent --add-port=8080/tcp</code> + <code>--reload</code>.</div></div>
+    <div class="task" data-id="N8 ★"><p>Значение заголовка <code>X-Lab-Token</code> в ответе <code>/health</code> → <code>N8:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N8</code></div><div class="hint"><code>curl -I http://127.0.0.1:&lt;PORT&gt;/health</code></div></div>
+    <div class="task" data-id="N9 ★"><p>Время ответа <code>/slow</code> (<code>time_total</code>, секунды) → <code>N9:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N9</code></div><div class="hint"><code>curl -s -o /dev/null -w '%{time_total}' …/slow</code></div></div>
+    <div class="task" data-id="N10 ★"><p><code>5432/tcp</code> должен быть открыт только с <code>10.10.10.0/24</code>, а не для всех.</p><div class="chk"><code>./linux-part2-lab.sh --check N10</code></div><div class="hint"><code>ufw allow from 10.10.10.0/24 to any port 5432 proto tcp</code> или rich rule в <code>firewalld</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 7</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — N6–N10: <code>sudo -v</code>, затем <code>./linux-part2-lab.sh --check N</code>. Результат и код — в группу.</p></div>
+    <div class="task"><p><b>2. Путешествие по DNS</b> — по выводу <code>dig +trace github.com</code> найдите серверы <code>root</code> → <code>.com</code> → <code>github.com</code> и запишите в 3 строки.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: runbook «сайт не открывается»</b> — <code>~/runbook.md</code> — 7 шагов (слайд «Диагностика»): для каждого команда, «что видно, если работает», «что делать, если нет». Проверка: запустите <code>python3 -m http.server 8000 --bind 127.0.0.1</code> — с ноутбука через <code>curl</code> он не откроется. По runbook найдите причину и исправьте (<code>--bind 0.0.0.0</code> + <code>8000/tcp</code> в firewall). Добавьте результат каждого шага в runbook как пример. Доказательство: скриншот с ноутбука <code>curl -I http://&lt;VM_IP&gt;:8000</code> → <code>200 OK</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: Bash-скрипты — автоматизация команд.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 7</div>
+  <h2>Сеть — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Интерфейсы и IP</h5><dl>
+      <dt><code>ip -br a</code></dt><dd>IP-адреса</dd>
+      <dt><code>ip -br link</code></dt><dd>интерфейс, MAC</dd>
+      <dt><code>ip route</code></dt><dd>маршруты</dd>
+      <dt><code>ip route get 1.1.1.1</code></dt><dd>каким путём</dd>
+      <dt><code>hostnamectl</code></dt><dd>имя хоста</dd></dl></div>
+    <div class="cs"><h5>Соединение</h5><dl>
+      <dt><code>ping -c 3 host</code></dt><dd>ICMP</dd>
+      <dt><code>tracepath -n host</code></dt><dd>путь</dd>
+      <dt><code>mtr -rwc 10 host</code></dt><dd>отчёт</dd>
+      <dt><code>nc -zv host 443</code></dt><dd>порт открыт ли</dd>
+      <dt><code>curl -v URL</code></dt><dd>HTTP подробно</dd></dl></div>
+    <div class="cs"><h5>DNS</h5><dl>
+      <dt><code>getent hosts nom</code></dt><dd>результат системы</dd>
+      <dt><code>dig +short nom</code></dt><dd>запись A</dd>
+      <dt><code>dig @1.1.1.1 nom</code></dt><dd>конкретный сервер</dd>
+      <dt><code>resolvectl status</code></dt><dd>DNS в Ubuntu</dd>
+      <dt><code>/etc/hosts</code></dt><dd>локальные имена</dd></dl></div>
+    <div class="cs"><h5>Порты и HTTP</h5><dl>
+      <dt><code>sudo ss -tulpn</code></dt><dd>слушающие</dd>
+      <dt><code>ss -tn state established</code></dt><dd>соединения</dd>
+      <dt><code>curl -I URL</code></dt><dd>заголовки</dd>
+      <dt><code>curl -w '%{http_code}'</code></dt><dd>статус</dd>
+      <dt><code>curl --resolve h:443:IP</code></dt><dd>без DNS</dd></dl></div>
+    <div class="cs"><h5>ufw</h5><dl>
+      <dt><code>ufw allow OpenSSH</code></dt><dd>сначала SSH!</dd>
+      <dt><code>ufw enable</code></dt><dd>включить</dd>
+      <dt><code>ufw allow 8080/tcp</code></dt><dd>порт</dd>
+      <dt><code>ufw allow from NET to …</code></dt><dd>источник</dd>
+      <dt><code>ufw status numbered</code></dt><dd>список</dd></dl></div>
+    <div class="cs"><h5>firewalld</h5><dl>
+      <dt><code>firewall-cmd --list-all</code></dt><dd>состояние</dd>
+      <dt><code>--permanent --add-port=…</code></dt><dd>порт</dd>
+      <dt><code>--permanent --add-service=…</code></dt><dd>сервис</dd>
+      <dt><code>--reload</code></dt><dd>применить permanent</dd>
+      <dt><code>nmcli con mod …</code> | <code>netplan try</code></dt><dd>постоянный IP</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 7 · Итоги</div>
+  <h2>Проверяйте снизу вверх</h2>
+  <p class="lead">Интерфейс → IP → маршрут → DNS → порт → firewall → приложение. Первый неработающий шаг — там и проблема. А с firewall всегда: сначала SSH, потом <code>enable</code>.</p>
+  <div class="points"><div><code>ip</code>, <code>ping</code>, <code>tracepath</code></div><div><code>dig</code>, <code>ss</code>, <code>curl</code></div><div><code>ufw</code> / <code>firewalld</code> — сначала SSH</div></div>
+</section>
+
+</body>
+</html>

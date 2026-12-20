@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 9 — Cron · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): cron/crond, crontab -e/-l/-r, 5 maydon, @makroslar, /etc/cron.d, SHELL/PATH/MAILTO/CRON_TZ, % ekranlash, flock
+     Kerak boʻladi: Linux · Dars 1–8 (bash skriptlar, >> 2>&1, journalctl, chmod, absolyut yoʻllar) -->
+<body data-modul="Linux" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 9 · 2 часа</div>
+  <h1>Cron</h1>
+  <div class="sub">Автоматическое выполнение задач по расписанию</div>
+  <div class="goal"><b>Цель главы:</b> правильно составлять записи crontab, управлять окружением и логами, защищать задачи от наложения друг на друга.</div>
+  <div class="chips">Разберём: <span>демон cron</span><span>5 полей</span><span><code>@daily</code></span><span><code>crontab -e</code></span><span>PATH и <code>%</code></span><span>логи</span><span><code>flock</code></span><span>лаба</span></div>
+  <div class="date">Linux · Часть 3 · Урок 9 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое cron</div>
+  <h2>cron — демон, проверяющий расписание каждую минуту</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk on"><b>cron / crond</b><i>просыпается каждую минуту</i></div>
+          <div class="blk"><b><code>crontab -e</code></b><i>расписание пользователя</i></div>
+          <div class="blk"><b><code>/etc/crontab</code></b><i>системное расписание (+user)</i></div>
+          <div class="blk"><b><code>/etc/cron.d/*</code></b><i>пакеты и приложения (+user)</i></div>
+          <div class="blk"><b><code>/etc/cron.daily/</code></b><i>готовые скрипты</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Ubuntu 24.04</th><th>Rocky 9</th></tr>
+        <tr><td>Пакет</td><td><code>cron</code></td><td><code>cronie</code></td></tr>
+        <tr><td>Сервис</td><td><code>cron</code></td><td><code>crond</code></td></tr>
+        <tr><td>Личное расписание</td><td><code>/var/spool/cron/crontabs/&lt;user&gt;</code></td><td><code>/var/spool/cron/&lt;user&gt;</code></td></tr>
+        <tr><td>Лог</td><td><code>journalctl -u cron</code></td><td><code>/var/log/cron</code></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="alert">Не редактируйте файлы личных расписаний вручную — только через <code>crontab -e</code>. Он проверяет синтаксис и уведомляет демон.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Синтаксис</div>
+  <h2>Пять полей времени + команда</h2>
+  <table class="tbl">
+    <tr><th><code>*/15</code></th><th><code>8-18</code></th><th><code>*</code></th><th><code>*</code></th><th><code>1-5</code></th><th><code>/opt/health.sh</code></th></tr>
+    <tr><td>минута</td><td>час</td><td>день месяца</td><td>месяц</td><td>день недели</td><td>команда</td></tr>
+    <tr><td><code>0–59</code></td><td><code>0–23</code></td><td><code>1–31</code></td><td><code>1–12</code> / <code>JAN–DEC</code></td><td><code>0–7</code> / <code>SUN–SAT</code></td><td>абсолютный путь</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="*"><h4>любое</h4><p>каждую минуту, каждый час…</p></div>
+    <div class="card" data-n=","><h4>список</h4><p><code>1,15</code> — 1 и 15</p></div>
+    <div class="card" data-n="-"><h4>диапазон</h4><p><code>9-17</code> — с 9 до 17</p></div>
+    <div class="card" data-n="/"><h4>шаг</h4><p><code>*/10</code> — через каждые 10 единиц</p></div>
+  </div>
+  <div class="alert"><b>Ловушка:</b> если заданы и день месяца, и день недели — срабатывает ИЛИ. <code>0 0 1 * 1</code> = 1-го числа каждого месяца и каждый понедельник.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Примеры</div>
+  <h2>Тренируемся читать расписание</h2>
+  <table class="tbl">
+    <tr><th>Запись</th><th>Когда</th><th>Задача DevOps</th></tr>
+    <tr><td><code>*/5 * * * *</code></td><td>каждые 5 минут</td><td>health check</td></tr>
+    <tr><td><code>0 2 * * *</code></td><td>каждый день в 02:00</td><td>ночной backup</td></tr>
+    <tr><td><code>30 3 * * 0</code></td><td>каждое воскресенье в 03:30</td><td>очистка старых логов</td></tr>
+    <tr><td><code>0 9-18 * * 1-5</code></td><td>по рабочим дням 9:00–18:00, в начале каждого часа</td><td>отчёт дежурного</td></tr>
+    <tr><td><code>*/15 8-18 * * 1-5</code></td><td>в рабочее время каждые 15 минут</td><td>проверка доступности сайта</td></tr>
+    <tr><td><code>0 0 1 * *</code></td><td>1-го числа каждого месяца в 00:00</td><td>месячный архив</td></tr>
+    <tr><td><code>15 14 1,15 * *</code></td><td>1-го и 15-го числа месяца в 14:15</td><td>проверка срока SSL-сертификата</td></tr>
+  </table>
+  <div class="box">Время — в часовом поясе сервера (<code>timedatectl</code>). Для самопроверки: <code>crontab.guru</code> — объясняет запись простым языком.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Специальные строки</div>
+  <h2><code>@</code>-макросы: читать легко, ошибок меньше</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Макрос</th><th>Эквивалент</th><th>Значение</th></tr>
+        <tr><td><code>@reboot</code></td><td>—</td><td>один раз при запуске cron</td></tr>
+        <tr><td><code>@hourly</code></td><td><code>0 * * * *</code></td><td>в начале каждого часа</td></tr>
+        <tr><td><code>@daily</code></td><td><code>0 0 * * *</code></td><td>каждый день в полночь</td></tr>
+        <tr><td><code>@weekly</code></td><td><code>0 0 * * 0</code></td><td>каждое воскресенье в 00:00</td></tr>
+        <tr><td><code>@monthly</code></td><td><code>0 0 1 * *</code></td><td>1-го числа каждого месяца</td></tr>
+        <tr><td><code>@yearly</code></td><td><code>0 0 1 1 *</code></td><td>1 января 00:00</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="crontab -e">
+@reboot  /home/dev/bin/startup-check.sh &gt;&gt; /home/dev/logs/boot.log 2&gt;&amp;1
+@daily   /opt/scripts/rotate.sh
+@weekly  /opt/scripts/cleanup.sh</pre>
+      <div class="card" data-n="i"><h4>О <code>@reboot</code></h4><p>Надёжный способ поднять сервис при перезагрузке сервера — systemd (на следующей неделе). <code>@reboot</code> — для простых проверок.</p></div>
+      <div class="alert"><b><code>@daily</code> = 00:00.</b> Все серверы стартуют одновременно. Если нужно точное время, напишите 5 полей: <code>17 3 * * *</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Управление</div>
+  <h2>Редактируйте через <code>crontab -e</code> — не файл вручную</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ crontab -e                    # редактирование
+$ crontab -l                    # список
+$ crontab -l &gt; ~/crontab.bak    # резервная копия
+$ crontab ~/crontab.bak         # восстановление
+$ crontab -r                    # всё удалится!
+$ sudo crontab -u dev -l        # другой пользователь
+$ EDITOR=nano crontab -e        # редактор</pre>
+      <div class="alert"><code>-r</code> на клавиатуре рядом с <code>-e</code>. Одна опечатка — и всё расписание пропало. Сначала <code>crontab -l &gt; crontab.bak</code>.</div>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="/etc/cron.d/app">
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# m h dom mon dow USER команда
+30 1 * * * dev /opt/app/bin/cleanup.sh &gt;&gt; /var/log/app-cleanup.log 2&gt;&amp;1</pre>
+      <div class="card" data-n="1"><h4>Системные файлы: 6-е поле — user</h4><p>В <code>/etc/crontab</code> и <code>/etc/cron.d/*</code> перед командой пишется имя пользователя.</p></div>
+      <div class="card" data-n="2"><h4>Имя файла и права</h4><p>Ubuntu: в имени файла в <code>/etc/cron.d</code> не должно быть точки (<code>app.cron</code> игнорируется). Владелец <code>root</code>, права <code>644</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Окружение</div>
+  <h2>В cron нет вашего терминального окружения</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>В терминале</th><th>в cron</th></tr>
+        <tr><td><code>PATH</code></td><td><code>~/.local/bin:/usr/local/bin:…</code></td><td><code>/usr/bin:/bin</code></td></tr>
+        <tr><td><code>SHELL</code></td><td><code>/bin/bash</code></td><td><code>/bin/sh</code> (в Ubuntu — <code>dash</code>)</td></tr>
+        <tr><td><code>~/.bashrc</code></td><td>загружается</td><td>не загружается</td></tr>
+      </table>
+      <pre class="term" data-title="начало crontab">
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=""                    # не отправлять почту
+CRON_TZ=Asia/Tashkent        # только Rocky (cronie)
+0 2 * * * /opt/backup.sh &gt;&gt; /var/log/backup-$(date +\%F).log 2&gt;&amp;1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="%"><h4><code>%</code> — специальный символ</h4><p>В cron <code>%</code> означает перевод строки. <code>date +%F</code> → пишите <code>date +\%F</code>.</p></div>
+      <div class="card" data-n="@"><h4><code>MAILTO</code></h4><p>Вывод отправляется по почте. Если на сервере нет почтовой службы (MTA), вывод пропадает — поэтому перенаправляйте в лог.</p></div>
+      <div class="card" data-n="⏱"><h4><code>CRON_TZ</code></h4><p>Rocky (cronie) поддерживает. Cron в Ubuntu работает только с системным часовым поясом (<code>/etc/localtime</code>).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Реальные примеры</div>
+  <h2>Что делает cron в DevOps</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ночной backup</h4><p>Каждый день в 02:00, результат — в лог.</p>
+      <pre class="term">0 2 * * * /opt/scripts/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1</pre></div>
+    <div class="card" data-n="2"><h4>Очистка старых логов</h4><p>Файлы старше 14 дней удаляются каждое воскресенье.</p>
+      <pre class="term">30 3 * * 0 find /var/log/app -name '*.log' -mtime +14 -delete</pre></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="3"><h4>Health check</h4><p>Каждые 5 минут; если ответа нет — скрипт оповещения.</p>
+      <pre class="term">*/5 * * * * curl -fsS -o /dev/null http://localhost/health || /opt/scripts/alert.sh</pre></div>
+    <div class="card" data-n="4"><h4>Дамп базы данных</h4><p>С именем по дате. <code>pg_dump</code> — в блоках Docker/PostgreSQL.</p>
+      <pre class="term">0 1 * * * /opt/scripts/pg-dump.sh &gt;&gt; /var/log/pg-dump.log 2&gt;&amp;1</pre></div>
+  </div>
+  <div class="box">Сложную логику — в скрипт, в crontab — только одна строка. Скрипт проверяется отдельно, проходит <code>shellcheck</code>, хранится в Git.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Логи и отладка</div>
+  <h2>Задача не сработала? Проверка в 4 шага</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Cron запустил задачу?</h4><p>Ubuntu — первые две строки, Rocky — третья:</p>
+        <pre class="term">
+$ journalctl -u cron --since "1 hour ago"
+$ grep CRON /var/log/syslog | tail
+$ sudo tail /var/log/cron</pre></div>
+      <div class="card" data-n="3"><h4>Проверьте вручную в окружении cron</h4><p>С минимальным окружением — как cron:</p>
+        <pre class="term">
+$ env -i HOME="$HOME" PATH=/usr/bin:/bin \
+    /bin/sh -c '/home/dev/bin/job.sh'</pre></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="2"><h4>Что сказал скрипт?</h4><p>Если вывод не перенаправлен, в логе Ubuntu: <code>No MTA installed, discarding output</code>.</p>
+        <pre class="term">* * * * * /home/dev/bin/job.sh &gt;&gt; /home/dev/logs/job.log 2&gt;&amp;1</pre></div>
+      <div class="card" data-n="4"><h4>Время и расписание верны?</h4><p>Время и пояс сервера, сохранилась ли запись:</p>
+        <pre class="term">
+$ timedatectl
+$ crontab -l</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · flock</div>
+  <h2><code>flock</code> — одна задача, один экземпляр</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>без flock</b><i>00:00 backup #1 · 00:01 backup #2 · 00:02 backup #3 · 00:03 backup #4 — всё накладывается</i></div>
+    </div>
+    <div class="flow">
+      <div class="nd on"><b>с flock -n</b><i>00:00 backup #1 работает</i></div><div class="ar w" data-l="00:01"></div>
+      <div class="nd or"><b>#2 пропущен</b><i>exit 1</i></div><div class="ar w" data-l="00:02"></div>
+      <div class="nd or"><b>#3 пропущен</b><i>exit 1</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="crontab">
+* * * * * flock -n /tmp/backup.lock /home/dev/bin/backup.sh &gt;&gt; /home/dev/logs/backup.log 2&gt;&amp;1</pre>
+    </div>
+    <div class="col">
+      <ul class="dots">
+        <li><code>-n</code> — если блокировка занята, выходит без ожидания (код <code>1</code>).</li>
+        <li><code>-w 30</code> — ждёт 30 секунд, затем выходит.</li>
+        <li><code>flock</code> — в пакете <code>util-linux</code>, есть в обоих дистрибутивах.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Типичные ошибки</div>
+  <h2>6 причин, почему задача cron «молча» не работает</h2>
+  <div class="errs">
+    <div class="err"><h4>Относительный путь</h4><div class="bad">* * * * * ./backup.sh</div><div class="good">* * * * * /home/dev/bin/backup.sh</div><p>Cron стартует из <code>$HOME</code>, а не из вашей папки.</p></div>
+    <div class="err"><h4>% не экранирован</h4><div class="bad">… backup-$(date +%F).tgz</div><div class="good">… backup-$(date +\%F).tgz</div><p>Иначе команда обрезается на <code>%</code>.</p></div>
+    <div class="err"><h4>Команды нет в PATH</h4><div class="bad">pg_dump: command not found</div><div class="good">PATH=/usr/local/bin:/usr/bin:/bin</div><p>Или полный путь: <code>command -v pg_dump</code>.</p></div>
+    <div class="err"><h4>Вывод пропадает</h4><div class="bad">* * * * * /opt/job.sh</div><div class="good">… /opt/job.sh &gt;&gt; /var/log/job.log 2&gt;&amp;1</div><p>Без лога вы не увидите ошибку.</p></div>
+    <div class="err"><h4>В cron.d нет user</h4><div class="bad">30 1 * * * /opt/app.sh</div><div class="good">30 1 * * * dev /opt/app.sh</div><p>В системных файлах 6-е поле обязательно.</p></div>
+    <div class="err"><h4>Нет newline в последней строке</h4><div class="bad">…/job.sh⏎ (нет)</div><div class="good">…/job.sh⏎</div><p>Cron в Ubuntu может не прочитать последнюю строку.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения cron</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="setup · 1/2">
+mkdir -p ~/cron-lab/{bin,logs,backups,data}
+touch ~/cron-lab/data/file{1..5}.txt
+cp ~/bash-lab/bin/report.sh ~/cron-lab/bin/
+
+cat &gt; ~/cron-lab/bin/health.sh &lt;&lt;'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if curl -fs -o /dev/null --max-time 3 http://localhost:8080; then
+  echo "$(date '+%F %T') UP"
+else
+  echo "$(date '+%F %T') DOWN"
+fi
+EOF</pre>
+      <pre class="term">
+$ sudo apt install -y cron &amp;&amp; systemctl status cron
+$ sudo dnf install -y cronie &amp;&amp; systemctl status crond
+$ cd ~/cron-lab &amp;&amp; python3 -m http.server 8080 &amp;</pre>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="setup · 2/2">
+cat &gt; ~/cron-lab/bin/backup.sh &lt;&lt;'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+DST="$HOME/cron-lab/backups/data-$(date +%F_%H%M).tar.gz"
+tar -czf "$DST" -C "$HOME/cron-lab/data" .
+echo "$(date '+%F %T') backup -&gt; $DST"
+sleep 70
+EOF
+
+chmod +x ~/cron-lab/bin/*.sh</pre>
+      <ul class="dots">
+        <li><code>&lt;&lt;'EOF'</code> (heredoc) — запись нескольких строк в файл. При желании создайте файл в <code>nano</code>.</li>
+        <li><code>tar</code> — подробно на следующем уроке; пока это готовая команда. <code>sleep 70</code> — специально для задания с <code>flock</code>.</li>
+        <li>Сначала проверяйте задания с <code>* * * * *</code>, а когда заработает — переносите в настоящее расписание.</li>
+        <li>Ubuntu — строка 1, Rocky — строка 2; строка 3 — тестовый сервер для <code>health.sh</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">1–5</span></div>
+  <h2>Базовые задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="1"><p>Запустите <code>health.sh</code> каждую минуту, вывод — в <code>~/cron-lab/logs/health.log</code>.</p><div class="chk"><code>tail ~/cron-lab/logs/health.log</code> → 2 строки <code>UP</code> за 2 минуты</div><div class="hint">Абсолютный путь и <code>&gt;&gt; … 2&gt;&amp;1</code>. <code>echo $HOME</code> — узнайте свой путь.</div></div>
+    <div class="task" data-id="2"><p>Сделайте резервную копию текущего crontab, выполните <code>crontab -r</code> и восстановите из копии.</p><div class="chk"><code>crontab -l | diff - ~/cron-lab/crontab.bak</code> → без вывода</div><div class="hint"><code>crontab -l &gt; ~/cron-lab/crontab.bak</code>, восстановление: <code>crontab ~/cron-lab/crontab.bak</code>.</div></div>
+    <div class="task" data-id="3"><p>Настройте <code>backup.sh</code> на запуск каждый день в 02:00. Для проверки сначала запускайте каждые 2 минуты.</p><div class="chk"><code>ls ~/cron-lab/backups/</code> → файлы <code>data-…tar.gz</code></div><div class="hint">Проба: <code>*/2 * * * *</code>, затем <code>0 2 * * *</code>.</div></div>
+    <div class="task" data-id="4"><p>Запишите окружение cron в файл и сравните с <code>env</code> в терминале. Чем отличается <code>PATH</code>?</p><div class="chk"><code>grep ^PATH ~/cron-lab/logs/cron-env.txt</code> → <code>PATH=/usr/bin:/bin</code></div><div class="hint"><code>* * * * * env &gt; ~/cron-lab/logs/cron-env.txt</code> — получив результат, удалите строку.</div></div>
+    <div class="task" data-id="5"><p>Найдите в логе cron строки запуска ваших задач.</p><div class="chk"><code>journalctl -u cron -n 20 | grep $USER</code> → строки <code>CMD (…health.sh…)</code></div><div class="hint">Ubuntu: <code>journalctl -u cron</code>. Rocky: <code>sudo grep $USER /var/log/cron</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">6–10</span> ★</div>
+  <h2>Сложные задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="6 ★"><p>Запускайте <code>backup.sh</code> (работает 70 с) каждую минуту и защититесь от наложения через <code>flock -n</code>.</p><div class="chk"><code>grep backup ~/cron-lab/logs/backup.log</code> → записи каждые 2 минуты</div><div class="hint"><code>flock -n /tmp/cronlab-backup.lock &lt;скрипт&gt;</code>. Сравните время в логе.</div></div>
+    <div class="task" data-id="7 ★"><p>Запускайте <code>report.sh</code> по рабочим дням в 07:00 со случайной задержкой 0–300 секунд (против herd effect).</p><div class="chk"><code>crontab -l</code> → <code>0 7 * * 1-5 … RANDOM \% 300 …</code></div><div class="hint">Нужен <code>SHELL=/bin/bash</code> (<code>$RANDOM</code> нет в <code>dash</code>) и <code>\%</code>: <code>sleep $((RANDOM \% 300)) &amp;&amp; …</code>.</div></div>
+    <div class="task" data-id="8 ★"><p>Для <code>report.sh</code>: stdout → <code>logs/report.log</code>, stderr → <code>logs/report.err</code>. Вызовите ошибку намеренно и убедитесь, что <code>.err</code> заполняется.</p><div class="chk"><code>cat ~/cron-lab/logs/report.err</code> → строка <code>command not found</code></div><div class="hint"><code>&gt;&gt; report.log 2&gt;&gt; report.err</code>. Для ошибки добавьте в скрипт несуществующую команду.</div></div>
+    <div class="task" data-id="9 ★"><p>Создайте системный файл <code>/etc/cron.d/cronlab</code>: <code>health.sh</code> каждую минуту от имени вашего пользователя. Затем отключите его, не удаляя файл.</p><div class="chk"><code>sudo cat /etc/cron.d/cronlab</code> → <code># * * * * * &lt;user&gt; …</code></div><div class="hint">6-е поле — user. В имени нет точки. Отключение: <code>#</code> в начале строки.</div></div>
+    <div class="task" data-id="10 ★"><p>Напишите одну «production»-строку: <code>SHELL</code>, <code>PATH</code>, <code>MAILTO=""</code>, <code>flock</code>, абсолютный путь, имя лога с датой (<code>\%F</code>).</p><div class="chk"><code>ls ~/cron-lab/logs/</code> → <code>backup-2026-10-17.log</code></div><div class="hint">Всё есть на слайдах Урока 9. Проверьте, что работает, по дате в имени лога.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>До следующего урока</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Невыполненные задания</b> — оставшиеся из Cron 1–10: <code>./linux-part3-lab.sh --check C</code>. Каждый скрипт должен проходить <code>shellcheck</code> без замечаний.</p></div>
+    <div class="task"><p><b>Сдача</b> — скрипты из <code>~/bash-lab/bin/</code>, <code>~/cron-lab/bin/</code> + вывод <code>crontab -l</code> + пример лога.</p></div>
+    <div class="task"><p><b>★ 2. Из реальной жизни: система ночного backup</b> — <code>backup.sh &lt;src&gt; &lt;dst&gt; [days]</code> — источник, назначение и срок хранения (дни), <code>set -euo pipefail</code>, функция <code>log()</code>. Упаковывает папку-источник в архив с датой (<code>tar -czf</code>), архивы старше <code>days</code> (по умолчанию 7) удаляет через <code>find -mtime</code>. При ошибке — <code>exit 1</code> и строка <code>ERROR</code> в логе. Crontab: каждый день в 02:30, <code>flock</code>, абсолютные пути, лог с датой через <code>\%F</code>. Доказательство: логи 2 запусков (при проверке <code>*/2</code>).</p></div>
+  </div>
+  <div class="box">Следующий урок: архивация (<code>tar</code>, <code>gzip</code>, <code>zstd</code>) и systemd — современная альтернатива cron, с timer.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Cron</div>
+  <h2>Cron — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Управление</h5><dl>
+      <dt><code>crontab -e</code></dt><dd>редактирование</dd>
+      <dt><code>crontab -l</code></dt><dd>список</dd>
+      <dt><code>crontab -l &gt; bak</code></dt><dd>резервная копия</dd>
+      <dt><code>crontab bak</code></dt><dd>восстановление</dd>
+      <dt><code>crontab -r</code></dt><dd>удалить всё ⚠</dd></dl></div>
+    <div class="cs"><h5>Синтаксис</h5><dl>
+      <dt><code>m h dom mon dow cmd</code></dt><dd>5 полей + команда</dd>
+      <dt><code>*/N</code></dt><dd>через каждые N единиц</dd>
+      <dt><code>A-B</code> | <code>A,B</code></dt><dd>диапазон / список</dd>
+      <dt><code>0 2 * * *</code></dt><dd>каждый день в 02:00</dd>
+      <dt><code>*/5 9-18 * * 1-5</code></dt><dd>рабочее время, 5 минут</dd></dl></div>
+    <div class="cs"><h5>Макросы</h5><dl>
+      <dt><code>@reboot</code></dt><dd>при загрузке</dd>
+      <dt><code>@hourly</code></dt><dd><code>0 * * * *</code></dd>
+      <dt><code>@daily</code></dt><dd><code>0 0 * * *</code></dd>
+      <dt><code>@weekly</code></dt><dd><code>0 0 * * 0</code></dd>
+      <dt><code>@monthly</code></dt><dd><code>0 0 1 * *</code></dd></dl></div>
+    <div class="cs"><h5>Файлы</h5><dl>
+      <dt><code>/etc/crontab</code></dt><dd>системный (+user)</dd>
+      <dt><code>/etc/cron.d/&lt;nom&gt;</code></dt><dd>без точки в имени</dd>
+      <dt><code>/etc/cron.daily/</code></dt><dd>готовые скрипты</dd>
+      <dt><code>/var/spool/cron/</code></dt><dd>личные расписания</dd>
+      <dt><code>chmod 644</code>, root</dt><dd>права для cron.d</dd></dl></div>
+    <div class="cs"><h5>Окружение</h5><dl>
+      <dt><code>SHELL=/bin/bash</code></dt><dd>по умолчанию: <code>/bin/sh</code></dd>
+      <dt><code>PATH=/usr/bin:/bin</code></dt><dd>минимальный PATH</dd>
+      <dt><code>MAILTO=""</code></dt><dd>без почты</dd>
+      <dt><code>CRON_TZ=…</code></dt><dd>только cronie</dd>
+      <dt><code>date +\%F</code></dt><dd>экранирование %</dd></dl></div>
+    <div class="cs"><h5>Лог и защита</h5><dl>
+      <dt><code>&gt;&gt; log 2&gt;&amp;1</code></dt><dd>сохранить вывод</dd>
+      <dt><code>journalctl -u cron</code></dt><dd>лог Ubuntu</dd>
+      <dt><code>/var/log/cron</code></dt><dd>лог Rocky</dd>
+      <dt><code>flock -n f.lock cmd</code></dt><dd>один экземпляр</dd>
+      <dt><code>timedatectl</code></dt><dd>часовой пояс</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 9 · Итоги</div>
+  <h2>Автоматизируйте — но наблюдайте</h2>
+  <p class="lead">Скрипт выполняет повторяющуюся работу одинаково, cron запускает его вовремя. Но без лога и кода возврата никто не знает, сработала задача или нет.</p>
+  <div class="points"><div>Скрипт: <code>set -euo pipefail</code> + <code>shellcheck</code></div><div>Cron: абсолютный путь, <code>\%</code>, <code>flock</code></div><div>Контроль: файл лога + exit-код</div></div>
+</section>
+
+</body>
+</html>

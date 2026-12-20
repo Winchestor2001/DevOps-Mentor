@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Disklar, LVM, RAID · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): lsblk/df/findmnt/blkid, parted (GPT), mkfs, mount/umount, /etc/fstab (UUID, nofail), loop disklar, LVM (pv/vg/lv, lvextend -r), RAID, mdadm
+     Kerak boʻladi: Linux · Dars 1–11 (sudo, zaxira Dars 10, lsof Dars 6) -->
+<body data-modul="Linux" data-foot="Fido-Biznes Academy · Linux · Disklar">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Qoʻshimcha dars · 2 soat</div>
+  <h1>Disklar, LVM, RAID</h1>
+  <div class="sub">Yangi diskni ulash, joyni kengaytirish va disk buzilganda maʼlumotni saqlash</div>
+  <div class="goal"><b>Bob maqsadi:</b> Disk → boʻlim → fayl tizimi → ulash zanjirini tushunish, <code>/etc/fstab</code> ni xavfsiz yozish, LVM bilan joyni ishlab turgan holda kengaytirish va RAID 1 yigʻish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>lsblk</code>, <code>df</code></span><span><code>parted</code></span><span><code>mkfs</code></span><span><code>mount</code></span><span><code>/etc/fstab</code></span><span>LVM</span><span>RAID</span><span><code>mdadm</code></span><span>loop disklar</span><span>lab</span></div>
+  <div class="date">Linux · Disklar · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Qatlamlar</div>
+  <h2>Disk qanday foydalaniladigan papkaga aylanadi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>Disk</b><i><code>/dev/sdb</code></i></div><div class="ar w" data-l="lsblk"></div>
+          <div class="nd on"><b>Boʻlim (partition)</b><i><code>/dev/sdb1</code></i></div>
+        </div>
+        <div class="flow">
+          <div class="nd on"><b>Boʻlim</b></div><div class="ar w" data-l="parted, fdisk"></div>
+          <div class="nd"><b>Fayl tizimi</b><i>ext4 · xfs</i></div><div class="ar w" data-l="mkfs.ext4"></div>
+          <div class="nd or"><b>Ulash nuqtasi</b><i><code>/data</code></i></div>
+        </div>
+        <div class="flow-sub">ulash: <code>mount</code>, <code>/etc/fstab</code></div>
+      </div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ lsblk -f
+NAME   FSTYPE LABEL UUID         MOUNTPOINTS
+sda
+├─sda1 vfat         7F21-9A0C    /boot/efi
+└─sda2 ext4         0b3c1d2e-…   /
+sdb
+└─sdb1 xfs    data  5e6f7a8b-…   /data
+$ df -hT /data
+Filesystem Type Size Used Avail Use% Mounted on
+/dev/sdb1  xfs   50G 9.1G  41G  19% /data</pre>
+    </div>
+  </div>
+  <div class="box">Nomlar: <code>sda</code>, <code>sdb</code> — SATA/SCSI; <code>vda</code> — KVM; <code>nvme0n1</code> — NVMe (boʻlimi <code>nvme0n1p1</code>). Qayta yuklashda nom oʻzgarishi mumkin — shuning uchun UUID.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Xavfsizlik</div>
+  <h2>Bu darsdagi buyruqlar maʼlumotni oʻchiradi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Faqat loop disklar</h4><p>Lab da haqiqiy disk emas, fayl ishlatamiz: <code>truncate -s 300M disk1.img</code> → <code>losetup</code> → <code>/dev/loop0</code>. Xato qilsangiz — faylni oʻchirasiz, xolos.</p></div>
+      <div class="card" data-n="2"><h4>Qurilma nomini 2 marta tekshiring</h4><p><code>mkfs</code>, <code>parted</code>, <code>wipefs</code> dan oldin har doim <code>lsblk</code> — nom, hajm va <code>MOUNTPOINTS</code> ni koʻring.</p></div>
+      <div class="card" data-n="3"><h4>Ishlab turgan serverda</h4><p>Avval zaxira (Dars 10), keyin oʻzgartirish. Bulutda — disk snapshot.</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ truncate -s 300M ~/disk-lab/disk1.img
+$ L=$(sudo losetup -fP --show ~/disk-lab/disk1.img)
+$ echo $L
+/dev/loop0
+$ losetup -a
+/dev/loop0: []: (/home/dev/disk-lab/disk1.img)
+$ sudo losetup -d /dev/loop0        # ajratish</pre>
+    </div>
+  </div>
+  <div class="alert"><code>mkfs</code> va <code>parted mklabel</code> — qaytarib boʻlmaydi. <code>/dev/sda</code> yoki <code>/dev/vda</code> — tizim diskingiz. Unga tegmang!</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Boʻlimlar</div>
+  <h2><code>parted</code>: GPT jadval va boʻlim</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo parted -s /dev/loop0 mklabel gpt
+$ sudo parted -s /dev/loop0 mkpart data ext4 1MiB 100%
+$ sudo parted /dev/loop0 print
+Partition Table: gpt
+Number Start   End    Size   File system Name
+ 1     1049kB  314MB  313MB              data
+$ lsblk /dev/loop0
+loop0       7:0  0 300M 0 loop
+└─loop0p1 259:0  0 299M 0 part</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>MBR (msdos)</th><th>GPT</th></tr>
+        <tr><td>Maks. disk</td><td>2 TB</td><td>amalda cheklovsiz</td></tr>
+        <tr><td>Boʻlimlar</td><td>4 asosiy (+ extended)</td><td>128</td></tr>
+        <tr><td>Yuklash</td><td>BIOS</td><td>UEFI</td></tr>
+        <tr><td>Bugun</td><td>eski serverlar</td><td>standart</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Interaktiv usul: <code>sudo fdisk /dev/loop0</code> (<code>g</code> — GPT, <code>n</code> — yangi, <code>w</code> — yozish). Skriptda — <code>parted -s</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Fayl tizimi</div>
+  <h2><code>mkfs</code> va <code>mount</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo mkfs.ext4 -L labdata /dev/loop0p1
+$ sudo mkdir -p /mnt/labdata
+$ sudo mount /dev/loop0p1 /mnt/labdata
+$ findmnt /mnt/labdata
+TARGET       SOURCE        FSTYPE OPTIONS
+/mnt/labdata /dev/loop0p1  ext4   rw,relatime
+$ sudo umount /mnt/labdata
+umount: /mnt/labdata: target is busy.
+$ sudo lsof +D /mnt/labdata        # kim ushlab turibdi</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>ext4</th><th>xfs</th></tr>
+        <tr><td>Kim sukut</td><td>Ubuntu</td><td>Rocky / RHEL</td></tr>
+        <tr><td>Kattalashtirish</td><td><code>resize2fs</code> (ulangan holda ham)</td><td><code>xfs_growfs</code> (faqat ulangan)</td></tr>
+        <tr><td>Kichraytirish</td><td>ha (ulanmagan holda)</td><td>yoʻq</td></tr>
+        <tr><td>Yaratish</td><td><code>mkfs.ext4 -L nom</code></td><td><code>mkfs.xfs -L nom</code></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">«target is busy» — kimdir shu papkada turibdi (<code>cd</code> qilgan shell ham!) yoki fayl ochiq.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · /etc/fstab</div>
+  <h2>Qayta yuklashdan keyin ham ulanishi uchun</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/fstab">
+# &lt;qurilma&gt;                                 &lt;papka&gt;       &lt;tur&gt; &lt;opsiyalar&gt;       &lt;dump&gt; &lt;pass&gt;
+UUID=0b3c1d2e-aaaa-4bbb-8ccc-111122223333  /             ext4  errors=remount-ro  0      1
+UUID=5e6f7a8b-dddd-4eee-9fff-444455556666  /data         xfs   defaults,nofail    0      2
+UUID=9c0d…                                 /mnt/labdata  ext4  defaults,nofail    0      2</pre>
+      <pre class="term">
+$ sudo blkid /dev/loop0p1
+/dev/loop0p1: LABEL="labdata" UUID="9c0d…" TYPE="ext4"
+$ sudoedit /etc/fstab
+$ sudo findmnt --verify             # sintaksis va qurilmalar
+$ sudo umount /mnt/labdata &amp;&amp; sudo mount -a &amp;&amp; findmnt /mnt/labdata</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>UUID, nom emas</h4><p><code>/dev/sdb1</code> qayta yuklashda <code>sdc1</code> boʻlib qolishi mumkin. UUID — oʻzgarmaydi.</p></div>
+      <div class="alert"><b><code>nofail</code>.</b> Disk ulanmasa ham server yuklanadi. Usiz — emergency mode, faqat konsol orqali tuzatiladi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · LVM</div>
+  <h2>Disklarni bitta hovuzga birlashtirish</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk on"><b>LV <code>lv_db</code></b><i>40G</i></div>
+          <div class="blk on"><b>LV <code>lv_logs</code></b><i>20G</i></div>
+          <div class="blk"><b>boʻsh joy</b><i><code>lvextend</code></i></div>
+          <div class="blk or"><b>VG <code>vg_data</code></b><i><code>sdb</code> + <code>sdc</code> — umumiy hovuz</i></div>
+          <div class="blk"><b>PV <code>/dev/sdb</code></b></div>
+          <div class="blk"><b>PV <code>/dev/sdc</code></b></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>PV — Physical Volume</h4><p>Disk yoki boʻlim, LVM ga berilgan.</p></div>
+      <div class="card" data-n="2"><h4>VG — Volume Group</h4><p>Bir nechta PV dan iborat umumiy joy.</p></div>
+      <div class="card" data-n="3"><h4>LV — Logical Volume</h4><p>VG dan kesilgan «virtual boʻlim». Ustiga fayl tizimi yoziladi, ishlab turgan holda kattalashtiriladi.</p></div>
+      <div class="card" data-n="i"><h4>Qayerda</h4><p>Ubuntu server oʻrnatishda sukut boʻyicha LVM (<code>ubuntu-vg</code>), Rocky — <code>rl</code> VG.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · LVM amalda</div>
+  <h2>Yaratish va ishlab turgan holda kattalashtirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo pvcreate /dev/loop1 /dev/loop2
+$ sudo vgcreate vg_lab /dev/loop1 /dev/loop2
+$ sudo lvcreate -L 250M -n lv_data vg_lab
+$ sudo mkfs.ext4 /dev/vg_lab/lv_data
+$ sudo mount /dev/vg_lab/lv_data /mnt/lvdata
+$ sudo lvextend -r -L 350M vg_lab/lv_data    # -r: FS ham
+$ sudo pvs; sudo vgs; sudo lvs
+  LV      VG     Attr       LSize
+  lv_data vg_lab -wi-ao---- 352.00m</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>-r</code> (<code>--resizefs</code>)</h4><p>LV bilan birga fayl tizimini ham kattalashtiradi (<code>resize2fs</code> / <code>xfs_growfs</code> ni oʻzi chaqiradi). Usiz — <code>df</code> eski hajmni koʻrsatadi.</p></div>
+      <div class="card" data-n="2"><h4>Joy tugadi</h4><p>Yangi disk → <code>pvcreate</code> → <code>vgextend vg_lab /dev/sdd</code> → <code>lvextend -r</code>. Server toʻxtamaydi.</p></div>
+      <div class="card" data-n="3"><h4>Hammasini</h4><p><code>lvextend -r -l +100%FREE vg/lv</code> — VG dagi barcha boʻsh joy.</p></div>
+    </div>
+  </div>
+  <div class="box"><b>Real holat:</b> Ubuntu oʻrnatuvchi <code>/</code> uchun diskning faqat yarmini ajratadi. <code>sudo lvextend -r -l +100%FREE ubuntu-vg/ubuntu-lv</code> — joy darhol qaytadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · RAID</div>
+  <h2>Disk buzilsa ham ishlashda davom etish</h2>
+  <table class="tbl">
+    <tr><th>Daraja</th><th>Min. disk</th><th>Foydali hajm</th><th>Chidaydi</th><th>Qachon</th></tr>
+    <tr><td>RAID 0</td><td>2</td><td>100 %</td><td>0 disk — bittasi buzilsa hammasi yoʻq</td><td>faqat tezlik, vaqtinchalik maʼlumot</td></tr>
+    <tr><td>RAID 1</td><td>2</td><td>50 %</td><td>1 disk</td><td>tizim diski, kichik serverlar</td></tr>
+    <tr><td>RAID 5</td><td>3</td><td>(n−1)/n</td><td>1 disk</td><td>arxiv; katta disklarda rebuild xavfli</td></tr>
+    <tr><td>RAID 6</td><td>4</td><td>(n−2)/n</td><td>2 disk</td><td>katta massivlar, NAS</td></tr>
+    <tr><td>RAID 10</td><td>4</td><td>50 %</td><td>har juftdan 1 tadan</td><td>DB, yuqori yuklama</td></tr>
+  </table>
+  <div class="row">
+    <div class="alert"><b>RAID ≠ zaxira.</b> <code>rm -rf</code>, shifrlovchi virus yoki xato <code>UPDATE</code> ikkala diskka ham bir zumda yoziladi. Zaxira — Dars 10.</div>
+    <div class="box">Bulutda RAID odatda kerak emas — provayder diskni oʻzi replikatsiya qiladi. Fizik server va NAS da — kerak.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · mdadm</div>
+  <h2>Dasturiy RAID 1 — yigʻish, buzilish, almashtirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 \
+    /dev/loop3 /dev/loop4
+$ cat /proc/mdstat
+md0 : active raid1 loop4[1] loop3[0]
+      306176 blocks super 1.2 [2/2] [UU]
+$ sudo mdadm /dev/md0 --fail /dev/loop3 --remove /dev/loop3
+$ cat /proc/mdstat
+md0 : active raid1 loop4[1]      [2/1] [_U]
+$ sudo mdadm /dev/md0 --add /dev/loop5
+$ watch cat /proc/mdstat               # rebuild jarayoni
+$ sudo mdadm --detail /dev/md0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>[UU]</code> / <code>[_U]</code></h4><p>Har bir disk holati: <code>U</code> — ishlayapti, <code>_</code> — yoʻq. <code>[_U]</code> — massiv ishlaydi, lekin himoyasiz.</p></div>
+      <div class="card" data-n="2"><h4>Konfigni saqlash</h4><p><code>mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf</code> (Rocky: <code>/etc/mdadm.conf</code>), keyin <code>update-initramfs -u</code> (Rocky: <code>dracut -f</code>).</p></div>
+      <div class="card" data-n="3"><h4>Monitoring</h4><p>Massiv buzilganini bilish kerak: <code>mdadm --monitor</code>, Prometheus <code>node_exporter</code> (Monitoring blokida).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Tipik xatolar</div>
+  <h2>Disklarda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Notoʻgʻri disk</h4><div class="bad">mkfs.ext4 /dev/sda1</div><div class="good">lsblk; mkfs.ext4 /dev/loop0p1</div><p>Tizim diski formatlanadi — tiklab boʻlmaydi.</p></div>
+    <div class="err"><h4>fstab da nom</h4><div class="bad">/dev/sdb1 /data ext4 defaults 0 2</div><div class="good">UUID=… /data ext4 defaults,nofail 0 2</div><p>Disk nomi oʻzgarsa yoki yoʻqolsa — server yuklanmaydi.</p></div>
+    <div class="err"><h4>fstab tekshirilmadi</h4><div class="bad">sudoedit /etc/fstab; reboot</div><div class="good">findmnt --verify; mount -a</div><p>Xato faqat qayta yuklashda — emergency mode da chiqadi.</p></div>
+    <div class="err"><h4><code>-r</code> siz lvextend</h4><div class="bad">lvextend -L +10G vg/lv</div><div class="good">lvextend -r -L +10G vg/lv</div><p>LV kattalashdi, <code>df</code> esa eski hajmni koʻrsatadi.</p></div>
+    <div class="err"><h4>RAID — zaxira deb oʻylash</h4><div class="bad">rm -rf /data/*   # RAID 1 → ikkala disk</div><div class="good">tar -xpf /backup/data.tar.zst -C /</div><p>Oʻchirilgan fayl ikkala diskdan ham oʻchadi.</p></div>
+    <div class="err"><h4>Ulangan papkada turish</h4><div class="bad">cd /mnt/data; sudo umount /mnt/data</div><div class="good">cd ~; sudo umount /mnt/data</div><p>«target is busy».</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part4-lab.sh --setup K
+✓ ~/disk-lab/javoblar.txt
+✓ ~/disk-lab/disk1..6.img   (300 MB, sparse)
+✓ ~/disk-lab/fstab.broken   (K10)
+! Faqat ~/disk-lab dagi loop disklar bilan ishlang!
+$ sudo -v
+$ ./linux-part4-lab.sh --task K2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Fayllar</h4><p><code>disk1</code> — K2–K5; <code>disk2</code>, <code>disk3</code> — LVM; <code>disk4</code>, <code>disk5</code> — RAID; <code>disk6</code> — almashtirish uchun.</p></div>
+      <div class="card" data-n="2"><h4>Paketlar</h4><p><code>parted</code>, <code>lvm2</code>, <code>mdadm</code> — Ubuntu server da odatda bor; Rocky: <code>sudo dnf install mdadm</code>.</p></div>
+      <div class="card" data-n="3"><h4>Tozalash</h4><p><code>--clean K</code>: <code>umount</code>, RAID stop, VG oʻchirish, loop ajratish va <code>/etc/fstab</code> dan lab qatorlari (zaxira <code>/etc/fstab.fba-bak</code>).</p></div>
+    </div>
+  </div>
+  <div class="box">Loop disklar qayta yuklashdan keyin ulanmaydi — lab ni bitta sessiyada tugating yoki <code>losetup</code> ni qayta bajaring.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">K1–K5</span></div>
+  <h2>Disklar — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p><code>/</code> qaysi qurilmada? → <code>~/disk-lab/javoblar.txt</code> dagi <code>K1:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K1</code></div><div class="hint"><code>findmnt -no SOURCE /</code></div></div>
+    <div class="task" data-id="K2"><p><code>disk1.img</code> → loop qurilma; GPT jadval va bitta boʻlim.</p><div class="chk"><code>./linux-part4-lab.sh --check K2</code></div><div class="hint"><code>losetup -fP --show</code>, <code>parted -s $L mklabel gpt mkpart data ext4 1MiB 100%</code></div></div>
+    <div class="task" data-id="K3"><p>Boʻlimda <code>labdata</code> belgili ext4.</p><div class="chk"><code>./linux-part4-lab.sh --check K3</code></div><div class="hint"><code>sudo mkfs.ext4 -L labdata ${L}p1</code> — nomni tekshiring!</div></div>
+    <div class="task" data-id="K4"><p><code>/mnt/labdata</code> ga ulang va <code>hello.txt</code> yarating.</p><div class="chk"><code>./linux-part4-lab.sh --check K4</code></div><div class="hint"><code>mkdir -p</code>, <code>mount</code>, <code>sudo tee</code>.</div></div>
+    <div class="task" data-id="K5"><p><code>/etc/fstab</code> da: UUID boʻyicha, <code>nofail</code> bilan. Tekshiring.</p><div class="chk"><code>./linux-part4-lab.sh --check K5</code></div><div class="hint"><code>blkid</code>, <code>sudoedit /etc/fstab</code>, <code>findmnt --verify</code>, <code>umount</code> + <code>mount -a</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">K6–K10</span> ★</div>
+  <h2>Disklar — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K6 ★"><p><code>disk2</code> + <code>disk3</code> → <code>vg_lab</code> → <code>lv_data</code> (250 MB, ext4) → <code>/mnt/lvdata</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K6</code></div><div class="hint"><code>pvcreate</code>, <code>vgcreate</code>, <code>lvcreate -L 250M -n lv_data vg_lab</code>, <code>mkfs.ext4</code>, <code>mount</code>.</div></div>
+    <div class="task" data-id="K7 ★"><p><code>lv_data</code> ni ulangan holda 350 MB gacha kattalashtiring.</p><div class="chk"><code>./linux-part4-lab.sh --check K7</code></div><div class="hint"><code>lvextend -r -L 350M vg_lab/lv_data</code>, <code>df -h /mnt/lvdata</code>.</div></div>
+    <div class="task" data-id="K8 ★"><p><code>disk4</code> + <code>disk5</code> → <code>/dev/md0</code> RAID 1.</p><div class="chk"><code>./linux-part4-lab.sh --check K8</code></div><div class="hint"><code>mdadm --create /dev/md0 --level=1 --raid-devices=2 …</code>, <code>cat /proc/mdstat</code>.</div></div>
+    <div class="task" data-id="K9 ★"><p><code>disk4</code> «buzildi»: <code>--fail</code>, <code>--remove</code>, oʻrniga <code>disk6</code>; rebuild tugashini kuting.</p><div class="chk"><code>./linux-part4-lab.sh --check K9</code></div><div class="hint"><code>mdadm /dev/md0 --fail L4 --remove L4</code>, <code>--add L6</code>, <code>watch cat /proc/mdstat</code>.</div></div>
+    <div class="task" data-id="K10 ★"><p><code>~/disk-lab/fstab.broken</code> da qaysi qator serverni yuklanmay qoldirishi mumkin? → <code>K10:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K10</code></div><div class="hint"><code>cat -n</code> — qaysi qatorda UUID emas, nom va <code>nofail</code> yoʻq?</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Disklar — uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — K6–K10: <code>./linux-part4-lab.sh --check K</code>. Natija va kod — guruhga. Oxirida <code>--clean K</code>.</p></div>
+    <div class="task"><p><b>2. Oʻz serveringiz</b> — <code>lsblk -f</code>, <code>df -hT</code>, <code>sudo vgs</code> (LVM bormi?). Ubuntu da <code>/</code> uchun ishlatilmagan joy bormi — hisoblab yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: «disk toʻldi» runbook</b> — <code>df -h</code> → qaysi fayl tizimi; <code>du -xh / --max-depth=1 | sort -h</code> → qaysi papka. Tez yechimlar: eski loglar (<code>journalctl --vacuum-time</code>), <code>apt clean</code>, eski arxivlar (Dars 10 rotatsiya). <code>lsof +L1</code> — oʻchirilgan, lekin ochiq fayllar (Dars 6). Uzoq muddatli: LVM boʻlsa — <code>vgextend</code> + <code>lvextend -r</code>; boʻlmasa — yangi disk, <code>/data</code> ga koʻchirish. <code>~/runbook-disk.md</code> ga har qadam uchun buyruq va «nimani koʻrish kerak» yozing.</p></div>
+  </div>
+  <div class="box">Linux bloki tugadi. Keyingi blok: Git.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Disklar</div>
+  <h2>Disklar, LVM, RAID — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Koʻrish</h5><dl>
+      <dt><code>lsblk -f</code></dt><dd>daraxt + FS + UUID</dd>
+      <dt><code>df -hT</code></dt><dd>joy va tur</dd>
+      <dt><code>findmnt /data</code></dt><dd>nima ulangan</dd>
+      <dt><code>blkid /dev/X</code></dt><dd>UUID, label</dd>
+      <dt><code>du -xh / --max-depth=1</code></dt><dd>kim joy oldi</dd></dl></div>
+    <div class="cs"><h5>Boʻlim va FS</h5><dl>
+      <dt><code>parted -s D mklabel gpt</code></dt><dd>jadval</dd>
+      <dt><code>parted -s D mkpart p e…</code></dt><dd>boʻlim</dd>
+      <dt><code>mkfs.ext4 -L nom D1</code></dt><dd>ext4</dd>
+      <dt><code>mkfs.xfs -L nom D1</code></dt><dd>xfs</dd>
+      <dt><code>losetup -fP --show f.img</code></dt><dd>loop disk</dd></dl></div>
+    <div class="cs"><h5>Ulash</h5><dl>
+      <dt><code>mount D1 /mnt/x</code></dt><dd>ulash</dd>
+      <dt><code>umount /mnt/x</code></dt><dd>ajratish</dd>
+      <dt><code>UUID=… /x ext4 default…</code></dt><dd>fstab qatori</dd>
+      <dt><code>findmnt --verify</code></dt><dd>fstab tekshiruvi</dd>
+      <dt><code>mount -a</code></dt><dd>fstab ni sinash</dd></dl></div>
+    <div class="cs"><h5>LVM</h5><dl>
+      <dt><code>pvcreate D</code></dt><dd>PV</dd>
+      <dt><code>vgcreate vg D1 D2</code></dt><dd>VG</dd>
+      <dt><code>lvcreate -L 10G -n lv …</code></dt><dd>LV</dd>
+      <dt><code>lvextend -r -L +5G vg/…</code></dt><dd>kattalashtirish</dd>
+      <dt><code>pvs</code> <code>vgs</code> <code>lvs</code></dt><dd>holat</dd></dl></div>
+    <div class="cs"><h5>RAID</h5><dl>
+      <dt><code>mdadm --create /dev/md…</code></dt><dd>yigʻish</dd>
+      <dt><code>cat /proc/mdstat</code></dt><dd>holat [UU]</dd>
+      <dt><code>mdadm --detail /dev/md0</code></dt><dd>batafsil</dd>
+      <dt><code>--fail D --remove D</code></dt><dd>chiqarish</dd>
+      <dt><code>--add D</code></dt><dd>almashtirish</dd></dl></div>
+    <div class="cs"><h5>Kattalashtirish</h5><dl>
+      <dt><code>resize2fs /dev/X</code></dt><dd>ext4</dd>
+      <dt><code>xfs_growfs /mnt</code></dt><dd>xfs</dd>
+      <dt><code>vgextend vg D</code></dt><dd>VG ga disk</dd>
+      <dt><code>lvextend -r -l +100%FREE …</code></dt><dd>hamma boʻsh joy</dd>
+      <dt><code>growpart /dev/sda 2</code></dt><dd>bulutda boʻlim</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Disklar · Xulosa</div>
+  <h2>Avval <code>lsblk</code>, keyin buyruq</h2>
+  <p class="lead">Disk → boʻlim → fayl tizimi → ulash → <code>/etc/fstab</code> (UUID + <code>nofail</code> + <code>findmnt --verify</code>). Joy kerak boʻlsa — LVM va <code>lvextend -r</code>. Disk buzilsa — RAID. Maʼlumot yoʻqolsa — faqat zaxira.</p>
+  <div class="points"><div><code>lsblk -f</code>, <code>findmnt</code></div><div>LVM: <code>lvextend -r</code></div><div>RAID ≠ zaxira</div></div>
+</section>
+
+</body>
+</html>

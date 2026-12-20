@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 3 — Файлы и потоки · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): cp/mv/rm, cat/less/head/tail/wc, inode, hard link va symlink (ln), stdin/stdout/stderr, > >> 2> 2>&1 <, pipe |, tee
+     Kerak boʻladi: Linux · Dars 1–2 (ls, cd, nano, mkdir, touch, sudo) -->
+<body data-modul="Linux" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Глава 3 · Урок 3 · 2 часа</div>
+  <h1>Файлы и потоки</h1>
+  <div class="sub">Копирование, перемещение, ссылки и соединение команд друг с другом</div>
+  <div class="goal"><b>Цель главы:</b> безопасно копировать и удалять файлы, понять разницу между ссылками, перенаправлять вывод команд в файл и строить конвейеры.</div>
+  <div class="chips">Разберём: <span><code>cp</code>, <code>mv</code>, <code>rm</code></span><span><code>cat</code>, <code>less</code>, <code>tail -f</code></span><span>inode</span><span>hard / symlink</span><span>stdin / stdout / stderr</span><span><code>&gt;</code>, <code>&gt;&gt;</code>, <code>2&gt;&amp;1</code></span><span><code>|</code>, <code>tee</code></span><span>лаба</span></div>
+  <div class="date">Linux · часть 1 · день 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · cp и mv</div>
+  <h2>Копирование и перемещение</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>cp a.txt b.txt</code></td><td>копировать файл</td></tr>
+        <tr><td><code>cp -r src/ dst/</code></td><td>папку вместе с содержимым</td></tr>
+        <tr><td><code>cp -a src/ dst/</code></td><td>режим архива: сохраняет права, владельца, время, ссылки</td></tr>
+        <tr><td><code>cp -i</code></td><td>спрашивает перед перезаписью</td></tr>
+        <tr><td><code>mv a.txt dir/</code></td><td>перенос</td></tr>
+        <tr><td><code>mv old.txt new.txt</code></td><td>переименовать</td></tr>
+        <tr><td><code>cp -v</code>, <code>mv -v</code></td><td>показывает, что было сделано</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ cp -a /etc/nginx /etc/nginx.bak-$(date +%F)
+$ cp -v app.conf app.conf.orig
+'app.conf' -&gt; 'app.conf.orig'
+$ mv -v release-1.4 /opt/app/
+renamed 'release-1.4' -&gt; '/opt/app/release-1.4'</pre>
+      <div class="small muted">Перед правкой конфига — всегда делайте резервную копию: <code>cp -a file file.bak</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · rm</div>
+  <h2>Удаление: «корзины» нет</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>rm file</code></td><td>удаляет файл — не вернуть</td></tr>
+        <tr><td><code>rm -i file</code></td><td>спрашивает по каждому файлу</td></tr>
+        <tr><td><code>rm -r dir/</code></td><td>папку вместе с содержимым</td></tr>
+        <tr><td><code>rm -rf dir/</code></td><td>без вопросов и без вывода ошибок — опасно</td></tr>
+        <tr><td><code>rmdir dir</code></td><td>только пустую папку</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>«Сначала <code>ls</code>, потом <code>rm</code>»</h4><p><code>ls *.log</code> → список правильный? → <code>rm *.log</code>.</p></div>
+      <div class="card" data-n="2"><h4>Осторожно с переменными</h4><p><code>rm -rf $DIR/</code> — если <code>DIR</code> пуста, останется <code>/</code>. В Bash защищаются через <code>"${DIR:?}"</code>.</p></div>
+      <div class="card" data-n="3"><h4>Не спешите с sudo</h4><p>«Permission denied» — сначала поймите, почему нет прав.</p></div>
+    </div>
+  </div>
+  <div class="alert">Опасные команды пробуйте только на лабораторной ВМ. На реальном сервере перед <code>rm -rf</code> — подумайте дважды.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Просмотр</div>
+  <h2>Просмотр содержимого файла: <code>cat</code>, <code>less</code>, <code>head</code>, <code>tail</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Когда</th></tr>
+        <tr><td><code>cat f</code></td><td>небольшой файл — весь на экран</td></tr>
+        <tr><td><code>less f</code></td><td>большой файл: <kbd>↑</kbd><kbd>↓</kbd>, <code>/</code> поиск, <code>G</code> конец, <code>q</code> выход</td></tr>
+        <tr><td><code>head -n 20 f</code></td><td>первые 20 строк</td></tr>
+        <tr><td><code>tail -n 50 f</code></td><td>последние 50 строк</td></tr>
+        <tr><td><code>tail -f f</code></td><td>следить за файлом «вживую» — новые строки появляются сами</td></tr>
+        <tr><td><code>wc -l f</code></td><td>число строк</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo tail -f /var/log/syslog
+Oct 19 14:30:01 devops-ali CRON[2101]: (root) CMD (…)
+Oct 19 14:30:12 devops-ali sshd[2120]: Accepted publickey for dev …
+^C
+$ head -3 /etc/passwd
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin</pre>
+      <div class="small muted"><code>tail -f</code> — самая частая команда DevOps-инженера при деплое или сбое. Выход: <kbd>Ctrl</kbd>+<kbd>C</kbd>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · inode и ссылки</div>
+  <h2>Имя файла ≠ файл</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>config.yml</b><i>исходное имя</i></div><div class="ar w" data-l="hard"></div>
+          <div class="nd or"><b>inode 4211</b><i>права, владелец, размер</i></div><div class="ar w"></div>
+          <div class="nd on"><b>данные</b><i>блоки</i></div>
+        </div>
+        <div class="flow">
+          <div class="nd"><b>backup.yml</b><i>hard link</i></div><div class="ar w" data-l="bir xil inode"></div>
+          <div class="nd or"><b>inode 4211</b></div>
+        </div>
+        <div class="flow">
+          <div class="nd dash"><b>current.yml</b><i>symlink</i></div><div class="ar w" data-l="yoʻl matni: config.yml"></div>
+          <div class="nd"><b>config.yml</b></div>
+        </div>
+      </div>
+      <div class="small muted"><b>hard link:</b> один inode, два имени. Удалите одно имя — файл останется. <b>symlink:</b> указывает на имя. Удалили оригинал — ссылка «ломается».</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ln config.yml backup.yml        # hard link
+$ ln -s config.yml current.yml    # symlink
+$ ls -li
+4211 -rw-r--r-- 2 dev dev 120 config.yml
+4211 -rw-r--r-- 2 dev dev 120 backup.yml
+4307 lrwxrwxrwx 1 dev dev  10 current.yml -&gt; config.yml</pre>
+      <table class="tbl">
+        <tr><th></th><th>Hard link</th><th>Symlink</th></tr>
+        <tr><td>inode</td><td>тот же</td><td>собственный</td></tr>
+        <tr><td>Для папки</td><td>нет</td><td>да</td></tr>
+        <tr><td>На другой диск</td><td>нет</td><td>да</td></tr>
+        <tr><td>Если оригинал удалён</td><td>продолжает работать</td><td>ломается</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Symlink на практике</div>
+  <h2>Переключение релизов — реальный приём DevOps</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls /opt/app
+releases/  current -&gt; releases/v1.4
+$ ls /opt/app/releases
+v1.3  v1.4  v1.5
+$ ln -sfn /opt/app/releases/v1.5 /opt/app/current
+$ readlink -f /opt/app/current
+/opt/app/releases/v1.5
+$ ln -sfn /opt/app/releases/v1.4 /opt/app/current</pre>
+      <div class="small muted">3-я команда — переход на новую версию, последняя — откат (rollback). Обе выполняются за секунду.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Почему так</h4><p>Сервис всегда запускается из <code>/opt/app/current</code>. Новый релиз — лишь замена ссылки.</p></div>
+      <div class="card" data-n="2"><h4>-sfn</h4><p><code>-s</code> symlink, <code>-f</code> заменить существующую, <code>-n</code> не заходить внутрь ссылки, а работать с ней самой.</p></div>
+      <div class="card" data-n="3"><h4>Где встречается</h4><p>Capistrano, Ansible deploy, Nginx <code>sites-enabled</code> — везде symlink.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Потоки</div>
+  <h2>3 потока каждой команды</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>0 · stdin</b><i>клавиатура / <code>&lt;</code></i></div><div class="ar w"></div>
+          <div class="nd or"><b>команда</b><i>ls /etc /yoq</i></div><div class="ar w"></div>
+          <div class="nd on"><b>1 · stdout</b><i>результат → <code>&gt;</code> <code>|</code></i></div>
+        </div>
+        <div class="flow">
+          <div class="nd or"><b>команда</b></div><div class="ar w" data-l="xatolar"></div>
+          <div class="nd dash"><b>2 · stderr</b><i>ошибки → <code>2&gt;</code></i></div>
+        </div>
+      </div>
+      <div class="small muted">Оба потока по умолчанию идут на экран терминала.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Запись</th><th>Что делает</th></tr>
+        <tr><td><code>cmd &gt; f</code></td><td>stdout → в файл (перезаписывает)</td></tr>
+        <tr><td><code>cmd &gt;&gt; f</code></td><td>stdout → дописывает в конец файла</td></tr>
+        <tr><td><code>cmd 2&gt; err.log</code></td><td>только ошибки → в файл</td></tr>
+        <tr><td><code>cmd &gt; all.log 2&gt;&amp;1</code></td><td>оба потока в один файл</td></tr>
+        <tr><td><code>cmd &amp;&gt; all.log</code></td><td>то же самое — сокращение bash</td></tr>
+        <tr><td><code>cmd 2&gt;/dev/null</code></td><td>отбросить ошибки</td></tr>
+        <tr><td><code>cmd &lt; in.txt</code></td><td>файл → stdin</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Порядок</span>Порядок <code>2&gt;&amp;1</code> важен: сначала <code>&gt; файл</code>, потом <code>2&gt;&amp;1</code>. Если наоборот, ошибки попадут на экран.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Конвейер</div>
+  <h2><code>|</code> — вывод одной команды становится вводом другой</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls /etc | head -5
+adduser.conf
+alternatives
+apparmor
+apparmor.d
+apt
+$ history | tail -3
+$ ps aux | grep sshd
+$ ls -la /etc | tee etc-list.txt | head -3</pre>
+      <div class="small muted"><code>tee</code> — пишет вывод и на экран, и в файл (Т-образная труба).</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Философия Unix</h4><p>Каждая программа делает одно дело хорошо; сложная задача — конвейер из маленьких команд.</p></div>
+      <div class="card" data-n="2"><h4>sudo и перенаправление</h4><p><code>sudo echo x &gt; /etc/f</code> не сработает — <code>&gt;</code> выполняет ваш shell. Правильно: <code>echo x | sudo tee -a /etc/f</code>.</p></div>
+      <div class="card" data-n="3"><h4>Следующий урок</h4><p><code>grep</code>, <code>sort</code>, <code>uniq</code>, <code>awk</code> — основные «кирпичики» конвейера.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с файлами и потоками</h2>
+  <div class="errs">
+    <div class="err"><h4>Перезапись через &gt;</h4><div class="bad">echo x &gt; important.conf</div><div class="good">echo x &gt;&gt; important.conf</div><p><code>&gt;</code> обнуляет файл. Дописывание — <code>&gt;&gt;</code>.</p></div>
+    <div class="err"><h4>sudo + &gt;</h4><div class="bad">sudo echo x &gt; /etc/hosts</div><div class="good">echo x | sudo tee -a /etc/hosts</div><p>Перенаправление выполняет не <code>sudo</code>, а ваш shell.</p></div>
+    <div class="err"><h4>Папка без -r</h4><div class="bad">cp dir/ backup/</div><div class="good">cp -r dir/ backup/</div><p><code>cp: -r not specified; omitting directory</code></p></div>
+    <div class="err"><h4>Порядок 2&gt;&amp;1</h4><div class="bad">cmd 2&gt;&amp;1 &gt; all.log</div><div class="good">cmd &gt; all.log 2&gt;&amp;1</div><p>Иначе ошибки не попадут в файл.</p></div>
+    <div class="err"><h4>Относительный symlink</h4><div class="bad">ln -s config.yml /tmp/c</div><div class="good">ln -s "$PWD/config.yml" /tmp/c</div><p>Относительный путь считается от папки, где лежит ссылка.</p></div>
+    <div class="err"><h4>Выход из tail -f</h4><div class="bad">Ctrl+Z</div><div class="good">Ctrl+C</div><p><kbd>Ctrl</kbd>+<kbd>Z</kbd> лишь замораживает процесс в фоне.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F1–F5</span></div>
+  <h2>Урок 3 — базовые задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p>Скопируйте <code>~/lab2/project</code> в <code>~/lab2/project.bak</code> — время и скрытые файлы должны сохраниться.</p><div class="chk"><code>./linux-part1-lab.sh --check F1</code></div><div class="hint"><code>cp -a ~/lab2/project ~/lab2/project.bak</code></div></div>
+    <div class="task" data-id="F2"><p>Переименуйте <code>~/lab2/project/src/app5.py</code> в <code>main.py</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check F2</code></div><div class="hint"><code>mv … …</code></div></div>
+    <div class="task" data-id="F3"><p>Сохраните вывод <code>ls -la /etc</code> в <code>~/lab2/etc.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check F3</code></div><div class="hint"><code>ls -la /etc &gt; ~/lab2/etc.txt</code></div></div>
+    <div class="task" data-id="F4"><p>Запишите ошибку (только ошибку) от <code>ls /yoq</code> в <code>~/lab2/err.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check F4</code></div><div class="hint">оператор <code>2&gt;</code>.</div></div>
+    <div class="task" data-id="F5"><p>Допишите вывод <code>date</code> в <code>~/lab2/dates.txt</code> два раза (должно быть 2 строки).</p><div class="chk"><code>./linux-part1-lab.sh --check F5</code></div><div class="hint"><code>date &gt;&gt; ~/lab2/dates.txt</code> — два раза.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F6–F10</span> ★</div>
+  <h2>Урок 3 — сложные задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="F6 ★"><p><code>~/lab2/hard.env</code> — hard link на <code>project/.env</code>; <code>~/lab2/current</code> — symlink на папку <code>project</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check F6</code></div><div class="hint"><code>ln ~/lab2/project/.env ~/lab2/hard.env</code>; <code>ln -s ~/lab2/project ~/lab2/current</code>. Проверка: <code>ls -li</code>.</div></div>
+    <div class="task" data-id="F7 ★"><p>Выведите список <code>ls /etc</code> и на экран (3 строки), и в <code>~/lab2/etc-list.txt</code> (полностью).</p><div class="chk"><code>./linux-part1-lab.sh --check F7</code></div><div class="hint"><code>ls /etc | tee ~/lab2/etc-list.txt | head -3</code></div></div>
+    <div class="task" data-id="F8 ★"><p>Запишите stdout и stderr команды <code>ls /etc/hostname /yoq</code> в один файл <code>~/lab2/both.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check F8</code></div><div class="hint"><code>&gt; файл 2&gt;&amp;1</code> — следите за порядком.</div></div>
+    <div class="task" data-id="F9 ★"><p>Добавьте в конец <code>/etc/hosts</code> строку <code>127.0.0.1 devops.local</code> (не через <code>sudo echo &gt;</code>!).</p><div class="chk"><code>./linux-part1-lab.sh --check F9</code></div><div class="hint"><code>echo "127.0.0.1 devops.local" | sudo tee -a /etc/hosts</code>, проверка: <code>ping -c1 devops.local</code>.</div></div>
+    <div class="task" data-id="F10 ★"><p>В <code>~/lab2/project.bak</code>: удалите папку <code>logs</code> и все файлы <code>.py</code> в <code>src/</code>, <code>docs</code> и <code>tests</code> должны остаться.</p><div class="chk"><code>./linux-part1-lab.sh --check F10</code></div><div class="hint">Сначала <code>ls ~/lab2/project.bak/src/*.py</code>, потом <code>rm</code>. Папка — <code>rm -r</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 3</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Оставшиеся задания</b> — F1–F10: <code>./linux-part1-lab.sh --check F</code>. Скриншот результата — в группу.</p></div>
+    <div class="task"><p><b>★ 2. Из реальной жизни: переключение релиза</b> — папки <code>~/app/releases/v1</code> и <code>v2</code>, внутри <code>index.html</code> (с текстом <code>v1</code> / <code>v2</code>). <code>~/app/current</code> → <code>v1</code> (symlink): <code>cat ~/app/current/index.html</code> → <code>v1</code>. Одной командой переключите на <code>v2</code>, затем одной командой откатите. Каждый шаг записывайте в <code>~/app/deploy.log</code> с датой (<code>date &gt;&gt; …</code>). Доказательство: скриншот <code>ls -la ~/app</code> и <code>cat ~/app/deploy.log</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: работа с текстом — <code>grep</code>, regex, <code>sort</code> / <code>uniq</code>, <code>find</code>, <code>sed</code>, <code>awk</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 3</div>
+  <h2>Файлы и потоки — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Операции с файлами</h5><dl>
+      <dt><code>cp -a src dst</code></dt><dd>полная копия</dd>
+      <dt><code>mv a b</code></dt><dd>переместить / имя</dd>
+      <dt><code>rm -i f</code></dt><dd>удалить с вопросом</dd>
+      <dt><code>rm -r dir</code></dt><dd>папку</dd>
+      <dt><code>ln -sfn src link</code></dt><dd>заменить symlink</dd></dl></div>
+    <div class="cs"><h5>Просмотр</h5><dl>
+      <dt><code>cat</code> | <code>less</code></dt><dd>малый / большой</dd>
+      <dt><code>head -n 20</code></dt><dd>начало</dd>
+      <dt><code>tail -n 50</code></dt><dd>конец</dd>
+      <dt><code>tail -f log</code></dt><dd>слежение вживую</dd>
+      <dt><code>wc -l f</code></dt><dd>число строк</dd></dl></div>
+    <div class="cs"><h5>Потоки</h5><dl>
+      <dt><code>&gt; f</code> | <code>&gt;&gt; f</code></dt><dd>stdout</dd>
+      <dt><code>2&gt; err</code></dt><dd>stderr</dd>
+      <dt><code>&gt; f 2&gt;&amp;1</code></dt><dd>оба</dd>
+      <dt><code>2&gt;/dev/null</code></dt><dd>скрыть ошибки</dd>
+      <dt><code>| tee f</code></dt><dd>экран + файл</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 3 · Итоги</div>
+  <h2>Всё — файл, всё — соединяется</h2>
+  <p class="lead">Вы умеете безопасно копировать и удалять файлы и знаете разницу между ссылками. Главное — потоки: вывод любой команды можно направить в файл или в другую команду.</p>
+  <div class="points"><div><code>cp -a</code>, <code>ln -sfn</code> — резервная копия и релиз</div><div><code>&gt;</code>, <code>2&gt;&amp;1</code>, <code>tee</code> — перенаправление</div><div><code>|</code> — конвейер</div></div>
+</section>
+
+</body>
+</html>

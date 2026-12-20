@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 3 — Fayllar va oqimlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): cp/mv/rm, cat/less/head/tail/wc, inode, hard link va symlink (ln), stdin/stdout/stderr, > >> 2> 2>&1 <, pipe |, tee
+     Kerak boʻladi: Linux · Dars 1–2 (ls, cd, nano, mkdir, touch, sudo) -->
+<body data-modul="Linux" data-dars="3">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">3-bob · Dars 3 · 2 soat</div>
+  <h1>Fayllar va oqimlar</h1>
+  <div class="sub">Nusxalash, koʻchirish, havolalar va buyruqlarni bir-biriga ulash</div>
+  <div class="goal"><b>Bob maqsadi:</b> Fayllarni xavfsiz nusxalash va oʻchirish, havolalar farqini tushunish, buyruq chiqishini faylga yoʻnaltirish va konveyerlar qurish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>cp</code>, <code>mv</code>, <code>rm</code></span><span><code>cat</code>, <code>less</code>, <code>tail -f</code></span><span>inode</span><span>hard / symlink</span><span>stdin / stdout / stderr</span><span><code>&gt;</code>, <code>&gt;&gt;</code>, <code>2&gt;&amp;1</code></span><span><code>|</code>, <code>tee</code></span><span>lab</span></div>
+  <div class="date">Linux · 1-qism · 2-kun · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · cp va mv</div>
+  <h2>Nusxalash va koʻchirish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>cp a.txt b.txt</code></td><td>faylni nusxalash</td></tr>
+        <tr><td><code>cp -r src/ dst/</code></td><td>papkani ichidagilari bilan</td></tr>
+        <tr><td><code>cp -a src/ dst/</code></td><td>arxiv rejimi: huquq, egasi, vaqt, havolalar saqlanadi</td></tr>
+        <tr><td><code>cp -i</code></td><td>ustiga yozishdan oldin soʻraydi</td></tr>
+        <tr><td><code>mv a.txt dir/</code></td><td>koʻchirish</td></tr>
+        <tr><td><code>mv old.txt new.txt</code></td><td>nomini oʻzgartirish</td></tr>
+        <tr><td><code>cp -v</code>, <code>mv -v</code></td><td>nima qilinganini koʻrsatadi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ cp -a /etc/nginx /etc/nginx.bak-$(date +%F)
+$ cp -v app.conf app.conf.orig
+'app.conf' -&gt; 'app.conf.orig'
+$ mv -v release-1.4 /opt/app/
+renamed 'release-1.4' -&gt; '/opt/app/release-1.4'</pre>
+      <div class="small muted">Konfigni oʻzgartirishdan oldin — doim zaxira nusxa: <code>cp -a file file.bak</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · rm</div>
+  <h2>Oʻchirish: «korzina» yoʻq</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>rm file</code></td><td>faylni oʻchiradi — qaytarib boʻlmaydi</td></tr>
+        <tr><td><code>rm -i file</code></td><td>har bir fayl uchun soʻraydi</td></tr>
+        <tr><td><code>rm -r dir/</code></td><td>papkani ichidagilari bilan</td></tr>
+        <tr><td><code>rm -rf dir/</code></td><td>soʻramasdan, xatolarni koʻrsatmasdan — xavfli</td></tr>
+        <tr><td><code>rmdir dir</code></td><td>faqat boʻsh papkani</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>«Avval <code>ls</code>, keyin <code>rm</code>»</h4><p><code>ls *.log</code> → roʻyxat toʻgʻrimi? → <code>rm *.log</code>.</p></div>
+      <div class="card" data-n="2"><h4>Oʻzgaruvchi bilan ehtiyot</h4><p><code>rm -rf $DIR/</code> — <code>DIR</code> boʻsh boʻlsa, <code>/</code> qoladi. Bash da <code>"${DIR:?}"</code> bilan himoya qilinadi.</p></div>
+      <div class="card" data-n="3"><h4>Sudo shoshilmang</h4><p>«Permission denied» — avval nega ruxsat yoʻqligini tushuning.</p></div>
+    </div>
+  </div>
+  <div class="alert">Xavfli buyruqlarni faqat lab VM da sinang. Real serverda <code>rm -rf</code> dan oldin — ikki marta oʻylang.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Koʻrish</div>
+  <h2>Fayl ichini koʻrish: <code>cat</code>, <code>less</code>, <code>head</code>, <code>tail</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Qachon</th></tr>
+        <tr><td><code>cat f</code></td><td>kichik fayl — hammasi ekranga</td></tr>
+        <tr><td><code>less f</code></td><td>katta fayl: <kbd>↑</kbd><kbd>↓</kbd>, <code>/</code> qidirish, <code>G</code> oxiri, <code>q</code> chiqish</td></tr>
+        <tr><td><code>head -n 20 f</code></td><td>birinchi 20 qator</td></tr>
+        <tr><td><code>tail -n 50 f</code></td><td>oxirgi 50 qator</td></tr>
+        <tr><td><code>tail -f f</code></td><td>faylni «jonli» kuzatish — yangi qatorlar chiqib turadi</td></tr>
+        <tr><td><code>wc -l f</code></td><td>qatorlar soni</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo tail -f /var/log/syslog
+Oct 19 14:30:01 devops-ali CRON[2101]: (root) CMD (…)
+Oct 19 14:30:12 devops-ali sshd[2120]: Accepted publickey for dev …
+^C
+$ head -3 /etc/passwd
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin</pre>
+      <div class="small muted"><code>tail -f</code> — deploy yoki nosozlik paytida DevOps muhandisining eng koʻp ishlatadigan buyrugʻi. Chiqish: <kbd>Ctrl</kbd>+<kbd>C</kbd>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · inode va havolalar</div>
+  <h2>Fayl nomi ≠ fayl</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>config.yml</b><i>original nom</i></div><div class="ar w" data-l="hard"></div>
+          <div class="nd or"><b>inode 4211</b><i>huquq, egasi, hajm</i></div><div class="ar w"></div>
+          <div class="nd on"><b>maʼlumot</b><i>bloklari</i></div>
+        </div>
+        <div class="flow">
+          <div class="nd"><b>backup.yml</b><i>hard link</i></div><div class="ar w" data-l="bir xil inode"></div>
+          <div class="nd or"><b>inode 4211</b></div>
+        </div>
+        <div class="flow">
+          <div class="nd dash"><b>current.yml</b><i>symlink</i></div><div class="ar w" data-l="yoʻl matni: config.yml"></div>
+          <div class="nd"><b>config.yml</b></div>
+        </div>
+      </div>
+      <div class="small muted"><b>hard link:</b> bitta inode, ikki nom. Bittasini oʻchirsangiz — fayl yashaydi. <b>symlink:</b> nomga ishora qiladi. Original oʻchsa — havola «sinadi».</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ln config.yml backup.yml        # hard link
+$ ln -s config.yml current.yml    # symlink
+$ ls -li
+4211 -rw-r--r-- 2 dev dev 120 config.yml
+4211 -rw-r--r-- 2 dev dev 120 backup.yml
+4307 lrwxrwxrwx 1 dev dev  10 current.yml -&gt; config.yml</pre>
+      <table class="tbl">
+        <tr><th></th><th>Hard link</th><th>Symlink</th></tr>
+        <tr><td>inode</td><td>bir xil</td><td>oʻzining</td></tr>
+        <tr><td>Papka uchun</td><td>yoʻq</td><td>ha</td></tr>
+        <tr><td>Boshqa diskka</td><td>yoʻq</td><td>ha</td></tr>
+        <tr><td>Original oʻchsa</td><td>ishlayveradi</td><td>sinadi</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Symlink amalda</div>
+  <h2>Relizlarni almashtirish — real DevOps usuli</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls /opt/app
+releases/  current -&gt; releases/v1.4
+$ ls /opt/app/releases
+v1.3  v1.4  v1.5
+$ ln -sfn /opt/app/releases/v1.5 /opt/app/current
+$ readlink -f /opt/app/current
+/opt/app/releases/v1.5
+$ ln -sfn /opt/app/releases/v1.4 /opt/app/current</pre>
+      <div class="small muted">3-buyruq — yangi versiyaga oʻtish, oxirgisi — rollback. Ikkalasi ham bir soniyada.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nega shunday</h4><p>Servis doim <code>/opt/app/current</code> dan ishga tushadi. Yangi reliz — faqat havolani almashtirish.</p></div>
+      <div class="card" data-n="2"><h4>-sfn</h4><p><code>-s</code> symlink, <code>-f</code> borini almashtirish, <code>-n</code> havolaning ichiga emas, oʻziga.</p></div>
+      <div class="card" data-n="3"><h4>Qayerda uchraydi</h4><p>Capistrano, Ansible deploy, Nginx <code>sites-enabled</code> — hammasi symlink.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Oqimlar</div>
+  <h2>Har bir buyruqning 3 ta oqimi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>0 · stdin</b><i>klaviatura / <code>&lt;</code></i></div><div class="ar w"></div>
+          <div class="nd or"><b>buyruq</b><i>ls /etc /yoq</i></div><div class="ar w"></div>
+          <div class="nd on"><b>1 · stdout</b><i>natija → <code>&gt;</code> <code>|</code></i></div>
+        </div>
+        <div class="flow">
+          <div class="nd or"><b>buyruq</b></div><div class="ar w" data-l="xatolar"></div>
+          <div class="nd dash"><b>2 · stderr</b><i>xatolar → <code>2&gt;</code></i></div>
+        </div>
+      </div>
+      <div class="small muted">Ikkala oqim ham sukut boʻyicha — terminal ekraniga.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yozuv</th><th>Nima qiladi</th></tr>
+        <tr><td><code>cmd &gt; f</code></td><td>stdout → faylga (qayta yozadi)</td></tr>
+        <tr><td><code>cmd &gt;&gt; f</code></td><td>stdout → fayl oxiriga qoʻshadi</td></tr>
+        <tr><td><code>cmd 2&gt; err.log</code></td><td>faqat xatolar → faylga</td></tr>
+        <tr><td><code>cmd &gt; all.log 2&gt;&amp;1</code></td><td>ikkalasi bitta faylga</td></tr>
+        <tr><td><code>cmd &amp;&gt; all.log</code></td><td>xuddi shu — bash qisqartmasi</td></tr>
+        <tr><td><code>cmd 2&gt;/dev/null</code></td><td>xatolarni yoʻq qilish</td></tr>
+        <tr><td><code>cmd &lt; in.txt</code></td><td>fayl → stdin</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Tartib</span><code>2&gt;&amp;1</code> tartibi muhim: avval <code>&gt; fayl</code>, keyin <code>2&gt;&amp;1</code>. Aksincha yozilsa, xatolar ekranga chiqadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Konveyer</div>
+  <h2><code>|</code> — bir buyruq chiqishi boshqasining kirishi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ls /etc | head -5
+adduser.conf
+alternatives
+apparmor
+apparmor.d
+apt
+$ history | tail -3
+$ ps aux | grep sshd
+$ ls -la /etc | tee etc-list.txt | head -3</pre>
+      <div class="small muted"><code>tee</code> — chiqishni ham ekranga, ham faylga yozadi (T-shaklidagi quvur).</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Unix falsafasi</h4><p>Har bir dastur bitta ishni yaxshi qiladi; murakkab vazifa — kichik buyruqlar konveyeri.</p></div>
+      <div class="card" data-n="2"><h4>sudo va yoʻnaltirish</h4><p><code>sudo echo x &gt; /etc/f</code> ishlamaydi — <code>&gt;</code> ni sizning shell ingiz bajaradi. Toʻgʻrisi: <code>echo x | sudo tee -a /etc/f</code>.</p></div>
+      <div class="card" data-n="3"><h4>Keyingi dars</h4><p><code>grep</code>, <code>sort</code>, <code>uniq</code>, <code>awk</code> — konveyerning asosiy «gʻishtlari».</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tipik xatolar</div>
+  <h2>Fayllar va oqimlarda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>&gt; bilan ustiga yozish</h4><div class="bad">echo x &gt; important.conf</div><div class="good">echo x &gt;&gt; important.conf</div><p><code>&gt;</code> faylni nolga tushiradi. Qoʻshish — <code>&gt;&gt;</code>.</p></div>
+    <div class="err"><h4>sudo + &gt;</h4><div class="bad">sudo echo x &gt; /etc/hosts</div><div class="good">echo x | sudo tee -a /etc/hosts</div><p>Yoʻnaltirishni <code>sudo</code> emas, sizning shell bajaradi.</p></div>
+    <div class="err"><h4>Papka -r siz</h4><div class="bad">cp dir/ backup/</div><div class="good">cp -r dir/ backup/</div><p><code>cp: -r not specified; omitting directory</code></p></div>
+    <div class="err"><h4>Tartib 2&gt;&amp;1</h4><div class="bad">cmd 2&gt;&amp;1 &gt; all.log</div><div class="good">cmd &gt; all.log 2&gt;&amp;1</div><p>Aks holda xatolar faylga tushmaydi.</p></div>
+    <div class="err"><h4>Nisbiy symlink</h4><div class="bad">ln -s config.yml /tmp/c</div><div class="good">ln -s "$PWD/config.yml" /tmp/c</div><p>Nisbiy yoʻl havola joylashgan papkaga nisbatan hisoblanadi.</p></div>
+    <div class="err"><h4>tail -f dan chiqish</h4><div class="bad">Ctrl+Z</div><div class="good">Ctrl+C</div><p><kbd>Ctrl</kbd>+<kbd>Z</kbd> jarayonni fonda toʻxtatib qoldiradi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F1–F5</span></div>
+  <h2>Dars 3 — bazaviy topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="F1"><p><code>~/lab2/project</code> ni <code>~/lab2/project.bak</code> ga nusxalang — vaqtlar va yashirin fayllar saqlansin.</p><div class="chk"><code>./linux-part1-lab.sh --check F1</code></div><div class="hint"><code>cp -a ~/lab2/project ~/lab2/project.bak</code></div></div>
+    <div class="task" data-id="F2"><p><code>~/lab2/project/src/app5.py</code> nomini <code>main.py</code> ga oʻzgartiring.</p><div class="chk"><code>./linux-part1-lab.sh --check F2</code></div><div class="hint"><code>mv … …</code></div></div>
+    <div class="task" data-id="F3"><p><code>ls -la /etc</code> natijasini <code>~/lab2/etc.txt</code> ga saqlang.</p><div class="chk"><code>./linux-part1-lab.sh --check F3</code></div><div class="hint"><code>ls -la /etc &gt; ~/lab2/etc.txt</code></div></div>
+    <div class="task" data-id="F4"><p><code>ls /yoq</code> xatosini (faqat xatoni) <code>~/lab2/err.txt</code> ga yozing.</p><div class="chk"><code>./linux-part1-lab.sh --check F4</code></div><div class="hint"><code>2&gt;</code> operatori.</div></div>
+    <div class="task" data-id="F5"><p><code>date</code> natijasini <code>~/lab2/dates.txt</code> ga ikki marta qoʻshib yozing (2 ta qator boʻlsin).</p><div class="chk"><code>./linux-part1-lab.sh --check F5</code></div><div class="hint"><code>date &gt;&gt; ~/lab2/dates.txt</code> — ikki marta.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">F6–F10</span> ★</div>
+  <h2>Dars 3 — murakkab topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="F6 ★"><p><code>~/lab2/hard.env</code> — <code>project/.env</code> ga hard link; <code>~/lab2/current</code> — <code>project</code> papkasiga symlink.</p><div class="chk"><code>./linux-part1-lab.sh --check F6</code></div><div class="hint"><code>ln ~/lab2/project/.env ~/lab2/hard.env</code>; <code>ln -s ~/lab2/project ~/lab2/current</code>. Tekshirish: <code>ls -li</code>.</div></div>
+    <div class="task" data-id="F7 ★"><p><code>ls /etc</code> roʻyxatini ham ekranga (3 qator), ham <code>~/lab2/etc-list.txt</code> ga (toʻliq) chiqaring.</p><div class="chk"><code>./linux-part1-lab.sh --check F7</code></div><div class="hint"><code>ls /etc | tee ~/lab2/etc-list.txt | head -3</code></div></div>
+    <div class="task" data-id="F8 ★"><p><code>ls /etc/hostname /yoq</code> ning stdout va stderr ini bitta <code>~/lab2/both.txt</code> ga yozing.</p><div class="chk"><code>./linux-part1-lab.sh --check F8</code></div><div class="hint"><code>&gt; fayl 2&gt;&amp;1</code> — tartibga eʼtibor bering.</div></div>
+    <div class="task" data-id="F9 ★"><p><code>/etc/hosts</code> oxiriga <code>127.0.0.1 devops.local</code> qatorini qoʻshing (<code>sudo echo &gt;</code> emas!).</p><div class="chk"><code>./linux-part1-lab.sh --check F9</code></div><div class="hint"><code>echo "127.0.0.1 devops.local" | sudo tee -a /etc/hosts</code>, tekshirish: <code>ping -c1 devops.local</code>.</div></div>
+    <div class="task" data-id="F10 ★"><p><code>~/lab2/project.bak</code> da: <code>logs</code> papkasini va <code>src/</code> dagi barcha <code>.py</code> fayllarni oʻchiring, <code>docs</code> va <code>tests</code> qolsin.</p><div class="chk"><code>./linux-part1-lab.sh --check F10</code></div><div class="hint">Avval <code>ls ~/lab2/project.bak/src/*.py</code>, keyin <code>rm</code>. Papka — <code>rm -r</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 3 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Qolgan topshiriqlar</b> — F1–F10: <code>./linux-part1-lab.sh --check F</code>. Natija kodining skrinshoti — guruhga.</p></div>
+    <div class="task"><p><b>★ 2. Real hayot: reliz almashtirish</b> — <code>~/app/releases/v1</code> va <code>v2</code> papkalari, ichida <code>index.html</code> (<code>v1</code> / <code>v2</code> matni bilan). <code>~/app/current</code> → <code>v1</code> (symlink): <code>cat ~/app/current/index.html</code> → <code>v1</code>. Bitta buyruq bilan <code>v2</code> ga oʻtkazing, keyin bitta buyruq bilan rollback. Har bir qadamni <code>~/app/deploy.log</code> ga sana bilan yozing (<code>date &gt;&gt; …</code>). Isbot: <code>ls -la ~/app</code> va <code>cat ~/app/deploy.log</code> skrinshoti.</p></div>
+  </div>
+  <div class="box">Keyingi dars: matn bilan ishlash — <code>grep</code>, regex, <code>sort</code> / <code>uniq</code>, <code>find</code>, <code>sed</code>, <code>awk</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 3</div>
+  <h2>Fayllar va oqimlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Fayl amallari</h5><dl>
+      <dt><code>cp -a src dst</code></dt><dd>toʻliq nusxa</dd>
+      <dt><code>mv a b</code></dt><dd>koʻchirish / nom</dd>
+      <dt><code>rm -i f</code></dt><dd>soʻrab oʻchirish</dd>
+      <dt><code>rm -r dir</code></dt><dd>papkani</dd>
+      <dt><code>ln -sfn src link</code></dt><dd>symlink almashtirish</dd></dl></div>
+    <div class="cs"><h5>Koʻrish</h5><dl>
+      <dt><code>cat</code> | <code>less</code></dt><dd>kichik / katta</dd>
+      <dt><code>head -n 20</code></dt><dd>boshi</dd>
+      <dt><code>tail -n 50</code></dt><dd>oxiri</dd>
+      <dt><code>tail -f log</code></dt><dd>jonli kuzatish</dd>
+      <dt><code>wc -l f</code></dt><dd>qatorlar soni</dd></dl></div>
+    <div class="cs"><h5>Oqimlar</h5><dl>
+      <dt><code>&gt; f</code> | <code>&gt;&gt; f</code></dt><dd>stdout</dd>
+      <dt><code>2&gt; err</code></dt><dd>stderr</dd>
+      <dt><code>&gt; f 2&gt;&amp;1</code></dt><dd>ikkalasi</dd>
+      <dt><code>2&gt;/dev/null</code></dt><dd>xatoni yashirish</dd>
+      <dt><code>| tee f</code></dt><dd>ekran + fayl</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 3 · Xulosa</div>
+  <h2>Hamma narsa — fayl, hamma narsa — ulanadi</h2>
+  <p class="lead">Fayllarni xavfsiz nusxalash va oʻchirishni, havolalar farqini bilasiz. Eng muhimi — oqimlar: har qanday buyruq chiqishini faylga yoki boshqa buyruqqa yoʻnaltira olasiz.</p>
+  <div class="points"><div><code>cp -a</code>, <code>ln -sfn</code> — zaxira va reliz</div><div><code>&gt;</code>, <code>2&gt;&amp;1</code>, <code>tee</code> — yoʻnaltirish</div><div><code>|</code> — konveyer</div></div>
+</section>
+
+</body>
+</html>

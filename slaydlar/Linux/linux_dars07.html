@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 7 — Tarmoq · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): IP/CIDR/shlyuz, ip a/link/route/neigh, ping/tracepath/mtr, DNS (dig, getent, resolvectl), ss, nc, curl, netplan/nmcli, ufw/firewalld
+     Kerak boʻladi: Linux · Dars 1–6 (sudo, |, grep, ss/lsof bilan tanishuv — Dars 6) -->
+<body data-modul="Linux" data-dars="7">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 7 · 2 soat</div>
+  <h1>Tarmoq</h1>
+  <div class="sub">IP, marshrut, DNS, portlar va firewall — «sayt ochilmayapti» savoliga javob</div>
+  <div class="goal"><b>Bob maqsadi:</b> Server tarmogʻini tekshirish, DNS va portlarni tashxislash, <code>curl</code> bilan HTTP ni sinash, <code>ufw</code> / <code>firewalld</code> da qoidalarni xavfsiz sozlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>IP, CIDR, shlyuz</span><span><code>ip</code></span><span><code>ping</code>, <code>tracepath</code></span><span>DNS, <code>dig</code></span><span><code>ss</code></span><span><code>curl</code></span><span><code>netplan</code> / <code>nmcli</code></span><span><code>ufw</code> / <code>firewalld</code></span><span>lab</span></div>
+  <div class="date">Linux · Dars 7 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Asoslar</div>
+  <h2>Paket qanday yoʻl bosadi</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Sizning VM</b><i>10.0.2.15/24 · IP + maska (CIDR)</i></div><div class="ar w" data-l="ip route"></div>
+      <div class="nd or"><b>Shlyuz (router)</b><i>10.0.2.2 · default route</i></div><div class="ar w" data-l="tracepath"></div>
+      <div class="nd"><b>Internet</b><i>koʻp routerlar</i></div><div class="ar w" data-l="dig · ss · curl"></div>
+      <div class="nd on"><b>DNS server</b><i>1.1.1.1:53/udp — 1) nom → IP</i></div>
+    </div>
+    <div class="flow-sub">2) <code>api.example.com</code> → <code>203.0.113.10:443/tcp</code> — IP:port ga ulanish. Tekshirish: <code>ip -br a</code></div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tushuncha</th><th>Misol</th><th>Maʼnosi</th></tr>
+        <tr><td>IP + CIDR</td><td><code>10.0.2.15/24</code></td><td>manzil + tarmoq oʻlchami (<code>/24</code> = 256 manzil)</td></tr>
+        <tr><td>Shlyuz</td><td><code>10.0.2.2</code></td><td>oʻz tarmogʻidan tashqariga chiqish eshigi</td></tr>
+        <tr><td>DNS</td><td><code>1.1.1.1</code></td><td>nomni IP ga aylantiradi</td></tr>
+        <tr><td>Port</td><td><code>22</code>, <code>80</code>, <code>443</code>, <code>5432</code></td><td>bitta IP dagi servis raqami</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Diapazon</th><th>Kimniki</th></tr>
+        <tr><td><code>10/8</code>, <code>172.16/12</code>, <code>192.168/16</code></td><td>ichki (private)</td></tr>
+        <tr><td><code>127.0.0.0/8</code></td><td>localhost</td></tr>
+        <tr><td><code>8.8.8.8</code> / <code>1.1.1.1</code></td><td>Google / Cloudflare DNS</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ip</div>
+  <h2>Interfeys va IP manzillar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ip -br link
+lo      UNKNOWN 00:00:00:00:00:00
+enp0s3  UP      08:00:27:4e:66:a1
+$ ip -br a
+lo      UNKNOWN 127.0.0.1/8 ::1/128
+enp0s3  UP      10.0.2.15/24 fe80::a00:27ff/64
+$ ip -4 addr show enp0s3
+$ sudo ip link set enp0s3 down      # ⚠ SSH uziladi</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>ip -br a</code></td><td>qisqa: interfeys, holat, IP</td></tr>
+        <tr><td><code>ip -br link</code></td><td>interfeys va MAC</td></tr>
+        <tr><td><code>ip -4 a</code> / <code>ip -6 a</code></td><td>faqat IPv4 / IPv6</td></tr>
+        <tr><td><code>ip neigh</code></td><td>qoʻshnilar (ARP jadvali)</td></tr>
+        <tr><td><code>sudo ip addr add 10.0.2.50/24 dev enp0s3</code></td><td>vaqtinchalik IP (qayta yuklashgacha)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Eski usul: <code>ifconfig</code>, <code>route</code> (<code>net-tools</code> paketi) — yangi tizimlarda oʻrnatilmagan. Asosiy vosita — <code>ip</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Marshrut</div>
+  <h2><code>ip route</code> — paket qayerga ketadi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ip route
+default via 10.0.2.2 dev enp0s3 proto dhcp metric 100
+10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15
+$ ip route get 1.1.1.1
+1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
+$ sudo ip route add 10.99.0.0/16 via 10.0.2.2   # vaqtinchalik</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>default via</h4><p>Boshqa hech bir qatorga mos kelmagan hamma narsa shlyuzga ketadi. Default marshrut yoʻq — internet yoʻq.</p></div>
+      <div class="card" data-n="2"><h4>ip route get</h4><p>Aniq manzilga qaysi interfeys va qaysi <code>src</code> IP bilan chiqilishini koʻrsatadi — koʻp interfeysli serverda juda foydali.</p></div>
+      <div class="alert"><b>Vaqtinchalik!</b> <code>ip route add</code> / <code>ip addr add</code> qayta yuklashda yoʻqoladi. Doimiy sozlash — <code>netplan</code> / <code>nmcli</code> («Doimiy sozlash» slaydi).</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Ulanishni tekshirish</div>
+  <h2><code>ping</code>, <code>tracepath</code>, <code>mtr</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ping -c 3 10.0.2.2
+64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=0.4 ms
+3 packets transmitted, 3 received, 0% packet loss
+$ ping -c 3 1.1.1.1
+$ tracepath -n 1.1.1.1
+ 1:  10.0.2.2        0.5ms
+ 2:  192.168.1.1     2.1ms
+ …
+$ mtr -rwc 10 1.1.1.1      # hisobot rejimi</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ketma-ketlik</h4><p>Shlyuz → tashqi IP (<code>1.1.1.1</code>) → nom (<code>ping google.com</code>). Qaysi qadam ishlamasa — muammo oʻsha qatlamda.</p></div>
+      <div class="card" data-n="2"><h4><code>ping</code> ishlamasa ham…</h4><p>Koʻp bulut va firewall ICMP ni bloklaydi. Server ishlashi mumkin — portni <code>nc -zv</code> / <code>curl</code> bilan tekshiring.</p></div>
+      <div class="card" data-n="3"><h4>Paketlar</h4><p><code>tracepath</code> — <code>iputils</code>; <code>traceroute</code> va <code>mtr</code> ni oʻrnatish kerak boʻlishi mumkin (<code>mtr-tiny</code> / <code>mtr</code>).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · DNS</div>
+  <h2>Nom qanday IP ga aylanadi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ getent hosts github.com            # tizim qanday koʻradi
+140.82.121.4    github.com
+$ dig +short github.com
+140.82.121.4
+$ dig @1.1.1.1 github.com A +short   # aniq server orqali
+$ dig github.com MX +short
+$ resolvectl status | grep -A2 'DNS Servers'
+$ cat /etc/resolv.conf               # Ubuntu
+nameserver 127.0.0.53</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Tartib</h4><p>Avval <code>/etc/hosts</code>, keyin DNS server (<code>/etc/nsswitch.conf</code> dagi <code>hosts:</code> qatori).</p></div>
+      <div class="card" data-n="2"><h4>Ubuntu 24.04</h4><p><code>127.0.0.53</code> — lokal <code>systemd-resolved</code>. Haqiqiy serverlar — <code>resolvectl status</code> da. Rocky: <code>resolv.conf</code> ni NetworkManager yozadi.</p></div>
+      <div class="card" data-n="3"><h4>Paket</h4><p><code>dig</code>: Ubuntu — <code>dnsutils</code>, Rocky — <code>bind-utils</code>. <code>nslookup</code> — eski usul.</p></div>
+    </div>
+  </div>
+  <div class="box"><code>8.8.8.8</code> — Google, <code>1.1.1.1</code> — Cloudflare. (Eski materialdagi «Cloudflare 8.8.8.8» — xato.)</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · ss</div>
+  <h2>Qaysi portlar ochiq va kim tinglayapti</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ss -tulpn
+Netid State  Local Address:Port  Process
+tcp   LISTEN 0.0.0.0:22          users:(("sshd",pid=812))
+tcp   LISTEN 127.0.0.1:5432      users:(("postgres",pid=951))
+tcp   LISTEN *:80                users:(("nginx",pid=905))
+udp   UNCONN 127.0.0.53%lo:53    users:(("systemd-resolve",…))
+$ ss -tn state established        # faol ulanishlar
+$ nc -zv 10.0.2.20 5432
+Connection to 10.0.2.20 5432 port [tcp/postgresql] succeeded!</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Flag / manzil</th><th>Maʼnosi</th></tr>
+        <tr><td><code>-t</code> <code>-u</code></td><td>TCP / UDP</td></tr>
+        <tr><td><code>-l</code></td><td>faqat tinglayotganlar</td></tr>
+        <tr><td><code>-p</code></td><td>jarayon (begona uchun <code>sudo</code>)</td></tr>
+        <tr><td><code>-n</code></td><td>raqamlar, nomlarsiz</td></tr>
+        <tr><td><code>0.0.0.0</code> / <code>*</code></td><td>hamma interfeysdan ochiq</td></tr>
+        <tr><td><code>127.0.0.1</code></td><td>faqat serverning oʻzidan</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Eski usul: <code>netstat -tulpn</code> (<code>net-tools</code>). «Ilova ishlayapti, lekin tashqaridan ulanib boʻlmaydi» — koʻpincha <code>127.0.0.1</code> da tinglayapti.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · curl</div>
+  <h2>HTTP ni terminaldan tekshirish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima beradi</th></tr>
+        <tr><td><code>curl -I https://site</code></td><td>faqat sarlavhalar (status, server)</td></tr>
+        <tr><td><code>curl -sv https://site -o /dev/null</code></td><td>TLS, sarlavhalar — batafsil</td></tr>
+        <tr><td><code>curl -s -o /dev/null -w '%{http_code}'</code></td><td>faqat status kodi</td></tr>
+        <tr><td><code>curl -w '%{time_total}'</code></td><td>javob vaqti</td></tr>
+        <tr><td><code>curl --resolve site:443:10.0.2.20 https://site</code></td><td>DNS ni chetlab, aniq serverga</td></tr>
+        <tr><td><code>curl --connect-timeout 3 -o f URL</code></td><td>osilib qolmaslik, faylga saqlash</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ curl -I http://127.0.0.1
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Content-Type: text/html
+$ curl -s -o /dev/null \
+    -w '%{http_code} %{time_total}s\n' https://example.com
+200 0.412s</pre>
+    </div>
+  </div>
+  <div class="box">Deploy dan keyingi «smoke test» — aynan shu: <code>curl -fsS</code> + status kod. CI/CD da <code>-f</code> xato kodda pipeline ni toʻxtatadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Doimiy sozlash</div>
+  <h2><code>netplan</code> (Ubuntu) va <code>nmcli</code> (Rocky)</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ cat /etc/netplan/50-cloud-init.yaml
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      addresses: [10.0.2.50/24]
+      routes:
+        - to: default
+          via: 10.0.2.2
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
+$ sudo netplan try   # 120 s da tasdiqlanmasa — qaytadi</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ nmcli con show
+NAME    UUID TYPE     DEVICE
+enp0s3  …    ethernet enp0s3
+$ sudo nmcli con mod enp0s3 \
+    ipv4.addresses 10.0.2.50/24 \
+    ipv4.gateway 10.0.2.2 \
+    ipv4.dns "1.1.1.1 8.8.8.8" \
+    ipv4.method manual
+$ sudo nmcli con up enp0s3</pre>
+      <div class="small muted">Ubuntu: YAML da boʻshliq bilan chekinish, tab emas. <code>netplan try</code> — SSH uzilsa, avtomatik orqaga qaytaradi.</div>
+    </div>
+  </div>
+  <div class="alert">Masofadagi serverda tarmoqni oʻzgartirish — SSH ni yoʻqotish xavfi. Avval konsol (VM oynasi) borligiga ishonch hosil qiling.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Firewall</div>
+  <h2><code>ufw</code> (Ubuntu) va <code>firewalld</code> (Rocky)</h2>
+  <table class="tbl">
+    <tr><th>Vazifa</th><th>Ubuntu — <code>ufw</code></th><th>Rocky — <code>firewalld</code></th></tr>
+    <tr><td>holat</td><td><code>sudo ufw status verbose</code></td><td><code>sudo firewall-cmd --list-all</code></td></tr>
+    <tr><td>yoqish</td><td><code>sudo ufw enable</code></td><td><code>sudo systemctl enable --now firewalld</code></td></tr>
+    <tr><td>SSH</td><td><code>sudo ufw allow OpenSSH</code></td><td><code>ssh</code> sukut boʻyicha <code>public</code> zonada bor</td></tr>
+    <tr><td>port ochish</td><td><code>sudo ufw allow 8080/tcp</code></td><td><code>--permanent --add-port=8080/tcp</code> + <code>--reload</code></td></tr>
+    <tr><td>servis</td><td><code>sudo ufw allow 'Nginx Full'</code></td><td><code>--permanent --add-service=http</code></td></tr>
+    <tr><td>manba boʻyicha</td><td><code>ufw allow from 10.0.0.0/24 to any port 5432</code></td><td>rich rule yoki <code>--zone=trusted --add-source=…</code></td></tr>
+    <tr><td>oʻchirish</td><td><code>sudo ufw status numbered</code> → <code>ufw delete N</code></td><td><code>--permanent --remove-port=8080/tcp</code></td></tr>
+  </table>
+  <div class="row">
+    <div class="alert"><b>Qoida №1:</b> firewall ni yoqishdan oldin SSH ga ruxsat bering. Aks holda sessiya uziladi va serverga faqat konsol orqali kirasiz.</div>
+    <div class="box">Docker <code>-p</code> bilan ochgan portlar <code>ufw</code> qoidalarini chetlab oʻtadi (oʻz <code>iptables</code> zanjiri). Buni Docker blokida koʻramiz.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · ufw</div>
+  <h2>Ubuntu: oddiy firewall</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ufw default deny incoming
+$ sudo ufw default allow outgoing
+$ sudo ufw allow OpenSSH
+$ sudo ufw allow 80,443/tcp
+$ sudo ufw allow from 10.10.10.0/24 to any port 5432 proto tcp
+$ sudo ufw enable
+$ sudo ufw status numbered
+     To           Action  From
+[ 1] OpenSSH      ALLOW IN Anywhere
+[ 2] 80,443/tcp   ALLOW IN Anywhere
+[ 3] 5432/tcp     ALLOW IN 10.10.10.0/24
+$ sudo ufw delete 2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Sukut siyosati</h4><p>Kiruvchi — hammasi yopiq, chiquvchi — ochiq. Keyin faqat keraklisini ochasiz.</p></div>
+      <div class="card" data-n="2"><h4>Profil</h4><p><code>ufw app list</code> — paketlar qoʻshgan nomlar (<code>OpenSSH</code>, <code>Nginx Full</code>). Profil yoʻq boʻlsa — <code>22/tcp</code>.</p></div>
+      <div class="card" data-n="3"><h4>Log</h4><p><code>sudo ufw logging on</code>, bloklanganlar — <code>journalctl -k | grep UFW</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · firewalld</div>
+  <h2>Rocky: zonalar, runtime va permanent</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo firewall-cmd --get-active-zones
+public
+  interfaces: enp0s3
+$ sudo firewall-cmd --permanent --add-service=http
+$ sudo firewall-cmd --permanent --add-port=8080/tcp
+$ sudo firewall-cmd --permanent --add-rich-rule=\
+  'rule family=ipv4 source address=10.10.10.0/24 port port=5432 protocol=tcp accept'
+$ sudo firewall-cmd --reload
+$ sudo firewall-cmd --list-all
+public (active)
+  services: cockpit dhcpv6-client http ssh
+  ports: 8080/tcp</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Runtime va permanent</h4><p><code>--permanent</code> siz — darhol ishlaydi, lekin <code>--reload</code> / qayta yuklashda yoʻqoladi. <code>--permanent</code> bilan — faqat <code>--reload</code> dan keyin ishlaydi.</p></div>
+      <div class="card" data-n="2"><h4>Zona</h4><p>Interfeys yoki manba IP ga bogʻlangan qoidalar toʻplami: <code>public</code>, <code>trusted</code>, <code>dmz</code>, <code>drop</code>.</p></div>
+      <div class="alert"><b>forward-port.</b> Faqat tashqaridan kelgan trafikka ishlaydi — serverning oʻzida <code>curl localhost</code> bilan sinab boʻlmaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tashxis</div>
+  <h2>«Sayt ochilmayapti» — pastdan yuqoriga</h2>
+  <table class="tbl">
+    <tr><th>1 Interfeys</th><th>2 IP manzil</th><th>3 Marshrut</th><th>4 DNS</th><th>5 Port</th><th>6 Firewall</th><th>7 Ilova</th></tr>
+    <tr><td><code>ip -br link</code></td><td><code>ip -br a</code></td><td><code>ip route get IP</code></td><td><code>dig +short nom</code></td><td><code>nc -zv host port</code></td><td><code>ufw</code> / <code>firewall-cmd</code></td><td><code>curl -v</code> · <code>ss -ltnp</code></td></tr>
+  </table>
+  <div class="small muted">Pastdan yuqoriga: birinchi ishlamagan qadam — muammo shu yerda</div>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ curl -v http://10.0.2.20:8080
+*   Trying 10.0.2.20:8080...
+* connect to 10.0.2.20 port 8080 failed: Connection refused</pre>
+      <div class="small muted"><b>Connection refused</b> — host bor, lekin portda hech kim tinglamayapti (yoki faqat <code>127.0.0.1</code> da).</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ curl -v --connect-timeout 3 http://10.0.2.20:8080
+*   Trying 10.0.2.20:8080...
+* Connection timed out after 3001 milliseconds</pre>
+      <div class="small muted"><b>Timed out</b> — paket javobsiz yoʻqoldi: firewall, marshrut yoki host oʻchiq.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Tarmoqda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>SSH siz ufw enable</h4><div class="bad">sudo ufw enable</div><div class="good">sudo ufw allow OpenSSH &amp;&amp; sudo ufw enable</div><p>Sessiya uziladi — serverga faqat konsol orqali.</p></div>
+    <div class="err"><h4>--permanent unutildi</h4><div class="bad">firewall-cmd --add-port=8080/tcp</div><div class="good">… --permanent --add-port=8080/tcp; --reload</div><p>Qayta yuklashdan keyin port yana yopiq.</p></div>
+    <div class="err"><h4>Ilova 127.0.0.1 da</h4><div class="bad">app.run(host='127.0.0.1')</div><div class="good">host='0.0.0.0' + firewall</div><p>Tashqaridan <code>Connection refused</code>; <code>ss -ltn</code> da koʻrinadi.</p></div>
+    <div class="err"><h4>ip bilan «doimiy» sozlash</h4><div class="bad">ip addr add 10.0.2.50/24 dev enp0s3</div><div class="good">netplan / nmcli</div><p>Qayta yuklashda yoʻqoladi.</p></div>
+    <div class="err"><h4>ping = «server oʻlik»</h4><div class="bad">ping 1.2.3.4 → 100% loss</div><div class="good">nc -zv 1.2.3.4 443</div><p>ICMP bloklangan boʻlishi mumkin; portni tekshiring.</p></div>
+    <div class="err"><h4>resolv.conf ni qoʻlda</h4><div class="bad">sudo nano /etc/resolv.conf</div><div class="good">netplan nameservers / nmcli ipv4.dns</div><p><code>systemd-resolved</code> / NetworkManager uni qayta yozadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup N
+✓ ~/net-lab/javoblar.txt
+✓ fba-net servisi ishga tushdi (portni oʻzingiz toping — N3)
+✓ xavfsizlik devori: ufw
+! N6, N7, N10 — firewall ni oʻzgartiradi. Faqat VM da!
+$ sudo -v
+$ ./linux-part2-lab.sh --check N1</pre>
+      <div class="alert">WSL va konteynerlarda firewall ishlamasligi mumkin — N6, N7, N10 ni VirtualBox / Multipass VM da bajaring.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>fba-net</h4><p>Kichik HTTP servis, faqat <code>127.0.0.1</code> da: <code>/</code>, <code>/secret.txt</code>, <code>/health</code>, <code>/slow</code>. Portni har kim oʻzi topadi.</p></div>
+      <div class="card" data-n="2"><h4>Paketlar</h4><p>Kerak: <code>iproute2</code>, <code>curl</code>, <code>dig</code> (Ubuntu <code>dnsutils</code>, Rocky <code>bind-utils</code>), <code>python3</code>.</p></div>
+      <div class="card" data-n="3"><h4>Tozalash</h4><p><code>--clean N</code> servisni toʻxtatadi. Firewall qoidalari va <code>/etc/hosts</code> qatorini oʻzingiz qaytaring.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">N1–N5</span></div>
+  <h2>Dars 7 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N1"><p>VM ning asosiy IPv4 manzili (maskasiz) → <code>~/net-lab/javoblar.txt</code> dagi <code>N1:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N1</code></div><div class="hint"><code>ip -br a</code> yoki <code>ip route get 1.1.1.1</code> → <code>src</code>.</div></div>
+    <div class="task" data-id="N2"><p>Standart shlyuz IP manzili → <code>N2:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N2</code></div><div class="hint"><code>ip route</code> → <code>default via …</code>.</div></div>
+    <div class="task" data-id="N3"><p><code>fba-net</code> qaysi TCP portni tinglayapti? → <code>N3:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N3</code></div><div class="hint"><code>ss -ltnp</code> — <code>127.0.0.1:</code> dan keyingi son.</div></div>
+    <div class="task" data-id="N4"><p><code>fba-net</code> dan <code>/secret.txt</code> ni <code>~/net-lab/secret.txt</code> ga yuklab oling.</p><div class="chk"><code>./linux-part2-lab.sh --check N4</code></div><div class="hint"><code>curl -s http://127.0.0.1:&lt;PORT&gt;/secret.txt -o ~/net-lab/secret.txt</code></div></div>
+    <div class="task" data-id="N5"><p><code>shop.lab.local</code> nomi <code>127.0.0.1</code> ga ochilsin.</p><div class="chk"><code>./linux-part2-lab.sh --check N5</code></div><div class="hint"><code>/etc/hosts</code> ga qator — <code>sudo tee -a</code> bilan (Dars 3). Tekshirish: <code>getent hosts shop.lab.local</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">N6–N10</span> ★</div>
+  <h2>Dars 7 — murakkab topshiriqlar (uyda, faqat VM da)</h2>
+  <div class="tasks">
+    <div class="task" data-id="N6 ★"><p>Firewall ni yoqing — SSH ochiq qolsin (Ubuntu <code>ufw</code>, Rocky <code>firewalld</code>).</p><div class="chk"><code>./linux-part2-lab.sh --check N6</code></div><div class="hint">Ubuntu: avval <code>ufw allow OpenSSH</code>, keyin <code>ufw enable</code>. Rocky: <code>systemctl enable --now firewalld</code>.</div></div>
+    <div class="task" data-id="N7 ★"><p><code>8080/tcp</code> ni doimiy oching.</p><div class="chk"><code>./linux-part2-lab.sh --check N7</code></div><div class="hint"><code>ufw allow 8080/tcp</code> yoki <code>--permanent --add-port=8080/tcp</code> + <code>--reload</code>.</div></div>
+    <div class="task" data-id="N8 ★"><p><code>/health</code> javobidagi <code>X-Lab-Token</code> sarlavhasi qiymati → <code>N8:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N8</code></div><div class="hint"><code>curl -I http://127.0.0.1:&lt;PORT&gt;/health</code></div></div>
+    <div class="task" data-id="N9 ★"><p><code>/slow</code> javob vaqti (<code>time_total</code>, soniya) → <code>N9:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check N9</code></div><div class="hint"><code>curl -s -o /dev/null -w '%{time_total}' …/slow</code></div></div>
+    <div class="task" data-id="N10 ★"><p><code>5432/tcp</code> faqat <code>10.10.10.0/24</code> dan ochiq boʻlsin, hammaga emas.</p><div class="chk"><code>./linux-part2-lab.sh --check N10</code></div><div class="hint"><code>ufw allow from 10.10.10.0/24 to any port 5432 proto tcp</code> yoki <code>firewalld</code> rich rule.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 7 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — N6–N10: <code>sudo -v</code>, keyin <code>./linux-part2-lab.sh --check N</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. DNS sayohati</b> — <code>dig +trace github.com</code> chiqishidan <code>root</code> → <code>.com</code> → <code>github.com</code> serverlarini topib, 3 qatorda yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: «sayt ochilmayapti» runbook</b> — <code>~/runbook.md</code> — 7 qadam («Tashxis» slaydi): har biriga buyruq, «ishlasa nima koʻrinadi», «ishlamasa nima qilish kerak». Sinov: <code>python3 -m http.server 8000 --bind 127.0.0.1</code> ni ishga tushiring — noutbukdan <code>curl</code> bilan ochilmaydi. Runbook boʻyicha sababni toping va tuzating (<code>--bind 0.0.0.0</code> + firewall da <code>8000/tcp</code>). Har qadam natijasini runbook ga misol sifatida qoʻshing. Isbot: noutbukdan <code>curl -I http://&lt;VM_IP&gt;:8000</code> → <code>200 OK</code> skrinshoti.</p></div>
+  </div>
+  <div class="box">Keyingi dars: Bash skriptlar — buyruqlarni avtomatlashtirish.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 7</div>
+  <h2>Tarmoq — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Interfeys va IP</h5><dl>
+      <dt><code>ip -br a</code></dt><dd>IP lar</dd>
+      <dt><code>ip -br link</code></dt><dd>interfeys, MAC</dd>
+      <dt><code>ip route</code></dt><dd>marshrutlar</dd>
+      <dt><code>ip route get 1.1.1.1</code></dt><dd>qaysi yoʻl bilan</dd>
+      <dt><code>hostnamectl</code></dt><dd>host nomi</dd></dl></div>
+    <div class="cs"><h5>Ulanish</h5><dl>
+      <dt><code>ping -c 3 host</code></dt><dd>ICMP</dd>
+      <dt><code>tracepath -n host</code></dt><dd>yoʻl</dd>
+      <dt><code>mtr -rwc 10 host</code></dt><dd>hisobot</dd>
+      <dt><code>nc -zv host 443</code></dt><dd>port ochiqmi</dd>
+      <dt><code>curl -v URL</code></dt><dd>HTTP batafsil</dd></dl></div>
+    <div class="cs"><h5>DNS</h5><dl>
+      <dt><code>getent hosts nom</code></dt><dd>tizim natijasi</dd>
+      <dt><code>dig +short nom</code></dt><dd>A yozuv</dd>
+      <dt><code>dig @1.1.1.1 nom</code></dt><dd>aniq server</dd>
+      <dt><code>resolvectl status</code></dt><dd>Ubuntu DNS</dd>
+      <dt><code>/etc/hosts</code></dt><dd>lokal nomlar</dd></dl></div>
+    <div class="cs"><h5>Portlar va HTTP</h5><dl>
+      <dt><code>sudo ss -tulpn</code></dt><dd>tinglayotganlar</dd>
+      <dt><code>ss -tn state established</code></dt><dd>ulanishlar</dd>
+      <dt><code>curl -I URL</code></dt><dd>sarlavhalar</dd>
+      <dt><code>curl -w '%{http_code}'</code></dt><dd>status</dd>
+      <dt><code>curl --resolve h:443:IP</code></dt><dd>DNS siz</dd></dl></div>
+    <div class="cs"><h5>ufw</h5><dl>
+      <dt><code>ufw allow OpenSSH</code></dt><dd>avval SSH!</dd>
+      <dt><code>ufw enable</code></dt><dd>yoqish</dd>
+      <dt><code>ufw allow 8080/tcp</code></dt><dd>port</dd>
+      <dt><code>ufw allow from NET to …</code></dt><dd>manba</dd>
+      <dt><code>ufw status numbered</code></dt><dd>roʻyxat</dd></dl></div>
+    <div class="cs"><h5>firewalld</h5><dl>
+      <dt><code>firewall-cmd --list-all</code></dt><dd>holat</dd>
+      <dt><code>--permanent --add-port=…</code></dt><dd>port</dd>
+      <dt><code>--permanent --add-service=…</code></dt><dd>servis</dd>
+      <dt><code>--reload</code></dt><dd>permanent ni qoʻllash</dd>
+      <dt><code>nmcli con mod …</code> | <code>netplan try</code></dt><dd>doimiy IP</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 7 · Xulosa</div>
+  <h2>Pastdan yuqoriga tekshiring</h2>
+  <p class="lead">Interfeys → IP → marshrut → DNS → port → firewall → ilova. Birinchi ishlamagan qadam — muammo oʻsha yerda. Firewall da esa doim: avval SSH, keyin <code>enable</code>.</p>
+  <div class="points"><div><code>ip</code>, <code>ping</code>, <code>tracepath</code></div><div><code>dig</code>, <code>ss</code>, <code>curl</code></div><div><code>ufw</code> / <code>firewalld</code> — avval SSH</div></div>
+</section>
+
+</body>
+</html>

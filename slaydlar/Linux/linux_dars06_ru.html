@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 6 — Процессы · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): PID/PPID, jarayon holatlari, ps, top/htop, pgrep/pidof/pstree, /proc/PID, signallar (kill/pkill/killall), &, jobs, bg/fg, nohup, disown, nice/renice, lsof, ss -ltnp
+     Kerak boʻladi: Linux · Dars 1–5 (|, grep, sort, sudo, huquqlar) -->
+<body data-modul="Linux" data-dars="6">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 6 · 2 часа</div>
+  <h1>Процессы</h1>
+  <div class="sub">Что работает на сервере, что ест ресурсы и как это правильно остановить</div>
+  <div class="goal"><b>Цель главы:</b> находить процессы и следить за ними, правильно останавливать сигналами, управлять фоновыми задачами и приоритетами.</div>
+  <div class="chips">Разберём: <span>PID / PPID</span><span>состояния</span><span><code>ps</code>, <code>top</code>, <code>htop</code></span><span><code>/proc</code></span><span>сигналы</span><span><code>kill</code>, <code>pkill</code></span><span><code>&amp;</code>, <code>jobs</code>, <code>nohup</code></span><span><code>nice</code></span><span>лаба</span></div>
+  <div class="date">Linux · Урок 6 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое процесс</div>
+  <h2>Процесс — работающая программа</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Состояние</th><th>Значение</th></tr>
+        <tr><td><code>R</code></td><td>выполняется</td></tr>
+        <tr><td><code>S</code></td><td>ожидает (<code>sleep</code>, <code>read</code>)</td></tr>
+        <tr><td><code>D</code></td><td>ожидает диск</td></tr>
+        <tr><td><code>T</code></td><td>остановлен (<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <code>STOP</code>; продолжение — <code>CONT</code> / <code>fg</code>)</td></tr>
+        <tr><td><code>Z</code></td><td>зомби (<code>exit</code>, родитель ещё не вызвал <code>wait()</code>)</td></tr>
+      </table>
+      <div class="small muted"><code>ps aux</code> → столбец <code>STAT</code>: R, S, D, T, Z (+ дополнительные знаки <code>s</code>, <code>l</code>, <code>&lt;</code>)</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>PID и PPID</h4><p>У каждого процесса есть номер (PID) и номер создавшего его родительского процесса (PPID).</p></div>
+      <div class="card" data-n="2"><h4>Владелец</h4><p>Процесс работает с правами того пользователя, от имени которого запущен (Урок 5).</p></div>
+      <div class="card" data-n="3"><h4>Зомби Z</h4><p>Завершился, но родитель не забрал результат. Ресурсы не ест, <code>kill</code> не поможет — нужно чинить родителя.</p></div>
+      <div class="card" data-n="4"><h4>Состояние D</h4><p>Ждёт диск или сетевой диск. Даже <code>kill -9</code> не поможет — ищите причину (NFS, умирающий диск).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · ps</div>
+  <h2>Список процессов</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ps aux | head -4
+USER PID %CPU %MEM    VSZ   RSS STAT COMMAND
+root    1 0.0 0.3 168204 12900 Ss /sbin/init
+root  812 0.0 0.2  15432  9100 Ss sshd
+www   906 0.1 0.4  55880 17200 S  nginx: worker
+$ ps -eo pid,ppid,stat,%mem,cmd --sort=-%mem
+$ ps -ef --forest | less</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Столбец</th><th>Значение</th></tr>
+        <tr><td><code>%CPU</code> / <code>%MEM</code></td><td>доля процессора / памяти</td></tr>
+        <tr><td><code>RSS</code></td><td>реально занятая память (KB)</td></tr>
+        <tr><td><code>VSZ</code></td><td>виртуальная память — обычно большая, не повод для тревоги</td></tr>
+        <tr><td><code>STAT</code></td><td>состояние: <code>R S D T Z</code> + <code>s</code> (лидер), <code>N</code> (низкий приоритет)</td></tr>
+        <tr><td><code>TTY</code></td><td><code>?</code> — без терминала (сервис)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Вывод сокращён (нет столбцов <code>TTY</code>, <code>START</code>, <code>TIME</code>). <code>ps aux</code> — стиль BSD, <code>ps -ef</code> — POSIX. Работают оба; в скриптах для точных столбцов удобен <code>ps -eo …</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Дерево</div>
+  <h2>У каждого процесса есть родитель</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+systemd (1)
+├─ sshd (812)
+│   └─ sshd: dev (2101)
+│       └─ bash (2120)
+│           └─ ps -ef --forest (2240)
+└─ nginx: master (905)
+    ├─ nginx: worker (906)
+    └─ nginx: worker (907)</pre>
+      <div class="small muted">у каждого процесса есть родитель (PPID); корень — PID 1</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>fork + exec</h4><p>Shell сначала делает свою копию (<code>fork</code>), затем загружает в копию нужную программу (<code>exec</code>).</p></div>
+      <div class="card" data-n="2"><h4>PID 1 — systemd</h4><p>Первый процесс в системе. Принимает на себя «осиротевшие» процессы, у которых родитель завершился.</p></div>
+      <div class="card" data-n="3"><h4>Просмотр</h4><p><code>pstree -p</code>, <code>ps -ef --forest</code>, <code>htop</code> — <kbd>F5</kbd>.</p></div>
+    </div>
+  </div>
+  <div class="alert">Если SSH-сессия закрывается, <code>bash</code> и его дочерние процессы получают <code>SIGHUP</code> и завершаются. Для долгих задач — <code>nohup</code>, <code>tmux</code> или сервис systemd.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · top и htop</div>
+  <h2>Наблюдение в реальном времени</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ top
+top - 10:12 up 3 days, load average: 2.10, 1.35, 0.80
+Tasks: 142 total, 2 running, 1 zombie
+%Cpu(s): 48.5 us, 1.2 sy, 49.9 id
+MiB Mem: 3911 total, 812 free, 1650 used
+  PID USER PR NI %CPU %MEM COMMAND
+ 2681 dev  30 10 99.7  0.1 fba-hog</pre>
+      <div class="small muted"><code>load average</code> — средняя длина очереди за 1, 5, 15 минут. Если больше <code>nproc</code> — процессору не хватает.</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Что это</th><th><code>top</code></th><th><code>htop</code></th></tr>
+        <tr><td>по CPU / памяти</td><td><code>P</code> / <code>M</code></td><td><kbd>F6</kbd></td></tr>
+        <tr><td>по каждому ядру</td><td><code>1</code></td><td>по умолчанию</td></tr>
+        <tr><td>дерево</td><td><code>V</code></td><td><kbd>F5</kbd></td></tr>
+        <tr><td>kill / renice</td><td><code>k</code> / <code>r</code></td><td><kbd>F9</kbd> / <kbd>F7</kbd>, <kbd>F8</kbd></td></tr>
+        <tr><td>фильтр</td><td><code>o</code></td><td><kbd>F4</kbd></td></tr>
+        <tr><td>выход</td><td><code>q</code></td><td><code>q</code> / <kbd>F10</kbd></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Поиск и /proc</div>
+  <h2>Найти PID и заглянуть внутрь процесса</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>pgrep nginx</code></td><td>PID по имени</td></tr>
+        <tr><td><code>pgrep -af python</code></td><td>по полной командной строке, с выводом</td></tr>
+        <tr><td><code>pgrep -u www-data</code></td><td>по пользователю</td></tr>
+        <tr><td><code>pidof sshd</code></td><td>по имени программы</td></tr>
+        <tr><td><code>ps -o pid,ppid,ni,cmd -p 906</code></td><td>конкретный процесс</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls /proc/906
+cmdline cwd environ exe fd limits status …
+$ grep -E 'State|PPid|VmRSS' /proc/906/status
+State:  S (sleeping)
+PPid:   905
+VmRSS:  17200 kB
+$ sudo ls -l /proc/906/fd | head -3
+lrwx------ … 0 -&gt; /dev/null
+l-wx------ … 2 -&gt; /var/log/nginx/error.log</pre>
+    </div>
+  </div>
+  <div class="box">В выводе <code>ps aux | grep nginx</code> появляется и сам <code>grep</code> — <code>pgrep</code> так не делает.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Сигналы</div>
+  <h2>Отправка сообщения процессу</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Сигнал</th><th>№</th><th>Значение</th><th>Можно ли перехватить</th></tr>
+        <tr><td><code>TERM</code></td><td>15</td><td>пожалуйста, остановись (по умолчанию)</td><td>да — завершается корректно</td></tr>
+        <tr><td><code>INT</code></td><td>2</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>да</td></tr>
+        <tr><td><code>HUP</code></td><td>1</td><td>терминал закрыт / перечитай конфиг</td><td>да</td></tr>
+        <tr><td><code>KILL</code></td><td>9</td><td>убить немедленно (ядро)</td><td>нет</td></tr>
+        <tr><td><code>STOP</code> / <code>CONT</code></td><td>19 / 18</td><td>пауза / продолжение (<kbd>Ctrl</kbd>+<kbd>Z</kbd> → <code>TSTP</code>)</td><td><code>STOP</code> — нельзя</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ kill 2681              # TERM
+$ kill -HUP 905          # конфиг перечитывается
+$ pkill -f 'python3 app.py'
+$ killall -9 node        # psmisc
+$ kill -l | head -2</pre>
+      <div class="alert">Сначала <code>TERM</code> — процесс закроет файлы, завершит транзакцию. <code>kill -9</code> — только если не отвечает.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Фоновые задачи</div>
+  <h2><code>&amp;</code>, <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <code>jobs</code>, <code>nohup</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sleep 600 &amp;
+[1] 3120
+$ tail -f app.log
+^Z
+[2]+ Stopped     tail -f app.log
+$ jobs
+[1]- Running     sleep 600 &amp;
+[2]+ Stopped     tail -f app.log
+$ bg %2      # продолжить в фоне
+$ fg %1      # на передний план
+$ nohup ./backup.sh &gt; backup.log 2&gt;&amp;1 &amp;
+$ disown -h %1</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>cmd &amp;</code></td><td>запустить в фоне</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>пауза (состояние <code>T</code>)</td></tr>
+        <tr><td><code>jobs</code></td><td>задачи текущего shell</td></tr>
+        <tr><td><code>bg %N</code> / <code>fg %N</code></td><td>продолжить в фоне / на переднем плане</td></tr>
+        <tr><td><code>nohup cmd &amp;</code></td><td>игнорирует <code>SIGHUP</code> — работает, даже если SSH закрыть</td></tr>
+        <tr><td><code>disown</code></td><td>убрать задачу из списка shell</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Для постоянных сервисов — не <code>nohup</code>, а systemd (Урок 11). <code>nohup</code> — для разовой долгой работы.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · nice</div>
+  <h2>Приоритет: кто первым получает CPU</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ nice -n 10 tar -czf backup.tgz /srv/data &amp;
+$ ps -o pid,ni,cmd -p $!
+  PID NI CMD
+ 3301 10 tar -czf backup.tgz /srv/data
+$ renice -n 19 -p 3301
+3301 (process ID) old priority 10, new priority 19
+$ sudo renice -n -5 -p 905</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Диапазон</h4><p><code>-20</code> (самый высокий) … <code>0</code> (по умолчанию) … <code>19</code> (самый низкий). Чем число больше — тем «вежливее» процесс.</p></div>
+      <div class="card" data-n="2"><h4>Кто что может</h4><p>Обычный пользователь может только повышать число (понижать приоритет). Отрицательное значение — только <code>root</code>.</p></div>
+      <div class="card" data-n="3"><h4>Когда</h4><p>Бэкап, архивация, отчёты — <code>nice -n 10</code>. Для диска — <code>ionice -c3</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · lsof и порты</div>
+  <h2>Какой процесс держит файл или порт</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo ss -ltnp | grep 8080
+LISTEN 0 511 0.0.0.0:8080 … users:(("node",pid=4120,fd=21))
+$ sudo lsof -i :8080
+COMMAND PID USER FD TYPE NODE NAME
+node   4120 app  21u IPv4 TCP *:8080 (LISTEN)
+$ sudo lsof +L1 | head -3     # удалённые, но открытые
+$ sudo lsof /var/log/app.log</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>«Address already in use»</h4><p>Порт занят — найдите, кто его занял, через <code>ss -ltnp</code> или <code>lsof -i :PORT</code>.</p></div>
+      <div class="card" data-n="2"><h4>Диск полон, а du показывает мало</h4><p>Процесс всё ещё держит открытым удалённый лог-файл. Найдёт <code>lsof +L1</code>; перезапустите сервис.</p></div>
+      <div class="card" data-n="3"><h4>Пакет</h4><p>Если <code>lsof</code> нет: <code>sudo apt install lsof</code> (Rocky: <code>dnf</code>). <code>ss</code> есть всегда, подробно — на Уроке 7.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Практика</div>
+  <h2>«Сервер тормозит» — проверка за 5 минут</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ uptime                           # 1. нагрузка
+ 10:14 up 3 days, load average: 7.92, 6.10, 3.05
+$ nproc
+2
+$ ps aux --sort=-%cpu | head -4    # 2. кто ест CPU
+$ ps aux --sort=-%mem | head -4    # 3. кто ест память
+$ free -h                          # 4. используется ли swap
+$ sudo journalctl -k | grep -i 'killed process'   # 5. OOM</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>OOM killer.</b> Когда память заканчивается, ядро убивает самый «тяжёлый» процесс. Если сервис «сам по себе» остановился — сначала смотрите этот лог.</div>
+      <div class="card" data-n="→"><h4>Что дальше</h4><p>Найдя причину, <code>kill</code> / <code>renice</code> — временные меры. Постоянное решение: лимиты ресурсов, исправление приложения, увеличение сервера.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с процессами</h2>
+  <div class="errs">
+    <div class="err"><h4>Сразу kill -9</h4><div class="bad">kill -9 $(pgrep postgres)</div><div class="good">systemctl stop postgresql</div><p>Данные не будут записаны; останавливайте сервис через systemd.</p></div>
+    <div class="err"><h4>grep находит сам себя</h4><div class="bad">ps aux | grep nginx | wc -l</div><div class="good">pgrep -c nginx</div><p>В результат попадает и строка <code>grep nginx</code>.</p></div>
+    <div class="err"><h4>Убить зомби</h4><div class="bad">kill -9 &lt;zombie PID&gt;</div><div class="good">kill &lt;PPID&gt;</div><p>Зомби уже мёртв — родитель должен вызвать <code>wait</code>.</p></div>
+    <div class="err"><h4>Выйти из SSH</h4><div class="bad">./migrate.sh &amp;; exit</div><div class="good">nohup ./migrate.sh &gt; m.log 2&gt;&amp;1 &amp;</div><p>При закрытии сессии <code>SIGHUP</code> убивает задачу.</p></div>
+    <div class="err"><h4>Отрицательный nice без sudo</h4><div class="bad">renice -n -5 -p 905</div><div class="good">sudo renice -n -5 -p 905</div><p>«Permission denied» — повышать приоритет может только <code>root</code>.</p></div>
+    <div class="err"><h4>Пугаться VSZ</h4><div class="bad">ps -o vsz,cmd <span class="uz"># 2 ГБ?!</span></div><div class="good">ps -o rss,cmd</div><p>Виртуальная память — резерв; реальное потребление — <code>RSS</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part2-lab.sh --setup P
+✓ ~/proc-lab/javoblar.txt
+✓ fon jarayonlari: fba-sleeper, fba-hog,
+  fba-zparent, fba-web, fba-stubborn, fba-http
+! fba-hog bitta CPU yadrosini 100% band qiladi
+$ pgrep -af fba
+$ ./linux-part2-lab.sh --task P1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ответы</h4><p><code>~/proc-lab/javoblar.txt</code>: <code>P1:</code>, <code>P2:</code>, <code>P6:</code>, <code>P9:</code>, <code>P10:</code>.</p></div>
+      <div class="card" data-n="2"><h4>Начать заново</h4><p><code>--setup P</code> перезапускает процессы — PID изменятся, обновите ответы.</p></div>
+      <div class="card" data-n="3"><h4>Очистка</h4><p>В конце урока: <code>./linux-part2-lab.sh --clean P</code> — все лабораторные процессы будут остановлены.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P1–P5</span></div>
+  <h2>Урок 6 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P1"><p>PID процесса <code>fba-sleeper</code> → <code>P1:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P1</code></div><div class="hint"><code>pgrep -af fba-sleeper</code> или <code>ps aux | grep fba-sleeper</code>.</div></div>
+    <div class="task" data-id="P2"><p>PID процесса, который сейчас больше всех использует CPU → <code>P2:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P2</code></div><div class="hint"><code>top</code> → <code>P</code>, или <code>ps aux --sort=-%cpu | head -3</code>.</div></div>
+    <div class="task" data-id="P3"><p>Отправьте <code>fba-web</code> сигнал <code>HUP</code>: пусть перечитает конфиг, но не останавливается.</p><div class="chk"><code>./linux-part2-lab.sh --check P3</code></div><div class="hint"><code>pkill -HUP -f fba-web</code>. Результат: <code>tail ~/proc-lab/web.log</code>.</div></div>
+    <div class="task" data-id="P4"><p>Установите значение <code>nice</code> для <code>fba-sleeper</code> равным <code>19</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P4</code></div><div class="hint"><code>renice -n 19 -p &lt;PID&gt;</code>, проверка: <code>ps -o pid,ni,cmd -p &lt;PID&gt;</code>.</div></div>
+    <div class="task" data-id="P5"><p>Остановите <code>fba-hog</code> сигналом <code>TERM</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P5</code></div><div class="hint"><code>kill &lt;PID&gt;</code> — по умолчанию <code>TERM</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">P6–P10</span> ★</div>
+  <h2>Урок 6 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="P6 ★"><p>PID родителя зомби-процесса → <code>P6:</code>. Затем избавьтесь от зомби.</p><div class="chk"><code>./linux-part2-lab.sh --check P6</code></div><div class="hint"><code>ps -eo pid,ppid,stat,cmd | awk '$3 ~ /Z/'</code>. Останавливайте не зомби, а его родителя.</div></div>
+    <div class="task" data-id="P7 ★"><p>Корректно остановите <code>fba-web</code> — в лог должно записаться <code>stopped gracefully</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P7</code></div><div class="hint"><code>kill -TERM &lt;PID&gt;</code>. После <code>-9</code> ничего не записывается.</div></div>
+    <div class="task" data-id="P8 ★"><p>Запустите <code>~/proc-lab/bin/long.sh</code> так, чтобы он продолжал работать после закрытия SSH, вывод — в <code>~/proc-lab/long.log</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P8</code></div><div class="hint"><code>nohup … &gt; ~/proc-lab/long.log 2&gt;&amp;1 &amp;</code>. Проверка: выйдите, войдите снова и выполните <code>pgrep -af long.sh</code>.</div></div>
+    <div class="task" data-id="P9 ★"><p>PID процесса, слушающего <code>127.0.0.1:8088</code> → <code>P9:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P9</code></div><div class="hint"><code>ss -ltnp | grep 8088</code> или <code>lsof -i :8088</code>.</div></div>
+    <div class="task" data-id="P10 ★"><p>Остановите <code>fba-stubborn</code>. Какой номер сигнала его остановил? → <code>P10:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check P10</code></div><div class="hint">Сначала <code>kill &lt;PID&gt;</code> — останется жив. Какой сигнал нельзя перехватить?</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 6</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — P6–P10: <code>./linux-part2-lab.sh --check P</code>. Результат и код — в группу. В конце <code>--clean P</code>.</p></div>
+    <div class="task"><p><b>2. Ваш сервер</b> — запишите цепочку от <code>pstree -p</code> до вашей SSH-сессии: <code>systemd(1) → … → bash(PID)</code>.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: отчёт «сервер тормозит»</b> — создайте 2 нагрузки на CPU через <code>stress</code> или <code>yes &gt; /dev/null &amp;</code> (потом остановите!). Командами со слайда «проверка за 5 минут» составьте <code>~/triage.txt</code>: <code>uptime</code>, <code>nproc</code>, топ-3 процесса по CPU и топ-3 по памяти. Для каждого найденного процесса запишите решение: <code>kill</code> / <code>renice</code> / не трогать — и почему. Остановите процессы нагрузки сигналом <code>TERM</code>, покажите, что load average в <code>uptime</code> снизился. Доказательство: скриншот <code>cat ~/triage.txt</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: сеть — <code>ip</code>, <code>ss</code>, DNS, <code>curl</code>, <code>ufw</code> / <code>firewalld</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 6</div>
+  <h2>Процессы — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Просмотр</h5><dl>
+      <dt><code>ps aux</code></dt><dd>всё</dd>
+      <dt><code>ps -ef --forest</code></dt><dd>дерево</dd>
+      <dt><code>ps aux --sort=-%cpu</code></dt><dd>по CPU</dd>
+      <dt><code>top</code> | <code>htop</code></dt><dd>в реальном времени</dd>
+      <dt><code>uptime</code></dt><dd>load average</dd></dl></div>
+    <div class="cs"><h5>Поиск</h5><dl>
+      <dt><code>pgrep -af name</code></dt><dd>PID + команда</dd>
+      <dt><code>pidof sshd</code></dt><dd>PID программы</dd>
+      <dt><code>pstree -p</code></dt><dd>дерево</dd>
+      <dt><code>/proc/PID/status</code></dt><dd>состояние, память</dd>
+      <dt><code>lsof -i :8080</code></dt><dd>владелец порта</dd></dl></div>
+    <div class="cs"><h5>Сигналы</h5><dl>
+      <dt><code>kill PID</code></dt><dd>TERM (15)</dd>
+      <dt><code>kill -HUP PID</code></dt><dd>перечитать конфиг</dd>
+      <dt><code>kill -9 PID</code></dt><dd>крайняя мера</dd>
+      <dt><code>pkill -f pattern</code></dt><dd>по имени</dd>
+      <dt><code>kill -l</code></dt><dd>список</dd></dl></div>
+    <div class="cs"><h5>Фон</h5><dl>
+      <dt><code>cmd &amp;</code></dt><dd>в фоне</dd>
+      <dt><code>Ctrl+Z</code></dt><dd>пауза</dd>
+      <dt><code>jobs</code> | <code>bg</code> | <code>fg</code></dt><dd>управление</dd>
+      <dt><code>nohup cmd &gt; log 2&gt;&amp;1 &amp;</code></dt><dd>и после закрытия SSH</dd>
+      <dt><code>disown -h %1</code></dt><dd>убрать из списка</dd></dl></div>
+    <div class="cs"><h5>Приоритет</h5><dl>
+      <dt><code>nice -n 10 cmd</code></dt><dd>низкий приоритет</dd>
+      <dt><code>renice -n 19 -p PID</code></dt><dd>изменять</dd>
+      <dt><code>sudo renice -n -5 …</code></dt><dd>повысить</dd>
+      <dt><code>ionice -c3 cmd</code></dt><dd>для диска</dd>
+      <dt><code>ps -o pid,ni,cmd</code></dt><dd>проверка</dd></dl></div>
+    <div class="cs"><h5>Диагностика</h5><dl>
+      <dt><code>free -h</code></dt><dd>память</dd>
+      <dt><code>nproc</code></dt><dd>ядра</dd>
+      <dt><code>journalctl -k | grep -i killed</code></dt><dd>OOM killer</dd>
+      <dt><code>lsof +L1</code></dt><dd>удалённые, но открытые</dd>
+      <dt><code>ss -ltnp</code></dt><dd>порты</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 6 · Итоги</div>
+  <h2>Сначала посмотрите, потом останавливайте</h2>
+  <p class="lead">В любой проблеме порядок один: <code>uptime</code> → <code>top</code> / <code>ps --sort</code> → найдите причину → <code>TERM</code>, и только в конце <code>KILL</code>. Долгие задачи — через <code>nohup</code>, постоянные сервисы — через systemd.</p>
+  <div class="points"><div><code>ps</code>, <code>top</code>, <code>pgrep</code> — найти</div><div><code>kill</code> → <code>TERM</code>, <code>HUP</code>, в конце <code>KILL</code></div><div><code>&amp;</code>, <code>nohup</code>, <code>nice</code> — управлять</div></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 2 — Файловая система и пакеты · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): FHS, /proc va /dev, absolyut/nisbiy yoʻl, ls -l qatori, yashirin fayllar, qoʻshtirnoq va {}, mkdir/touch/tree/stat/file, apt/dnf
+     Kerak boʻladi: Linux · Dars 1 (pwd, ls, cd, man) -->
+<body data-modul="Linux" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Глава 2 · Урок 2 · 2 часа</div>
+  <h1>Файловая система и пакеты</h1>
+  <div class="sub">Где в Linux что лежит и как устанавливаются программы</div>
+  <div class="goal"><b>Цель главы:</b> уверенно перемещаться по дереву каталогов, создавать файлы и папки, управлять пакетами через <code>apt</code> / <code>dnf</code>.</div>
+  <div class="chips">Разберём: <span>FHS</span><span>абсолютный / относительный путь</span><span><code>ls -l</code></span><span>скрытые файлы</span><span>кавычки и <code>{}</code></span><span><code>mkdir</code>, <code>touch</code></span><span><code>apt</code> / <code>dnf</code></span><span>лаба</span></div>
+  <div class="date">Linux · часть 1 · день 2 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · FHS</div>
+  <h2>Одно дерево — начинается с <code>/</code></h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Папка</th><th>Что это</th></tr>
+        <tr><td><code>/etc</code></td><td>конфигурации</td></tr>
+        <tr><td><code>/home</code></td><td>пользователи</td></tr>
+        <tr><td><code>/var</code></td><td>изменяемые данные: <code>/var/log</code></td></tr>
+        <tr><td><code>/usr</code></td><td>программы: <code>/usr/bin</code></td></tr>
+        <tr><td><code>/opt</code></td><td>дополнительные приложения</td></tr>
+        <tr><td><code>/tmp</code></td><td>временные файлы</td></tr>
+        <tr><td><code>/root</code></td><td>домашняя папка root</td></tr>
+        <tr><td><code>/proc</code> <code>/sys</code></td><td>информация о ядре</td></tr>
+        <tr><td><code>/dev</code></td><td>устройства</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Отличие от Windows</h4><p>Нет <code>C:\</code>, <code>D:\</code>. Все диски и устройства подключаются (mount) к одному дереву.</p></div>
+      <div class="card" data-n="2"><h4>Самое важное для DevOps</h4><p><code>/etc</code> — конфиги сервисов (<code>/etc/nginx</code>, <code>/etc/ssh</code>). <code>/var/log</code> — логи. <code>/opt</code> — ваши собственные приложения.</p></div>
+      <div class="card" data-n="3"><h4>FHS</h4><p>Filesystem Hierarchy Standard — структура почти одинакова во всех дистрибутивах.</p></div>
+      <pre class="term">
+$ ls /
+bin boot dev etc home lib opt proc root run
+sbin srv sys tmp usr var</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Всё — файл</div>
+  <h2>И устройство, и процесс — в виде файла</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ cat /proc/cpuinfo | grep "model name" | head -1
+model name : Intel(R) Xeon(R) CPU @ 2.20GHz
+$ grep MemTotal /proc/meminfo
+MemTotal:        4011236 kB
+$ cat /proc/uptime
+9123.45 17890.12
+$ ls /dev/sd* /dev/vd* 2>/dev/null
+/dev/sda /dev/sda1 /dev/sda2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>/proc</h4><p>«Живая» информация о ядре и процессах. Не занимает места на диске — создаётся в памяти.</p></div>
+      <div class="card" data-n="2"><h4>/dev</h4><p>Устройства: диски (<code>/dev/sda</code>), терминалы, <code>/dev/null</code> — «чёрная дыра».</p></div>
+      <div class="card" data-n="3"><h4>Почему важно</h4><p>Команды <code>free</code>, <code>top</code>, <code>nproc</code> читают данные именно из этих файлов.</p></div>
+    </div>
+  </div>
+  <div class="box"><code>grep</code> и <code>|</code> (pipe) мы разберём на 3-м уроке, подробно — на следующем занятии.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Пути</div>
+  <h2>Абсолютный и относительный путь</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Символ</th><th>Значение</th><th>Пример</th></tr>
+        <tr><td><code>/</code></td><td>начинается от корня — абсолютный путь</td><td><code>/var/log/syslog</code></td></tr>
+        <tr><td><code>.</code></td><td>текущая папка</td><td><code>./deploy.sh</code></td></tr>
+        <tr><td><code>..</code></td><td>на уровень выше</td><td><code>cd ../config</code></td></tr>
+        <tr><td><code>~</code></td><td>ваша домашняя папка (<code>/home/dev</code>)</td><td><code>cd ~/lab2</code></td></tr>
+        <tr><td><code>-</code></td><td>предыдущая папка (для <code>cd</code>)</td><td><code>cd -</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ pwd
+/home/dev
+$ cd /var/log           # абсолютный
+$ cd ../lib/apt         # относительный
+$ pwd
+/var/lib/apt
+$ cd ~ &amp;&amp; pwd
+/home/dev
+$ realpath ../../etc
+/etc</pre>
+    </div>
+  </div>
+  <div class="alert">В скриптах и <code>crontab</code> всегда пишите абсолютный путь — вы не знаете, из какой папки они запустятся.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · ls -l</div>
+  <h2>О чём говорит строка <code>ls -l</code></h2>
+  <pre class="term">
+-rw-r--r--  1  root  root  12  Oct 19 14:05  hostname</pre>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Поле</th><th>Значение</th></tr>
+        <tr><td><code>-</code></td><td>тип</td></tr>
+        <tr><td><code>rw-r--r--</code></td><td>права</td></tr>
+        <tr><td><code>1</code></td><td>ссылки</td></tr>
+        <tr><td><code>root</code> · <code>root</code></td><td>владелец · группа</td></tr>
+        <tr><td><code>12</code></td><td>размер (байты)</td></tr>
+        <tr><td><code>Oct 19 14:05</code></td><td>изменён</td></tr>
+        <tr><td><code>hostname</code></td><td>имя</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Тип</th><th>Значение</th></tr>
+        <tr><td><code>-</code></td><td>обычный файл</td></tr>
+        <tr><td><code>d</code></td><td>папка (directory)</td></tr>
+        <tr><td><code>l</code></td><td>символическая ссылка (symlink)</td></tr>
+        <tr><td><code>c</code> / <code>b</code></td><td>устройство (в <code>/dev</code>)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Права (<code>rwx</code>) — подробно на уроке 5.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Скрытые файлы</div>
+  <h2>Начинается с точки — скрытый</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>.bashrc</h4><p>настройки shell и alias</p></div>
+      <div class="card" data-n="2"><h4>.ssh/</h4><p>ключи, <code>authorized_keys</code>, <code>config</code></p></div>
+      <div class="card" data-n="3"><h4>.gitconfig</h4><p>имя и email в Git</p></div>
+      <div class="card" data-n="4"><h4>.env</h4><p>настройки и секреты приложения — не должны попадать в Git!</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls ~
+lab1
+$ ls -a ~
+. .. .bashrc .cache .profile .ssh lab1
+$ ls -d ~/.*            # только скрытые
+$ cat ~/.ssh/config</pre>
+    </div>
+  </div>
+  <div class="alert">«Скрытый» не значит безопасный. Это лишь договорённость, чтобы вывод <code>ls</code> был чище.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Кавычки и {}</div>
+  <h2>Что shell меняет до выполнения команды</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Запись</th><th>Результат</th></tr>
+        <tr><td><code>echo "Salom $USER"</code></td><td><code>Salom dev</code> — переменная раскрывается</td></tr>
+        <tr><td><code>echo 'Salom $USER'</code></td><td><code>Salom $USER</code> — буквально</td></tr>
+        <tr><td><code>cd My\ Folder</code></td><td>пробел экранирован</td></tr>
+        <tr><td><code>touch file{1..3}.txt</code></td><td><code>file1.txt file2.txt file3.txt</code></td></tr>
+        <tr><td><code>mkdir -p app/{src,docs,tests}</code></td><td>три папки сразу</td></tr>
+        <tr><td><code>ls *.log</code></td><td>все файлы <code>.log</code> (glob)</td></tr>
+        <tr><td><code>ls file?.txt</code></td><td><code>file1.txt</code>, но не <code>file10.txt</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ echo {dev,stage,prod}.env
+dev.env stage.env prod.env
+$ echo img{01..03}.png
+img01.png img02.png img03.png
+$ mkdir "My Folder" &amp;&amp; ls
+'My Folder'</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Создание</div>
+  <h2>Создание папок и файлов</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>mkdir dir</code></td><td>создаёт папку</td></tr>
+        <tr><td><code>mkdir -p a/b/c</code></td><td>весь путь сразу (если уже есть — без ошибки)</td></tr>
+        <tr><td><code>touch f.txt</code></td><td>создаёт пустой файл или обновляет время</td></tr>
+        <tr><td><code>tree -L 2</code></td><td>в виде дерева (<code>sudo apt install tree</code>)</td></tr>
+        <tr><td><code>stat f.txt</code></td><td>размер, inode, права, время</td></tr>
+        <tr><td><code>file f.txt</code></td><td>тип файла (текст, бинарный, скрипт…)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ mkdir -p ~/lab2/project/{src,docs,tests}
+$ touch ~/lab2/project/src/app{1..3}.py
+$ tree ~/lab2
+/home/dev/lab2
+└── project
+    ├── docs
+    ├── src
+    │   ├── app1.py
+    │   ├── app2.py
+    │   └── app3.py
+    └── tests</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Пакеты</div>
+  <h2>Как устанавливается программа: <code>apt</code> и <code>dnf</code></h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Репозиторий</b><i>archive.ubuntu.com</i></div><div class="ar w" data-l="apt update"></div>
+      <div class="nd or"><b>Список пакетов</b><i>локальный индекс</i></div><div class="ar w" data-l="apt install"></div>
+      <div class="nd or"><b>Скачивается .deb</b><i>вместе с зависимостями</i></div><div class="ar w" data-l="dpkg"></div>
+      <div class="nd on"><b>Система</b><i>/usr/bin/tree</i></div>
+    </div>
+    <div class="flow-sub">Rocky: <code>dnf</code> — тот же путь, только пакеты <code>.rpm</code> и mirrorlist</div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Пакет</h4><p>Программа + библиотеки + конфиг + список зависимостей — в одном файле (<code>.deb</code> или <code>.rpm</code>).</p></div>
+    <div class="card" data-n="2"><h4>Репозиторий</h4><p>Хранилище пакетов, подписанных дистрибутивом. Ставьте только из надёжного источника.</p></div>
+    <div class="card" data-n="3"><h4>Менеджер пакетов</h4><p>Сам находит зависимости, обновляет и удаляет. Ручная загрузка <code>.deb</code> — крайняя мера.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · apt vs dnf</div>
+  <h2>Ежедневные команды для пакетов</h2>
+  <table class="tbl">
+    <tr><th>Задача</th><th>Ubuntu (<code>apt</code>)</th><th>Rocky (<code>dnf</code>)</th></tr>
+    <tr><td>обновить список</td><td><code>sudo apt update</code></td><td><code>sudo dnf makecache</code></td></tr>
+    <tr><td>обновить всё</td><td><code>sudo apt upgrade</code></td><td><code>sudo dnf upgrade</code></td></tr>
+    <tr><td>поиск</td><td><code>apt search nginx</code></td><td><code>dnf search nginx</code></td></tr>
+    <tr><td>сведения</td><td><code>apt show nginx</code></td><td><code>dnf info nginx</code></td></tr>
+    <tr><td>установить</td><td><code>sudo apt install -y nginx</code></td><td><code>sudo dnf install -y nginx</code></td></tr>
+    <tr><td>удалить</td><td><code>sudo apt remove nginx</code> (<code>purge</code> — вместе с конфигом)</td><td><code>sudo dnf remove nginx</code></td></tr>
+    <tr><td>убрать ненужное</td><td><code>sudo apt autoremove</code></td><td><code>sudo dnf autoremove</code></td></tr>
+    <tr><td>установленные</td><td><code>apt list --installed</code></td><td><code>dnf list installed</code></td></tr>
+    <tr><td>каким пакетом установлен файл</td><td><code>dpkg -S /usr/bin/ls</code></td><td><code>rpm -qf /usr/bin/ls</code></td></tr>
+    <tr><td>файлы пакета</td><td><code>dpkg -L tree</code></td><td><code>rpm -ql tree</code></td></tr>
+  </table>
+  <div class="box">Многие дополнительные пакеты на Rocky (<code>htop</code>, <code>ShellCheck</code>) лежат в репозитории EPEL: <code>sudo dnf install -y epel-release</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с файловой системой и пакетами</h2>
+  <div class="errs">
+    <div class="err"><h4>Относительный путь в скрипте</h4><div class="bad">./backup.sh <span class="uz">(из cron)</span></div><div class="good">/home/dev/bin/backup.sh</div><p>Вы не знаете, из какой папки запустится скрипт.</p></div>
+    <div class="err"><h4>Забыли apt update</h4><div class="bad">E: Unable to locate package</div><div class="good">sudo apt update &amp;&amp; sudo apt install …</div><p>Список пакетов устарел или отсутствует.</p></div>
+    <div class="err"><h4>Установка без sudo</h4><div class="bad">Permission denied … lock</div><div class="good">sudo apt install …</div><p>Установка пакета — изменение системы.</p></div>
+    <div class="err"><h4>Без mkdir -p</h4><div class="bad">mkdir a/b/c: No such file</div><div class="good">mkdir -p a/b/c</div><p>Промежуточных папок не было.</p></div>
+    <div class="err"><h4>Имя с пробелом</h4><div class="bad">touch my file.txt</div><div class="good">touch "my file.txt"</div><p>Создаются два файла: <code>my</code> и <code>file.txt</code>.</p></div>
+    <div class="err"><h4>Не видно скрытых</h4><div class="bad">ls → .env <span class="uz">нет?</span></div><div class="good">ls -a</div><p>Файлы с точкой по умолчанию не показываются.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D1–D5</span></div>
+  <h2>Урок 2 — базовые задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p>Сначала <code>--setup</code> (создаётся новый <code>~/lab2</code>). Одной командой: в <code>~/lab2/project/</code> создайте <code>src</code>, <code>docs</code>, <code>tests</code>, <code>logs</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D1</code></div><div class="hint"><code>mkdir -p ~/lab2/project/{src,docs,tests,logs}</code></div></div>
+    <div class="task" data-id="D2"><p>В <code>~/lab2/project/src/</code> создайте <code>app1.py</code> … <code>app5.py</code> — одной командой.</p><div class="chk"><code>./linux-part1-lab.sh --check D2</code></div><div class="hint"><code>touch ~/lab2/project/src/app{1..5}.py</code></div></div>
+    <div class="task" data-id="D3"><p>В какой папке лежат системные логи? → абсолютный путь в строку <code>D3:</code> файла <code>~/lab2/javoblar.txt</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D3</code></div><div class="hint">Смотрите слайд про FHS.</div></div>
+    <div class="task" data-id="D4"><p>Узнайте из <code>/proc/cpuinfo</code> число ядер процессора → <code>D4:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D4</code></div><div class="hint"><code>cat /proc/cpuinfo</code> — строка <code>processor</code> на каждое ядро. Проверка: <code>nproc</code>.</div></div>
+    <div class="task" data-id="D5"><p>Скрытый файл <code>~/lab2/project/.env</code>, внутри одна строка: <code>APP_ENV=dev</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D5</code></div><div class="hint"><code>nano ~/lab2/project/.env</code> или <code>echo "APP_ENV=dev" &gt; …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">D6–D10</span> ★</div>
+  <h2>Урок 2 — сложные задания</h2>
+  <div class="tasks">
+    <div class="task" data-id="D6 ★"><p>Владелец и размер (в байтах) файла <code>/etc/hostname</code> → в строку <code>D6:</code>, например <code>root 11</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D6</code></div><div class="hint"><code>ls -l /etc/hostname</code> или <code>stat /etc/hostname</code>.</div></div>
+    <div class="task" data-id="D7 ★"><p>Версия установленного пакета <code>tree</code> → <code>D7:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D7</code></div><div class="hint"><code>apt show tree</code> или <code>apt list --installed tree</code> (Rocky: <code>dnf info tree</code>).</div></div>
+    <div class="task" data-id="D8 ★"><p>Установите пакет <code>jq</code> (для работы с JSON — понадобится в CI/CD).</p><div class="chk"><code>./linux-part1-lab.sh --check D8</code></div><div class="hint"><code>sudo apt install -y jq</code>, проверка: <code>jq --version</code>.</div></div>
+    <div class="task" data-id="D9 ★"><p>Каким пакетом установлен файл <code>/usr/bin/ls</code>? → <code>D9:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D9</code></div><div class="hint"><code>dpkg -S /usr/bin/ls</code> (Rocky: <code>rpm -qf /usr/bin/ls</code>).</div></div>
+    <div class="task" data-id="D10 ★"><p>Создайте файл <code>~/lab2/project/docs/my notes.txt</code> (в имени пробел!), внутри: <code>quoting works</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D10</code></div><div class="hint">Кавычки или <code>\</code>. Проверка: <code>cat "…/my notes.txt"</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 2</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Оставшиеся задания</b> — D1–D10: <code>./linux-part1-lab.sh --check D</code>. Скриншот результата — в группу.</p></div>
+    <div class="task"><p><b>★ 2. Из реальной жизни: путешествие по FHS</b> — 10 минут побродите по папкам <code>/etc</code>, <code>/var/log</code>, <code>/usr/bin</code>, <code>/proc</code> с помощью <code>ls -l</code>, <code>less</code>, <code>file</code>. Найдите 3 интересных файла и запишите в <code>~/lab2/fhs.txt</code>: путь, тип (вывод <code>file</code>) и зачем он нужен (1 предложение). Установите один пакет (например <code>cowsay</code> или <code>htop</code>) и с помощью <code>dpkg -L</code> (Rocky: <code>rpm -ql</code>) запишите, в какие папки FHS попали его файлы.</p></div>
+  </div>
+  <div class="box">Следующий урок: копирование и удаление файлов, ссылки, потоки и конвейер.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 2</div>
+  <h2>Файловая система и пакеты — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Пути</h5><dl>
+      <dt><code>/ . .. ~ -</code></dt><dd>корень, текущая, выше, домой, предыдущая</dd>
+      <dt><code>realpath x</code></dt><dd>полный путь</dd>
+      <dt><code>ls -lah</code></dt><dd>подробно + скрытые</dd>
+      <dt><code>tree -L 2</code></dt><dd>дерево</dd>
+      <dt><code>stat f</code></dt><dd>метаданные</dd></dl></div>
+    <div class="cs"><h5>Создание</h5><dl>
+      <dt><code>mkdir -p a/{b,c}</code></dt><dd>папки</dd>
+      <dt><code>touch f{1..3}</code></dt><dd>файлы</dd>
+      <dt><code>"my file"</code></dt><dd>имя с пробелом</dd>
+      <dt><code>ls *.log</code></dt><dd>glob</dd>
+      <dt><code>file f</code></dt><dd>тип файла</dd></dl></div>
+    <div class="cs"><h5>Пакеты</h5><dl>
+      <dt><code>sudo apt update</code></dt><dd>список</dd>
+      <dt><code>sudo apt install -y X</code></dt><dd>установить</dd>
+      <dt><code>apt show X</code></dt><dd>сведения</dd>
+      <dt><code>dpkg -S /path</code></dt><dd>какой пакет</dd>
+      <dt><code>dnf … / rpm -qf</code></dt><dd>Rocky</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 2 · Итоги</div>
+  <h2>Всё — в одном дереве</h2>
+  <p class="lead">Теперь вы знаете, где искать любой файл, и устанавливаете программы только из репозитория через менеджер пакетов.</p>
+  <div class="points"><div><code>/etc</code>, <code>/var/log</code>, <code>/opt</code> — что где</div><div>Абсолютный путь — в скриптах всегда</div><div><code>apt</code> / <code>dnf</code> — программы только из репозитория</div></div>
+</section>
+
+</body>
+</html>

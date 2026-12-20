@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>DevOps · Kirish darsi · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="_theme/theme.css">
+<script src="_theme/keep-latin.js"></script>
+<script src="_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): DevOps tushunchasi, Dev vs Ops, CI/CD, IaC, observability (tanishuv darajasida), VM + SSH muhiti (ssh-keygen, ssh-copy-id, scp)
+     Kerak boʻladi: hech narsa (kurs boshi) -->
+<body data-foot="Fido-Biznes Academy · DevOps · Kirish">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Kirish darsi</div>
+  <h1>DevOps</h1>
+  <div class="sub">Dasturiy taʼminotni tez va ishonchli yetkazish madaniyati, amaliyoti va vositalari</div>
+  <div class="goal"><b>Bob maqsadi:</b> Tanishish, DevOps qanday muammoni hal qilishini tushunish, kurs yoʻl xaritasini koʻrish va ish muhitini tayyorlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>tanishuv</span><span>Dev vs Ops</span><span>DevOps tamoyillari</span><span>CI/CD</span><span>IaC</span><span>kasb va rollar</span><span>lab: VM + SSH</span></div>
+  <div class="date">DevOps kursi · Kirish darsi · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Tanishuv</div>
+  <h2>Keling, tanishamiz</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="👋"><h4>Oʻqituvchi</h4><p><b>Bexruz Sayfiddinov</b><br>Backend Engineer &amp; DevOps Engineer<br>Fido-Biznes Academy</p></div>
+      <div class="card" data-n="⚙"><h4>Real loyihalardan</h4><p>Kursdagi misollar — production da uchraydigan holatlar: deploy, backup, monitoring, nosozliklar.</p></div>
+      <div class="card" data-n="💬"><h4>Aloqa</h4><p>Savollar — guruh chatida, istalgan vaqtda. Kod va xatoni skrinshot emas, matn sifatida yuboring.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="?"><h4>Endi — sizning navbatingiz</h4>
+        <ul class="dots">
+          <li>Ismingiz</li>
+          <li>Hozir nima bilan shugʻullanasiz: ish, oʻqish, yoʻnalish</li>
+          <li>Linux yoki dasturlash bilan tajribangiz (0 — ham normal)</li>
+          <li>Kurs oxirida nimaga erishmoqchisiz</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Kurs haqida</div>
+  <h2>Qanday ishlaymiz</h2>
+  <div class="row">
+    <div class="card" data-n="📅"><h4>Mashgʻulot = nazariya + lab</h4><p>Qisqa nazariya, keyin darhol terminalda amaliyot. Jadval va davomiylik — guruh chatida.</p></div>
+    <div class="card" data-n="70%"><h4>30 % nazariya · 70 % amaliyot</h4><p>Har darsda 10 ta lab topshiriq: 1–5 bazaviy, 6–10 ★ murakkab.</p></div>
+    <div class="card" data-n="✓"><h4>Avtomatik tekshiruv</h4><p>Har lab uchun skript: <code>--task</code>, <code>--hint</code>, <code>--check</code> — natijani darhol koʻrasiz.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="⚙"><h4>Real vositalar</h4><p>Linux, Git, GitLab CI, Docker, Kubernetes — kompaniyalardagi kabi.</p></div>
+    <div class="card" data-n="🏠"><h4>Uy vazifasi</h4><p>Darsda ulgurilmagan topshiriqlar + bitta «real hayot» vazifasi — <code>--check</code> bilan.</p></div>
+    <div class="card" data-n="?"><h4>Savol bering</h4><p>«Ahmoqona savol» yoʻq. Xato — oʻrganishning eng tez yoʻli.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Kurs xaritasi</div>
+  <h2>Linux dan Kubernetes gacha — 9 ta blok</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>01 Linux</b><i>siz shu yerdasiz</i></div>
+      <div class="nd"><b>02 Git</b></div>
+      <div class="nd"><b>03 Docker</b></div>
+      <div class="nd"><b>04 CI/CD</b></div>
+      <div class="nd"><b>05 Monitoring</b></div>
+    </div>
+    <div class="flow">
+      <div class="nd"><b>06 IaC</b></div>
+      <div class="nd"><b>07 Kubernetes</b></div>
+      <div class="nd"><b>08 DevSecOps</b></div>
+      <div class="nd or"><b>09 Loyiha</b></div>
+    </div>
+    <div class="flow-sub">1-bosqich · asoslar (01–04) → 2-bosqich · platforma (05–09)</div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1-bosqich: asoslar</h4><p>Linux, Git, Docker va CI/CD — har bir DevOps muhandisning kundalik vositalari. Oxirida oʻz ilovangiz GitLab pipeline orqali yigʻiladi va deploy qilinadi.</p></div>
+    <div class="card" data-n="2"><h4>2-bosqich: platforma</h4><p>Monitoring, IaC (Terraform, Ansible), Kubernetes, DevSecOps. Yakuniy loyiha: kod → CI → image → K8s → monitoring.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Natija</div>
+  <h2>Kurs oxirida nima qila olasiz</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="01"><h4>Linux serverni boshqarish</h4><p>Servislar, tarmoq, loglar, bash va cron.</p></div>
+      <div class="card" data-n="02"><h4>Git va GitLab bilan jamoada ishlash</h4><p>Branch, merge request, code review.</p></div>
+      <div class="card" data-n="03"><h4>Ilovani konteynerga oʻrash</h4><p>Dockerfile, Docker Compose, image registry.</p></div>
+      <div class="card" data-n="04"><h4>CI/CD pipeline yozish</h4><p>Har commit da avtomatik build, test va deploy.</p></div>
+      <div class="card" data-n="05"><h4>Kubernetes ga deploy va monitoring</h4><p>Manifestlar, Helm, Prometheus va Grafana.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="★"><h4>Yakuniy loyiha</h4><p>Oʻz ilovangiz: kod → CI → Docker image → Kubernetes → monitoring. Infratuzilma — Terraform / Ansible bilan, sirlar — Vault da. Himoya: jamoa oldida demo va savol-javob.</p></div>
+      <div class="card" data-n="📁"><h4>Portfolio</h4><ul class="dots">
+        <li>GitLab repozitoriy + ishlayotgan pipeline</li>
+        <li>Dockerfile, <code>compose.yaml</code>, Kubernetes manifestlari</li>
+        <li>Grafana dashboard skrinshoti va README</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Muammo</div>
+  <h2>Dev va Ops: ikki jamoa, ikki xil maqsad</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>Dev</b><i>maqsad: tezlik<br>«yangi funksiyani bugun chiqaraylik»</i></div><div class="ar w" data-l="kod «devor orqali»"></div>
+          <div class="nd or"><b>Ops</b><i>maqsad: barqarorlik<br>«hech narsaga tegmanglar»</i></div>
+        </div>
+        <div class="flow-sub">DevOps: umumiy maqsad — qiymatni tez VA ishonchli yetkazish</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Dasturchilar (Dev)</h4><p>Kod yozadi va uni administratorlarga «devor orqali» uzatadi. KPI — yangi funksiyalar tezligi (time-to-market).</p></div>
+      <div class="card" data-n="2"><h4>Administratorlar (Ops)</h4><p>Kodni qoʻlda joylaydi va tizim barqarorligini saqlaydi. KPI — uzluksiz ishlash (SLA). Har bir oʻzgarish — xatar.</p></div>
+      <div class="alert"><b>Natija:</b> masʼuliyat yoʻqoladi: muammo boʻlsa — «bu kod xatosi» va «bu server xatosi».</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Keys</div>
+  <h2>Prod qanday buziladi — haqiqiy hikoya</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Qadam</th><th>Nima boʻldi</th></tr>
+        <tr><td>1</td><td>Dasturchi kodni arxivga solib, Telegram orqali yubordi</td></tr>
+        <tr><td>2</td><td>Administrator fayllarni serverga qoʻlda nusxaladi (juma, 18:40)</td></tr>
+        <tr><td>3</td><td>Sayt ishlamay qoldi: serverda kutubxona versiyasi boshqacha</td></tr>
+        <tr><td>4</td><td>Oldingi versiya qayerda? Zaxira yoʻq, «qaytarish» tugmasi yoʻq</td></tr>
+        <tr><td>5</td><td>2 soat qidiruv, 3 kishi, «kim aybdor?» bahsi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="💻"><h4>«Menda ishlayapti!»</h4><p>Dasturchi kompyuteri, test va prod — uch xil muhit.</p></div>
+      <div class="card" data-n="✋"><h4>Qoʻl mehnati</h4><p>Har bir deploy — yoʻriqnoma boʻyicha qoʻlda. Inson xato qiladi.</p></div>
+      <div class="card" data-n="🐢"><h4>Uzoq relizlar</h4><p>Oʻzgarishlar oyiga bir marta, katta va xavfli boʻlak bilan chiqadi.</p></div>
+    </div>
+  </div>
+  <div class="box">DevOps bilan: kod Git da, build va test avtomatik, deploy bir xil skript bilan, oldingi versiyaga qaytish — 1 daqiqa.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Taʼrif</div>
+  <h2>DevOps — madaniyat + amaliyot + vositalar</h2>
+  <div class="row">
+    <div class="card" data-n="01"><h4>Collaboration</h4><p>Dev, Ops, QA va Sec bitta maqsad uchun ishlaydi: «you build it, you run it».</p></div>
+    <div class="card" data-n="02"><h4>Automation</h4><p>Takrorlanadigan hamma narsa — skript va pipeline: build, test, deploy, server sozlash.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="03"><h4>Continuous Delivery</h4><p>Kichik oʻzgarishlar, tez-tez va xavfsiz relizlar — kuniga bir necha marta.</p></div>
+    <div class="card" data-n="04"><h4>Observability</h4><p>Tizim ichida nima boʻlayotganini koʻrish: metrikalar, loglar, alertlar.</p></div>
+  </div>
+  <div class="box">DevOps — bu lavozim yoki dastur emas. Bu jamoaning ishlash usuli; DevOps muhandisi uni vositalar bilan amalga oshiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Lifecycle</div>
+  <h2>DevOps hayotiy sikli — cheksiz aylana</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd on"><b>Plan</b></div><div class="ar w" data-l="Dev"></div>
+      <div class="nd on"><b>Code</b></div><div class="ar w"></div>
+      <div class="nd on"><b>Build</b></div><div class="ar w"></div>
+      <div class="nd on"><b>Test</b></div>
+    </div>
+    <div class="flow">
+      <div class="nd or"><b>Release</b></div><div class="ar w" data-l="Ops"></div>
+      <div class="nd or"><b>Deploy</b></div><div class="ar w"></div>
+      <div class="nd or"><b>Operate</b></div><div class="ar w"></div>
+      <div class="nd or"><b>Monitor</b></div>
+    </div>
+    <div class="flow-sub">har bir aylana — kichik oʻzgarish, tez qayta aloqa</div>
+  </div>
+  <table class="tbl">
+    <tr><th>Plan · Code</th><th>Build · Test</th><th>Release · Deploy</th><th>Operate · Monitor</th></tr>
+    <tr><td>Git, GitLab (issue, merge request)</td><td>GitLab CI, linter, SAST</td><td>Docker, Kubernetes, Ansible</td><td>Linux, systemd, Prometheus, Grafana, Loki</td></tr>
+  </table>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · CI/CD</div>
+  <h2>Pipeline: commit dan prod gacha — avtomatik</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>01 Commit</b><i>Git</i></div><div class="ar w"></div>
+      <div class="nd"><b>02 Build</b><i>GitLab CI</i></div><div class="ar w"></div>
+      <div class="nd"><b>03 Test</b><i>unit · lint · SAST</i></div><div class="ar w"></div>
+      <div class="nd"><b>04 Package</b><i>Docker image</i></div><div class="ar w"></div>
+      <div class="nd on"><b>05 Deploy</b><i>staging → prod</i></div>
+    </div>
+    <div class="flow-sub">xato topilsa — pipeline toʻxtaydi, dasturchi bir necha daqiqada biladi</div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="CI"><h4>CI — Continuous Integration</h4><p>Har bir commit avtomatik yigʻiladi va tekshiriladi.</p></div>
+    <div class="card" data-n="CD"><h4>CD — Continuous Delivery</h4><p>Tayyor artefakt istalgan payt deploy qilinishi mumkin.</p></div>
+    <div class="card" data-n="CD"><h4>CD — Continuous Deployment</h4><p>Testdan oʻtgan oʻzgarish prod ga avtomatik chiqadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · IaC</div>
+  <h2>Infratuzilma — kod sifatida</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="playbook.yml">
+# Ansible: 3 ta serverga nginx o'rnatish
+- hosts: web
+  become: true
+  tasks:
+    - name: nginx o'rnatilgan
+      ansible.builtin.apt:
+        name: nginx
+        state: present</pre>
+      <div class="small muted">Bu kodni kurs oxirida yozasiz. Hozir — gʻoyani tushunish kifoya.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Takrorlanuvchanlik</h4><p>1 ta server yoki 100 ta — bir xil natija. Qoʻlda sozlangan «noyob» server yoʻq.</p></div>
+      <div class="card" data-n="2"><h4>Versiya va revyu</h4><p>Infratuzilma oʻzgarishi ham Git da: kim, qachon, nima uchun oʻzgartirdi.</p></div>
+      <div class="card" data-n="3"><h4>Vositalar</h4><p>Terraform — resurs yaratish (VM, tarmoq). Ansible — OS ni sozlash. Helm — Kubernetes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Observability</div>
+  <h2>Koʻrmagan narsangizni tuzata olmaysiz</h2>
+  <div class="row">
+    <div class="card" data-n="📈"><h4>Metrikalar</h4><p>Raqamlar vaqt boʻyicha: CPU, RAM, soʻrovlar soni, javob vaqti. → Prometheus + Grafana</p></div>
+    <div class="card" data-n="📄"><h4>Loglar</h4><p>Hodisalar matni: xato, ogohlantirish, kim nima qildi. → Loki, journalctl</p></div>
+    <div class="card" data-n="🔔"><h4>Alertlar</h4><p>Muammo boʻlsa — foydalanuvchidan oldin siz bilasiz. → Telegram, email</p></div>
+  </div>
+  <table class="tbl">
+    <tr><th>DORA metrikasi</th><th>Nimani oʻlchaydi</th><th>Yaxshi jamoada</th></tr>
+    <tr><td>Deployment frequency</td><td>qanchalik tez-tez relizlar</td><td>kuniga bir necha marta</td></tr>
+    <tr><td>Lead time for changes</td><td>commit dan prod gacha vaqt</td><td>bir kundan kam</td></tr>
+    <tr><td>Change failure rate</td><td>relizlarning necha foizi muammo beradi</td><td>15 % dan kam</td></tr>
+    <tr><td>Time to restore</td><td>nosozlikdan keyin tiklash vaqti</td><td>bir soatdan kam</td></tr>
+  </table>
+  <div class="small muted">DORA metrikalari CI/CD blokida batafsil oʻtiladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Lavozim</div>
+  <h2>DevOps muhandisi nima qiladi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="01"><h4>CI/CD pipeline yozadi</h4><p>Har bir commit avtomatik test va deploy qilinadi.</p></div>
+      <div class="card" data-n="02"><h4>Infratuzilmani boshqaradi</h4><p>Serverlar, tarmoq, konteynerlar — kod orqali.</p></div>
+      <div class="card" data-n="03"><h4>Monitoring va alertlar</h4><p>Tizim holatini kuzatadi, nosozlikka birinchi boʻlib javob beradi.</p></div>
+      <div class="card" data-n="04"><h4>Xavfsizlik</h4><p>Sirlar (parol, token) Vault da, image lar skanerlangan.</p></div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Sysadmin</th><th>Dasturchi</th><th>DevOps</th></tr>
+        <tr><td>Asosiy ish</td><td>serverlar</td><td>ilova kodi</td><td>yetkazish jarayoni</td></tr>
+        <tr><td>Usul</td><td>koʻproq qoʻlda</td><td>kod</td><td>kod + avtomatlashtirish</td></tr>
+        <tr><td>Linux</td><td>chuqur</td><td>asosiy</td><td>chuqur</td></tr>
+        <tr><td>Kod yozadi</td><td>kam</td><td>koʻp</td><td>skriptlar, YAML, IaC</td></tr>
+      </table>
+      <div class="box">Har kuni ishlatiladigan vosita — Linux terminali. Shuning uchun kurs Linux dan boshlanadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Bir kun</div>
+  <h2>DevOps muhandisining bir kuni</h2>
+  <table class="tbl">
+    <tr><th>Vaqt</th><th>Nima boʻlyapti</th><th>Qaysi koʻnikma</th></tr>
+    <tr><td>09:30</td><td>Stendap: kecha nima chiqdi, bugun nima rejada</td><td>jamoa bilan ishlash</td></tr>
+    <tr><td>10:00</td><td>Merge request revyusi: Dockerfile va pipeline oʻzgarishi</td><td>Git, Docker, CI/CD</td></tr>
+    <tr><td>11:30</td><td>Yangi mikroservis uchun pipeline va Kubernetes manifesti</td><td>GitLab CI, Kubernetes</td></tr>
+    <tr><td>14:00</td><td>Alert: diskda joy 90 % — sababini topish, tozalash, cron ga qoʻshish</td><td>Linux, bash, monitoring</td></tr>
+    <tr><td>15:30</td><td>Terraform bilan test muhiti uchun yangi VM</td><td>IaC</td></tr>
+    <tr><td>17:00</td><td>Relizni prod ga chiqarish, Grafana da kuzatish</td><td>deploy, observability</td></tr>
+  </table>
+  <div class="box">Har kuni boshqacha — lekin terminal, Git va avtomatlashtirish doim bor.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">14 · Kasb</div>
+  <h2>DevOps oilasidagi rollar</h2>
+  <div class="row">
+    <div class="card" data-n="⚙"><h4>DevOps Engineer</h4><p>CI/CD, konteynerlar, infratuzilma avtomatlashtirish. Kursning asosiy maqsadi.</p></div>
+    <div class="card" data-n="📈"><h4>SRE</h4><p>Site Reliability Engineer — ishonchlilik, SLO, monitoring, nosozliklarga javob.</p></div>
+    <div class="card" data-n="🧩"><h4>Platform Engineer</h4><p>Dasturchilar uchun ichki platforma: shablonlar, Kubernetes, self-service.</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="☁"><h4>Cloud Engineer</h4><p>AWS / GCP / Azure yoki mahalliy bulutlarda infratuzilma.</p></div>
+    <div class="card" data-n="🔒"><h4>DevSecOps Engineer</h4><p>Pipeline ga xavfsizlik tekshiruvlari, sirlarni boshqarish.</p></div>
+    <div class="card" data-n="🚪"><h4>Kirish yoʻli</h4><p>Koʻpincha: Junior DevOps / sysadmin / backend → DevOps. Linux + Git + Docker — minimal talab.</p></div>
+  </div>
+  <div class="box">Vakansiyalarni oʻzingiz koʻring: hh.uz, LinkedIn — «DevOps» qidiring va talablar roʻyxatini kurs xaritasi bilan solishtiring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">15 · Vositalar</div>
+  <h2>Kursdagi vositalar xaritasi</h2>
+  <div class="row">
+    <div class="card" data-n="OS"><h4>OS va skript</h4><p>Linux (Ubuntu, Rocky), bash, cron, systemd</p></div>
+    <div class="card" data-n="VCS"><h4>Versiya nazorati</h4><p>Git, GitLab</p></div>
+    <div class="card" data-n="🐳"><h4>Konteynerlar</h4><p>Docker, Docker Compose</p></div>
+    <div class="card" data-n="CI"><h4>CI/CD</h4><p>GitLab CI, GitLab Runner</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="IaC"><h4>IaC</h4><p>Terraform / OpenTofu, Ansible</p></div>
+    <div class="card" data-n="K8s"><h4>Orkestratsiya</h4><p>Kubernetes, Helm</p></div>
+    <div class="card" data-n="📈"><h4>Kuzatuv</h4><p>Prometheus, Grafana, Loki, Alloy</p></div>
+    <div class="card" data-n="🔒"><h4>Xavfsizlik</h4><p>Vault, Trivy, Gitleaks</p></div>
+  </div>
+  <div class="box">Deyarli hammasi open source va oʻz serveringizda ishlaydi — kurs uchun pullik obuna kerak emas.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">16 · Afsonalar</div>
+  <h2>DevOps haqida 6 ta notoʻgʻri tasavvur</h2>
+  <div class="errs">
+    <div class="err"><h4>Bitta odam yoki boʻlim</h4><div class="bad">«DevOps — bu bitta odam yoki boʻlim»</div><div class="good">DevOps — jamoaning ishlash usuli</div><p>Muhandis uni avtomatlashtiradi.</p></div>
+    <div class="err"><h4>Vosita = DevOps</h4><div class="bad">«Jenkins oʻrnatdik — demak DevOps»</div><div class="good">Avval jarayon, keyin vosita</div><p>Vosita jarayonsiz ishlamaydi.</p></div>
+    <div class="err"><h4>Sysadminning yangi nomi</h4><div class="bad">«DevOps = sysadminning yangi nomi»</div><div class="good">Qoʻl mehnatini kod va pipeline ga aylantirish</div><p>Asosiy farq shu.</p></div>
+    <div class="err"><h4>Hammasini birdaniga</h4><div class="bad">«Hammasini birdaniga avtomatlashtiramiz»</div><div class="good">Eng koʻp vaqt oladigan takroriy ishdan boshlang</div><p>Kichik qadamlar bilan.</p></div>
+    <div class="err"><h4>Xavfsizlik oxirida</h4><div class="bad">«Xavfsizlik — oxirida»</div><div class="good">Tekshiruvlar pipeline ning har bir bosqichida</div><p>DevSecOps.</p></div>
+    <div class="err"><h4>Linux shart emas</h4><div class="bad">«Linux shart emas, hammasi bulutda»</div><div class="good">Bulut ham, konteyner ham — ichida Linux</div><p>Shuning uchun kurs Linux dan boshlanadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">17 · Qoidalar</div>
+  <h2>Kelishuvlar — muvaffaqiyat uchun</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="💻"><h4>Noutbuk</h4><p>Har darsga oʻz noutbukingiz bilan: 8 GB RAM (16 GB tavsiya), 50 GB boʻsh joy, virtualizatsiya yoqilgan (BIOS da VT-x / AMD-V).</p></div>
+      <div class="card" data-n="📅"><h4>Davomat</h4><p>Har bir mavzu oldingisiga tayanadi. Qoldirsangiz — slaydlar va lab skript guruhda, keyingi darsgacha yetib oling.</p></div>
+      <div class="card" data-n="✓"><h4>Uy vazifasi</h4><p><code>--check all</code> natijasi va kodi skrinshotini guruhga yuborasiz — bu sizning progressingiz.</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="?"><h4>Savol berish</h4><ul class="dots">
+        <li>Avval 15 daqiqa oʻzingiz: <code>man</code>, <code>--help</code>, xato matni.</li>
+        <li>Keyin guruhga: nima qildingiz, qanday buyruq, toʻliq xato matni.</li>
+        <li>Boshqalarning savoliga javob bersangiz — siz ham oʻrganasiz.</li></ul></div>
+      <div class="card" data-n="🤝"><h4>Halollik</h4><p>Lab skript natijasini qoʻlda «yasash» — oʻzingizni aldash. AI dan foydalanish mumkin, lekin har bir buyruqni tushunib ishlating.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Oʻz serveringiz: VM + Ubuntu 24.04 + SSH</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>Noutbukingiz</b><i>Windows / macOS / Linux<br><code>ssh devops</code><br><code>~/.ssh/id_ed25519</code></i></div><div class="ar w" data-l="SSH · kalit bilan, parolsiz"></div>
+          <div class="nd on"><b>VM: Ubuntu 24.04</b><i><code>devops-&lt;ism&gt;</code><br><code>sshd :22</code><br><code>~/.ssh/authorized_keys</code></i></div>
+        </div>
+      </div>
+      <table class="tbl">
+        <tr><th>Kompyuteringiz</th><th>Tavsiya</th></tr>
+        <tr><td>Windows 10/11</td><td>VirtualBox 7 (yoki WSL2 — tez, lekin cheklovlar bor)</td></tr>
+        <tr><td>macOS (Apple M)</td><td>UTM yoki Multipass</td></tr>
+        <tr><td>macOS (Intel)</td><td>VirtualBox 7 yoki Multipass</td></tr>
+        <tr><td>Linux</td><td>virt-manager (KVM) yoki Multipass</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Minimal resurslar</h4><p>2 vCPU · 2–4 GB RAM · 25 GB disk.</p></div>
+      <div class="card" data-n="2"><h4>OS</h4><p>Ubuntu Server 24.04 LTS. Oʻrnatishda «Install OpenSSH server» ni belgilang.</p></div>
+      <div class="card" data-n="3"><h4>Tarmoq (VirtualBox)</h4><p>NAT + port forwarding: host <code>2222</code> → VM <code>22</code>. Ulanish: <code>ssh -p 2222 user@127.0.0.1</code>.</p></div>
+      <div class="card" data-n="4"><h4>WSL2</h4><p><code>wsl --install -d Ubuntu-24.04</code>. SSH va ayrim servislar boshqacha ishlaydi — skript buni hisobga oladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · Qadamlar</div>
+  <h2>VM tayyor boʻlgach — 4 ta qadam</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="1 · VM: Multipass yoki VirtualBox (noutbukda)">
+$ multipass launch 24.04 -n devops -c 2 -m 4G -d 25G
+$ multipass info devops
+$ VBoxManage modifyvm devops --natpf1 "ssh,tcp,,2222,,22"</pre>
+      <pre class="term" data-title="2 · SSH kalit (noutbukda)">
+$ ssh-keygen -t ed25519 -C "ism@fido"
+$ ssh-copy-id -p 2222 user@127.0.0.1
+$ ssh -p 2222 user@127.0.0.1</pre>
+      <div class="small muted">Windows PowerShell da <code>ssh-copy-id</code> yoʻq: <code>type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh -p 2222 user@127.0.0.1 "mkdir -p ~/.ssh &amp;&amp; cat &gt;&gt; ~/.ssh/authorized_keys"</code></div>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="3 · VM ichida">
+$ sudo apt update &amp;&amp; sudo apt -y upgrade
+$ sudo apt install -y git curl wget vim nano tree htop
+$ sudo hostnamectl set-hostname devops-ali
+$ sudo timedatectl set-timezone Asia/Tashkent</pre>
+      <pre class="term" data-title="4 · Lab skript: scp — noutbukda, qolgani — VM da">
+$ scp -P 2222 linux-part1-lab.sh user@127.0.0.1:~
+$ chmod +x linux-part1-lab.sh
+$ ./linux-part1-lab.sh --setup
+$ ./linux-part1-lab.sh --check E</pre>
+      <div class="small muted">Rocky 9: <code>apt</code> oʻrniga <code>dnf</code>, <code>sudo</code> guruhi oʻrniga <code>wheel</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">E1–E5</span></div>
+  <h2>Muhit tayyormi? — bazaviy tekshiruvlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="E1"><p>Ubuntu 24.04 LTS (yoki Rocky 9) oʻrnatilgan.</p><div class="chk"><code>./linux-part1-lab.sh --check E1</code></div><div class="hint"><code>cat /etc/os-release</code></div></div>
+    <div class="task" data-id="E2"><p>Siz <code>root</code> emas, <code>sudo</code> huquqli oddiy foydalanuvchisiz.</p><div class="chk"><code>./linux-part1-lab.sh --check E2</code></div><div class="hint"><code>id</code> — <code>sudo</code> (Rocky: <code>wheel</code>) guruhi boʻlishi kerak.</div></div>
+    <div class="task" data-id="E3"><p>Paketlar roʻyxati yangilangan (<code>apt update</code>).</p><div class="chk"><code>./linux-part1-lab.sh --check E3</code></div><div class="hint"><code>sudo apt update &amp;&amp; sudo apt -y upgrade</code></div></div>
+    <div class="task" data-id="E4"><p><code>git curl wget vim nano tree htop</code> oʻrnatilgan.</p><div class="chk"><code>./linux-part1-lab.sh --check E4</code></div><div class="hint"><code>sudo apt install -y …</code></div></div>
+    <div class="task" data-id="E5"><p>SSH server 22-portni tinglayapti.</p><div class="chk"><code>./linux-part1-lab.sh --check E5</code></div><div class="hint"><code>sudo apt install -y openssh-server</code>, <code>ss -tln | grep :22</code></div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">E6–E10</span> ★</div>
+  <h2>Muhit tayyormi? — SSH va sozlamalar</h2>
+  <div class="tasks">
+    <div class="task" data-id="E6 ★"><p>Host nomi <code>devops-&lt;ismingiz&gt;</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check E6</code></div><div class="hint"><code>sudo hostnamectl set-hostname devops-ali</code></div></div>
+    <div class="task" data-id="E7 ★"><p>Noutbukdagi ochiq kalit VM dagi <code>~/.ssh/authorized_keys</code> da.</p><div class="chk"><code>./linux-part1-lab.sh --check E7</code></div><div class="hint"><code>ssh-copy-id</code> (yoki PowerShell buyrugʻi — slaydda).</div></div>
+    <div class="task" data-id="E8 ★"><p>Tekshiruvni SSH orqali (VirtualBox oynasidan emas) ishga tushiring.</p><div class="chk"><code>./linux-part1-lab.sh --check E8</code></div><div class="hint">Noutbukda: <code>ssh -p 2222 user@127.0.0.1</code>, keyin skript.</div></div>
+    <div class="task" data-id="E9 ★"><p>Vaqt zonasi <code>Asia/Tashkent</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check E9</code></div><div class="hint"><code>sudo timedatectl set-timezone Asia/Tashkent</code></div></div>
+    <div class="task" data-id="E10 ★"><p>Resurslar yetarli: ≥ 2 CPU, ≥ 2 GB RAM, ≥ 10 GB boʻsh disk.</p><div class="chk"><code>./linux-part1-lab.sh --check E10</code></div><div class="hint"><code>nproc</code>, <code>free -h</code>, <code>df -h /</code> — VM sozlamalarini oshiring.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Muhit</div>
+  <h2>Muhit va SSH — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>SSH</h5><dl>
+      <dt><code>ssh-keygen -t ed25519</code></dt><dd>kalit juftligi</dd>
+      <dt><code>ssh-copy-id user@host</code></dt><dd>kalitni serverga</dd>
+      <dt><code>ssh -p 2222 user@host</code></dt><dd>ulanish</dd>
+      <dt><code>scp -P 2222 f user@host:~</code></dt><dd>fayl yuborish</dd>
+      <dt><code>exit</code> | <kbd>Ctrl</kbd>+<kbd>D</kbd></dt><dd>sessiyadan chiqish</dd></dl></div>
+    <div class="cs"><h5>Paketlar</h5><dl>
+      <dt><code>sudo apt update</code></dt><dd>roʻyxatni yangilash</dd>
+      <dt><code>sudo apt -y upgrade</code></dt><dd>yangilash</dd>
+      <dt><code>sudo apt install -y X</code></dt><dd>oʻrnatish</dd>
+      <dt><code>sudo dnf install -y X</code></dt><dd>Rocky</dd>
+      <dt><code>apt list --installed</code></dt><dd>oʻrnatilganlar</dd></dl></div>
+    <div class="cs"><h5>Tizim</h5><dl>
+      <dt><code>cat /etc/os-release</code></dt><dd>OS versiyasi</dd>
+      <dt><code>hostnamectl</code></dt><dd>host nomi</dd>
+      <dt><code>timedatectl</code></dt><dd>vaqt va zona</dd>
+      <dt><code>nproc</code> | <code>free -h</code></dt><dd>CPU / RAM</dd>
+      <dt><code>df -h /</code></dt><dd>disk</dd></dl></div>
+  </div>
+  <div class="box"><b>Kirish darsidan keyin uy vazifasi:</b> E1–E10 ni toʻliq yashil qiling. Noutbukda <code>~/.ssh/config</code> ga <code>Host devops</code> yozuvi qoʻshing — <code>ssh devops</code> bilan ulanish. VM ni oʻchirib yoqing va qayta ulaning: hammasi saqlanib qoldimi?</div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Kirish darsi · Xulosa</div>
+  <h2>DevOps — tez VA ishonchli</h2>
+  <p class="lead">Muammo vosita yetishmasligida emas — jamoalar orasidagi devorda va qoʻl mehnatida. DevOps uni avtomatlashtirish, umumiy masʼuliyat va kuzatuv bilan hal qiladi. Hammasi Linux terminalidan boshlanadi.</p>
+  <div class="points"><div>Takrorlanadigan ish — avtomatlashtiriladi</div><div>Kichik oʻzgarishlar — tez-tez chiqadi</div><div>Keyingi dars: Linux bilan ilk qadamlar</div></div>
+</section>
+
+</body>
+</html>

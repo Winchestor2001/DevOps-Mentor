@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 10 — Архивация и резервное копирование · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): tar (-czf/-tzf/-xzf/-C/-p/--exclude/--listed-incremental), gzip/xz/zstd, split, zip/unzip, rsync, sha256sum, 3-2-1
+     Kerak boʻladi: Linux · Dars 1–9 (bash skriptlar Dars 8, cron Dars 9, find Dars 4, nice Dars 6, ssh) -->
+<body data-modul="Linux" data-dars="10">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 10 · 2 часа</div>
+  <h1>Архивация и резервное копирование</h1>
+  <div class="sub"><code>tar</code>, сжатие, <code>rsync</code> — чтобы не потерять данные</div>
+  <div class="goal"><b>Цель главы:</b> создавать и просматривать архив и восстанавливать нужный файл; выбирать алгоритм сжатия; синхронизировать через <code>rsync</code> и проверять целостность резервной копии.</div>
+  <div class="chips">Разберём: <span><code>tar</code></span><span>gzip / xz / zstd</span><span><code>--exclude</code></span><span>инкрементальное копирование</span><span><code>split</code></span><span><code>zip</code></span><span><code>rsync</code></span><span><code>sha256sum</code></span><span>3-2-1</span><span>лаба</span></div>
+  <div class="date">Linux · Урок 10 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем это нужно</div>
+  <h2>Резервная копия — это копия, из которой можно восстановиться</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="3"><h4>копия</h4><p>оригинал + 2 копии</p></div>
+      <div class="card" data-n="2"><h4>разных носителя</h4><p>диск сервера + NAS / другой диск</p></div>
+      <div class="card" data-n="1"><h4>в другом месте</h4><p>облако или другой офис</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Что</h4><p>Конфиги (<code>/etc</code>), данные приложений (<code>/var/lib/…</code>, <code>/srv</code>), дампы БД. Пакеты и <code>/usr</code> — нет: их легко переустановить.</p></div>
+      <div class="card" data-n="2"><h4>Когда</h4><p>Автоматически — cron или systemd timer (Урок 9, 11). Копия, которую делают вручную, — копия, которую забывают.</p></div>
+      <div class="card" data-n="3"><h4>Проверка</h4><p>Раз в месяц проверяйте восстановление. Копия, из которой никто не пробовал восстановиться, — надежда, а не копия.</p></div>
+    </div>
+  </div>
+  <div class="alert">RAID, snapshot и зеркало rsync — не резервная копия: <code>rm -rf</code> или вирус-шифровальщик мгновенно попадёт и в копию.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · tar</div>
+  <h2>Создать, просмотреть, распаковать архив</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>tar</b><i>программа</i></div>
+      <div class="nd on"><b>-c z f</b><i>create · gzip · имя файла →</i></div>
+      <div class="nd"><b>site.tgz</b><i>архив</i></div>
+      <div class="nd or"><b>-C /var/www html</b><i>из этой папки · что</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>tar -czf a.tgz dir/</code></td><td>создать (<code>c</code>) + gzip (<code>z</code>) + файл (<code>f</code>)</td></tr>
+        <tr><td><code>tar -tzf a.tgz</code></td><td>посмотреть содержимое (<code>t</code>)</td></tr>
+        <tr><td><code>tar -xzf a.tgz</code></td><td>распаковать в текущую папку (<code>x</code>)</td></tr>
+        <tr><td><code>tar -xzf a.tgz -C /tmp/r</code></td><td>распаковать в другую папку</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo tar -czf /backup/etc-$(date +%F).tgz -C / etc
+$ tar -tzf /backup/etc-2026-10-30.tgz | head -3
+etc/
+etc/hostname
+etc/hosts
+$ tar -xzf etc-2026-10-30.tgz -C /tmp/r
+etc/nginx/nginx.conf</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Сжатие</div>
+  <h2>gzip, xz, zstd — что выбрать</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Формат</th><th>флаг <code>tar</code></th><th>Размер</th><th>Время</th><th>Когда</th></tr>
+        <tr><td>gzip</td><td><code>-z</code> · <code>.tgz</code></td><td>23 %</td><td>1.6 с</td><td>есть везде, универсален</td></tr>
+        <tr><td>bzip2</td><td><code>-j</code> · <code>.tbz2</code></td><td>18 %</td><td>3.2 с</td><td>устарел — вместо него xz / zstd</td></tr>
+        <tr><td>xz</td><td><code>-J</code> · <code>.txz</code></td><td>15.5 %</td><td>27.7 с</td><td>для распространения (один раз сжать, много раз скачать)</td></tr>
+        <tr><td>zstd</td><td><code>--zstd</code> · <code>.tar.zst</code></td><td>22.6 %</td><td>0.3 с</td><td>ежедневный backup — быстро и хорошо</td></tr>
+        <tr><td>zstd -19</td><td><code>-I 'zstd -19'</code></td><td>15.8 %</td><td>30 с</td><td>на уровне xz, но распаковывается быстро</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="i"><h4>Замер</h4><p>44 MB текстовых файлов Python, ВМ с 2 ядрами. Текст сжимается в 4–7 раз; картинки, видео, <code>.gz</code> — почти не сжимаются.</p></div>
+      <div class="card" data-n="→"><h4>Автовыбор</h4><p><code>tar -caf a.tar.zst dir/</code> — <code>-a</code> берёт формат из расширения файла.</p></div>
+      <div class="card" data-n="📦"><h4>Пакет</h4><p>CLI <code>zstd</code>: <code>sudo apt install zstd</code> (Rocky: <code>dnf</code>). В Ubuntu 24.04 обычно уже есть.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Выборочная архивация</div>
+  <h2><code>--exclude</code>, один файл, права</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ tar --zstd -cf app.tar.zst \
+    --exclude=node_modules --exclude='*.log' \
+    -C /srv app
+$ tar -tf app.tar.zst | grep -c node_modules
+0
+$ tar -xzf backup.tgz -C /tmp/r etc/app/config.yml
+$ sudo tar -xpf site.tar -C /var/www   # -p: права в точности</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Относительные пути</h4><p><code>-C /srv app</code> — в архиве <code>app/…</code>. <code>tar -czf a.tgz /srv/app</code> тоже работает, но предупредит «Removing leading '/' from member names».</p></div>
+      <div class="card" data-n="2"><h4>Права</h4><p>У обычного пользователя <code>tar -x</code> вычитает <code>umask</code> из прав. Точное восстановление — <code>-p</code>; восстановление владельцев — только <code>sudo</code>.</p></div>
+      <div class="card" data-n="3"><h4>Смотрите перед распаковкой</h4><p><code>tar -tf</code> — проверьте, нет ли внутри путей, начинающихся с <code>../</code> или <code>/</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Инкрементальный backup</div>
+  <h2>Не полный каждый день — только изменения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# воскресенье: полный
+$ tar --listed-incremental=/backup/snap.snar \
+    -czf /backup/full.tgz -C /srv data
+# понедельник: разница
+$ tar --listed-incremental=/backup/snap.snar \
+    -czf /backup/inc-mon.tgz -C /srv data
+# восстановление
+$ tar --listed-incremental=/dev/null -xzf full.tgz -C /restore
+$ tar --listed-incremental=/dev/null -xzf inc-mon.tgz -C /restore</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Файл .snar</h4><p>Записывает, что было в предыдущем архиве. При следующем запуске берутся только новые и изменённые файлы.</p></div>
+      <div class="card" data-n="2"><h4>Новый полный</h4><p>Раз в неделю: удалите <code>snap.snar</code> (или сделайте его копию) — следующий архив снова будет полным.</p></div>
+      <div class="card" data-n="3"><h4>На практике</h4><p>Чаще используют <code>restic</code> / <code>borg</code> — они реализуют ту же идею с дедупликацией и шифрованием.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Большие файлы и Windows</div>
+  <h2><code>split</code>, <code>zip</code>, потоковая передача через SSH</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ split -b 2G db-dump.tar.zst db.part_
+$ ls
+db.part_aa db.part_ab db.part_ac
+$ cat db.part_* &gt; db-dump.tar.zst   # собрать обратно
+$ zip -r report.zip docs/
+$ unzip -l report.zip
+$ tar -czf - /srv/data | ssh backup@nas 'cat &gt; data.tgz'
+$ ssh web1 'sudo tar -czf - /etc/nginx' &gt; nginx-web1.tgz</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>split</h4><p>Для FAT32 (лимит 4 GB), лимитов почты или загрузки. Части склеиваются через <code>cat</code> по порядку.</p></div>
+      <div class="card" data-n="2"><h4>zip</h4><p>Чтобы отправить пользователю Windows. В Linux — <code>tar</code>: <code>zip</code> не сохраняет владельца и права полностью.</p></div>
+      <div class="card" data-n="3"><h4><code>-f -</code></h4><p>Пишет архив не в файл, а в <code>stdout</code> — временный файл на диске не нужен.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · rsync</div>
+  <h2>Копировать только разницу</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ rsync -av --delete -n /srv/app/ /backup/app/   # проверка
+$ rsync -av --delete /srv/app/ /backup/app/
+$ rsync -avz --progress /srv/app/ deploy@web2:/srv/app/
+$ rsync -avz --exclude='*.log' -e 'ssh -p 2222' \
+    ./site/ deploy@web2:/var/www/site/</pre>
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Значение</th></tr>
+        <tr><td><code>-a</code></td><td>архив: рекурсивно + права, время, ссылки</td></tr>
+        <tr><td><code>-v</code> / <code>--progress</code></td><td>что копируется</td></tr>
+        <tr><td><code>-z</code></td><td>сжатие в сети</td></tr>
+        <tr><td><code>--delete</code></td><td>удалить в назначении файлы, которых нет в источнике</td></tr>
+        <tr><td><code>-n</code></td><td>dry-run — показать, ничего не делая</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="!"><h4>Завершающий <code>/</code></h4><p><code>rsync src/ dst/</code> — содержимое <code>src</code> в <code>dst</code>. <code>rsync src dst/</code> — появится папка <code>dst/src/</code>.</p></div>
+      <div class="alert"><b><code>--delete</code> опасен.</b> Если перепутать источник и назначение — копия будет удалена. Всегда сначала <code>-n</code>.</div>
+      <div class="card" data-n="📦"><h4>На обеих сторонах</h4><p><code>rsync</code> должен быть установлен на обоих серверах.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Целостность</div>
+  <h2>Как узнать, что копия не повреждена</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sha256sum app-2026-10-30.tar.zst &gt; app-2026-10-30.tar.zst.sha256
+$ scp app-2026-10-30.tar.zst* backup@nas:/backup/
+$ ssh backup@nas 'cd /backup &amp;&amp; sha256sum -c app-2026-10-30.tar.zst.sha256'
+app-2026-10-30.tar.zst: OK
+$ zstd -t app-2026-10-30.tar.zst        # читается ли архив
+$ tar --zstd -tf app-2026-10-30.tar.zst &gt; /dev/null &amp;&amp; echo OK</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Контрольная сумма</h4><p>Даже при изменении одного бита <code>sha256</code> будет совсем другим. Так же проверяют скачанные ISO и бинарники.</p></div>
+      <div class="card" data-n="2"><h4>Тренировка восстановления</h4><p>Самая надёжная проверка: распаковать архив на другом сервере и запустить приложение.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Реальная ситуация</div>
+  <h2>Скрипт ночного backup — всё вместе</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+#!/usr/bin/env bash
+set -euo pipefail
+SRC=/srv/app DST=/backup DAYS=14
+NAME="app-$(date +%F_%H%M).tar.zst"
+nice -n 10 tar --zstd -cf "$DST/$NAME" \
+  --exclude='*.log' -C "$(dirname "$SRC")" "$(basename "$SRC")"
+(cd "$DST" &amp;&amp; sha256sum "$NAME" &gt; "$NAME.sha256")
+rsync -a "$DST/" backup@nas:/backup/web1/
+find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="→"><h4>Связь с пройденным</h4><p>Bash (Урок 8) + <code>find</code> (Урок 4) + <code>nice</code> (Урок 6) + сегодняшние <code>tar</code>, <code>sha256sum</code>, <code>rsync</code>. Запуск — cron (Урок 9) или timer (Урок 11).</p></div>
+      <div class="card" data-n="1"><h4>Ротация</h4><p><code>find -mtime +14 -delete</code> — архивы старше 14 дней. Переполнение диска — самая частая ошибка backup.</p></div>
+      <div class="card" data-n="2"><h4>Offsite</h4><p><code>rsync</code> на другой сервер («1» из 3-2-1).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в backup</h2>
+  <div class="errs">
+    <div class="err"><h4>rsync — без /</h4><div class="bad">rsync -a /srv/app /backup/app/</div><div class="good">rsync -a /srv/app/ /backup/app/</div><p>Появится <code>/backup/app/app/</code>.</p></div>
+    <div class="err"><h4>--delete без проверки</h4><div class="bad">rsync -a --delete /backup/ /srv/</div><div class="good">rsync -an --delete … (avval -n)</div><p>Если перепутать направление — рабочие данные удалятся.</p></div>
+    <div class="err"><h4>Распаковка без -C</h4><div class="bad">tar -xzf etc.tgz   # стоя в /</div><div class="good">tar -xzf etc.tgz -C /tmp/restore</div><p>Распакуется в текущую папку — если вы в <code>/</code>, перезапишется <code>/etc</code>.</p></div>
+    <div class="err"><h4>Потерялись права</h4><div class="bad">tar -xf site.tar</div><div class="good">sudo tar -xpf site.tar</div><p>Права и владельцы изменятся, сервис перестанет работать.</p></div>
+    <div class="err"><h4>Без ротации</h4><div class="bad">har kuni tar … &gt; /backup</div><div class="good">find /backup -mtime +14 -delete</div><p>Через месяц диск заполнен на 100%, сервис остановится.</p></div>
+    <div class="err"><h4>Непроверенная копия</h4><div class="bad">tar … &amp;&amp; echo done</div><div class="good">sha256sum -c; тренировка восстановления</div><p>Повреждённый архив обнаружится в тот день, когда он понадобится.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ chmod +x linux-part4-lab.sh
+$ ./linux-part4-lab.sh --setup A
+✓ ~/arch-lab/javoblar.txt
+✓ ~/arch-lab/project   (src, docs, logs, node_modules, .env)
+✓ ~/arch-lab/data.tar.gz, backup.tar.gz, perm.tar
+✓ ~/arch-lab/big.bin   (15 MB)
+✓ ~/arch-lab/mirror/old.txt    (eski fayl — A8)
+$ ./linux-part4-lab.sh --task A1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Результаты</h4><p>Все архивы — в <code>~/arch-lab/out/</code>. Ответ: <code>A2:</code> — в <code>~/arch-lab/javoblar.txt</code>.</p></div>
+      <div class="card" data-n="2"><h4>Пакеты</h4><p><code>zstd</code>, <code>zip</code>, <code>unzip</code>, <code>rsync</code>. Если чего-то не хватает — <code>--setup A</code> подскажет.</p></div>
+      <div class="card" data-n="3"><h4>Начать заново</h4><p><code>rm -rf ~/arch-lab &amp;&amp; ./linux-part4-lab.sh --setup A</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">A1–A5</span></div>
+  <h2>Урок 10 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><code>~/arch-lab/project</code> → <code>~/arch-lab/out/project.tar.gz</code>; пути в архиве должны начинаться с <code>project/…</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A1</code></div><div class="hint"><code>tar -czf … -C ~/arch-lab project</code></div></div>
+    <div class="task" data-id="A2"><p>Сколько обычных файлов в <code>data.tar.gz</code>? → <code>A2:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A2</code></div><div class="hint"><code>tar -tvzf … | grep -c '^-'</code></div></div>
+    <div class="task" data-id="A3"><p>Извлеките из <code>backup.tar.gz</code> только <code>etc/app/config.yml</code> в <code>~/arch-lab/restore/</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A3</code></div><div class="hint">Путь внутри архива указывайте в конце, вместе с <code>-C</code>.</div></div>
+    <div class="task" data-id="A4"><p><code>project</code> → <code>out/clean.tar.zst</code>: zstd, без <code>node_modules</code> и <code>*.log</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A4</code></div><div class="hint"><code>tar --zstd -cf … --exclude=node_modules --exclude='*.log' -C …</code></div></div>
+    <div class="task" data-id="A5"><p><code>out/clean.tar.zst.sha256</code> должен проходить <code>sha256sum -c</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A5</code></div><div class="hint">Создавайте, находясь внутри папки <code>out</code> — путь к файлу должен быть относительным.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">A6–A10</span> ★</div>
+  <h2>Урок 10 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A6 ★"><p>Инкрементальный: <code>out/full.tar.gz</code> + <code>out/snap.snar</code>, затем добавьте <code>project/src/new.py</code> — <code>out/incr1.tar.gz</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A6</code></div><div class="hint">В обеих командах один и тот же <code>--listed-incremental=out/snap.snar</code>.</div></div>
+    <div class="task" data-id="A7 ★"><p><code>big.bin</code> → части по 5 MB <code>out/parts/big.part_*</code>; склейте и сравните <code>sha256</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A7</code></div><div class="hint"><code>split -b 5M</code>, <code>cat … | sha256sum</code>.</div></div>
+    <div class="task" data-id="A8 ★"><p>Синхронизируйте содержимое <code>project</code> в <code>mirror/</code> через <code>rsync</code>; лишний <code>old.txt</code> должен исчезнуть.</p><div class="chk"><code>./linux-part4-lab.sh --check A8</code></div><div class="hint">Сначала <code>-n</code>. <code>/</code> в конце источника и <code>--delete</code>.</div></div>
+    <div class="task" data-id="A9 ★"><p><code>perm.tar</code> → <code>perm-restore/</code>: права (<code>775</code>, <code>666</code>) и время должны сохраниться точно.</p><div class="chk"><code>./linux-part4-lab.sh --check A9</code></div><div class="hint"><code>tar -xpf</code>. Без <code>-p</code> <code>umask</code> урежет права.</div></div>
+    <div class="task" data-id="A10 ★"><p>Только <code>project/docs</code> → <code>out/report.zip</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A10</code></div><div class="hint"><code>cd ~/arch-lab &amp;&amp; zip -r out/report.zip project/docs</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 10</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — A6–A10: <code>./linux-part4-lab.sh --check A</code>. Результат и код — в группу.</p></div>
+    <div class="task"><p><b>2. Измерьте сами</b> — заархивируйте <code>/usr/share</code> через gzip, xz и zstd (<code>time</code>). Таблица: размер и время. Какой вариант вы выберете для ежедневного backup?</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: ночной backup v2</b> — обновите <code>backup.sh</code> из Урока 9: <code>tar --zstd</code>, <code>--exclude='*.log'</code>, дата и время в имени. Рядом с каждым архивом — файл <code>.sha256</code>; в конце скрипт проверяет через <code>sha256sum -c</code>. Архивы старше <code>DAYS</code> (по умолчанию 7) и их <code>.sha256</code> удаляются. Копия через <code>rsync</code> в <code>~/offsite/</code> (вместо другого сервера). Тренировка восстановления: распакуйте архив в <code>/tmp/restore</code> и сравните с источником через <code>diff -r</code>. Доказательство — скриншот.</p></div>
+  </div>
+  <div class="box">Следующий урок: systemd — сервисы, логи и таймеры.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 10</div>
+  <h2>Архив и backup — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>tar</h5><dl>
+      <dt><code>tar -czf a.tgz -C /src …</code></dt><dd>создать</dd>
+      <dt><code>tar -tvzf a.tgz</code></dt><dd>посмотреть</dd>
+      <dt><code>tar -xzf a.tgz -C /dst</code></dt><dd>открыть</dd>
+      <dt><code>tar -xzf a.tgz path/file</code></dt><dd>один файл</dd>
+      <dt><code>tar -xpf a.tar</code></dt><dd>с сохранением прав</dd></dl></div>
+    <div class="cs"><h5>Сжатие</h5><dl>
+      <dt><code>-z</code> gzip</dt><dd>универсально</dd>
+      <dt><code>-J</code> xz</dt><dd>самый маленький, медленный</dd>
+      <dt><code>--zstd</code></dt><dd>быстро и хорошо</dd>
+      <dt><code>tar -caf a.tar.zst d</code></dt><dd>по расширению</dd>
+      <dt><code>zstd -t f.zst</code></dt><dd>целостность</dd></dl></div>
+    <div class="cs"><h5>Выбор</h5><dl>
+      <dt><code>--exclude='*.log'</code></dt><dd>исключить</dd>
+      <dt><code>--exclude=node_modules</code></dt><dd>папка</dd>
+      <dt><code>--listed-incremental=s…</code></dt><dd>инкрементальный</dd>
+      <dt><code>tar -czf - dir | ssh h …</code></dt><dd>поток</dd>
+      <dt><code>nice -n 10 tar …</code></dt><dd>низкий приоритет</dd></dl></div>
+    <div class="cs"><h5>Другие форматы</h5><dl>
+      <dt><code>zip -r a.zip dir</code></dt><dd>для Windows</dd>
+      <dt><code>unzip -l a.zip</code></dt><dd>посмотреть</dd>
+      <dt><code>unzip a.zip -d dst</code></dt><dd>открыть</dd>
+      <dt><code>split -b 2G f part_</code></dt><dd>разделить</dd>
+      <dt><code>cat part_* &gt; f</code></dt><dd>собрать</dd></dl></div>
+    <div class="cs"><h5>rsync</h5><dl>
+      <dt><code>rsync -avn --delete src/ dst/</code></dt><dd>сначала проверка</dd>
+      <dt><code>rsync -av --delete src/ dst/</code></dt><dd>зеркало</dd>
+      <dt><code>rsync -avz src/ u@h:/d/</code></dt><dd>сеть</dd>
+      <dt><code>--exclude='*.log'</code></dt><dd>убрать</dd>
+      <dt><code>src/</code> vs <code>src</code></dt><dd>содержимое / сама папка</dd></dl></div>
+    <div class="cs"><h5>Целостность</h5><dl>
+      <dt><code>sha256sum f &gt; f.sha256</code></dt><dd>сумма</dd>
+      <dt><code>sha256sum -c f.sha256</code></dt><dd>проверка</dd>
+      <dt><code>find /backup -mtime +14 -delete</code></dt><dd>ротация</dd>
+      <dt>3-2-1</dt><dd>3 копии, 2 носителя, 1 вне площадки</dd>
+      <dt><code>diff -r src restore</code></dt><dd>тренировка восстановления</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 10 · Итоги</div>
+  <h2>Копия, из которой проверили восстановление, — настоящая копия</h2>
+  <p class="lead"><code>tar</code> + zstd — архив; <code>rsync</code> — копия в другое место; <code>sha256sum</code> — целостность; <code>find -mtime</code> — ротация; cron или timer — автоматика. И раз в месяц — тренировка восстановления.</p>
+  <div class="points"><div><code>tar --zstd -cf … -C …</code></div><div><code>rsync -a --delete src/ dst/</code></div><div>3-2-1 + тренировка восстановления</div></div>
+</section>
+
+</body>
+</html>

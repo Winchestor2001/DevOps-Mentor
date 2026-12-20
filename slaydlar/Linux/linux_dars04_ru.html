@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 4 — Работа с текстом · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): wc, du, diff, sort, uniq, cut, tr, grep va regex, find (-exec, xargs), sed, awk, konveyer qurish
+     Kerak boʻladi: Linux · Dars 1–3 (|, >, head/tail, cat) -->
+<body data-modul="Linux" data-dars="4">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Глава 4 · Урок 4 · 2 часа</div>
+  <h1>Работа с текстом</h1>
+  <div class="sub">Нужные данные из логов и конфигов — однострочным конвейером</div>
+  <div class="goal"><b>Цель главы:</b> найти ответ в логе на тысячи строк: фильтрация, сортировка, подсчёт, замена — <code>grep</code>, <code>find</code>, <code>sed</code>, <code>awk</code> и объединение их в конвейер.</div>
+  <div class="chips">Разберём: <span><code>wc</code>, <code>sort</code>, <code>uniq</code></span><span><code>cut</code>, <code>tr</code></span><span><code>grep</code></span><span>regex</span><span><code>find</code></span><span><code>sed</code></span><span><code>awk</code></span><span>конвейер</span><span>лаба</span></div>
+  <div class="date">Linux · часть 2 · Урок 4 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Зачем нужно</div>
+  <h2>Лог → конвейер → отчёт</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>access.log</b><i>2 000 строк</i></div><div class="ar w" data-l="awk"></div>
+      <div class="nd or"><b>только пути с 5xx</b><i>/api/pay, /api/orders</i></div><div class="ar w" data-l="sort"></div>
+      <div class="nd or"><b>одинаковые — рядом</b></div><div class="ar w" data-l="uniq -c"></div>
+      <div class="nd or"><b>подсчёт</b><i>41 /api/orders</i></div><div class="ar w" data-l="sort -rn | head -3"></div>
+      <div class="nd on"><b>5xx-top.txt</b><i>отчёт</i></div>
+    </div>
+    <div class="flow-sub">Каждый шаг — отдельная маленькая команда. Промежуточный результат можно посмотреть в любом месте: <code>| head</code></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Ежедневные вопросы</h4><p>«Какой endpoint отдаёт 502?», «Кто сканирует сервер?», «Почему переполнился диск?» — ответ в логах и файлах.</p></div>
+    <div class="card" data-n="2"><h4>Нет GUI</h4><p>На сервере нет Excel и IDE. Есть SSH и эти команды. Они есть в каждом Linux и в каждом контейнере.</p></div>
+    <div class="card" data-n="3"><h4>Пригодится и дальше</h4><p>Скрипты CI/CD, <code>kubectl get pods | awk …</code>, <code>sed -i</code> в Dockerfile — всё это сегодняшняя тема.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · wc, du, diff</div>
+  <h2>Размер файла, начало и изменения</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>wc -l f</code></td><td>число строк</td></tr>
+        <tr><td><code>wc -w f</code> | <code>wc -c f</code></td><td>число слов / байт</td></tr>
+        <tr><td><code>wc -l &lt; f</code></td><td>только число — удобно для скриптов</td></tr>
+        <tr><td><code>head -n 5 f</code></td><td>первые 5 строк</td></tr>
+        <tr><td><code>tail -n 5 f</code></td><td>последние 5 строк</td></tr>
+        <tr><td><code>tail -n +2 f</code></td><td>начиная со 2-й строки (без заголовка)</td></tr>
+        <tr><td><code>du -sh dir/</code></td><td>размер папки (<code>-h</code> — KB/MB/GB)</td></tr>
+        <tr><td><code>diff -u a b</code></td><td>разница двух файлов (строки <code>-</code> / <code>+</code>)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ wc -l /var/log/nginx/access.log
+48211 /var/log/nginx/access.log
+$ wc -l &lt; /var/log/nginx/access.log
+48211
+$ ls /etc | wc -l
+187
+$ sudo du -sh /var/log
+212M    /var/log
+$ diff -u app.conf.bak app.conf
+-DEBUG=true
++DEBUG=false</pre>
+      <div class="small muted">Перед открытием большого файла — <code>wc -l</code> и <code>head</code>. <code>cat</code> лога на 2 ГБ повесит терминал.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · sort и uniq</div>
+  <h2>Сортировка и подсчёт — классика «top-N»</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>sort f</code></td><td>по алфавиту</td></tr>
+        <tr><td><code>sort -n</code></td><td>как число (<code>9 &lt; 10</code>)</td></tr>
+        <tr><td><code>sort -r</code></td><td>обратный порядок</td></tr>
+        <tr><td><code>sort -k2,2n</code></td><td>по 2-му столбцу, число</td></tr>
+        <tr><td><code>sort -t: -k3,3n</code></td><td>разделитель <code>:</code></td></tr>
+        <tr><td><code>sort -u</code></td><td>без повторов</td></tr>
+        <tr><td><code>sort -h</code></td><td>размеры вроде <code>1K 5M 2G</code></td></tr>
+        <tr><td><code>uniq -c</code></td><td>считает число повторов</td></tr>
+        <tr><td><code>uniq -d</code></td><td>только повторяющиеся</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ cut -d' ' -f1 access.log | sort | uniq -c \
+    | sort -rn | head -3
+1204 45.155.205.233
+ 611 10.0.0.5
+ 287 192.0.2.44
+$ du -sh /var/log/* 2&gt;/dev/null | sort -h | tail -3
+ 48M    /var/log/journal
+ 61M    /var/log/nginx
+ 95M    /var/log/syslog</pre>
+      <div class="alert"><code>uniq</code> объединяет только соседние одинаковые строки — поэтому перед ним всегда <code>sort</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · cut и tr</div>
+  <h2>Вырезание столбца и замена символов</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>cut -d: -f1 /etc/passwd</code></td><td>1-е поле по <code>:</code> (логин)</td></tr>
+        <tr><td><code>cut -d: -f1,7</code></td><td>1-е и 7-е поле</td></tr>
+        <tr><td><code>cut -d' ' -f1</code></td><td>1-е поле по пробелу</td></tr>
+        <tr><td><code>cut -c1-10</code></td><td>символы 1–10</td></tr>
+        <tr><td><code>tr 'a-z' 'A-Z'</code></td><td>строчные → заглавные</td></tr>
+        <tr><td><code>tr -d '\r'</code></td><td>убрать <code>\r</code> из Windows CRLF</td></tr>
+        <tr><td><code>tr -s ' '</code></td><td>подряд идущие пробелы → один</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ cut -d: -f1,7 /etc/passwd | head -3
+root:/bin/bash
+daemon:/usr/sbin/nologin
+bin:/usr/sbin/nologin
+$ echo "prod-web-01" | tr 'a-z' 'A-Z'
+PROD-WEB-01
+$ ps aux | tr -s ' ' | cut -d' ' -f1,2,11 | head -2
+USER PID COMMAND
+root 1 /sbin/init</pre>
+      <div class="small muted"><code>cut</code> работает с однобуквенным разделителем. Если число пробелов разное — сначала <code>tr -s ' '</code> или сразу <code>awk</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · grep</div>
+  <h2>Поиск по строкам</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Значение</th><th>Пример</th></tr>
+        <tr><td><code>-i</code></td><td>без учёта регистра</td><td><code>grep -i error app.log</code></td></tr>
+        <tr><td><code>-v</code></td><td>несовпадающие</td><td><code>grep -v '^#' nginx.conf</code></td></tr>
+        <tr><td><code>-n</code></td><td>номер строки</td><td><code>grep -n listen nginx.conf</code></td></tr>
+        <tr><td><code>-c</code></td><td>число совпавших строк</td><td><code>grep -c ERROR app.log</code></td></tr>
+        <tr><td><code>-r</code></td><td>рекурсивно по папке</td><td><code>grep -rn 8080 /etc/</code></td></tr>
+        <tr><td><code>-l</code></td><td>только имена файлов</td><td><code>grep -rl password /opt/app</code></td></tr>
+        <tr><td><code>-o</code></td><td>только совпавшая часть</td><td><code>grep -oE '[0-9]+ms' app.log</code></td></tr>
+        <tr><td><code>-E</code></td><td>расширенный regex</td><td><code>grep -E 'WARN|ERROR'</code></td></tr>
+        <tr><td><code>-A2 -B2</code></td><td>строки вокруг</td><td><code>grep -A5 Traceback app.log</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ grep -rn "listen" /etc/nginx/sites-enabled/
+default:22:    listen 80 default_server;
+default:23:    listen [::]:80 default_server;
+$ sudo grep -c "Failed password" /var/log/auth.log
+37
+$ grep -E "ERROR|CRITICAL" app.log | tail -2</pre>
+      <div class="small muted">Pattern всегда берите в кавычки: <code>grep "Connection refused" f</code>. Иначе shell разобьёт его на два слова.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Regex</div>
+  <h2>Регулярные выражения (regex) — минимальный набор</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Символ</th><th>Значение</th><th>Пример → что совпадает</th></tr>
+        <tr><td><code>^</code> <code>$</code></td><td>начало / конец строки</td><td><code>^#</code> → строка-комментарий</td></tr>
+        <tr><td><code>.</code></td><td>любой один символ</td><td><code>h.t</code> → <code>hat</code>, <code>hot</code></td></tr>
+        <tr><td><code>*</code></td><td>предыдущий 0 или много раз</td><td><code>ab*</code> → <code>a</code>, <code>abbb</code></td></tr>
+        <tr><td><code>+</code> <code>?</code></td><td>1+ раз / 0–1 раз (<code>-E</code>)</td><td><code>[0-9]+</code> → <code>502</code></td></tr>
+        <tr><td><code>[abc]</code> <code>[0-9]</code></td><td>один символ из набора</td><td><code>[45][0-9][0-9]</code> → <code>404</code>, <code>502</code></td></tr>
+        <tr><td><code>[^ ]</code></td><td>символ не из набора</td><td><code>[^ ]+</code> → одно слово</td></tr>
+        <tr><td><code>{n}</code></td><td>ровно n раз (<code>-E</code>)</td><td><code>[0-9]{3}</code> → <code>200</code></td></tr>
+        <tr><td><code>a|b</code></td><td>или (<code>-E</code>)</td><td><code>WARN|ERROR</code></td></tr>
+        <tr><td><code>\.</code></td><td>сама точка</td><td><code>\.log$</code> → оканчивается на <code>.log</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ grep -E '^[[:space:]]*(#|$)' app.conf
+$ grep -E '" 5[0-9]{2} ' access.log
+$ grep -oE '[0-9]{1,3}(\.[0-9]{1,3}){3}' auth.log \
+    | sort -u
+10.0.0.5
+192.0.2.44</pre>
+      <div class="alert"><b>BRE и ERE.</b> В обычном <code>grep</code> символы <code>+ ? | {}</code> не специальные — для них нужен <code>grep -E</code>. Сначала проверьте на маленьком примере: <code>echo … | grep -E …</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · find</div>
+  <h2>Поиск файлов по имени, возрасту и размеру</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Условие</th><th>Значение</th></tr>
+        <tr><td><code>-name '*.log'</code></td><td>по имени (<code>-iname</code> — без учёта регистра)</td></tr>
+        <tr><td><code>-type f</code> | <code>-type d</code></td><td>только файлы / только папки</td></tr>
+        <tr><td><code>-mtime +7</code></td><td>старше 7 дней (<code>-7</code> — новее)</td></tr>
+        <tr><td><code>-mmin -30</code></td><td>изменён за последние 30 минут</td></tr>
+        <tr><td><code>-size +100M</code></td><td>больше 100 МБ (<code>k</code>, <code>M</code>, <code>G</code>)</td></tr>
+        <tr><td><code>-user www-data</code></td><td>по владельцу</td></tr>
+        <tr><td><code>-maxdepth 1</code></td><td>ограничить глубину</td></tr>
+        <tr><td><code>-delete</code></td><td>удалить найденное</td></tr>
+        <tr><td><code>-exec cmd {} +</code></td><td>команда над найденным</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ find /var/log -type f -name "*.log" -mtime +7
+/var/log/nginx/access-2026-10-01.log
+$ sudo find / -xdev -type f -size +500M 2&gt;/dev/null
+/var/lib/docker/overlay2/…/layer.tar
+$ find /tmp -type f -name "*.tmp" -mtime +1 -delete
+$ find /opt/app -name "*.sh" -exec chmod +x {} +
+$ find . -name "*.py" | xargs grep -l "TODO"</pre>
+      <div class="alert">Сначала запустите без <code>-delete</code> и посмотрите список. Если всё верно — добавьте <code>-delete</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · sed</div>
+  <h2>Потоковый редактор: замена и удаление</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>sed 's/old/new/' f</code></td><td>заменяет первое совпадение в каждой строке</td></tr>
+        <tr><td><code>sed 's/old/new/g' f</code></td><td>все совпадения (<code>g</code> — global)</td></tr>
+        <tr><td><code>sed 's|/var/www|/srv|g'</code></td><td>другой разделитель — удобно для путей</td></tr>
+        <tr><td><code>sed -n '10,20p' f</code></td><td>только строки 10–20</td></tr>
+        <tr><td><code>sed '/^#/d' f</code></td><td>удалить комментарии</td></tr>
+        <tr><td><code>sed -E 's/[0-9]+/N/g'</code></td><td>расширенный regex</td></tr>
+        <tr><td><code>sed -i.bak 's/…/…/' f</code></td><td>правит сам файл, резервная копия <code>f.bak</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sed 's/^ENV=dev$/ENV=prod/' app.conf | grep ENV
+# ENV: dev | stage | prod
+ENV=prod
+$ sed -i.bak 's/^#\?Port 22$/Port 2222/' sshd_config
+$ diff sshd_config.bak sshd_config
+&lt; #Port 22
+&gt; Port 2222</pre>
+      <div class="row">
+        <div class="card" data-n="1"><h4>Сначала без <code>-i</code></h4><p><code>sed</code> по умолчанию не меняет файл — он выводит результат на экран. Проверьте, и только потом <code>-i</code>.</p></div>
+        <div class="card" data-n="2"><h4>Точный pattern</h4><p><code>s/dev/prod/g</code> испортит и строку-комментарий. Задавайте всю строку через <code>^…$</code>.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · awk</div>
+  <h2>Работа с полями: фильтр + вычисления</h2>
+  <pre class="term">
+203.0.113.7 - - [19/Oct/2026:14:05:12 +0500] "POST /api/orders HTTP/1.1" 502 157 "-" "curl/8.5.0"</pre>
+  <div class="small muted"><code>$1</code> — IP-адрес · <code>$4</code> — время · <code>$6</code> — метод · <code>$7</code> — путь · <code>$9</code> — код ответа · <code>$10</code> — байты</div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Запись</th><th>Значение</th></tr>
+        <tr><td><code>$1</code>, <code>$7</code>, <code>$NF</code></td><td>1-е, 7-е, последнее поле</td></tr>
+        <tr><td><code>-F:</code></td><td>разделитель (по умолчанию — пробелы)</td></tr>
+        <tr><td><code>NR</code> | <code>NF</code></td><td>номер строки / число полей</td></tr>
+        <tr><td><code>'$9 == 404'</code></td><td>условие: только подходящие строки</td></tr>
+        <tr><td><code>{s += $10} END {print s}</code></td><td>сумма, вывод в конце</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ awk '{print $1, $9}' access.log | head -2
+203.0.113.7 200
+192.0.2.44 404
+$ awk -F: '$3 &gt;= 1000 {print $1}' /etc/passwd
+dev
+$ awk '$9 ~ /^5/ {n++} END {print n " ta 5xx"}' access.log
+131 ta 5xx</pre>
+    </div>
+  </div>
+  <div class="box">В Ubuntu <code>awk</code> — это <code>mawk</code>, в Rocky — <code>gawk</code>. Сегодняшние команды работают одинаково в обоих.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Построение конвейера</div>
+  <h2>Один вопрос — ответ шаг за шагом</h2>
+  <div class="box"><span class="lbl">Вопрос</span>«Какие endpoint чаще всего отдавали 5xx за последние сутки?»</div>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ head -1 access.log
+$ awk '$9 ~ /^5/' access.log | head -3
+$ awk '$9 ~ /^5/ {print $7}' access.log | head -3
+$ awk '$9 ~ /^5/ {print $7}' access.log \
+    | sort | uniq -c | sort -rn | head -5
+     41 /api/orders
+     23 /api/pay
+      9 /login</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>На каждом шаге <code>| head</code></h4><p>1) посмотреть формат, 2) фильтр, 3) столбец, 4) подсчёт. Смотрите результат каждого шага и только потом добавляйте следующий.</p></div>
+      <div class="card" data-n="2"><h4>Сохранение в файл</h4><p>В конец готового конвейера — <code>&gt; report.txt</code> или <code>| tee report.txt</code>.</p></div>
+      <div class="card" data-n="3"><h4>Превращение в скрипт</h4><p>Если нужно каждый день — файл <code>.sh</code> + cron (part3). Это уже мониторинг.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 типичных ошибок при работе с текстом</h2>
+  <div class="errs">
+    <div class="err"><h4>uniq — без sort</h4><div class="bad">cut -f1 f | uniq -c</div><div class="good">cut -f1 f | sort | uniq -c</div><p>Если одинаковые строки не идут подряд, счётчик разобьётся.</p></div>
+    <div class="err"><h4>find — без кавычек</h4><div class="bad">find . -name *.log</div><div class="good">find . -name '*.log'</div><p>Shell заранее раскрывает <code>*.log</code> в текущей папке.</p></div>
+    <div class="err"><h4>awk — двойные кавычки</h4><div class="bad">awk "{print $1}" f</div><div class="good">awk '{print $1}' f</div><p>Shell подставит вместо <code>$1</code> свою (пустую) переменную.</p></div>
+    <div class="err"><h4>grep -c 404</h4><div class="bad">grep -c 404 access.log</div><div class="good">awk '$9 == 404' access.log | wc -l</div><p>«404» встречается и в пути, и в байтах — проверяйте по полю.</p></div>
+    <div class="err"><h4>| — без -E</h4><div class="bad">grep 'WARN|ERROR' app.log</div><div class="good">grep -E 'WARN|ERROR' app.log</div><p>В обычном <code>grep</code> символ <code>|</code> — обычный, результат будет пустым.</p></div>
+    <div class="err"><h4>sed -i — без проверки</h4><div class="bad">sed -i 's/dev/prod/g' app.conf</div><div class="good">sed 's/^ENV=dev$/ENV=prod/' app.conf</div><p>Сначала посмотрите на экране, потом с <code>-i.bak</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ chmod +x linux-part2-lab.sh
+$ ./linux-part2-lab.sh --setup
+✓ ~/text-lab/access.log (2000 qator)
+✓ ~/text-lab/app.conf
+✓ ~/text-lab/data/
+✓ ~/text-lab/javoblar.txt
+$ cd ~/text-lab &amp;&amp; ls
+access.log app.conf data javoblar.txt
+$ ./linux-part2-lab.sh --task T1
+$ ./linux-part2-lab.sh --check T1</pre>
+      <div class="small muted">Всё с нуля: <code>rm -rf ~/text-lab &amp;&amp; ./linux-part2-lab.sh --setup</code>. Для кириллицы: <code>--kirill</code>.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>access.log</h4><p>2000 запросов в формате nginx: IP, время, путь, код ответа, байты.</p></div>
+      <div class="card" data-n="2"><h4>app.conf</h4><p>вперемешку комментарии, пустые строки и настройки — для <code>grep</code>, <code>sed</code>.</p></div>
+      <div class="card" data-n="3"><h4>data/</h4><p>логи разного возраста, файлы <code>.tmp</code> — для <code>find</code>.</p></div>
+      <div class="card" data-n="4"><h4>javoblar.txt</h4><p><code>T1:</code>, <code>T2:</code>, <code>T3:</code>, <code>T9:</code> — числовые ответы сюда.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T1–T5</span></div>
+  <h2>Урок 4 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T1"><p>Сколько строк (запросов) в <code>access.log</code>? → в строку <code>T1:</code> файла <code>javoblar.txt</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check T1</code></div><div class="hint"><code>wc -l &lt; access.log</code></div></div>
+    <div class="task" data-id="T2"><p>Сколько запросов завершились кодом 404? → <code>T2:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check T2</code></div><div class="hint">Код ответа — 9-е поле: <code>awk '$9 == 404' …</code>. <code>grep -c 404</code> даст другое число — почему?</div></div>
+    <div class="task" data-id="T3"><p>Сколько разных IP-адресов в логе? → <code>T3:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check T3</code></div><div class="hint"><code>cut -d' ' -f1 … | sort -u | wc -l</code></div></div>
+    <div class="task" data-id="T4"><p>5 IP, приславших больше всего запросов → <code>top-ip.txt</code> (в формате <code>uniq -c</code>, по убыванию).</p><div class="chk"><code>./linux-part2-lab.sh --check T4</code></div><div class="hint"><code>cut … | sort | uniq -c | sort -rn | head -5 &gt; top-ip.txt</code></div></div>
+    <div class="task" data-id="T5"><p>Создайте <code>clean.conf</code> из <code>app.conf</code> без комментариев и пустых строк (есть и комментарий с пробелами в начале!).</p><div class="chk"><code>./linux-part2-lab.sh --check T5</code></div><div class="hint"><code>grep -vE '^[[:space:]]*(#|$)' app.conf &gt; clean.conf</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · <span class="lat">T6–T10</span> ★</div>
+  <h2>Урок 4 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="T6 ★"><p>Пути всех файлов <code>.log</code> в <code>data/</code> старше 7 дней → <code>old-logs.txt</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check T6</code></div><div class="hint"><code>find … -type f -name '*.log' -mtime +7</code>. Без <code>-type f</code> попадёт и одна папка.</div></div>
+    <div class="task" data-id="T7 ★"><p>Удалите все файлы <code>*.tmp</code> в <code>data/</code> (включая подпапки) — остальные должны остаться.</p><div class="chk"><code>./linux-part2-lab.sh --check T7</code></div><div class="hint">Сначала посмотрите список без <code>-delete</code>. <code>keep.tmp.bak</code> должен остаться.</div></div>
+    <div class="task" data-id="T8 ★"><p>С помощью <code>sed</code> создайте <code>prod.conf</code>: <code>ENV=prod</code>, <code>DEBUG=false</code>, <code>LOG_LEVEL=info</code>. Комментарии и <code>app.conf</code> не должны измениться.</p><div class="chk"><code>./linux-part2-lab.sh --check T8</code></div><div class="hint">Три <code>-e 's/^…$/…/'</code> и <code>&gt; prod.conf</code>. Проверка: <code>diff app.conf prod.conf</code>.</div></div>
+    <div class="task" data-id="T9 ★"><p>Сколько всего байт отправлено в запросах с кодом ответа 200? → <code>T9:</code>.</p><div class="chk"><code>./linux-part2-lab.sh --check T9</code></div><div class="hint"><code>awk '$9 == 200 {s += $10} END {print s}' access.log</code></div></div>
+    <div class="task" data-id="T10 ★"><p>Топ-3 endpoint с наибольшим числом 5xx → <code>5xx-top.txt</code> (в формате <code>uniq -c</code>).</p><div class="chk"><code>./linux-part2-lab.sh --check T10</code></div><div class="hint">фильтр <code>awk</code> + <code>print $7</code> → <code>sort | uniq -c | sort -rn | head -3</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 4</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — выполните T6–T10 и отправьте в группу результат <code>./linux-part2-lab.sh --check T</code> (<code>Natija: N/10</code> и код).</p></div>
+    <div class="task"><p><b>2. На своём сервере</b> — в каком файле внутри <code>/etc</code> и в какой строке находится <code>PermitRootLogin</code>? Найдите одной командой <code>grep</code>.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: отчёт об SSH-атаках</b> — 3–4 раза попробуйте подключиться к своей ВМ с неверным логином: <code>ssh hacker@localhost</code>. Ubuntu: <code>/var/log/auth.log</code>, Rocky: <code>/var/log/secure</code> — найдите строки <code>Invalid user</code> и <code>Failed password</code>. Топ по IP: <code>grep -oE 'from [0-9.]+'</code> → <code>awk</code> → <code>sort | uniq -c | sort -rn</code>. Результат — в <code>~/ssh-report.txt</code>: первая строка — общее число попыток, затем топ IP. Доказательство: <code>cat ~/ssh-report.txt</code> и скриншот использованного конвейера.</p></div>
+  </div>
+  <div class="box">Следующее занятие: пользователи, группы и права · процессы.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 4</div>
+  <h2>Работа с текстом — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Размер и части</h5><dl>
+      <dt><code>wc -l &lt; f</code></dt><dd>число строк</dd>
+      <dt><code>head -n 5 f</code></dt><dd>начало</dd>
+      <dt><code>tail -n +2 f</code></dt><dd>без заголовка</dd>
+      <dt><code>cut -d: -f1,7 f</code></dt><dd>поля</dd>
+      <dt><code>tr -s ' '</code></dt><dd>сжать пробелы</dd></dl></div>
+    <div class="cs"><h5>Сортировка</h5><dl>
+      <dt><code>sort -n</code> | <code>sort -rn</code></dt><dd>число / обратно</dd>
+      <dt><code>sort -k2,2n -t:</code></dt><dd>по столбцу</dd>
+      <dt><code>sort -u</code></dt><dd>без повторов</dd>
+      <dt><code>sort | uniq -c</code></dt><dd>подсчёт</dd>
+      <dt><code>… | sort -rn | head</code></dt><dd>top-N</dd></dl></div>
+    <div class="cs"><h5>grep</h5><dl>
+      <dt><code>grep -i soʻz f</code></dt><dd>без учёта регистра</dd>
+      <dt><code>grep -v '^#' f</code></dt><dd>наоборот</dd>
+      <dt><code>grep -rn X /etc</code></dt><dd>рекурсивно + номер</dd>
+      <dt><code>grep -E 'a|b' f</code></dt><dd>расширенный</dd>
+      <dt><code>grep -oE 're' f</code></dt><dd>только совпавшая часть</dd></dl></div>
+    <div class="cs"><h5>Regex</h5><dl>
+      <dt><code>^ $ .</code></dt><dd>начало, конец, символ</dd>
+      <dt><code>* + ?</code></dt><dd>0+, 1+, 0–1</dd>
+      <dt><code>[0-9] [^ ]</code></dt><dd>набор / отрицание</dd>
+      <dt><code>{3} a|b</code></dt><dd>повтор / или</dd>
+      <dt><code>\.</code></dt><dd>сама точка</dd></dl></div>
+    <div class="cs"><h5>find</h5><dl>
+      <dt><code>-type f -name '*.log'</code></dt><dd>файл, имя</dd>
+      <dt><code>-mtime +7</code></dt><dd>старше 7 дней</dd>
+      <dt><code>-size +100M</code></dt><dd>большие</dd>
+      <dt><code>-delete</code></dt><dd>удалить</dd>
+      <dt><code>-exec cmd {} +</code></dt><dd>команда</dd></dl></div>
+    <div class="cs"><h5>sed · awk</h5><dl>
+      <dt><code>sed 's/a/b/g' f</code></dt><dd>замена</dd>
+      <dt><code>sed -i.bak …</code></dt><dd>на месте + копия</dd>
+      <dt><code>sed -n '5,9p'</code></dt><dd>строки</dd>
+      <dt><code>awk '{print $1}'</code></dt><dd>поле</dd>
+      <dt><code>awk '$9==200{s+=$10} END{print s}'</code></dt><dd>фильтр + сумма</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 4 · Итоги</div>
+  <h2>Вопрос → конвейер → ответ</h2>
+  <p class="lead">Теперь вы сами достанете нужные данные из любого лога или конфига: сначала посмотрите формат через <code>head</code>, затем отфильтруйте, выделите столбец, отсортируйте и посчитайте.</p>
+  <div class="points"><div><code>grep</code>, <code>find</code> — найти</div><div><code>sort | uniq -c</code> — посчитать</div><div><code>sed</code>, <code>awk</code> — изменить и вычислить</div></div>
+</section>
+
+</body>
+</html>

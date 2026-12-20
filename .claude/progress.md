@@ -2,6 +2,7 @@
 ## Active
 
 ## Done
+- 2026-12-20 Linux + Kirish RU deck — 11 dars + disklar + devops_intro: uz HTML PDF dan qayta tiklandi (slaydlar/Linux, slaydlar/devops_intro.html) + *_ru.html → DevOps-UZB/Linux/ru/*.pdf, devops_intro_ru.pdf; mavjud latn/cyrl PDF tegilmagan (uncommitted)
 - 2026-12-19 Sayt: katta ekran masshtabi — site.css oxirida @media min-width 1600/1920/2560/3200 → html{zoom:1.15/1.3/1.6/2}; headless Chrome 375/834/1920/2560 ✓; sticky sidebar skroll holati, Firefox <126 va haqiqiy TV da sinalmagan (uncommitted)
 - 2026-12-18 RU PDF deck — 62/62 deck (Git, Docker, GitLab, Cloud, IaC, Kubernetes, Monitoring, DevSecOps) `slaydlar/<M>/*_ru.html` → `DevOps-UZB/<M>/ru/*_ru.pdf`; Linux/Kirish — HTML manba yoʻq, qilinmadi (commit: oxirgi RU deck commit)
 - 2026-12-18 Monitoring/DevSecOps yakuni — checker ✓ latn+cyrl (ikkala modul), reviewer (2c48482), sayt uz+ru tayyor, kirish «Eslatma» yangilangan; origin/main bilan sinxron

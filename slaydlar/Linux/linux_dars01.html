@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 1 — Linux bilan ilk qadamlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): tarix, distributivlar, yadro/shell/terminal, prompt, whoami/hostname/pwd/ls/cd/date/uptime/uname/echo/clear, Tab va tezkor tugmalar, man/--help/type/which/help, history/!!/alias/source, nano, vim
+     Kerak boʻladi: — (kursning birinchi darsi) -->
+<body data-modul="Linux" data-dars="1">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">1-bob · Dars 1 · 2 soat</div>
+  <h1>Linux bilan ilk qadamlar</h1>
+  <div class="sub">Terminal — DevOps muhandisining asosiy ish joyi</div>
+  <div class="goal"><b>Bob maqsadi:</b> Linux qanday tuzilganini tushunish, terminalda ishonch bilan buyruq yozish, yordamni oʻzi topish va fayllarni <code>nano</code> / <code>vim</code> da tahrirlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>tarix va distributivlar</span><span>yadro va shell</span><span>buyruq tuzilishi</span><span>tezkor tugmalar</span><span><code>man</code> va <code>--help</code></span><span><code>history</code>, <code>alias</code></span><span><code>nano</code></span><span><code>vim</code></span><span>lab</span></div>
+  <div class="date">Linux · 1-qism · 1-kun · 2026</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">01 · Tarix</div>
+  <h2>UNIX dan Ubuntu 24.04 gacha — 55 yil</h2>
+  <table class="tbl">
+    <tr><th>1969</th><th>1983</th><th>1991</th><th>1993</th><th>1995</th><th>2004</th><th>2010</th><th>2021</th><th>2024</th></tr>
+    <tr><td><b>UNIX</b><br>Bell Labs</td><td><b>GNU loyihasi</b><br>R. Stallman</td><td><b>Linux yadrosi</b><br>L. Torvalds</td><td><b>Debian</b></td><td><b>Red Hat Linux</b></td><td><b>Ubuntu</b></td><td><b>systemd</b></td><td><b>Rocky Linux</b><br>CentOS oʻrniga</td><td><b>Ubuntu 24.04 LTS</b><br>kursdagi OS</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>1991 · Linus Torvalds</h4><p>Talaba sifatida «hobbi uchun» yadro yozdi. Bugun u serverlarning aksariyatida, Android da va barcha superkompyuterlarda ishlaydi.</p></div>
+    <div class="card" data-n="2"><h4>GNU + Linux</h4><p>GNU loyihasi utilitalari (<code>bash</code>, <code>ls</code>, <code>cp</code>) + Linux yadrosi = toʻliq OS. Erkin litsenziya — GPL.</p></div>
+    <div class="card" data-n="3"><h4>Nega DevOps uchun</h4><p>Bulut, Docker, Kubernetes — hammasi ichida Linux. Terminalni bilmasdan DevOps yoʻq.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Distributivlar</div>
+  <h2>Distributiv = yadro + utilitalar + paket menejeri</h2>
+  <table class="tbl">
+    <tr><th>Oila</th><th>Distributivlar</th><th>Paketlar</th><th>DevOps da qayerda</th></tr>
+    <tr><td>Debian</td><td>Debian, <b>Ubuntu</b></td><td><code>apt</code> · <code>.deb</code></td><td>bulut VM lari, Docker image lari — eng keng tarqalgan</td></tr>
+    <tr><td>Red Hat</td><td>RHEL, <b>Rocky</b>, AlmaLinux, Fedora</td><td><code>dnf</code> · <code>.rpm</code></td><td>banklar, korporativ serverlar</td></tr>
+    <tr><td>Alpine</td><td>Alpine Linux</td><td><code>apk</code></td><td>kichik Docker image lar (~5 MB)</td></tr>
+    <tr><td>Boshqalar</td><td>Arch, SUSE, NixOS</td><td><code>pacman</code>, <code>zypper</code></td><td>kamroq — shaxsiy yoki maxsus</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>LTS nima?</h4><p>Long Term Support — 5 yil (Ubuntu) yoki 10 yil (RHEL / Rocky) xavfsizlik yangilanishlari. Serverlar uchun faqat LTS.</p></div>
+    <div class="card" data-n="2"><h4>Kursda</h4><p>Asosiy — <b>Ubuntu 24.04 LTS</b>. Farq boʻlsa, Rocky 9 buyrugʻi ham koʻrsatiladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Tuzilish</div>
+  <h2>Yadro, shell va terminal — kim nima qiladi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk">Siz — buyruq yozasiz</div>
+          <div class="blk">Shell (bash) + utilitalar<br><span class="small">ls, cp, grep, systemctl …</span></div>
+          <div class="blk o">Yadro (Kernel)<br><span class="small">jarayonlar · xotira · fayl tizimi · tarmoq</span></div>
+          <div class="blk o">Apparat<br><span class="small">CPU · RAM · disk · tarmoq kartasi</span></div>
+        </div>
+      </div>
+      <div class="small muted">buyruq → system call</div>
+      <pre class="term">
+$ echo $SHELL
+/bin/bash
+$ uname -r
+6.8.0-45-generic</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Yadro (Kernel)</h4><p>Apparatni boshqaradi: jarayonlar, xotira, disk, tarmoq. Siz u bilan bevosita gaplashmaysiz.</p></div>
+      <div class="card" data-n="2"><h4>Shell (qobiq)</h4><p>Siz yozgan buyruqni tushunib, yadroga uzatadigan dastur. Standart — <code>bash</code>; boshqalari: <code>zsh</code>, <code>fish</code>.</p></div>
+      <div class="card" data-n="3"><h4>Terminal</h4><p>Shell bilan ishlash oynasi: noutbukdagi terminal ilovasi yoki SSH sessiya.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Prompt</div>
+  <h2>Buyruq satri sizga nima deyapti</h2>
+  <pre class="term">
+dev@web01:~/app$ ls -la /etc</pre>
+  <table class="tbl">
+    <tr><th>Qism</th><th>Maʼnosi</th></tr>
+    <tr><td><code>dev</code></td><td>foydalanuvchi</td></tr>
+    <tr><td><code>web01</code></td><td>host nomi</td></tr>
+    <tr><td><code>~/app</code></td><td>joriy papka</td></tr>
+    <tr><td><code>$</code> / <code>#</code></td><td><code>$</code> — oddiy user; <code>#</code> — root (ehtiyot boʻling!)</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Buyruq tuzilishi</h4><p><code>buyruq [opsiyalar] [argumentlar]</code> — masalan <code>ls -l /etc</code>. Boʻshliq — ajratuvchi.</p></div>
+    <div class="card" data-n="2"><h4>Qisqa va uzun opsiyalar</h4><p><code>-a</code> = <code>--all</code>. Qisqalarini birlashtirish mumkin: <code>ls -l -a -h</code> = <code>ls -lah</code>.</p></div>
+    <div class="card" data-n="3"><h4>Katta-kichik harf</h4><p>Linux da <code>ls</code> ≠ <code>LS</code>, <code>File.txt</code> ≠ <code>file.txt</code>. Hammasi kichik harf bilan yoziladi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Birinchi buyruqlar</div>
+  <h2>Server bilan tanishuv — 10 ta buyruq</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>whoami</code></td><td>men kimman (foydalanuvchi nomi)</td></tr>
+        <tr><td><code>hostname</code></td><td>server nomi</td></tr>
+        <tr><td><code>pwd</code></td><td>hozir qaysi papkadaman</td></tr>
+        <tr><td><code>ls -lah</code></td><td>fayllar, yashirinlari bilan</td></tr>
+        <tr><td><code>cd /etc</code> · <code>cd ~</code> · <code>cd -</code></td><td>papkaga oʻtish · uyga · orqaga</td></tr>
+        <tr><td><code>date</code></td><td>joriy sana va vaqt</td></tr>
+        <tr><td><code>uptime</code></td><td>ishlash vaqti va yuklama</td></tr>
+        <tr><td><code>uname -a</code></td><td>yadro versiyasi va arxitektura</td></tr>
+        <tr><td><code>echo "matn"</code></td><td>matnni chiqarish</td></tr>
+        <tr><td><code>clear</code> (<kbd>Ctrl</kbd>+<kbd>L</kbd>)</td><td>ekranni tozalash</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ whoami
+dev
+$ hostname
+devops-ali
+$ pwd
+/home/dev
+$ uptime
+ 14:05:12 up 2:31,  1 user,  load average: 0.08, 0.03, 0.01
+$ cat /etc/os-release | head -2
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"</pre>
+      <div class="small muted">Natijani faylga saqlash: <code>uname -r &gt; os.txt</code> (qayta yozadi), <code>date &gt;&gt; os.txt</code> (qoʻshadi). Batafsil — 3-darsda.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Tezkor tugmalar</div>
+  <h2>Terminalda tez ishlash — sichqonchasiz</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tugma</th><th>Nima qiladi</th></tr>
+        <tr><td><kbd>Tab</kbd></td><td>buyruq va yoʻlni avtotoʻldirish; 2× — variantlar</td></tr>
+        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>oldingi buyruqlar</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>tarixdan qidirish (yozing — topadi)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>ishlayotgan buyruqni toʻxtatish</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>ekranni tozalash</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tugma</th><th>Nima qiladi</th></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd> / <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>qator boshi / oxiri</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>kursorgacha / kursordan keyin oʻchirish</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>oldingi soʻzni oʻchirish</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>sessiyadan chiqish (<code>exit</code>)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>nusxalash / qoʻyish (terminal ilovasida)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">Eng muhimi</span><kbd>Tab</kbd>. Yoʻlni oxirigacha yozmang: <code>cd /et</code> + <kbd>Tab</kbd> → <code>cd /etc/</code>. Xato ham kamayadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Yordam</div>
+  <h2>Buyruqni bilmasangiz — yordamni topa olish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Qachon ishlatiladi</th></tr>
+        <tr><td><code>man ls</code></td><td>toʻliq qoʻllanma: <code>/</code> — qidirish, <code>n</code> — keyingisi, <code>q</code> — chiqish</td></tr>
+        <tr><td><code>ls --help</code></td><td>qisqa yordam — opsiyalar roʻyxati</td></tr>
+        <tr><td><code>type cd</code></td><td>buyruq turi: shell ichidagi (<code>builtin</code>), alias yoki fayl</td></tr>
+        <tr><td><code>which ls</code></td><td>bajariladigan faylning toʻliq yoʻli</td></tr>
+        <tr><td><code>man -k disk</code> (<code>apropos</code>)</td><td>nomini bilmaysizmi? — tavsif boʻyicha qidirish</td></tr>
+        <tr><td><code>help cd</code></td><td>shell ichidagi buyruqlar uchun yordam</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ type cd
+cd is a shell builtin
+$ type ls
+ls is aliased to `ls --color=auto'
+$ which ls
+/usr/bin/ls
+$ man -k "free disk"
+df (1)  - report file system space usage</pre>
+      <div class="small muted"><code>man</code> boʻlimlari: 1 — buyruqlar, 5 — konfiguratsiya fayllari, 8 — admin buyruqlari. Masalan: <code>man 5 crontab</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Tarix va alias</div>
+  <h2><code>history</code>, <code>!!</code> va oʻz qisqartmalaringiz</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ history | tail -3
+  101  cd /etc
+  102  ls -lah
+  103  history | tail -3
+$ !102
+ls -lah
+$ apt update
+E: Could not open lock file …
+$ sudo !!
+sudo apt update</pre>
+      <div class="small muted"><code>!102</code> — tarixdagi 102-buyruqni qayta bajaradi. <code>sudo !!</code> — oxirgi buyruqni <code>sudo</code> bilan takrorlaydi.</div>
+    </div>
+    <div class="col">
+      <pre class="term">
+# ~/.bashrc oxiriga qo'shing:
+alias ll='ls -alF'
+alias ..='cd ..'
+alias ports='ss -tulpn'</pre>
+      <pre class="term">
+$ source ~/.bashrc
+$ alias</pre>
+      <div class="small muted"><code>source ~/.bashrc</code> — oʻzgarishni darhol qoʻllaydi; <code>alias</code> — hammasini koʻrsatadi. Terminalda yozilgan alias faqat shu sessiyada yashaydi — doimiy boʻlishi uchun <code>~/.bashrc</code> ga.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · nano</div>
+  <h2>nano — oddiy va tushunarli muharrir</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq / tugma</th><th>Nima qiladi</th></tr>
+        <tr><td><code>nano file.txt</code></td><td>faylni ochish (yoʻq boʻlsa — yaratadi)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd></td><td>saqlash</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>X</kbd></td><td>chiqish (saqlanmagan boʻlsa — soʻraydi)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>qidirish</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>U</kbd></td><td>qatorni kesish / qoʻyish</td></tr>
+        <tr><td><kbd>Alt</kbd>+<kbd>U</kbd></td><td>bekor qilish (undo)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Pastdagi yordam</h4><p><code>^X</code> = <kbd>Ctrl</kbd>+<kbd>X</kbd>, <code>M-U</code> = <kbd>Alt</kbd>+<kbd>U</kbd>. nano kerakli tugmalarni doim ekran pastida koʻrsatadi.</p></div>
+      <div class="card" data-n="2"><h4>Qachon nano</h4><p>Tez tahrir: konfigda bitta qatorni oʻzgartirish, <code>crontab -e</code>, kichik skript.</p></div>
+      <div class="card" data-n="3"><h4>sudo bilan</h4><p>Tizim fayllari: <code>sudo nano /etc/hosts</code>. Oddiy foydalanuvchi ularni saqlay olmaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · vim</div>
+  <h2>vim — har bir serverda bor muharrir</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd on"><b>INSERT</b><i>matn yozish</i></div><div class="ar w" data-l="i a o"></div>
+          <div class="nd or"><b>NORMAL</b><i>buyruqlar (<code>Esc</code>)</i></div><div class="ar w" data-l=":"></div>
+          <div class="nd"><b>:COMMAND</b><i><code>Enter</code> / <code>Esc</code> — qaytish</i></div>
+        </div>
+        <div class="flow-sub"><b>VISUAL</b> — NORMAL dan <code>v</code> bilan: belgilab olish</div>
+      </div>
+      <div class="box"><span class="lbl">Muhim</span>vim doim NORMAL rejimida ochiladi — matn yozish uchun avval <code>i</code>.</div>
+      <div class="small muted">Mashq: <code>vimtutor</code> — 30 daqiqalik interaktiv dars (uy vazifasida).</div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tugma</th><th>Nima qiladi</th></tr>
+        <tr><td><code>i</code></td><td>kursor oldidan yozishni boshlash</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>NORMAL rejimga qaytish</td></tr>
+        <tr><td><code>:w</code> / <code>:q</code> / <code>:wq</code></td><td>saqlash / chiqish / saqlab chiqish</td></tr>
+        <tr><td><code>:q!</code></td><td>saqlamasdan chiqish — «vim dan qochish»</td></tr>
+        <tr><td><code>dd</code> / <code>u</code></td><td>qatorni oʻchirish / bekor qilish</td></tr>
+        <tr><td><code>/soʻz</code> <code>n</code></td><td>qidirish / keyingisi</td></tr>
+        <tr><td><code>G</code> / <code>gg</code> / <code>o</code></td><td>oxiriga / boshiga / yangi qator</td></tr>
+        <tr><td><code>:%s/eski/yangi/g</code></td><td>hammasini almashtirish</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>Birinchi kunda hamma qiladigan 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Katta harf</h4><div class="bad">LS -la</div><div class="good">ls -la</div><p><code>LS: command not found</code> — Linux harf registrini farqlaydi.</p></div>
+    <div class="err"><h4>Nomda boʻshliq</h4><div class="bad">cd My Folder</div><div class="good">cd "My Folder"</div><p>Boʻshliq — ajratuvchi. Qoʻshtirnoq yoki <kbd>Tab</kbd> ishlating.</p></div>
+    <div class="err"><h4>vim dan chiqolmaslik</h4><div class="bad">Ctrl+C … Ctrl+Z …</div><div class="good">Esc :q! Enter</div><p><kbd>Ctrl</kbd>+<kbd>Z</kbd> dasturni yopmaydi, faqat fonga oʻtkazadi.</p></div>
+    <div class="err"><h4>Parol koʻrinmaydi</h4><div class="bad">sudo: <span class="uz">…parol yozilmayapti?</span></div><div class="good"><span class="uz">yozavering,</span> Enter</div><p>Xavfsizlik uchun parol belgilari koʻrsatilmaydi.</p></div>
+    <div class="err"><h4>Paket yoʻq</h4><div class="bad">htop: command not found</div><div class="good">sudo apt install -y htop</div><p>Buyruq mavjud emas — avval paketni oʻrnating.</p></div>
+    <div class="err"><h4>Ruxsat yoʻq</h4><div class="bad">Permission denied</div><div class="good">sudo !!</div><p>Tizim fayli yoki port — <code>sudo</code> kerak. Lekin oʻylab ishlating.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash — 2 daqiqa</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part1-lab.sh --setup
+$ ls ~/lab1
+javoblar.txt  vim-me.txt
+$ cat ~/lab1/javoblar.txt
+2:
+3:
+4:
+7:
+8:</pre>
+      <div class="small muted">Agar skript hali VM da boʻlmasa — Kirishdagi «Lab · Qadamlar» slaydiga qarang.</div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qoidalar</h4><ul class="dots">
+        <li>Hamma fayllar — <code>~/lab1/</code> papkada.</li>
+        <li>Nazariy savollar javobi — <code>~/lab1/javoblar.txt</code> ga, <code>N: javob</code> koʻrinishida.</li>
+        <li>Fayllarni <code>nano</code> yoki <code>vim</code> da tahrirlang.</li>
+        <li>Har topshiriqdan keyin: <code>--check L1</code> … <code>--check L10</code>.</li></ul></div>
+      <div class="card" data-n="2"><h4>Topshiriqni koʻrish</h4>
+        <pre class="term">
+$ ./linux-part1-lab.sh --task L6
+$ ./linux-part1-lab.sh --hint L6</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L1–L5</span></div>
+  <h2>Bazaviy topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="L1"><p><code>~/lab1/os.txt</code>: 1-qatorda yadro versiyasi (<code>uname -r</code>), 2-qatorda distributiv toʻliq nomi (<code>/etc/os-release</code> dagi <code>PRETTY_NAME</code>).</p><div class="chk"><code>./linux-part1-lab.sh --check L1</code></div><div class="hint"><code>uname -r &gt; ~/lab1/os.txt</code>, keyin nomni <code>nano</code> da qoʻshing.</div></div>
+    <div class="task" data-id="L2"><p><code>man ls</code> dan fayllarni hajm boʻyicha saralaydigan qisqa opsiyani toping → <code>javoblar.txt</code> dagi <code>2:</code> qatoriga.</p><div class="chk"><code>./linux-part1-lab.sh --check L2</code></div><div class="hint"><code>man ls</code>, keyin <code>/size</code> va <code>n</code>.</div></div>
+    <div class="task" data-id="L3"><p><code>cd</code> qanday turdagi buyruq? → <code>3:</code> qatoriga bitta soʻz.</p><div class="chk"><code>./linux-part1-lab.sh --check L3</code></div><div class="hint"><code>type cd</code></div></div>
+    <div class="task" data-id="L4"><p><code>ls</code> dasturi diskda qayerda joylashgan? → <code>4:</code> qatoriga toʻliq yoʻl.</p><div class="chk"><code>./linux-part1-lab.sh --check L4</code></div><div class="hint"><code>which ls</code></div></div>
+    <div class="task" data-id="L5"><p><code>nano</code> da <code>~/lab1/hello.txt</code> yarating: 1-qator — ismingiz, 2-qator — <code>DevOps</code>, 3-qator — bugungi sana <code>YYYY-MM-DD</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L5</code></div><div class="hint"><code>nano ~/lab1/hello.txt</code> → yozing → <kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd> → <kbd>Ctrl</kbd>+<kbd>X</kbd>. Sana: <code>date +%F</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">L6–L10</span> ★</div>
+  <h2>Murakkab topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="L6 ★"><p><code>vim ~/lab1/vim-me.txt</code>: <code>DELETE ME</code> qatorini oʻchiring, <code>develop</code> → <code>production</code> (hammasi), oxiriga <code>debug=false</code> qoʻshing.</p><div class="chk"><code>./linux-part1-lab.sh --check L6</code></div><div class="hint"><code>/DELETE</code> → <code>dd</code>; <code>:%s/develop/production/g</code>; <code>G</code> → <code>o</code> → yozing → <kbd>Esc</kbd>; <code>:wq</code>.</div></div>
+    <div class="task" data-id="L7 ★"><p>Tizimga hozir kim kirganini koʻrsatadigan buyruqni <code>man -k</code> orqali toping → <code>7:</code> qatoriga.</p><div class="chk"><code>./linux-part1-lab.sh --check L7</code></div><div class="hint"><code>man -k logged</code> yoki <code>apropos "logged in"</code>.</div></div>
+    <div class="task" data-id="L8 ★"><p><code>date</code> faqat yilning nechanchi kuni (001–366) ekanini chiqarishi uchun format → <code>8:</code> qatoriga (masalan <code>+%…</code>).</p><div class="chk"><code>./linux-part1-lab.sh --check L8</code></div><div class="hint"><code>man date</code> → <code>/day of year</code>.</div></div>
+    <div class="task" data-id="L9 ★"><p><code>~/.bashrc</code> ga doimiy alias qoʻshing: <code>lab</code> → <code>cd ~/lab1 &amp;&amp; ls -la</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check L9</code></div><div class="hint"><code>nano ~/.bashrc</code> → oxiriga <code>alias lab='cd ~/lab1 &amp;&amp; ls -la'</code> → <code>source ~/.bashrc</code>.</div></div>
+    <div class="task" data-id="L10 ★"><p>Oxirgi 20 ta buyrugʻingizni <code>~/lab1/history.txt</code> ga saqlang.</p><div class="chk"><code>./linux-part1-lab.sh --check L10</code></div><div class="hint"><code>history 20 &gt; ~/lab1/history.txt</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Keyingi darsgacha</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Qolgan topshiriqlar</b> — E1–E10 va L1–L10: hammasi yashil, <code>--check all</code>. Natija va kod skrinshotini guruhga yuboring.</p></div>
+    <div class="task"><p><b>2. vimtutor</b> — <code>vimtutor</code>, 30 daqiqa. Oxirida 1–3 bob buyruqlarini eslab qoling.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: server pasporti</b> — <code>~/lab1/passport.txt</code> faylini <code>vim</code> da yarating. Ichida: host nomi, OS nomi va versiyasi, yadro, CPU soni, RAM, disk hajmi, IP manzil, vaqt zonasi. Har bir qiymatni qaysi buyruq bilan topganingizni yonida yozing (<code>hostname</code>, <code>nproc</code>, <code>free -h</code>, <code>df -h /</code>, <code>ip -br a</code>, <code>timedatectl</code>). Yangi buyruqlarni <code>man</code> va <code>--help</code> dan oʻzingiz toping.</p></div>
+  </div>
+  <div class="box">Keyingi dars: fayl tizimi (FHS), navigatsiya, fayllar bilan ishlash va paketlar (<code>apt</code> / <code>dnf</code>).</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 1</div>
+  <h2>Linux ilk qadamlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Maʼlumot</h5><dl>
+      <dt><code>whoami</code> | <code>hostname</code></dt><dd>foydalanuvchi / host</dd>
+      <dt><code>uname -r</code></dt><dd>yadro versiyasi</dd>
+      <dt><code>cat /etc/os-release</code></dt><dd>OS nomi</dd>
+      <dt><code>uptime</code></dt><dd>ishlash vaqti, yuklama</dd>
+      <dt><code>date +%F</code></dt><dd>sana YYYY-MM-DD</dd></dl></div>
+    <div class="cs"><h5>Navigatsiya</h5><dl>
+      <dt><code>pwd</code></dt><dd>joriy papka</dd>
+      <dt><code>ls -lah</code></dt><dd>hammasi, batafsil</dd>
+      <dt><code>cd /etc</code> | <code>cd ~</code></dt><dd>papkaga / uyga</dd>
+      <dt><code>cd -</code></dt><dd>oldingi papka</dd>
+      <dt><code>clear</code> | <code>Ctrl+L</code></dt><dd>ekranni tozalash</dd></dl></div>
+    <div class="cs"><h5>Yordam</h5><dl>
+      <dt><code>man X</code></dt><dd>qoʻllanma (q — chiqish)</dd>
+      <dt><code>X --help</code></dt><dd>qisqa yordam</dd>
+      <dt><code>type X</code></dt><dd>buyruq turi</dd>
+      <dt><code>which X</code></dt><dd>fayl yoʻli</dd>
+      <dt><code>man -k soʻz</code></dt><dd>tavsif boʻyicha qidirish</dd></dl></div>
+    <div class="cs"><h5>Tarix</h5><dl>
+      <dt><code>history</code></dt><dd>buyruqlar tarixi</dd>
+      <dt><code>Ctrl+R</code></dt><dd>tarixdan qidirish</dd>
+      <dt><code>!!</code> | <code>sudo !!</code></dt><dd>oxirgisini qayta</dd>
+      <dt><code>!102</code></dt><dd>102-buyruq</dd>
+      <dt><code>alias ll='ls -alF'</code></dt><dd>qisqartma</dd></dl></div>
+    <div class="cs"><h5>nano</h5><dl>
+      <dt><code>nano f.txt</code></dt><dd>ochish</dd>
+      <dt><code>Ctrl+O</code>, <code>Enter</code></dt><dd>saqlash</dd>
+      <dt><code>Ctrl+X</code></dt><dd>chiqish</dd>
+      <dt><code>Ctrl+W</code></dt><dd>qidirish</dd>
+      <dt><code>Ctrl+K</code> / <code>Ctrl+U</code></dt><dd>kesish / qoʻyish</dd></dl></div>
+    <div class="cs"><h5>vim</h5><dl>
+      <dt><code>i</code> | <code>Esc</code></dt><dd>yozish / NORMAL</dd>
+      <dt><code>:wq</code> | <code>:q!</code></dt><dd>saqlab / saqlamay chiqish</dd>
+      <dt><code>dd</code> | <code>u</code></dt><dd>oʻchirish / undo</dd>
+      <dt><code>/soʻz</code> <code>n</code></dt><dd>qidirish</dd>
+      <dt><code>:%s/a/b/g</code></dt><dd>almashtirish</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">1-kun · Xulosa</div>
+  <h2>Terminal — sizning ish joyingiz</h2>
+  <p class="lead">Bugun oʻz serveringizni oldingiz, unga kalit bilan SSH orqali kirdingiz va birinchi buyruqlarni yozdingiz. Endi har bir yangi buyruqni <code>man</code> va <code>--help</code> dan oʻzingiz oʻrgana olasiz.</p>
+  <div class="points"><div>Server: VM + SSH kalit</div><div>Yordam: <code>man</code>, <code>--help</code>, <code>type</code></div><div>Muharrir: <code>nano</code> va <code>vim</code></div></div>
+</section>
+
+</body>
+</html>

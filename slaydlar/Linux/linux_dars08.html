@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 8 — Bash skriptlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): shebang, oʻzgaruvchilar, $() , $1/$#/"$@"/$?, exit code, &&/||, [[ ]], if/case, for/while/until/read, funksiyalar/local, set -euo pipefail, trap EXIT, mktemp, shellcheck
+     Kerak boʻladi: Linux · Dars 1–7 (chmod, |, >, grep/awk, kill/signallar, curl, systemctl is-active) -->
+<body data-modul="Linux" data-dars="8">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 8 · 2 soat</div>
+  <h1>Bash skriptlar</h1>
+  <div class="sub">Qoʻlda teriladigan buyruqlardan — takrorlanadigan avtomatlashtirishgacha</div>
+  <div class="goal"><b>Bob maqsadi:</b> oʻzgaruvchi, shart, sikl va funksiyalardan foydalanib xavfsiz bash-skript yozish va uni tekshirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>shebang</span><span>oʻzgaruvchilar</span><span><code>$?</code></span><span><code>if</code> / <code>case</code></span><span><code>for</code> / <code>while</code></span><span>funksiyalar</span><span><code>set -euo pipefail</code></span><span>lab</span></div>
+  <div class="date">Linux · 3-qism · Dars 8 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Skript nima</div>
+  <h2>Skript — fayl ichiga yozilgan buyruqlar ketma-ketligi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Shebang — birinchi qator</h4><p><code>#!/usr/bin/env bash</code> — faylni qaysi interpretator (interpreter) bajarishini aytadi.</p></div>
+      <div class="card" data-n="2"><h4>Bajarish huquqi</h4><p><code>chmod +x check.sh</code> — 2-qismdagi <code>rwx</code> huquqlari shu yerda kerak boʻladi.</p></div>
+      <div class="card" data-n="3"><h4>Ishga tushirish</h4><p><code>./check.sh</code> — shebang va <code>x</code> huquqi bilan. <code>bash check.sh</code> — ikkalasisiz ham ishlaydi.</p></div>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="check.sh">
+#!/usr/bin/env bash
+# Server haqida qisqa maʼlumot
+echo "Host: $(hostname)"
+echo "User: $(whoami)"
+echo "Date: $(date '+%F %T')"
+df -h /</pre>
+      <pre class="term">
+$ chmod +x check.sh
+$ ./check.sh
+Host: web01
+User: dev
+Date: 2026-10-17 14:05:12</pre>
+    </div>
+  </div>
+  <div class="box">DevOps: deploy, backup, health check — hammasi skriptdan boshlanadi. Bir marta yozing, har gal bir xil bajariladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Oʻzgaruvchilar</div>
+  <h2><code>NAME=value</code> — tenglik atrofida boʻshliq boʻlmaydi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Eʼlon qilish</h4><p><code>APP=web01</code> — boʻshliqsiz. <code>APP = web01</code> yozilsa, bash <code>APP</code> ni buyruq deb oʻylaydi.</p></div>
+    <div class="card" data-n="2"><h4>Oʻqish</h4><p><code>"$APP"</code> — doim qoʻshtirnoq ichida. <code>${APP}_log</code> — jingalak qavs nom chegarasini koʻrsatadi.</p></div>
+    <div class="card" data-n="3"><h4>Buyruq natijasi</h4><p><code>TODAY=$(date +%F)</code> — buyruq chiqishini oʻzgaruvchiga saqlash (command substitution).</p></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="4"><h4>Standart qiymat</h4><p><code>PORT=${1:-8080}</code> — argument berilmasa <code>8080</code> olinadi.</p></div>
+    <div class="card" data-n="5"><h4>Bola jarayonlarga</h4><p><code>export APP_ENV=prod</code> — skript ichidan chaqirilgan dasturlar ham koʻradi.</p></div>
+    <div class="card" data-n="6"><h4>Arifmetika</h4><p><code>COUNT=$((COUNT + 1))</code> yoki <code>(( COUNT++ ))</code> — faqat butun sonlar.</p></div>
+  </div>
+  <pre class="term">
+BACKUP_DIR="/backup/$(date +%F)"      # masalan: /backup/2026-10-17
+mkdir -p "$BACKUP_DIR"
+echo "Backup papkasi: ${BACKUP_DIR}"</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Argumentlar</div>
+  <h2>Skriptga qiymat tashqaridan beriladi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Oʻzgaruvchi</th><th>Maʼnosi</th></tr>
+        <tr><td><code>$0</code></td><td>skript nomi</td></tr>
+        <tr><td><code>$1</code> … <code>$9</code></td><td>1-, …, 9-argument</td></tr>
+        <tr><td><code>$#</code></td><td>argumentlar soni</td></tr>
+        <tr><td><code>"$@"</code></td><td>barcha argumentlar, har biri alohida</td></tr>
+        <tr><td><code>$?</code></td><td>oxirgi buyruqning chiqish kodi (exit code)</td></tr>
+        <tr><td><code>$$</code></td><td>joriy skriptning PID raqami</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="deploy.sh">
+#!/usr/bin/env bash
+# Foydalanish: ./deploy.sh &lt;env&gt; &lt;version&gt;
+echo "Skript:   $0"
+echo "Muhit:    $1"
+echo "Versiya:  $2"
+echo "Jami:     $# ta argument"</pre>
+      <pre class="term">
+$ ./deploy.sh prod v1.4.2
+Skript:   ./deploy.sh
+Muhit:    prod
+Versiya:  v1.4.2
+Jami:     2 ta argument</pre>
+    </div>
+  </div>
+  <div class="box"><code>"$@"</code> ni doim qoʻshtirnoqda yozing: ichida boʻshliq bor argument ikkiga boʻlinib ketmaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Exit code</div>
+  <h2>Har bir buyruq kod qaytaradi: <code>0</code> — muvaffaqiyat</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>buyruq</b><i>ping -c1 host</i></div><div class="ar w" data-l="$?"></div>
+          <div class="nd on"><b>0</b><i>muvaffaqiyat · <code>&amp;&amp;</code> keyingisi</i></div>
+        </div>
+        <div class="flow">
+          <div class="nd"><b>buyruq</b></div><div class="ar w" data-l="$?"></div>
+          <div class="nd or"><b>1–255</b><i>xato · <code>||</code> muqobil</i></div>
+        </div>
+      </div>
+      <ul class="dots">
+        <li><code>0</code> — hammasi joyida, <code>1–255</code> — xato turi.</li>
+        <li><code>A &amp;&amp; B</code> — B faqat A muvaffaqiyatli boʻlsa ishlaydi.</li>
+        <li><code>A || B</code> — B faqat A xato bersa ishlaydi.</li>
+        <li>Skript ichida <code>exit 1</code> — oʻz chiqish kodingizni qaytarish.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls /etc/hostname; echo $?
+/etc/hostname
+0
+$ ls /yoq; echo $?
+ls: cannot access '/yoq': No such file or directory
+2
+$ mkdir -p /tmp/app &amp;&amp; echo "OK"
+OK
+$ ping -c1 -W1 10.255.255.1 &gt;/dev/null || echo "Host javob bermadi"
+Host javob bermadi</pre>
+    </div>
+  </div>
+  <div class="box"><span class="lbl">CI/CD</span>pipeline job ni GitLab aynan shu kod boʻyicha baholaydi — <code>0</code> boʻlmasa, job qizil (failed).</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Shartlar</div>
+  <h2><code>[[ … ]]</code> — fayl, satr va sonlarni tekshirish</h2>
+  <div class="row">
+    <div class="card" data-n="F"><h4>Fayllar</h4><ul class="dots">
+      <li><code>-f FILE</code> — oddiy fayl bor</li><li><code>-d DIR</code> — direktoriya bor</li><li><code>-e PATH</code> — har qanday obyekt bor</li><li><code>-x FILE</code> — bajariluvchi</li><li><code>-s FILE</code> — fayl boʻsh emas</li></ul></div>
+    <div class="card" data-n="S"><h4>Satrlar</h4><ul class="dots">
+      <li><code>-z "$S"</code> — boʻsh satr</li><li><code>-n "$S"</code> — boʻsh emas</li><li><code>"$A" == "$B"</code> — teng</li><li><code>"$A" != "$B"</code> — teng emas</li><li><code>$S == *.log</code> — shablon (glob)</li></ul></div>
+    <div class="card" data-n="N"><h4>Sonlar</h4><ul class="dots">
+      <li><code>-eq</code> <code>-ne</code> — teng / teng emas</li><li><code>-gt</code> <code>-lt</code> — katta / kichik</li><li><code>-ge</code> <code>-le</code> — ≥ / ≤</li><li>yoki <code>(( N &gt;= 80 ))</code> — odatiy belgilar</li><li><code>&amp;&amp;</code> <code>||</code> <code>!</code> — VA / YOKI / EMAS</li></ul></div>
+  </div>
+  <pre class="term">
+[[ -f /etc/nginx/nginx.conf ]] &amp;&amp; echo "config bor"
+[[ -z "${DB_PASSWORD:-}" ]] &amp;&amp; { echo "DB_PASSWORD berilmagan"; exit 1; }
+(( $(nproc) &gt;= 2 )) || echo "kamida 2 ta CPU kerak"</pre>
+  <div class="box"><code>[[</code> va <code>]]</code> ichida chekkalarda boʻshliq majburiy. <code>[ ]</code> — eski POSIX variant, bash da <code>[[ ]]</code> xavfsizroq.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · if va case</div>
+  <h2>Qaror qabul qilish: <code>if</code> / <code>elif</code> / <code>else</code> va <code>case</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="if · disk tekshiruvi">
+USAGE=$(df --output=pcent / | tail -1 | tr -dc '0-9')
+if (( USAGE &gt;= 90 )); then
+  echo "CRITICAL: disk ${USAGE}%"
+  exit 2
+elif (( USAGE &gt;= 80 )); then
+  echo "WARNING: disk ${USAGE}%"
+  exit 1
+else
+  echo "OK: disk ${USAGE}%"
+fi</pre>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="case · bir nechta variant">
+case "$1" in
+  start)      echo "Starting..." ;;
+  stop)       echo "Stopping..." ;;
+  restart|rl) echo "Restarting..." ;;
+  *)          echo "Usage: $0 {start|stop|restart}"
+              exit 2 ;;
+esac</pre>
+      <div class="box"><span class="lbl">Qachon qaysi biri?</span>Shartlar turlicha boʻlsa — <code>if</code>. Bitta qiymatni bir nechta variant bilan solishtirish — <code>case</code>.</div>
+    </div>
+  </div>
+  <div class="small muted"><code>then</code>, <code>fi</code>, <code>;;</code>, <code>esac</code> — sintaksis qismi. <code>fi</code> = <code>if</code> teskari yozilgani, <code>esac</code> = <code>case</code> teskari.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · for sikli</div>
+  <h2><code>for</code> — roʻyxatdagi har bir element uchun takrorlash</h2>
+  <div class="row">
+    <div class="col"><div class="card" data-n="1"><h4>Fayllar boʻyicha</h4>
+      <pre class="term">
+for f in /var/log/*.log; do
+  echo "$f: $(wc -l &lt; "$f") lines"
+done</pre></div></div>
+    <div class="col"><div class="card" data-n="2"><h4>Diapazon boʻyicha</h4>
+      <pre class="term">
+for i in {1..5}; do
+  echo "server-$i"
+done</pre></div></div>
+    <div class="col"><div class="card" data-n="3"><h4>Hisoblagich bilan</h4>
+      <pre class="term">
+for (( i=1; i&lt;=3; i++ )); do
+  echo "Attempt $i"
+done</pre></div></div>
+  </div>
+  <pre class="term" data-title="DevOps · serverlar roʻyxatini tekshirish">
+for host in 10.0.0.11 10.0.0.12 10.0.0.13; do      # har bir server uchun
+  if ping -c1 -W1 "$host" &gt;/dev/null; then echo "$host UP"; else echo "$host DOWN"; fi
+done</pre>
+  <div class="alert">Fayl nomlarida boʻshliq boʻlishi mumkin — shuning uchun <code>"$f"</code> qoʻshtirnoqda. <code>for f in $(ls)</code> yozmang: boʻshliqli nomlar buziladi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · while sikli</div>
+  <h2><code>while</code> — shart rost ekan; <code>read</code> — faylni qatorma-qator oʻqish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="fayldan oʻqish">
+while read -r ip; do
+  ping -c1 -W1 "$ip" &gt;/dev/null \
+    &amp;&amp; echo "$ip UP" \
+    || echo "$ip DOWN"
+done &lt; hosts.txt</pre>
+      <ul class="dots">
+        <li><code>read -r</code> — teskari chiziq (<code>\</code>) ni oʻzgartirmasdan oʻqiydi.</li>
+        <li><code>&lt; hosts.txt</code> — fayl siklning kirishiga (stdin) beriladi.</li>
+        <li><code>\</code> qator oxirida — buyruq keyingi qatorda davom etadi.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="servis tayyor boʻlguncha kutish">
+TRIES=0
+until curl -fs http://localhost:8080 &gt;/dev/null; do
+  (( ++TRIES &gt;= 10 )) &amp;&amp; { echo "servis ishga tushmadi"; exit 1; }
+  echo "kutilmoqda... ($TRIES)"
+  sleep 2
+done
+echo "servis tayyor"</pre>
+      <ul class="dots">
+        <li><code>until</code> — shart rost boʻlguncha takrorlaydi (<code>while</code> ning teskarisi).</li>
+        <li><code>break</code> — sikldan chiqish, <code>continue</code> — keyingi qadamga oʻtish.</li>
+        <li><code>curl -f</code> — HTTP xatoda (4xx/5xx) nol boʻlmagan kod qaytaradi.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Funksiyalar</div>
+  <h2>Funksiya — takrorlanadigan kodga nom berish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+log() {
+  echo "$(date '+%F %T') [$1] $2"
+}
+check_service() {
+  local name="$1"
+  if systemctl is-active --quiet "$name"; then
+    log INFO "$name is running"
+    return 0
+  fi
+  log ERROR "$name is down"
+  return 1
+}
+check_service nginx || exit 1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Eʼlon → chaqirish</h4><p>Funksiya chaqirilishidan oldin eʼlon qilinadi. Argumentlar skriptdagidek: <code>$1</code>, <code>$2</code>, <code>$@</code>.</p></div>
+      <div class="card" data-n="2"><h4>local</h4><p>Oʻzgaruvchini faqat funksiya ichida koʻrinadigan qiladi — skriptdagi bir xil nomlarni buzmaydi.</p></div>
+      <div class="card" data-n="3"><h4>return — bu kod</h4><p><code>return</code> <code>0–255</code> faqat chiqish kodini beradi. Matn qaytarish uchun: <code>echo</code> + <code>RES=$(func)</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Xavfsiz skript</div>
+  <h2>Har bir skript shu qatorlar bilan boshlansin</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="shablon">
+#!/usr/bin/env bash
+set -euo pipefail
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT   # skript qanday tugasa ham tozalanadi</pre>
+      <table class="tbl">
+        <tr><th>Bayroq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>-e</code></td><td>biror buyruq xato bersa — skript toʻxtaydi</td></tr>
+        <tr><td><code>-u</code></td><td>eʼlon qilinmagan oʻzgaruvchi — xato</td></tr>
+        <tr><td><code>-o pipefail</code></td><td>konveyerda bitta buyruq xatosi = butun konveyer xatosi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="alert"><b>Nega <code>-u</code> muhim.</b> <code>rm -rf "$DIR/"*</code> — <code>DIR</code> boʻsh boʻlsa <code>/*</code> oʻchiriladi! <code>-u</code> bilan skript shu yerda toʻxtaydi.</div>
+      <div class="card" data-n="i"><h4>-e chegarasi</h4><p><code>if</code>, <code>&amp;&amp;</code>, <code>||</code> ichidagi xatolar skriptni toʻxtatmaydi — bu ataylab qilingan.</p></div>
+      <div class="card" data-n="✓"><h4>shellcheck</h4><p>Skriptni ishga tushirmasdan xatolarni topadi: <code>shellcheck deploy.sh</code>.</p></div>
+      <pre class="term">
+$ sudo apt install -y shellcheck   # Ubuntu
+$ sudo dnf install -y epel-release
+$ sudo dnf install -y ShellCheck   # Rocky</pre>
+    </div>
+  </div>
+  <div class="small muted"><code>trap</code> ni 2-qismda signallar bilan koʻrgansiz — <code>EXIT</code> esa skriptning har qanday tugashida ishlaydi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Real misol</div>
+  <h2>Disk monitoring: bugungi hamma mavzu bitta skriptda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="disk-check.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+THRESHOLD="${1:-80}"
+LOG="$HOME/disk-check.log"
+log() { echo "$(date '+%F %T') $*" &gt;&gt; "$LOG"; }
+STATUS=0
+while read -r usage mount; do
+  usage="${usage%\%}"
+  if (( usage &gt;= THRESHOLD )); then
+    log "WARN $mount ${usage}%"
+    STATUS=1
+  fi
+done &lt; &lt;(df --output=pcent,target -x tmpfs -x devtmpfs | tail -n +2)
+log "check finished, status=$STATUS"
+exit "$STATUS"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Argument va funksiya</h4><p><code>${1:-80}</code> — standart chegara; <code>log</code> — har yozuvga vaqt belgisi.</p></div>
+      <div class="card" data-n="2"><h4>Satrni qirqish</h4><p><code>${usage%\%}</code> — oxiridagi <code>%</code> ni olib tashlaydi: <code>91%</code> → <code>91</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>&lt; &lt;( … )</code></h4><p><code>df … | while</code> yozilsa, <code>STATUS</code> yoʻqoladi: konveyer alohida subshell da ishlaydi.</p></div>
+      <div class="card" data-n="4"><h4>Chiqish kodi</h4><p><code>0</code> — yaxshi, <code>1</code> — ogohlantirish. Cron va monitoring shuni oʻqiydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">12 · Tipik xatolar</div>
+  <h2>Yangi boshlovchilar eng koʻp qiladigan 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Tenglik atrofida boʻshliq</h4><div class="bad">NAME = web01</div><div class="good">NAME=web01</div><p>Aks holda: <code>NAME: command not found</code>.</p></div>
+    <div class="err"><h4>Boʻsh oʻzgaruvchi + rm</h4><div class="bad">rm -rf $DIR/*</div><div class="good">rm -rf "${DIR:?}"/*</div><p><code>${DIR:?}</code> — boʻsh boʻlsa skript xato bilan toʻxtaydi.</p></div>
+    <div class="err"><h4>Qavs ichida boʻshliq yoʻq</h4><div class="bad">if [[-f $F]]; then</div><div class="good">if [[ -f "$F" ]]; then</div><p><code>[[</code> — bu ham buyruq, ajratuvchi boʻshliq kerak.</p></div>
+    <div class="err"><h4>Windows qator oxiri</h4><div class="bad">$'\r': command not found</div><div class="good">tr -d '\r' &lt; s.sh &gt; s2.sh</div><p>Fayl Windows da tahrirlangan. 2-qismdagi <code>tr -d</code> yordam beradi.</p></div>
+    <div class="err"><h4>Bajarish huquqi yoʻq</h4><div class="bad">./s.sh: Permission denied</div><div class="good">chmod +x s.sh</div><p>Yoki <code>bash s.sh</code> bilan ishga tushiring.</p></div>
+    <div class="err"><h4>Qoʻshtirnoqsiz oʻzgaruvchi</h4><div class="bad">if [ $X == 1 ]</div><div class="good">if [[ "$X" == 1 ]]</div><p><code>X</code> boʻsh boʻlsa: <code>unary operator expected</code>.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash — 5 daqiqa</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="setup · copy → paste">
+mkdir -p ~/bash-lab/{bin,logs,data} &amp;&amp; cd ~/bash-lab
+printf '%s\n' 127.0.0.1 8.8.8.8 10.255.255.1 &gt; data/hosts.txt
+printf '%s\n' "web01 running" "db01 stopped" "cache01 running" &gt; data/services.txt
+printf 'line\n%.0s' {1..20} &gt; data/app1.log
+printf 'line\n%.0s' {1..5} &gt; data/app2.log
+touch data/app3.log
+ls -l data/</pre>
+      <pre class="term">
+$ sudo apt install -y shellcheck                  # Ubuntu 24.04
+$ sudo dnf install -y epel-release ShellCheck     # Rocky 9</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qoidalar</h4><ul class="dots">
+        <li>Har bir skript <code>~/bash-lab/bin/</code> ichida.</li>
+        <li>Birinchi ikki qator: shebang va <code>set -euo pipefail</code>.</li>
+        <li>Topshirishdan oldin: <code>shellcheck bin/*.sh</code> — chiqishsiz.</li>
+        <li>1–5 — bazaviy, 6–10 ★ — murakkab.</li></ul></div>
+      <div class="card" data-n="2"><h4>Kutilgan natija</h4>
+        <pre class="term">
+$ ls data/
+app1.log app2.log app3.log hosts.txt
+services.txt</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">1–5</span></div>
+  <h2>Bazaviy topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="1"><p><code>hello.sh</code> — joriy foydalanuvchi, host nomi va sanani uch qatorda chiqarsin. Bajariluvchi qiling.</p><div class="chk"><code>./bin/hello.sh</code> → 3 ta qator</div><div class="hint"><code>whoami</code>, <code>hostname</code>, <code>date +%F</code> va <code>chmod +x</code>.</div></div>
+    <div class="task" data-id="2"><p><code>greet.sh &lt;name&gt;</code> — argument berilmasa <code>Usage: greet.sh &lt;name&gt;</code> chiqarib <code>exit 1</code>; berilsa <code>Hello, &lt;name&gt;!</code>.</p><div class="chk"><code>./bin/greet.sh; echo $?</code> → <code>Usage …</code> va <code>1</code></div><div class="hint"><code>set -u</code> bilan boʻsh argumentni <code>[[ -z "${1:-}" ]]</code> orqali tekshiring.</div></div>
+    <div class="task" data-id="3"><p><code>filecheck.sh &lt;path&gt;</code> — <code>file</code>, <code>directory</code> yoki <code>not found</code> deb javob bersin.</p><div class="chk"><code>./bin/filecheck.sh /etc</code> → <code>directory</code></div><div class="hint"><code>if</code> / <code>elif</code> / <code>else</code> va <code>-f</code>, <code>-d</code> tekshiruvlari.</div></div>
+    <div class="task" data-id="4"><p><code>sizes.sh</code> — <code>data/</code> dagi har bir <code>.log</code> fayl uchun <code>nomi: N lines</code> chiqarsin.</p><div class="chk"><code>./bin/sizes.sh</code> → <code>app1.log: 20 lines …</code></div><div class="hint"><code>for f in data/*.log</code> va <code>wc -l &lt; "$f"</code>.</div></div>
+    <div class="task" data-id="5"><p><code>ping_hosts.sh</code> — <code>hosts.txt</code> dagi har IP ni bir marta ping qilib <code>UP</code> yoki <code>DOWN</code> yozsin.</p><div class="chk"><code>./bin/ping_hosts.sh</code> → <code>127.0.0.1 UP</code> · <code>10.255.255.1 DOWN</code></div><div class="hint"><code>while read -r ip</code>, <code>ping -c1 -W1</code>, <code>&gt;/dev/null</code>, <code>&amp;&amp;</code> / <code>||</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">6–10</span> ★</div>
+  <h2>Murakkab topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="6 ★"><p><code>svc.sh {start|stop|status} &lt;name&gt;</code> — <code>case</code> bilan. <code>status</code> <code>services.txt</code> dan holatni oʻqisin; notoʻgʻri buyruqda usage va <code>exit 2</code>.</p><div class="chk"><code>./bin/svc.sh status db01</code> → <code>db01: stopped</code></div><div class="hint"><code>grep "^$2 " data/services.txt | cut -d' ' -f2</code>.</div></div>
+    <div class="task" data-id="7 ★"><p><code>retry.sh &lt;cmd…&gt;</code> — buyruqni 3 martagacha (2 soniya oraliq bilan) urinsin; muvaffaqiyatda <code>0</code>, aks holda <code>1</code> qaytarsin.</p><div class="chk"><code>./bin/retry.sh ls /yoq; echo $?</code> → 3 ta urinish, keyin <code>1</code></div><div class="hint"><code>for (( i=1; i&lt;=3; i++ ))</code>, buyruqni <code>"$@"</code> bilan ishga tushiring.</div></div>
+    <div class="task" data-id="8 ★"><p><code>disk.sh [limit]</code> — <code>log()</code> funksiyasi bilan: foydalanish ≥ chegara (standart 80%) boʻlsa <code>logs/disk.log</code> ga <code>WARN</code> yozsin.</p><div class="chk"><code>./bin/disk.sh 1; tail -1 logs/disk.log</code> → <code>WARN</code> qatori</div><div class="hint"><code>${1:-80}</code>, <code>df --output=pcent,target</code>, <code>${usage%\%}</code>.</div></div>
+    <div class="task" data-id="9 ★"><p><code>cleanup.sh</code> — <code>mktemp</code> bilan fayl yaratib, yoʻlini chiqarsin va 30 soniya uxlasin. <kbd>Ctrl</kbd>+<kbd>C</kbd> bosilganda ham fayl oʻchirilsin.</p><div class="chk"><code>ls /tmp/tmp.XXXXXXXXXX</code> → <code>No such file or directory</code></div><div class="hint"><code>trap 'rm -f "$TMP"' EXIT</code>. <code>INT</code> signalida ham <code>EXIT</code> ishlaydi.</div></div>
+    <div class="task" data-id="10 ★"><p><code>report.sh</code> — <code>logs/report-YYYY-MM-DD.txt</code> ga: host, <code>uptime</code>, disk, xotira boʻyicha TOP-5 jarayon. Dars 9 da cron shu skriptni ishga tushiradi.</p><div class="chk"><code>shellcheck bin/*.sh</code> → chiqishsiz; hisobot fayli bor</div><div class="hint"><code>{ … } &gt; "$OUT"</code> bloki, <code>ps aux --sort=-%mem | head -6</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 8 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — Bash 6–10 ni bajaring: <code>./linux-part3-lab.sh --check B</code>. Har bir skript <code>shellcheck</code> dan toza oʻtsin.</p></div>
+    <div class="task"><p><b>Topshirish</b> — <code>~/bash-lab/bin/</code> dagi skriptlar va <code>--check B</code> natijasi (kod bilan).</p></div>
+    <div class="task"><p><b>★ 2. Real hayot: deploy dan keyingi tekshiruv</b> — <code>~/bash-lab/bin/smoke.sh &lt;urls.txt&gt;</code> — fayldagi har bir URL ni <code>curl</code> bilan tekshirsin. Har bir qator: <code>URL kod vaqt</code> — <code>curl -s -o /dev/null -w '%{http_code} %{time_total}'</code>. Kod 200 boʻlmasa yoki vaqt 2 soniyadan oshsa — qator oxirida <code>FAIL</code>. Hech boʻlmasa bitta <code>FAIL</code> boʻlsa — <code>exit 1</code>, aks holda <code>exit 0</code>. <code>set -euo pipefail</code> va <code>shellcheck</code>. Sinov uchun: <code>https://example.com</code>, <code>https://httpbin.org/status/500</code>, mavjud boʻlmagan domen.</p></div>
+  </div>
+  <div class="box">Keyingi dars: cron — shu skriptlarni jadval boʻyicha avtomatik ishga tushiramiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Bash</div>
+  <h2>Bash skriptlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Asos</h5><dl>
+      <dt><code>#!/usr/bin/env bash</code></dt><dd>shebang</dd>
+      <dt><code>set -euo pipefail</code></dt><dd>xavfsiz rejim</dd>
+      <dt><code>chmod +x s.sh</code></dt><dd>bajarish huquqi</dd>
+      <dt><code>./s.sh</code> | <code>bash s.sh</code></dt><dd>ishga tushirish</dd>
+      <dt><code>shellcheck s.sh</code></dt><dd>statik tekshiruv</dd></dl></div>
+    <div class="cs"><h5>Oʻzgaruvchilar</h5><dl>
+      <dt><code>NAME=value</code></dt><dd>boʻshliqsiz</dd>
+      <dt><code>"$NAME"</code> <code>"${NAME}_x"</code></dt><dd>oʻqish</dd>
+      <dt><code>X=$(cmd)</code></dt><dd>buyruq natijasi</dd>
+      <dt><code>${1:-def}</code></dt><dd>standart qiymat</dd>
+      <dt><code>$((a + b))</code></dt><dd>arifmetika</dd></dl></div>
+    <div class="cs"><h5>Maxsus</h5><dl>
+      <dt><code>$0 $1 $#</code></dt><dd>nom, argument, soni</dd>
+      <dt><code>"$@"</code></dt><dd>hamma argument</dd>
+      <dt><code>$?</code></dt><dd>oxirgi exit code</dd>
+      <dt><code>$$</code></dt><dd>joriy PID</dd>
+      <dt><code>exit N</code></dt><dd>kod bilan chiqish</dd></dl></div>
+    <div class="cs"><h5>Shartlar</h5><dl>
+      <dt><code>[[ -f F ]]</code> <code>[[ -d D ]]</code></dt><dd>fayl / papka</dd>
+      <dt><code>[[ -z "$S" ]]</code></dt><dd>boʻsh satr</dd>
+      <dt><code>[[ $A == $B ]]</code></dt><dd>satr tengligi</dd>
+      <dt><code>(( N &gt;= 80 ))</code></dt><dd>son solishtirish</dd>
+      <dt><code>a &amp;&amp; b</code> | <code>a || b</code></dt><dd>VA / YOKI</dd></dl></div>
+    <div class="cs"><h5>Boshqaruv</h5><dl>
+      <dt><code>if …; then …; fi</code></dt><dd>shart</dd>
+      <dt><code>case "$1" in …) ;; esac</code></dt><dd>variantlar</dd>
+      <dt><code>for x in list; do …; done</code></dt><dd>roʻyxat</dd>
+      <dt><code>while read -r l; do …; done</code></dt><dd>qatorlar</dd>
+      <dt><code>break</code> / <code>continue</code></dt><dd>sikl boshqaruvi</dd></dl></div>
+    <div class="cs"><h5>Funksiya va himoya</h5><dl>
+      <dt><code>f() { local x=$1; }</code></dt><dd>funksiya</dd>
+      <dt><code>return N</code></dt><dd>funksiya kodi</dd>
+      <dt><code>trap 'rm -f $T' EXIT</code></dt><dd>tozalash</dd>
+      <dt><code>mktemp</code></dt><dd>vaqtinchalik fayl</dd>
+      <dt><code>"${DIR:?}"</code></dt><dd>boʻsh boʻlsa toʻxta</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 8 · Xulosa</div>
+  <h2>Takrorlanadigan ish — skriptga</h2>
+  <p class="lead">Endi qoʻlda 3 marta bajargan ishingizni skriptga aylantirasiz: argumentlar, shartlar, sikllar va funksiyalar bilan — xavfsiz rejimda.</p>
+  <div class="points"><div><code>set -euo pipefail</code> + <code>shellcheck</code></div><div><code>"$@"</code>, <code>[[ ]]</code>, <code>case</code>, <code>for</code></div><div>exit kodi — natija haqida signal</div></div>
+</section>
+
+</body>
+</html>

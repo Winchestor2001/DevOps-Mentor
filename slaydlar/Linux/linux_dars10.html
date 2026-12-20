@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 10 — Arxivlash va zaxira · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): tar (-czf/-tzf/-xzf/-C/-p/--exclude/--listed-incremental), gzip/xz/zstd, split, zip/unzip, rsync, sha256sum, 3-2-1
+     Kerak boʻladi: Linux · Dars 1–9 (bash skriptlar Dars 8, cron Dars 9, find Dars 4, nice Dars 6, ssh) -->
+<body data-modul="Linux" data-dars="10">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 10 · 2 soat</div>
+  <h1>Arxivlash va zaxira</h1>
+  <div class="sub"><code>tar</code>, siqish, <code>rsync</code> — maʼlumotni yoʻqotmaslik uchun</div>
+  <div class="goal"><b>Bob maqsadi:</b> Arxiv yaratish, koʻrish va kerakli faylni tiklash; siqish algoritmini tanlash; <code>rsync</code> bilan sinxronlash va zaxira butunligini tekshirish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><code>tar</code></span><span>gzip / xz / zstd</span><span><code>--exclude</code></span><span>inkremental</span><span><code>split</code></span><span><code>zip</code></span><span><code>rsync</code></span><span><code>sha256sum</code></span><span>3-2-1</span><span>lab</span></div>
+  <div class="date">Linux · Dars 10 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Nega kerak</div>
+  <h2>Zaxira — tiklab boʻlgandagina zaxira</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="3"><h4>nusxa</h4><p>asl + 2 ta zaxira</p></div>
+      <div class="card" data-n="2"><h4>xil muhit</h4><p>server diski + NAS / boshqa disk</p></div>
+      <div class="card" data-n="1"><h4>boshqa joyda</h4><p>bulut yoki boshqa ofis</p></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nimani</h4><p>Konfiglar (<code>/etc</code>), ilova maʼlumotlari (<code>/var/lib/…</code>, <code>/srv</code>), DB damplari. Paketlar va <code>/usr</code> — yoʻq: ularni qayta oʻrnatish oson.</p></div>
+      <div class="card" data-n="2"><h4>Qachon</h4><p>Avtomatik — cron yoki systemd timer (Dars 9, 11). Qoʻlda qilinadigan zaxira — unutiladigan zaxira.</p></div>
+      <div class="card" data-n="3"><h4>Tekshirish</h4><p>Oyda bir marta tiklashni sinang. Hech kim tiklab koʻrmagan zaxira — umid, zaxira emas.</p></div>
+    </div>
+  </div>
+  <div class="alert">RAID, snapshot va rsync oynasi — zaxira emas: <code>rm -rf</code> yoki shifrlovchi virus nusxaga ham darhol tushadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · tar</div>
+  <h2>Arxiv yaratish, koʻrish, ochish</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>tar</b><i>dastur</i></div>
+      <div class="nd on"><b>-c z f</b><i>create · gzip · fayl nomi →</i></div>
+      <div class="nd"><b>site.tgz</b><i>arxiv</i></div>
+      <div class="nd or"><b>-C /var/www html</b><i>shu papkadan · nimani</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>tar -czf a.tgz dir/</code></td><td>yaratish (<code>c</code>) + gzip (<code>z</code>) + fayl (<code>f</code>)</td></tr>
+        <tr><td><code>tar -tzf a.tgz</code></td><td>ichini koʻrish (<code>t</code>)</td></tr>
+        <tr><td><code>tar -xzf a.tgz</code></td><td>joriy papkaga ochish (<code>x</code>)</td></tr>
+        <tr><td><code>tar -xzf a.tgz -C /tmp/r</code></td><td>boshqa papkaga ochish</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo tar -czf /backup/etc-$(date +%F).tgz -C / etc
+$ tar -tzf /backup/etc-2026-10-30.tgz | head -3
+etc/
+etc/hostname
+etc/hosts
+$ tar -xzf etc-2026-10-30.tgz -C /tmp/r
+etc/nginx/nginx.conf</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Siqish</div>
+  <h2>gzip, xz, zstd — qaysi biri</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Format</th><th><code>tar</code> flagi</th><th>Hajm</th><th>Vaqt</th><th>Qachon</th></tr>
+        <tr><td>gzip</td><td><code>-z</code> · <code>.tgz</code></td><td>23 %</td><td>1.6 s</td><td>hamma joyda bor, universal</td></tr>
+        <tr><td>bzip2</td><td><code>-j</code> · <code>.tbz2</code></td><td>18 %</td><td>3.2 s</td><td>eski — oʻrniga xz / zstd</td></tr>
+        <tr><td>xz</td><td><code>-J</code> · <code>.txz</code></td><td>15.5 %</td><td>27.7 s</td><td>tarqatish (bir marta siqib, koʻp yuklab olinadi)</td></tr>
+        <tr><td>zstd</td><td><code>--zstd</code> · <code>.tar.zst</code></td><td>22.6 %</td><td>0.3 s</td><td>kundalik zaxira — tez va yaxshi</td></tr>
+        <tr><td>zstd -19</td><td><code>-I 'zstd -19'</code></td><td>15.8 %</td><td>30 s</td><td>xz darajasida, lekin tez ochiladi</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="i"><h4>Oʻlchov</h4><p>44 MB Python matn fayllari, 2 yadroli VM. Matn 4–7 marta siqiladi; rasm, video, <code>.gz</code> — deyarli siqilmaydi.</p></div>
+      <div class="card" data-n="→"><h4>Avtomatik tanlash</h4><p><code>tar -caf a.tar.zst dir/</code> — <code>-a</code> format ni fayl kengaytmasidan oladi.</p></div>
+      <div class="card" data-n="📦"><h4>Paket</h4><p><code>zstd</code> CLI: <code>sudo apt install zstd</code> (Rocky: <code>dnf</code>). Ubuntu 24.04 da odatda bor.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Tanlab arxivlash</div>
+  <h2><code>--exclude</code>, bitta fayl, huquqlar</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ tar --zstd -cf app.tar.zst \
+    --exclude=node_modules --exclude='*.log' \
+    -C /srv app
+$ tar -tf app.tar.zst | grep -c node_modules
+0
+$ tar -xzf backup.tgz -C /tmp/r etc/app/config.yml
+$ sudo tar -xpf site.tar -C /var/www   # -p: huquqlar aynan</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nisbiy yoʻllar</h4><p><code>-C /srv app</code> — arxivda <code>app/…</code>. <code>tar -czf a.tgz /srv/app</code> ham ishlaydi, lekin «Removing leading '/' from member names» deb ogohlantiradi.</p></div>
+      <div class="card" data-n="2"><h4>Huquqlar</h4><p>Oddiy foydalanuvchida <code>tar -x</code> huquqlardan <code>umask</code> ni ayiradi. Aynan tiklash — <code>-p</code>; egalarini tiklash — faqat <code>sudo</code>.</p></div>
+      <div class="card" data-n="3"><h4>Ochishdan oldin koʻring</h4><p><code>tar -tf</code> — ichida <code>../</code> yoki <code>/</code> bilan boshlanuvchi yoʻl yoʻqligini tekshiring.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Inkremental zaxira</div>
+  <h2>Har kuni toʻliq emas — faqat oʻzgarganini</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+# yakshanba: toʻliq
+$ tar --listed-incremental=/backup/snap.snar \
+    -czf /backup/full.tgz -C /srv data
+# dushanba: farq
+$ tar --listed-incremental=/backup/snap.snar \
+    -czf /backup/inc-mon.tgz -C /srv data
+# tiklash
+$ tar --listed-incremental=/dev/null -xzf full.tgz -C /restore
+$ tar --listed-incremental=/dev/null -xzf inc-mon.tgz -C /restore</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>.snar fayli</h4><p>Oldingi arxivda nima borligi yoziladi. Keyingi ishga tushishda faqat yangi va oʻzgargan fayllar olinadi.</p></div>
+      <div class="card" data-n="2"><h4>Yangi toʻliq</h4><p>Haftada bir marta: <code>snap.snar</code> ni oʻchiring (yoki nusxa oling) — keyingi arxiv yana toʻliq boʻladi.</p></div>
+      <div class="card" data-n="3"><h4>Amalda</h4><p>Koʻp hollarda <code>restic</code> / <code>borg</code> ishlatiladi — ular shu gʻoyani deduplikatsiya va shifrlash bilan qiladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Katta fayllar va Windows</div>
+  <h2><code>split</code>, <code>zip</code>, SSH orqali oqim</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ split -b 2G db-dump.tar.zst db.part_
+$ ls
+db.part_aa db.part_ab db.part_ac
+$ cat db.part_* &gt; db-dump.tar.zst   # qayta yigʻish
+$ zip -r report.zip docs/
+$ unzip -l report.zip
+$ tar -czf - /srv/data | ssh backup@nas 'cat &gt; data.tgz'
+$ ssh web1 'sudo tar -czf - /etc/nginx' &gt; nginx-web1.tgz</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>split</h4><p>FAT32 (4 GB limiti), pochta yoki yuklash limitlari uchun. Qismlar <code>cat</code> bilan tartib boʻyicha birlashtiriladi.</p></div>
+      <div class="card" data-n="2"><h4>zip</h4><p>Windows foydalanuvchisiga yuborish uchun. Linux da — <code>tar</code>: <code>zip</code> egalik va huquqlarni toʻliq saqlamaydi.</p></div>
+      <div class="card" data-n="3"><h4><code>-f -</code></h4><p>Arxivni faylga emas, <code>stdout</code> ga yozadi — diskda vaqtinchalik fayl kerak emas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · rsync</div>
+  <h2>Faqat farqni koʻchirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ rsync -av --delete -n /srv/app/ /backup/app/   # sinov
+$ rsync -av --delete /srv/app/ /backup/app/
+$ rsync -avz --progress /srv/app/ deploy@web2:/srv/app/
+$ rsync -avz --exclude='*.log' -e 'ssh -p 2222' \
+    ./site/ deploy@web2:/var/www/site/</pre>
+      <table class="tbl">
+        <tr><th>Flag</th><th>Maʼnosi</th></tr>
+        <tr><td><code>-a</code></td><td>arxiv: rekursiv + huquq, vaqt, havola</td></tr>
+        <tr><td><code>-v</code> / <code>--progress</code></td><td>nima koʻchyapti</td></tr>
+        <tr><td><code>-z</code></td><td>tarmoqda siqish</td></tr>
+        <tr><td><code>--delete</code></td><td>manbada yoʻq fayllarni manzildan oʻchirish</td></tr>
+        <tr><td><code>-n</code></td><td>dry-run — hech narsa qilmasdan koʻrsatish</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="!"><h4>Oxiridagi <code>/</code></h4><p><code>rsync src/ dst/</code> — <code>src</code> ichidagilari <code>dst</code> ga. <code>rsync src dst/</code> — <code>dst/src/</code> papkasi paydo boʻladi.</p></div>
+      <div class="alert"><b><code>--delete</code> xavfli.</b> Manba va manzilni adashtirsangiz — zaxira oʻchadi. Har doim avval <code>-n</code>.</div>
+      <div class="card" data-n="📦"><h4>Ikki tomonda</h4><p><code>rsync</code> ikkala serverda ham oʻrnatilgan boʻlishi kerak.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Butunlik</div>
+  <h2>Zaxira buzilmaganini qanday bilamiz</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sha256sum app-2026-10-30.tar.zst &gt; app-2026-10-30.tar.zst.sha256
+$ scp app-2026-10-30.tar.zst* backup@nas:/backup/
+$ ssh backup@nas 'cd /backup &amp;&amp; sha256sum -c app-2026-10-30.tar.zst.sha256'
+app-2026-10-30.tar.zst: OK
+$ zstd -t app-2026-10-30.tar.zst        # arxiv oʻqiladimi
+$ tar --zstd -tf app-2026-10-30.tar.zst &gt; /dev/null &amp;&amp; echo OK</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nazorat summa</h4><p>Fayl bir bit oʻzgarsa ham <code>sha256</code> butunlay boshqacha boʻladi. Yuklab olingan ISO va binarlar ham shunday tekshiriladi.</p></div>
+      <div class="card" data-n="2"><h4>Tiklash mashqi</h4><p>Eng ishonchli tekshiruv: boshqa serverda arxivni ochib, ilovani ishga tushirish.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · Real holat</div>
+  <h2>Tungi zaxira skripti — hammasi birga</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+#!/usr/bin/env bash
+set -euo pipefail
+SRC=/srv/app DST=/backup DAYS=14
+NAME="app-$(date +%F_%H%M).tar.zst"
+nice -n 10 tar --zstd -cf "$DST/$NAME" \
+  --exclude='*.log' -C "$(dirname "$SRC")" "$(basename "$SRC")"
+(cd "$DST" &amp;&amp; sha256sum "$NAME" &gt; "$NAME.sha256")
+rsync -a "$DST/" backup@nas:/backup/web1/
+find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="→"><h4>Bogʻlanish</h4><p>Bash (Dars 8) + <code>find</code> (Dars 4) + <code>nice</code> (Dars 6) + bugungi <code>tar</code>, <code>sha256sum</code>, <code>rsync</code>. Ishga tushirish — cron (Dars 9) yoki timer (Dars 11).</p></div>
+      <div class="card" data-n="1"><h4>Rotatsiya</h4><p><code>find -mtime +14 -delete</code> — 14 kundan eski arxivlar. Diskning toʻlib qolishi — eng koʻp uchraydigan zaxira xatosi.</p></div>
+      <div class="card" data-n="2"><h4>Offsite</h4><p><code>rsync</code> boshqa serverga (3-2-1 dagi «1»).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Tipik xatolar</div>
+  <h2>Zaxirada 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>rsync — / siz</h4><div class="bad">rsync -a /srv/app /backup/app/</div><div class="good">rsync -a /srv/app/ /backup/app/</div><p><code>/backup/app/app/</code> paydo boʻladi.</p></div>
+    <div class="err"><h4>--delete sinovsiz</h4><div class="bad">rsync -a --delete /backup/ /srv/</div><div class="good">rsync -an --delete … (avval -n)</div><p>Yoʻnalish adashsa — ishchi maʼlumot oʻchadi.</p></div>
+    <div class="err"><h4>-C siz ochish</h4><div class="bad">tar -xzf etc.tgz   # / da turib</div><div class="good">tar -xzf etc.tgz -C /tmp/restore</div><p>Joriy papkada ochiladi — <code>/</code> da boʻlsangiz, <code>/etc</code> ustiga yoziladi.</p></div>
+    <div class="err"><h4>Huquqlar yoʻqoldi</h4><div class="bad">tar -xf site.tar</div><div class="good">sudo tar -xpf site.tar</div><p>Huquq va egalar oʻzgarib, servis ishlamay qoladi.</p></div>
+    <div class="err"><h4>Rotatsiyasiz</h4><div class="bad">har kuni tar … &gt; /backup</div><div class="good">find /backup -mtime +14 -delete</div><p>Bir oydan keyin disk 100%, servis toʻxtaydi.</p></div>
+    <div class="err"><h4>Tekshirilmagan zaxira</h4><div class="bad">tar … &amp;&amp; echo done</div><div class="good">sha256sum -c; tiklash mashqi</div><p>Buzilgan arxiv kerak boʻlgan kuni bilinadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ chmod +x linux-part4-lab.sh
+$ ./linux-part4-lab.sh --setup A
+✓ ~/arch-lab/javoblar.txt
+✓ ~/arch-lab/project   (src, docs, logs, node_modules, .env)
+✓ ~/arch-lab/data.tar.gz, backup.tar.gz, perm.tar
+✓ ~/arch-lab/big.bin   (15 MB)
+✓ ~/arch-lab/mirror/old.txt    (eski fayl — A8)
+$ ./linux-part4-lab.sh --task A1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Natijalar</h4><p>Barcha arxivlar — <code>~/arch-lab/out/</code> ga. Javob: <code>A2:</code> — <code>~/arch-lab/javoblar.txt</code> da.</p></div>
+      <div class="card" data-n="2"><h4>Paketlar</h4><p><code>zstd</code>, <code>zip</code>, <code>unzip</code>, <code>rsync</code>. Yetishmasa — <code>--setup A</code> aytadi.</p></div>
+      <div class="card" data-n="3"><h4>Qayta boshlash</h4><p><code>rm -rf ~/arch-lab &amp;&amp; ./linux-part4-lab.sh --setup A</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">A1–A5</span></div>
+  <h2>Dars 10 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A1"><p><code>~/arch-lab/project</code> → <code>~/arch-lab/out/project.tar.gz</code>; arxivda yoʻllar <code>project/…</code> bilan boshlansin.</p><div class="chk"><code>./linux-part4-lab.sh --check A1</code></div><div class="hint"><code>tar -czf … -C ~/arch-lab project</code></div></div>
+    <div class="task" data-id="A2"><p><code>data.tar.gz</code> da nechta oddiy fayl bor? → <code>A2:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A2</code></div><div class="hint"><code>tar -tvzf … | grep -c '^-'</code></div></div>
+    <div class="task" data-id="A3"><p><code>backup.tar.gz</code> dan faqat <code>etc/app/config.yml</code> ni <code>~/arch-lab/restore/</code> ga chiqaring.</p><div class="chk"><code>./linux-part4-lab.sh --check A3</code></div><div class="hint">Arxivdagi yoʻlni oxirida koʻrsating, <code>-C</code> bilan.</div></div>
+    <div class="task" data-id="A4"><p><code>project</code> → <code>out/clean.tar.zst</code>: zstd, <code>node_modules</code> va <code>*.log</code> siz.</p><div class="chk"><code>./linux-part4-lab.sh --check A4</code></div><div class="hint"><code>tar --zstd -cf … --exclude=node_modules --exclude='*.log' -C …</code></div></div>
+    <div class="task" data-id="A5"><p><code>out/clean.tar.zst.sha256</code> — <code>sha256sum -c</code> dan oʻtsin.</p><div class="chk"><code>./linux-part4-lab.sh --check A5</code></div><div class="hint"><code>out</code> papkasi ichida turib yarating — fayl yoʻli nisbiy boʻlsin.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">A6–A10</span> ★</div>
+  <h2>Dars 10 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="A6 ★"><p>Inkremental: <code>out/full.tar.gz</code> + <code>out/snap.snar</code>, keyin <code>project/src/new.py</code> qoʻshib — <code>out/incr1.tar.gz</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A6</code></div><div class="hint">Ikkala buyruqda ham ayni <code>--listed-incremental=out/snap.snar</code>.</div></div>
+    <div class="task" data-id="A7 ★"><p><code>big.bin</code> → 5 MB lik qismlar <code>out/parts/big.part_*</code>; birlashtirib <code>sha256</code> ni solishtiring.</p><div class="chk"><code>./linux-part4-lab.sh --check A7</code></div><div class="hint"><code>split -b 5M</code>, <code>cat … | sha256sum</code>.</div></div>
+    <div class="task" data-id="A8 ★"><p><code>project</code> ichidagilarini <code>mirror/</code> ga <code>rsync</code> qiling; ortiqcha <code>old.txt</code> oʻchsin.</p><div class="chk"><code>./linux-part4-lab.sh --check A8</code></div><div class="hint">Avval <code>-n</code>. Manba oxiridagi <code>/</code> va <code>--delete</code>.</div></div>
+    <div class="task" data-id="A9 ★"><p><code>perm.tar</code> → <code>perm-restore/</code>: huquqlar (<code>775</code>, <code>666</code>) va vaqt aynan saqlansin.</p><div class="chk"><code>./linux-part4-lab.sh --check A9</code></div><div class="hint"><code>tar -xpf</code>. <code>-p</code> siz <code>umask</code> huquqni kesadi.</div></div>
+    <div class="task" data-id="A10 ★"><p>Faqat <code>project/docs</code> → <code>out/report.zip</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check A10</code></div><div class="hint"><code>cd ~/arch-lab &amp;&amp; zip -r out/report.zip project/docs</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 10 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — A6–A10: <code>./linux-part4-lab.sh --check A</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Oʻlchab koʻring</b> — <code>/usr/share</code> ni gzip, xz va zstd bilan arxivlang (<code>time</code>). Jadval: hajm va vaqt. Xulosangiz qaysi biri kundalik zaxira uchun?</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: tungi zaxira v2</b> — Dars 9 dagi <code>backup.sh</code> ni yangilang: <code>tar --zstd</code>, <code>--exclude='*.log'</code>, nomida sana va vaqt. Har arxiv yoniga <code>.sha256</code> fayli; skript oxirida <code>sha256sum -c</code> bilan tekshirsin. <code>DAYS</code> (standart 7) dan eski arxivlar va ularning <code>.sha256</code> lari oʻchsin. <code>rsync</code> bilan <code>~/offsite/</code> ga nusxa (boshqa server oʻrnida). Tiklash mashqi: arxivni <code>/tmp/restore</code> ga ochib, <code>diff -r</code> bilan manbaga solishtiring. Isbot — skrinshot.</p></div>
+  </div>
+  <div class="box">Keyingi dars: systemd — servislar, loglar va timerlar.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 10</div>
+  <h2>Arxiv va zaxira — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>tar</h5><dl>
+      <dt><code>tar -czf a.tgz -C /src …</code></dt><dd>yaratish</dd>
+      <dt><code>tar -tvzf a.tgz</code></dt><dd>koʻrish</dd>
+      <dt><code>tar -xzf a.tgz -C /dst</code></dt><dd>ochish</dd>
+      <dt><code>tar -xzf a.tgz path/file</code></dt><dd>bitta fayl</dd>
+      <dt><code>tar -xpf a.tar</code></dt><dd>huquqlar bilan</dd></dl></div>
+    <div class="cs"><h5>Siqish</h5><dl>
+      <dt><code>-z</code> gzip</dt><dd>universal</dd>
+      <dt><code>-J</code> xz</dt><dd>eng kichik, sekin</dd>
+      <dt><code>--zstd</code></dt><dd>tez va yaxshi</dd>
+      <dt><code>tar -caf a.tar.zst d</code></dt><dd>kengaytma boʻyicha</dd>
+      <dt><code>zstd -t f.zst</code></dt><dd>butunlik</dd></dl></div>
+    <div class="cs"><h5>Tanlash</h5><dl>
+      <dt><code>--exclude='*.log'</code></dt><dd>chiqarib tashlash</dd>
+      <dt><code>--exclude=node_modules</code></dt><dd>papka</dd>
+      <dt><code>--listed-incremental=s…</code></dt><dd>inkremental</dd>
+      <dt><code>tar -czf - dir | ssh h …</code></dt><dd>oqim</dd>
+      <dt><code>nice -n 10 tar …</code></dt><dd>past prioritet</dd></dl></div>
+    <div class="cs"><h5>Boshqa formatlar</h5><dl>
+      <dt><code>zip -r a.zip dir</code></dt><dd>Windows uchun</dd>
+      <dt><code>unzip -l a.zip</code></dt><dd>koʻrish</dd>
+      <dt><code>unzip a.zip -d dst</code></dt><dd>ochish</dd>
+      <dt><code>split -b 2G f part_</code></dt><dd>boʻlish</dd>
+      <dt><code>cat part_* &gt; f</code></dt><dd>yigʻish</dd></dl></div>
+    <div class="cs"><h5>rsync</h5><dl>
+      <dt><code>rsync -avn --delete src/ dst/</code></dt><dd>avval sinov</dd>
+      <dt><code>rsync -av --delete src/ dst/</code></dt><dd>oyna</dd>
+      <dt><code>rsync -avz src/ u@h:/d/</code></dt><dd>tarmoq</dd>
+      <dt><code>--exclude='*.log'</code></dt><dd>chiqarish</dd>
+      <dt><code>src/</code> vs <code>src</code></dt><dd>ichidagisi / papkaning oʻzi</dd></dl></div>
+    <div class="cs"><h5>Butunlik</h5><dl>
+      <dt><code>sha256sum f &gt; f.sha256</code></dt><dd>summa</dd>
+      <dt><code>sha256sum -c f.sha256</code></dt><dd>tekshirish</dd>
+      <dt><code>find /backup -mtime +14 -delete</code></dt><dd>rotatsiya</dd>
+      <dt>3-2-1</dt><dd>3 nusxa, 2 muhit, 1 tashqarida</dd>
+      <dt><code>diff -r src restore</code></dt><dd>tiklash mashqi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 10 · Xulosa</div>
+  <h2>Tiklab koʻrilgan zaxira — haqiqiy zaxira</h2>
+  <p class="lead"><code>tar</code> + zstd — arxiv; <code>rsync</code> — boshqa joyga nusxa; <code>sha256sum</code> — butunlik; <code>find -mtime</code> — rotatsiya; cron yoki timer — avtomatika. Va oyda bir marta — tiklash mashqi.</p>
+  <div class="points"><div><code>tar --zstd -cf … -C …</code></div><div><code>rsync -a --delete src/ dst/</code></div><div>3-2-1 + tiklash mashqi</div></div>
+</section>
+
+</body>
+</html>

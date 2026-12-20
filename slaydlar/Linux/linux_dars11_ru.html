@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Урок 11 — systemd · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): systemd/PID 1, yunit turlari, systemctl, journalctl, unit fayl, drop-in, Type=/Restart=, bogʻliqliklar, timer (OnCalendar), sandboxing
+     Kerak boʻladi: Linux · Dars 1–10 (sudo, foydalanuvchilar Dars 5, jarayonlar Dars 6, cron Dars 9, zaxira skripti Dars 10) -->
+<body data-modul="Linux" data-dars="11">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Урок 11 · 2 часа</div>
+  <h1>systemd</h1>
+  <div class="sub">Управление сервисами, написание собственного сервиса, логи и таймеры</div>
+  <div class="goal"><b>Цель главы:</b> управлять сервисами через <code>systemctl</code>, превращать приложение в сервис systemd, читать логи через <code>journalctl</code> и писать timer вместо cron.</div>
+  <div class="chips">Разберём: <span>PID 1</span><span>типы юнитов</span><span><code>systemctl</code></span><span>unit-файл</span><span><code>Restart=</code></span><span>зависимости</span><span><code>journalctl</code></span><span>timer</span><span>лаба</span></div>
+  <div class="date">Linux · Урок 11 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Что такое systemd</div>
+  <h2>PID 1 — «дирижёр» системы</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Тип юнита</th><th>Что это</th><th>Пример</th></tr>
+        <tr><td><code>.service</code></td><td>сервис / демон</td><td><code>nginx.service</code>, <code>ssh.service</code></td></tr>
+        <tr><td><code>.timer</code></td><td>расписание (вместо cron)</td><td><code>apt-daily.timer</code></td></tr>
+        <tr><td><code>.socket</code></td><td>порт всегда открыт, сервис запускается при подключении</td><td><code>ssh.socket</code> (Ubuntu 24.04)</td></tr>
+        <tr><td><code>.target</code></td><td>группа юнитов / состояние</td><td><code>multi-user.target</code></td></tr>
+        <tr><td><code>.mount</code></td><td>точка монтирования (в том числе из <code>fstab</code>)</td><td><code>home.mount</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Что делает</h4><p>При загрузке запускает сервисы в правильном порядке и параллельно, перезапускает упавшие, собирает логи.</p></div>
+      <div class="card" data-n="2"><h4>Везде одинаково</h4><p>Ubuntu, Rocky, Debian, Fedora — одни и те же команды. Старый способ: <code>service nginx restart</code>, <code>/etc/init.d/</code>.</p></div>
+      <div class="card" data-n="3"><h4>Исключение</h4><p>Внутри контейнера Docker systemd обычно нет — там один процесс (в блоке Docker).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · systemctl</div>
+  <h2>Управление сервисом</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ systemctl status nginx
+● nginx.service - A high performance web server
+   Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled)
+   Active: active (running) since Mon 2026-11-02 09:01:12; 2h ago
+ Main PID: 905 (nginx)
+   Memory: 6.1M
+$ sudo systemctl restart nginx
+$ sudo systemctl reload nginx       # конфиг, без перерыва
+$ sudo systemctl enable --now nginx # сейчас + при загрузке
+$ systemctl is-active nginx; systemctl is-enabled nginx</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Команда</th><th>Что делает</th></tr>
+        <tr><td><code>start</code> / <code>stop</code></td><td>включить / выключить сейчас</td></tr>
+        <tr><td><code>restart</code></td><td>остановить и запустить заново</td></tr>
+        <tr><td><code>reload</code></td><td>перечитать конфиг (если сервис поддерживает)</td></tr>
+        <tr><td><code>enable</code> / <code>disable</code></td><td>автозапуск при загрузке / нет</td></tr>
+        <tr><td><code>--now</code></td><td><code>enable</code> + <code>start</code> вместе</td></tr>
+        <tr><td><code>mask</code></td><td>сделать запуск невозможным вообще</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><code>start</code> и <code>enable</code> — разные вещи: одно «сейчас», другое «после перезагрузки». Часто нужны оба.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Просмотр состояния</div>
+  <h2>Что работает, а что упало</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ systemctl --failed
+  UNIT             LOAD   ACTIVE SUB    DESCRIPTION
+● myapp.service    loaded failed failed My App
+$ systemctl list-units --type=service --state=running
+$ systemctl list-unit-files --state=enabled | head
+$ systemctl list-timers
+$ systemctl cat nginx             # текст unit-файла
+$ systemctl show -p MainPID,Restart nginx</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>failed</h4><p>Сервис завершился с ошибкой. Первый шаг: <code>systemctl status X</code> и <code>journalctl -u X -n 50</code>.</p></div>
+      <div class="card" data-n="2"><h4>list-timers</h4><p>Все таймеры со временем следующего и предыдущего запуска.</p></div>
+      <div class="card" data-n="3"><h4>Для скриптов</h4><p><code>is-active -q</code>, <code>show -p … --value</code> — вывод короткий, удобен в условиях.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Где лежат unit-файлы</div>
+  <h2><code>/usr/lib</code> — пакетные, <code>/etc</code> — ваши</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Место</th><th>Кто пишет</th><th>Приоритет</th></tr>
+        <tr><td><code>/usr/lib/systemd/system/</code></td><td>пакеты (<code>apt</code>, <code>dnf</code>)</td><td>низкий</td></tr>
+        <tr><td><code>/etc/systemd/system/</code></td><td>администратор — ваши сервисы</td><td>высокий</td></tr>
+        <tr><td><code>/etc/systemd/system/X.service.d/*.conf</code></td><td>drop-in — частичное изменение</td><td>самый высокий</td></tr>
+        <tr><td><code>/run/systemd/system/</code></td><td>временные (runtime)</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo systemctl edit nginx
+### /etc/systemd/system/nginx.service.d/override.conf
+[Service]
+LimitNOFILE=65535
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart nginx
+$ systemctl cat nginx | tail -3</pre>
+    </div>
+  </div>
+  <div class="alert">Не редактируйте пакетный файл (<code>/usr/lib/…</code>) — при обновлении он перезапишется. Для изменений — <code>systemctl edit</code> (drop-in).</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Собственный сервис</div>
+  <h2>Превращаем приложение в сервис systemd</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/systemd/system/shop.service">
+[Unit]
+Description=Fido Shop API
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=shop
+WorkingDirectory=/srv/shop
+EnvironmentFile=/etc/shop/shop.env
+ExecStart=/srv/shop/.venv/bin/python -m shop.api
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target</pre>
+      <pre class="term">
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable --now shop</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Ключ</th><th>Значение</th></tr>
+        <tr><td><code>ExecStart</code></td><td>команда с полным путём (не shell!)</td></tr>
+        <tr><td><code>User</code></td><td>от чьего имени (не <code>root</code> — Урок 5)</td></tr>
+        <tr><td><code>WorkingDirectory</code></td><td>текущая папка</td></tr>
+        <tr><td><code>Environment</code> / <code>EnvironmentFile</code></td><td>переменные / файл <code>.env</code></td></tr>
+        <tr><td><code>Restart=on-failure</code></td><td>при завершении с ошибкой — перезапуск</td></tr>
+        <tr><td><code>WantedBy=multi-user.target</code></td><td>куда подключает <code>enable</code></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Type и Restart</div>
+  <h2>Как запускается сервис и когда перезапускается</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>Type=</code></th><th>Когда</th></tr>
+        <tr><td><code>simple</code> (по умолчанию)</td><td>процесс работает на переднем плане — большинство приложений (Python, Node, Go)</td></tr>
+        <tr><td><code>exec</code></td><td>как <code>simple</code>, но если программа не найдена — сразу ошибка</td></tr>
+        <tr><td><code>forking</code></td><td>старые демоны сами уходят в фон (нужен <code>PIDFile=</code>)</td></tr>
+        <tr><td><code>oneshot</code></td><td>выполняется один раз и завершается — скрипты, сервисы timer</td></tr>
+        <tr><td><code>notify</code></td><td>программа сообщает systemd «я готова» (не <code>nginx</code>, а <code>sd_notify</code>)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>Restart=</code></th><th>Когда перезапускает</th></tr>
+        <tr><td><code>no</code> (по умолчанию)</td><td>никогда</td></tr>
+        <tr><td><code>on-failure</code></td><td>код ошибки, сигнал, timeout</td></tr>
+        <tr><td><code>always</code></td><td>всегда (кроме ручной остановки)</td></tr>
+      </table>
+      <div class="box">Защита от бесконечных перезапусков: <code>StartLimitBurst=5</code> и <code>StartLimitIntervalSec=60</code> (в <code>[Unit]</code>) — если сервис упал 5 раз за 60 с, systemd прекращает попытки.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Зависимости</div>
+  <h2>Кто за кем запускается</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>network-online.target</b></div><div class="ar w" data-l="After= + Wants="></div>
+          <div class="nd on"><b>webapp.service</b></div>
+        </div>
+        <div class="flow">
+          <div class="nd"><b>postgresql.service</b></div><div class="ar w" data-l="After= + Requires="></div>
+          <div class="nd on"><b>webapp.service</b></div><div class="ar w" data-l="WantedBy="></div>
+          <div class="nd or"><b>multi-user.target</b></div>
+        </div>
+      </div>
+      <ul class="dots">
+        <li><code>After</code> — порядок (после кого)</li>
+        <li><code>Wants</code> — мягкая зависимость</li>
+        <li><code>Requires</code> — если он остановится, остановлюсь и я</li>
+        <li><code>WantedBy</code> — куда подключает <code>enable</code></li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>After=</code> ≠ <code>Requires=</code></h4><p><code>After</code> — только порядок. <code>Wants</code> / <code>Requires</code> — «запусти и его». Обычно пишутся парой.</p></div>
+      <div class="card" data-n="2"><h4><code>network-online.target</code></h4><p>После получения IP-адреса. Для сервисов, подключающихся к внешней БД или API.</p></div>
+      <div class="card" data-n="3"><h4>Проверка</h4><p><code>systemctl list-dependencies shop</code>, время загрузки: <code>systemd-analyze blame</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · journalctl</div>
+  <h2>Все логи — в одном месте</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ journalctl -u nginx -n 50          # последние 50 строк
+$ journalctl -u nginx -f             # в реальном времени
+$ journalctl -u shop --since "10 min ago"
+$ journalctl -u shop --since today -p err
+$ journalctl -b -p warning           # с этой загрузки
+$ journalctl -k | tail               # ядро (OOM, диск)
+$ journalctl --disk-usage
+$ sudo journalctl --vacuum-time=14d</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Флаг</th><th>Значение</th></tr>
+        <tr><td><code>-u X</code></td><td>только юнит X</td></tr>
+        <tr><td><code>-f</code></td><td>наблюдение в реальном времени (как <code>tail -f</code>)</td></tr>
+        <tr><td><code>-n N</code></td><td>последние N строк</td></tr>
+        <tr><td><code>--since</code> / <code>--until</code></td><td>интервал времени</td></tr>
+        <tr><td><code>-p err</code></td><td>уровень <code>err</code> и серьёзнее</td></tr>
+        <tr><td><code>-b</code> / <code>-b -1</code></td><td>текущая / предыдущая загрузка</td></tr>
+        <tr><td><code>-o json-pretty</code></td><td>машиночитаемый формат</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Если приложение пишет в <code>stdout</code> / <code>stderr</code>, systemd забирает всё в журнал. Отдельный лог-файл не нужен.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Таймеры</div>
+  <h2>Вместо cron — systemd timer</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/systemd/system/backup.service">
+[Unit]
+Description=Nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup.sh</pre>
+      <pre class="term" data-title="/etc/systemd/system/backup.timer">
+[Unit]
+Description=Run backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo systemctl enable --now backup.timer
+$ systemctl list-timers backup.timer
+$ systemd-analyze calendar '*:0/15'
+  Original form: *:0/15
+Normalized form: *-*-* *:00/15:00
+$ sudo systemctl start backup.service   # ручная проверка</pre>
+      <table class="tbl">
+        <tr><th>cron</th><th>timer</th></tr>
+        <tr><td><code>*/15 * * * *</code></td><td><code>OnCalendar=*:0/15</code></td></tr>
+        <tr><td><code>30 2 * * *</code></td><td><code>OnCalendar=*-*-* 02:30</code></td></tr>
+        <tr><td>пропущенная работа теряется</td><td><code>Persistent=true</code> — выполнится позже</td></tr>
+        <tr><td>лог — <code>&gt;&gt; file 2&gt;&amp;1</code></td><td>лог — <code>journalctl -u backup</code></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Безопасность</div>
+  <h2>Запираем сервис в клетку — несколько строк</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="shop.service — дополнение к [Service]">
+[Service]
+User=shop
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/shop/data
+ProtectHome=true
+PrivateTmp=true</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>ProtectSystem=strict</code></h4><p>Вся файловая система только для чтения; запись — только в <code>ReadWritePaths</code>.</p></div>
+      <div class="card" data-n="2"><h4><code>NoNewPrivileges</code></h4><p>Процесс не сможет повысить права через <code>sudo</code> или SUID.</p></div>
+      <div class="card" data-n="3"><h4>Оценка</h4><p><code>systemd-analyze security shop</code> — оценка от 0 (хорошо) до 10 (опасно) и рекомендации.</p></div>
+    </div>
+  </div>
+  <div class="box">Даже при взломе приложения ущерб ограничен его папкой — продолжение принципа «наименьших привилегий» из Урока 5.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Типичные ошибки</div>
+  <h2>6 типичных ошибок в systemd</h2>
+  <div class="errs">
+    <div class="err"><h4>Забыли daemon-reload</h4><div class="bad">nano shop.service; systemctl restart shop</div><div class="good">systemctl daemon-reload; restart shop</div><p>systemd использует старый unit-файл (выводит предупреждение).</p></div>
+    <div class="err"><h4>Относительная / shell-команда</h4><div class="bad">ExecStart=python app.py &gt; log</div><div class="good">ExecStart=/usr/bin/python3 /srv/app/app.py</div><p><code>ExecStart</code> — не shell: нужен полный путь, <code>&gt;</code> и <code>|</code> не работают.</p></div>
+    <div class="err"><h4>start есть, enable нет</h4><div class="bad">systemctl start shop</div><div class="good">systemctl enable --now shop</div><p>После перезагрузки сервис не запустится.</p></div>
+    <div class="err"><h4>Правка пакетного файла</h4><div class="bad">nano /usr/lib/systemd/system/nginx.service</div><div class="good">systemctl edit nginx</div><p>При обновлении ваши изменения пропадут.</p></div>
+    <div class="err"><h4>От имени root</h4><div class="bad">User=root</div><div class="good">User=shop</div><p>Если приложение взломают — взломан весь сервер.</p></div>
+    <div class="err"><h4>Приложение уходит в фон</h4><div class="bad">ExecStart=/srv/app/run --daemon</div><div class="good">ExecStart=/srv/app/run --foreground</div><p>systemd теряет процесс и считает сервис «завершённым».</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part4-lab.sh --setup S
+✓ ~/sys-lab/javoblar.txt
+✓ /srv/webapp/index.html
+$ sudo -v
+$ ./linux-part4-lab.sh --task S3
+$ ./linux-part4-lab.sh --check S3</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>Нужна ВМ.</b> В WSL и контейнерах systemd часто нет — <code>--setup S</code> это определит.</div>
+      <div class="card" data-n="1"><h4>Ответы</h4><p><code>~/sys-lab/javoblar.txt</code>: <code>S1:</code>, <code>S2:</code>, <code>S5:</code>.</p></div>
+      <div class="card" data-n="2"><h4>Очистка</h4><p><code>./linux-part4-lab.sh --clean S</code> — удаляются сервисы <code>webapp</code> и <code>sys-report</code>, пользователь <code>webapp</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">S1–S5</span></div>
+  <h2>Урок 11 — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S1"><p>Сколько юнитов в состоянии <code>failed</code>? → <code>S1:</code> (может быть и <code>0</code>).</p><div class="chk"><code>./linux-part4-lab.sh --check S1</code></div><div class="hint"><code>systemctl --failed</code></div></div>
+    <div class="task" data-id="S2"><p>Main PID сервиса <code>cron</code> (Rocky: <code>crond</code>) → <code>S2:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S2</code></div><div class="hint"><code>systemctl status cron</code> или <code>systemctl show -p MainPID --value cron</code></div></div>
+    <div class="task" data-id="S3"><p><code>webapp.service</code>: <code>python3 -m http.server 8090 --bind 127.0.0.1</code> из <code>/srv/webapp</code>. Запустите.</p><div class="chk"><code>./linux-part4-lab.sh --check S3</code></div><div class="hint"><code>WorkingDirectory=</code>, <code>ExecStart=/usr/bin/python3 …</code>, затем <code>daemon-reload</code> + <code>start</code>. Проверка: <code>curl -I 127.0.0.1:8090</code>.</div></div>
+    <div class="task" data-id="S4"><p><code>webapp</code> должен автоматически запускаться при загрузке.</p><div class="chk"><code>./linux-part4-lab.sh --check S4</code></div><div class="hint"><code>[Install] WantedBy=multi-user.target</code> + <code>enable</code>.</div></div>
+    <div class="task" data-id="S5"><p>Main PID сервиса <code>webapp</code> → <code>S5:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S5</code></div><div class="hint"><code>systemctl status webapp</code></div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаба · <span class="lat">S6–S10</span> ★</div>
+  <h2>Урок 11 — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S6 ★"><p>Если <code>webapp</code> упадёт — он должен сам перезапуститься. Проверьте через <code>kill -9</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S6</code></div><div class="hint"><code>Restart=on-failure</code>, <code>RestartSec=2</code>. <code>NRestarts</code> ≥ 1.</div></div>
+    <div class="task" data-id="S7 ★"><p>Добавьте <code>APP_ENV=prod</code>, не меняя основной файл.</p><div class="chk"><code>./linux-part4-lab.sh --check S7</code></div><div class="hint"><code>sudo systemctl edit webapp</code> → <code>[Service]</code> <code>Environment=APP_ENV=prod</code>.</div></div>
+    <div class="task" data-id="S8 ★"><p><code>webapp</code> должен работать от имени системного пользователя <code>webapp</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S8</code></div><div class="hint"><code>useradd -r -s /usr/sbin/nologin webapp</code>, <code>User=webapp</code>.</div></div>
+    <div class="task" data-id="S9 ★"><p><code>sys-report.service</code> (oneshot) + <code>sys-report.timer</code> (каждые 15 минут, <code>Persistent=true</code>). Один раз запустите сервис и вручную.</p><div class="chk"><code>./linux-part4-lab.sh --check S9</code></div><div class="hint"><code>OnCalendar=*:0/15</code>, <code>enable --now sys-report.timer</code>, <code>start sys-report.service</code>. Лог: <code>/var/log/sys-report.log</code>.</div></div>
+    <div class="task" data-id="S10 ★"><p><code>webapp</code> должен запускаться после готовности сети.</p><div class="chk"><code>./linux-part4-lab.sh --check S10</code></div><div class="hint"><code>Wants=</code> и <code>After=network-online.target</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Домашнее задание к уроку 11</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — S6–S10: <code>./linux-part4-lab.sh --check S</code>. Результат и код — в группу.</p></div>
+    <div class="task"><p><b>2. Анализ</b> — <code>systemd-analyze blame | head</code> и <code>systemd-analyze security webapp</code> — запишите 3 самых медленных сервиса и оценку <code>webapp</code>.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: backup — через timer</b> — поместите скрипт backup из Урока 10 в <code>/usr/local/bin/backup.sh</code>. <code>backup.service</code> (oneshot, <code>User=</code> — отдельный пользователь, <code>Nice=10</code>) и <code>backup.timer</code> (каждый день в 02:30, <code>Persistent=true</code>, <code>RandomizedDelaySec=10m</code>). Удалите старую строку backup из cron — чтобы они не работали одновременно. Ошибка должна быть видна: <code>systemctl --failed</code> и <code>journalctl -u backup -p err</code>. Доказательство: скриншот <code>systemctl list-timers backup.timer</code> и <code>journalctl -u backup -n 20</code>.</p></div>
+  </div>
+  <div class="box">Следующий урок: диски, LVM и RAID.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Урок 11</div>
+  <h2>systemd — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Управление</h5><dl>
+      <dt><code>systemctl status X</code></dt><dd>состояние</dd>
+      <dt><code>systemctl restart X</code></dt><dd>заново</dd>
+      <dt><code>systemctl reload X</code></dt><dd>конфиг</dd>
+      <dt><code>systemctl enable --now …</code></dt><dd>сейчас + при загрузке</dd>
+      <dt><code>systemctl disable --now …</code></dt><dd>удалить</dd></dl></div>
+    <div class="cs"><h5>Просмотр</h5><dl>
+      <dt><code>systemctl --failed</code></dt><dd>упавшие</dd>
+      <dt><code>systemctl list-timers</code></dt><dd>таймеры</dd>
+      <dt><code>systemctl cat X</code></dt><dd>текст unit</dd>
+      <dt><code>systemctl show -p Main…</code></dt><dd>свойство</dd>
+      <dt><code>systemd-analyze blame</code></dt><dd>время загрузки</dd></dl></div>
+    <div class="cs"><h5>Unit-файл</h5><dl>
+      <dt><code>/etc/systemd/system/X.…</code></dt><dd>ваш сервис</dd>
+      <dt><code>systemctl edit X</code></dt><dd>drop-in</dd>
+      <dt><code>systemctl daemon-reload</code></dt><dd>после изменений</dd>
+      <dt><code>ExecStart=/toʻliq/yoʻl</code></dt><dd>не shell</dd>
+      <dt><code>WantedBy=multi-user.target</code></dt><dd>для enable</dd></dl></div>
+    <div class="cs"><h5>[Service]</h5><dl>
+      <dt><code>User=app</code></dt><dd>не root</dd>
+      <dt><code>Restart=on-failure</code></dt><dd>перезапуск</dd>
+      <dt><code>EnvironmentFile=/etc/x…</code></dt><dd>настройки</dd>
+      <dt><code>Type=oneshot</code></dt><dd>скрипт / timer</dd>
+      <dt><code>ProtectSystem=strict</code></dt><dd>защита</dd></dl></div>
+    <div class="cs"><h5>journalctl</h5><dl>
+      <dt><code>journalctl -u X -f</code></dt><dd>в реальном времени</dd>
+      <dt><code>journalctl -u X -n 50</code></dt><dd>последние 50</dd>
+      <dt><code>--since '10 min ago'</code></dt><dd>время</dd>
+      <dt><code>-p err</code></dt><dd>только ошибки</dd>
+      <dt><code>-b</code> | <code>-k</code></dt><dd>загрузка / ядро</dd></dl></div>
+    <div class="cs"><h5>Timer</h5><dl>
+      <dt><code>OnCalendar=*-*-* 02:30</code></dt><dd>каждый день</dd>
+      <dt><code>OnCalendar=*:0/15</code></dt><dd>каждые 15 минут</dd>
+      <dt><code>Persistent=true</code></dt><dd>выполнить пропущенное</dd>
+      <dt><code>systemd-analyze calendar …</code></dt><dd>проверка</dd>
+      <dt><code>WantedBy=timers.target</code></dt><dd>для enable</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Урок 11 · Итоги</div>
+  <h2>Приложение — сервис, лог — журнал, cron — timer</h2>
+  <p class="lead">Каждая постоянно работающая программа — сервис systemd: отдельный пользователь, <code>Restart=on-failure</code>, <code>enable --now</code>. При проблеме: <code>systemctl status</code> → <code>journalctl -u</code>. После изменений — <code>daemon-reload</code>.</p>
+  <div class="points"><div><code>systemctl enable --now</code></div><div><code>journalctl -u X -f</code></div><div><code>OnCalendar=</code> + <code>Persistent=true</code></div></div>
+</section>
+
+</body>
+</html>

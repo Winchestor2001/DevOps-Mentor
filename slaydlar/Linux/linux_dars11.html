@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 11 — systemd · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): systemd/PID 1, yunit turlari, systemctl, journalctl, unit fayl, drop-in, Type=/Restart=, bogʻliqliklar, timer (OnCalendar), sandboxing
+     Kerak boʻladi: Linux · Dars 1–10 (sudo, foydalanuvchilar Dars 5, jarayonlar Dars 6, cron Dars 9, zaxira skripti Dars 10) -->
+<body data-modul="Linux" data-dars="11">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 11 · 2 soat</div>
+  <h1>systemd</h1>
+  <div class="sub">Servislarni boshqarish, oʻz servisingizni yozish, loglar va timerlar</div>
+  <div class="goal"><b>Bob maqsadi:</b> <code>systemctl</code> bilan servislarni boshqarish, ilovani systemd servisiga aylantirish, <code>journalctl</code> bilan log oʻqish va cron oʻrniga timer yozish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>PID 1</span><span>yunit turlari</span><span><code>systemctl</code></span><span>unit fayl</span><span><code>Restart=</code></span><span>bogʻliqliklar</span><span><code>journalctl</code></span><span>timer</span><span>lab</span></div>
+  <div class="date">Linux · Dars 11 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · systemd nima</div>
+  <h2>PID 1 — tizimning «dirijyori»</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yunit turi</th><th>Nima</th><th>Misol</th></tr>
+        <tr><td><code>.service</code></td><td>servis / demon</td><td><code>nginx.service</code>, <code>ssh.service</code></td></tr>
+        <tr><td><code>.timer</code></td><td>jadval (cron oʻrniga)</td><td><code>apt-daily.timer</code></td></tr>
+        <tr><td><code>.socket</code></td><td>port ochiq turadi, ulanishda servis yonadi</td><td><code>ssh.socket</code> (Ubuntu 24.04)</td></tr>
+        <tr><td><code>.target</code></td><td>yunitlar guruhi / holat</td><td><code>multi-user.target</code></td></tr>
+        <tr><td><code>.mount</code></td><td>ulash nuqtasi (<code>fstab</code> dan ham)</td><td><code>home.mount</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Nima qiladi</h4><p>Yuklashda servislarni toʻgʻri tartibda va parallel ishga tushiradi, qulaganlarini qayta yoqadi, loglarni yigʻadi.</p></div>
+      <div class="card" data-n="2"><h4>Hamma joyda</h4><p>Ubuntu, Rocky, Debian, Fedora — bir xil buyruqlar. Eski usul: <code>service nginx restart</code>, <code>/etc/init.d/</code>.</p></div>
+      <div class="card" data-n="3"><h4>Istisno</h4><p>Docker konteyner ichida odatda systemd yoʻq — u yerda bitta jarayon (Docker blokida).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · systemctl</div>
+  <h2>Servisni boshqarish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ systemctl status nginx
+● nginx.service - A high performance web server
+   Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled)
+   Active: active (running) since Mon 2026-11-02 09:01:12; 2h ago
+ Main PID: 905 (nginx)
+   Memory: 6.1M
+$ sudo systemctl restart nginx
+$ sudo systemctl reload nginx       # konfig, uzilishsiz
+$ sudo systemctl enable --now nginx # hozir + yuklashda
+$ systemctl is-active nginx; systemctl is-enabled nginx</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>start</code> / <code>stop</code></td><td>hozir yoqish / oʻchirish</td></tr>
+        <tr><td><code>restart</code></td><td>toʻxtatib qayta yoqish</td></tr>
+        <tr><td><code>reload</code></td><td>konfigni qayta oʻqish (servis qoʻllasa)</td></tr>
+        <tr><td><code>enable</code> / <code>disable</code></td><td>yuklashda avtomatik / yoʻq</td></tr>
+        <tr><td><code>--now</code></td><td><code>enable</code> + <code>start</code> birga</td></tr>
+        <tr><td><code>mask</code></td><td>umuman ishga tushirib boʻlmaydigan qilish</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box"><code>start</code> va <code>enable</code> — alohida narsalar: biri «hozir», ikkinchisi «qayta yuklashdan keyin». Koʻpincha ikkalasi kerak.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Holatni koʻrish</div>
+  <h2>Nima ishlayapti va nima qulagan</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ systemctl --failed
+  UNIT             LOAD   ACTIVE SUB    DESCRIPTION
+● myapp.service    loaded failed failed My App
+$ systemctl list-units --type=service --state=running
+$ systemctl list-unit-files --state=enabled | head
+$ systemctl list-timers
+$ systemctl cat nginx             # unit fayl matni
+$ systemctl show -p MainPID,Restart nginx</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>failed</h4><p>Servis xato bilan tugagan. Birinchi qadam: <code>systemctl status X</code> va <code>journalctl -u X -n 50</code>.</p></div>
+      <div class="card" data-n="2"><h4>list-timers</h4><p>Keyingi va oldingi ishga tushish vaqti bilan barcha timerlar.</p></div>
+      <div class="card" data-n="3"><h4>Skript uchun</h4><p><code>is-active -q</code>, <code>show -p … --value</code> — chiqishi qisqa, shartlarda qulay.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Unit fayllar qayerda</div>
+  <h2><code>/usr/lib</code> — paketniki, <code>/etc</code> — sizniki</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Joy</th><th>Kim yozadi</th><th>Ustunlik</th></tr>
+        <tr><td><code>/usr/lib/systemd/system/</code></td><td>paketlar (<code>apt</code>, <code>dnf</code>)</td><td>past</td></tr>
+        <tr><td><code>/etc/systemd/system/</code></td><td>administrator — oʻz servislaringiz</td><td>yuqori</td></tr>
+        <tr><td><code>/etc/systemd/system/X.service.d/*.conf</code></td><td>drop-in — qisman oʻzgartirish</td><td>eng yuqori</td></tr>
+        <tr><td><code>/run/systemd/system/</code></td><td>vaqtinchalik (runtime)</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo systemctl edit nginx
+### /etc/systemd/system/nginx.service.d/override.conf
+[Service]
+LimitNOFILE=65535
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart nginx
+$ systemctl cat nginx | tail -3</pre>
+    </div>
+  </div>
+  <div class="alert">Paket faylini (<code>/usr/lib/…</code>) tahrirlamang — yangilanishda ustidan yoziladi. Oʻzgartirish — <code>systemctl edit</code> (drop-in).</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Oʻz servisingiz</div>
+  <h2>Ilovani systemd servisiga aylantirish</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/systemd/system/shop.service">
+[Unit]
+Description=Fido Shop API
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=shop
+WorkingDirectory=/srv/shop
+EnvironmentFile=/etc/shop/shop.env
+ExecStart=/srv/shop/.venv/bin/python -m shop.api
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target</pre>
+      <pre class="term">
+$ sudo systemctl daemon-reload
+$ sudo systemctl enable --now shop</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Kalit</th><th>Maʼnosi</th></tr>
+        <tr><td><code>ExecStart</code></td><td>toʻliq yoʻl bilan buyruq (shell emas!)</td></tr>
+        <tr><td><code>User</code></td><td>kim nomidan (<code>root</code> emas — Dars 5)</td></tr>
+        <tr><td><code>WorkingDirectory</code></td><td>joriy papka</td></tr>
+        <tr><td><code>Environment</code> / <code>EnvironmentFile</code></td><td>oʻzgaruvchilar / <code>.env</code> fayl</td></tr>
+        <tr><td><code>Restart=on-failure</code></td><td>xato bilan tugasa — qayta yoqish</td></tr>
+        <tr><td><code>WantedBy=multi-user.target</code></td><td><code>enable</code> qayerga ulaydi</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Type va Restart</div>
+  <h2>Servis qanday ishga tushadi va qachon qayta yonadi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>Type=</code></th><th>Qachon</th></tr>
+        <tr><td><code>simple</code> (sukut)</td><td>jarayon old planda ishlaydi — koʻp ilovalar (Python, Node, Go)</td></tr>
+        <tr><td><code>exec</code></td><td><code>simple</code> kabi, lekin dastur topilmasa darhol xato</td></tr>
+        <tr><td><code>forking</code></td><td>eski demonlar oʻzi fonga oʻtadi (<code>PIDFile=</code> kerak)</td></tr>
+        <tr><td><code>oneshot</code></td><td>bir marta bajarilib tugaydi — skriptlar, timer servislari</td></tr>
+        <tr><td><code>notify</code></td><td>dastur systemd ga «tayyorman» deydi (<code>nginx</code> emas, <code>sd_notify</code>)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th><code>Restart=</code></th><th>Qayta yoqadi</th></tr>
+        <tr><td><code>no</code> (sukut)</td><td>hech qachon</td></tr>
+        <tr><td><code>on-failure</code></td><td>xato kod, signal, timeout</td></tr>
+        <tr><td><code>always</code></td><td>har doim (toʻxtatilgandan tashqari)</td></tr>
+      </table>
+      <div class="box">Cheksiz qayta yonishdan himoya: <code>StartLimitBurst=5</code> va <code>StartLimitIntervalSec=60</code> (<code>[Unit]</code> da) — 60 s da 5 marta qulasa, systemd urinishni toʻxtatadi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Bogʻliqliklar</div>
+  <h2>Kim kimdan keyin ishga tushadi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>network-online.target</b></div><div class="ar w" data-l="After= + Wants="></div>
+          <div class="nd on"><b>webapp.service</b></div>
+        </div>
+        <div class="flow">
+          <div class="nd"><b>postgresql.service</b></div><div class="ar w" data-l="After= + Requires="></div>
+          <div class="nd on"><b>webapp.service</b></div><div class="ar w" data-l="WantedBy="></div>
+          <div class="nd or"><b>multi-user.target</b></div>
+        </div>
+      </div>
+      <ul class="dots">
+        <li><code>After</code> — tartib (kimdan keyin)</li>
+        <li><code>Wants</code> — yumshoq bogʻliqlik</li>
+        <li><code>Requires</code> — u toʻxtasa, men ham</li>
+        <li><code>WantedBy</code> — <code>enable</code> qayerga ulaydi</li>
+      </ul>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>After=</code> ≠ <code>Requires=</code></h4><p><code>After</code> — faqat tartib. <code>Wants</code> / <code>Requires</code> — «uni ham yoq». Odatda juft yoziladi.</p></div>
+      <div class="card" data-n="2"><h4><code>network-online.target</code></h4><p>IP manzil olingandan keyin. Tashqi DB yoki API ga ulanadigan servislar uchun.</p></div>
+      <div class="card" data-n="3"><h4>Tekshirish</h4><p><code>systemctl list-dependencies shop</code>, yuklash vaqti: <code>systemd-analyze blame</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · journalctl</div>
+  <h2>Barcha loglar — bitta joyda</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ journalctl -u nginx -n 50          # oxirgi 50 qator
+$ journalctl -u nginx -f             # jonli
+$ journalctl -u shop --since "10 min ago"
+$ journalctl -u shop --since today -p err
+$ journalctl -b -p warning           # shu yuklashdan beri
+$ journalctl -k | tail               # yadro (OOM, disk)
+$ journalctl --disk-usage
+$ sudo journalctl --vacuum-time=14d</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Flag</th><th>Maʼnosi</th></tr>
+        <tr><td><code>-u X</code></td><td>faqat X yunit</td></tr>
+        <tr><td><code>-f</code></td><td>jonli kuzatish (<code>tail -f</code> kabi)</td></tr>
+        <tr><td><code>-n N</code></td><td>oxirgi N qator</td></tr>
+        <tr><td><code>--since</code> / <code>--until</code></td><td>vaqt oraligʻi</td></tr>
+        <tr><td><code>-p err</code></td><td>darajasi <code>err</code> va undan jiddiy</td></tr>
+        <tr><td><code>-b</code> / <code>-b -1</code></td><td>joriy / oldingi yuklash</td></tr>
+        <tr><td><code>-o json-pretty</code></td><td>mashina oʻqiydigan format</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Ilova <code>stdout</code> / <code>stderr</code> ga yozsa — systemd hammasini jurnalga oladi. Alohida log fayl shart emas.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Timerlar</div>
+  <h2>cron oʻrniga — systemd timer</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/systemd/system/backup.service">
+[Unit]
+Description=Nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/backup.sh</pre>
+      <pre class="term" data-title="/etc/systemd/system/backup.timer">
+[Unit]
+Description=Run backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target</pre>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ sudo systemctl enable --now backup.timer
+$ systemctl list-timers backup.timer
+$ systemd-analyze calendar '*:0/15'
+  Original form: *:0/15
+Normalized form: *-*-* *:00/15:00
+$ sudo systemctl start backup.service   # qoʻlda sinov</pre>
+      <table class="tbl">
+        <tr><th>cron</th><th>timer</th></tr>
+        <tr><td><code>*/15 * * * *</code></td><td><code>OnCalendar=*:0/15</code></td></tr>
+        <tr><td><code>30 2 * * *</code></td><td><code>OnCalendar=*-*-* 02:30</code></td></tr>
+        <tr><td>oʻtkazib yuborilgan ish yoʻqoladi</td><td><code>Persistent=true</code> — keyin bajariladi</td></tr>
+        <tr><td>log — <code>&gt;&gt; file 2&gt;&amp;1</code></td><td>log — <code>journalctl -u backup</code></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Xavfsizlik</div>
+  <h2>Servisni qafasga qamash — bir necha qator</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="shop.service — [Service] ga qoʻshimcha">
+[Service]
+User=shop
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/shop/data
+ProtectHome=true
+PrivateTmp=true</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>ProtectSystem=strict</code></h4><p>Butun fayl tizimi faqat oʻqish uchun; yozish faqat <code>ReadWritePaths</code> da.</p></div>
+      <div class="card" data-n="2"><h4><code>NoNewPrivileges</code></h4><p>Jarayon <code>sudo</code> yoki SUID orqali huquq oshira olmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Baholash</h4><p><code>systemd-analyze security shop</code> — 0 (yaxshi) dan 10 (xavfli) gacha ball va tavsiyalar.</p></div>
+    </div>
+  </div>
+  <div class="box">Ilova buzilgan taqdirda ham zarar faqat oʻz papkasi bilan cheklanadi — Dars 5 dagi «eng kam imtiyoz» tamoyilining davomi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">11 · Tipik xatolar</div>
+  <h2>systemd da 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>daemon-reload unutildi</h4><div class="bad">nano shop.service; systemctl restart shop</div><div class="good">systemctl daemon-reload; restart shop</div><p>systemd eski unit faylni ishlatadi (ogohlantirish chiqaradi).</p></div>
+    <div class="err"><h4>Nisbiy / shell buyruq</h4><div class="bad">ExecStart=python app.py &gt; log</div><div class="good">ExecStart=/usr/bin/python3 /srv/app/app.py</div><p><code>ExecStart</code> shell emas: toʻliq yoʻl, <code>&gt;</code> va <code>|</code> ishlamaydi.</p></div>
+    <div class="err"><h4>start bor, enable yoʻq</h4><div class="bad">systemctl start shop</div><div class="good">systemctl enable --now shop</div><p>Qayta yuklashdan keyin servis yoqilmaydi.</p></div>
+    <div class="err"><h4>Paket faylini tahrirlash</h4><div class="bad">nano /usr/lib/systemd/system/nginx.service</div><div class="good">systemctl edit nginx</div><p>Yangilanishda oʻzgarishingiz oʻchadi.</p></div>
+    <div class="err"><h4>root nomidan</h4><div class="bad">User=root</div><div class="good">User=shop</div><p>Ilova buzilsa — butun server buziladi.</p></div>
+    <div class="err"><h4>Ilova fonga oʻtadi</h4><div class="bad">ExecStart=/srv/app/run --daemon</div><div class="good">ExecStart=/srv/app/run --foreground</div><p>systemd jarayonni yoʻqotadi va servisni «tugagan» deb hisoblaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part4-lab.sh --setup S
+✓ ~/sys-lab/javoblar.txt
+✓ /srv/webapp/index.html
+$ sudo -v
+$ ./linux-part4-lab.sh --task S3
+$ ./linux-part4-lab.sh --check S3</pre>
+    </div>
+    <div class="col">
+      <div class="alert"><b>VM kerak.</b> WSL va konteynerlarda systemd koʻpincha yoʻq — <code>--setup S</code> buni aniqlaydi.</div>
+      <div class="card" data-n="1"><h4>Javoblar</h4><p><code>~/sys-lab/javoblar.txt</code>: <code>S1:</code>, <code>S2:</code>, <code>S5:</code>.</p></div>
+      <div class="card" data-n="2"><h4>Tozalash</h4><p><code>./linux-part4-lab.sh --clean S</code> — <code>webapp</code> va <code>sys-report</code> servislari, <code>webapp</code> foydalanuvchisi oʻchiriladi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">S1–S5</span></div>
+  <h2>Dars 11 — bazaviy topshiriqlar (darsda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S1"><p>Nechta yunit <code>failed</code> holatida? → <code>S1:</code> (<code>0</code> ham boʻlishi mumkin).</p><div class="chk"><code>./linux-part4-lab.sh --check S1</code></div><div class="hint"><code>systemctl --failed</code></div></div>
+    <div class="task" data-id="S2"><p><code>cron</code> (Rocky: <code>crond</code>) servisining Main PID i → <code>S2:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S2</code></div><div class="hint"><code>systemctl status cron</code> yoki <code>systemctl show -p MainPID --value cron</code></div></div>
+    <div class="task" data-id="S3"><p><code>webapp.service</code>: <code>/srv/webapp</code> dan <code>python3 -m http.server 8090 --bind 127.0.0.1</code>. Ishga tushiring.</p><div class="chk"><code>./linux-part4-lab.sh --check S3</code></div><div class="hint"><code>WorkingDirectory=</code>, <code>ExecStart=/usr/bin/python3 …</code>, keyin <code>daemon-reload</code> + <code>start</code>. Tekshirish: <code>curl -I 127.0.0.1:8090</code>.</div></div>
+    <div class="task" data-id="S4"><p><code>webapp</code> yuklashda avtomatik yoqilsin.</p><div class="chk"><code>./linux-part4-lab.sh --check S4</code></div><div class="hint"><code>[Install] WantedBy=multi-user.target</code> + <code>enable</code>.</div></div>
+    <div class="task" data-id="S5"><p><code>webapp</code> ning Main PID i → <code>S5:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check S5</code></div><div class="hint"><code>systemctl status webapp</code></div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">S6–S10</span> ★</div>
+  <h2>Dars 11 — murakkab topshiriqlar (uyda)</h2>
+  <div class="tasks">
+    <div class="task" data-id="S6 ★"><p><code>webapp</code> qulasa — oʻzi qayta yonsin. <code>kill -9</code> bilan sinab koʻring.</p><div class="chk"><code>./linux-part4-lab.sh --check S6</code></div><div class="hint"><code>Restart=on-failure</code>, <code>RestartSec=2</code>. <code>NRestarts</code> ≥ 1 boʻlishi kerak.</div></div>
+    <div class="task" data-id="S7 ★"><p>Asosiy faylni oʻzgartirmasdan <code>APP_ENV=prod</code> qoʻshing.</p><div class="chk"><code>./linux-part4-lab.sh --check S7</code></div><div class="hint"><code>sudo systemctl edit webapp</code> → <code>[Service]</code> <code>Environment=APP_ENV=prod</code>.</div></div>
+    <div class="task" data-id="S8 ★"><p><code>webapp</code> tizim foydalanuvchisi <code>webapp</code> nomidan ishlasin.</p><div class="chk"><code>./linux-part4-lab.sh --check S8</code></div><div class="hint"><code>useradd -r -s /usr/sbin/nologin webapp</code>, <code>User=webapp</code>.</div></div>
+    <div class="task" data-id="S9 ★"><p><code>sys-report.service</code> (oneshot) + <code>sys-report.timer</code> (har 15 daqiqa, <code>Persistent=true</code>). Servisni bir marta qoʻlda ham yoqing.</p><div class="chk"><code>./linux-part4-lab.sh --check S9</code></div><div class="hint"><code>OnCalendar=*:0/15</code>, <code>enable --now sys-report.timer</code>, <code>start sys-report.service</code>. Log: <code>/var/log/sys-report.log</code>.</div></div>
+    <div class="task" data-id="S10 ★"><p><code>webapp</code> tarmoq tayyor boʻlgandan keyin ishga tushsin.</p><div class="chk"><code>./linux-part4-lab.sh --check S10</code></div><div class="hint"><code>Wants=</code> va <code>After=network-online.target</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 11 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ topshiriqlar</b> — S6–S10: <code>./linux-part4-lab.sh --check S</code>. Natija va kod — guruhga.</p></div>
+    <div class="task"><p><b>2. Tahlil</b> — <code>systemd-analyze blame | head</code> va <code>systemd-analyze security webapp</code> — eng sekin 3 servis va <code>webapp</code> balini yozing.</p></div>
+    <div class="task"><p><b>★ 3. Real hayot: zaxira — timer bilan</b> — Dars 10 dagi zaxira skriptini <code>/usr/local/bin/backup.sh</code> ga qoʻying. <code>backup.service</code> (oneshot, <code>User=</code> — alohida foydalanuvchi, <code>Nice=10</code>) va <code>backup.timer</code> (har kuni 02:30, <code>Persistent=true</code>, <code>RandomizedDelaySec=10m</code>). Cron dagi eski zaxira qatorini oʻchiring — ikkalasi bir vaqtda ishlamasin. Xato boʻlsa koʻrinsin: <code>systemctl --failed</code> va <code>journalctl -u backup -p err</code>. Isbot: <code>systemctl list-timers backup.timer</code> va <code>journalctl -u backup -n 20</code> skrinshoti.</p></div>
+  </div>
+  <div class="box">Keyingi dars: disklar, LVM va RAID.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 11</div>
+  <h2>systemd — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Boshqarish</h5><dl>
+      <dt><code>systemctl status X</code></dt><dd>holat</dd>
+      <dt><code>systemctl restart X</code></dt><dd>qayta</dd>
+      <dt><code>systemctl reload X</code></dt><dd>konfig</dd>
+      <dt><code>systemctl enable --now …</code></dt><dd>hozir + yuklashda</dd>
+      <dt><code>systemctl disable --now …</code></dt><dd>oʻchirish</dd></dl></div>
+    <div class="cs"><h5>Koʻrish</h5><dl>
+      <dt><code>systemctl --failed</code></dt><dd>qulaganlar</dd>
+      <dt><code>systemctl list-timers</code></dt><dd>timerlar</dd>
+      <dt><code>systemctl cat X</code></dt><dd>unit matni</dd>
+      <dt><code>systemctl show -p Main…</code></dt><dd>xususiyat</dd>
+      <dt><code>systemd-analyze blame</code></dt><dd>yuklash vaqti</dd></dl></div>
+    <div class="cs"><h5>Unit fayl</h5><dl>
+      <dt><code>/etc/systemd/system/X.…</code></dt><dd>oʻz servisingiz</dd>
+      <dt><code>systemctl edit X</code></dt><dd>drop-in</dd>
+      <dt><code>systemctl daemon-reload</code></dt><dd>oʻzgarishdan keyin</dd>
+      <dt><code>ExecStart=/toʻliq/yoʻl</code></dt><dd>shell emas</dd>
+      <dt><code>WantedBy=multi-user.target</code></dt><dd>enable uchun</dd></dl></div>
+    <div class="cs"><h5>[Service]</h5><dl>
+      <dt><code>User=app</code></dt><dd>root emas</dd>
+      <dt><code>Restart=on-failure</code></dt><dd>qayta yonish</dd>
+      <dt><code>EnvironmentFile=/etc/x…</code></dt><dd>sozlamalar</dd>
+      <dt><code>Type=oneshot</code></dt><dd>skript / timer</dd>
+      <dt><code>ProtectSystem=strict</code></dt><dd>himoya</dd></dl></div>
+    <div class="cs"><h5>journalctl</h5><dl>
+      <dt><code>journalctl -u X -f</code></dt><dd>jonli</dd>
+      <dt><code>journalctl -u X -n 50</code></dt><dd>oxirgi 50</dd>
+      <dt><code>--since '10 min ago'</code></dt><dd>vaqt</dd>
+      <dt><code>-p err</code></dt><dd>faqat xatolar</dd>
+      <dt><code>-b</code> | <code>-k</code></dt><dd>yuklash / yadro</dd></dl></div>
+    <div class="cs"><h5>Timer</h5><dl>
+      <dt><code>OnCalendar=*-*-* 02:30</code></dt><dd>har kuni</dd>
+      <dt><code>OnCalendar=*:0/15</code></dt><dd>har 15 daqiqa</dd>
+      <dt><code>Persistent=true</code></dt><dd>oʻtkazilganini bajarish</dd>
+      <dt><code>systemd-analyze calendar …</code></dt><dd>sinash</dd>
+      <dt><code>WantedBy=timers.target</code></dt><dd>enable uchun</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 11 · Xulosa</div>
+  <h2>Ilova — servis, log — jurnal, cron — timer</h2>
+  <p class="lead">Har bir doimiy ishlovchi dastur — systemd servisi: alohida foydalanuvchi, <code>Restart=on-failure</code>, <code>enable --now</code>. Muammoda: <code>systemctl status</code> → <code>journalctl -u</code>. Oʻzgartirgandan keyin — <code>daemon-reload</code>.</p>
+  <div class="points"><div><code>systemctl enable --now</code></div><div><code>journalctl -u X -f</code></div><div><code>OnCalendar=</code> + <code>Persistent=true</code></div></div>
+</section>
+
+</body>
+</html>

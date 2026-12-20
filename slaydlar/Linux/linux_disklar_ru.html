@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Linux · Диски, LVM, RAID · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): lsblk/df/findmnt/blkid, parted (GPT), mkfs, mount/umount, /etc/fstab (UUID, nofail), loop disklar, LVM (pv/vg/lv, lvextend -r), RAID, mdadm
+     Kerak boʻladi: Linux · Dars 1–11 (sudo, zaxira Dars 10, lsof Dars 6) -->
+<body data-modul="Linux" data-foot="Fido-Biznes Academy · Linux · Диски">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Дополнительный урок · 2 часа</div>
+  <h1>Диски, LVM, RAID</h1>
+  <div class="sub">Подключение нового диска, расширение места и сохранение данных при поломке диска</div>
+  <div class="goal"><b>Цель главы:</b> понять цепочку диск → раздел → файловая система → монтирование, безопасно писать <code>/etc/fstab</code>, расширять место через LVM без остановки и собирать RAID 1.</div>
+  <div class="chips">Разберём: <span><code>lsblk</code>, <code>df</code></span><span><code>parted</code></span><span><code>mkfs</code></span><span><code>mount</code></span><span><code>/etc/fstab</code></span><span>LVM</span><span>RAID</span><span><code>mdadm</code></span><span>loop-диски</span><span>лаба</span></div>
+  <div class="date">Linux · Диски · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Слои</div>
+  <h2>Как диск превращается в используемую папку</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="flow">
+          <div class="nd"><b>Диск</b><i><code>/dev/sdb</code></i></div><div class="ar w" data-l="lsblk"></div>
+          <div class="nd on"><b>Раздел (partition)</b><i><code>/dev/sdb1</code></i></div>
+        </div>
+        <div class="flow">
+          <div class="nd on"><b>Раздел</b></div><div class="ar w" data-l="parted, fdisk"></div>
+          <div class="nd"><b>Файловая система</b><i>ext4 · xfs</i></div><div class="ar w" data-l="mkfs.ext4"></div>
+          <div class="nd or"><b>Точка монтирования</b><i><code>/data</code></i></div>
+        </div>
+        <div class="flow-sub">монтирование: <code>mount</code>, <code>/etc/fstab</code></div>
+      </div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ lsblk -f
+NAME   FSTYPE LABEL UUID         MOUNTPOINTS
+sda
+├─sda1 vfat         7F21-9A0C    /boot/efi
+└─sda2 ext4         0b3c1d2e-…   /
+sdb
+└─sdb1 xfs    data  5e6f7a8b-…   /data
+$ df -hT /data
+Filesystem Type Size Used Avail Use% Mounted on
+/dev/sdb1  xfs   50G 9.1G  41G  19% /data</pre>
+    </div>
+  </div>
+  <div class="box">Имена: <code>sda</code>, <code>sdb</code> — SATA/SCSI; <code>vda</code> — KVM; <code>nvme0n1</code> — NVMe (раздел <code>nvme0n1p1</code>). После перезагрузки имя может измениться — поэтому UUID.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Безопасность</div>
+  <h2>Команды этого урока удаляют данные</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Только loop-диски</h4><p>В лабе вместо настоящего диска используем файл: <code>truncate -s 300M disk1.img</code> → <code>losetup</code> → <code>/dev/loop0</code>. Ошибётесь — просто удалите файл.</p></div>
+      <div class="card" data-n="2"><h4>Проверяйте имя устройства 2 раза</h4><p>Перед <code>mkfs</code>, <code>parted</code>, <code>wipefs</code> всегда смотрите <code>lsblk</code> — имя, размер и <code>MOUNTPOINTS</code>.</p></div>
+      <div class="card" data-n="3"><h4>На работающем сервере</h4><p>Сначала резервная копия (Урок 10), потом изменения. В облаке — snapshot диска.</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ truncate -s 300M ~/disk-lab/disk1.img
+$ L=$(sudo losetup -fP --show ~/disk-lab/disk1.img)
+$ echo $L
+/dev/loop0
+$ losetup -a
+/dev/loop0: []: (/home/dev/disk-lab/disk1.img)
+$ sudo losetup -d /dev/loop0        # отключить</pre>
+    </div>
+  </div>
+  <div class="alert"><code>mkfs</code> и <code>parted mklabel</code> необратимы. <code>/dev/sda</code> или <code>/dev/vda</code> — системный диск. Не трогайте его!</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Разделы</div>
+  <h2><code>parted</code>: таблица GPT и раздел</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo parted -s /dev/loop0 mklabel gpt
+$ sudo parted -s /dev/loop0 mkpart data ext4 1MiB 100%
+$ sudo parted /dev/loop0 print
+Partition Table: gpt
+Number Start   End    Size   File system Name
+ 1     1049kB  314MB  313MB              data
+$ lsblk /dev/loop0
+loop0       7:0  0 300M 0 loop
+└─loop0p1 259:0  0 299M 0 part</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>MBR (msdos)</th><th>GPT</th></tr>
+        <tr><td>Макс. диск</td><td>2 TB</td><td>практически без ограничений</td></tr>
+        <tr><td>Разделы</td><td>4 основных (+ extended)</td><td>128</td></tr>
+        <tr><td>Загрузка</td><td>BIOS</td><td>UEFI</td></tr>
+        <tr><td>Сегодня</td><td>старые серверы</td><td>стандарт</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Интерактивный способ: <code>sudo fdisk /dev/loop0</code> (<code>g</code> — GPT, <code>n</code> — новый, <code>w</code> — записать). В скрипте — <code>parted -s</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Файловая система</div>
+  <h2><code>mkfs</code> и <code>mount</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo mkfs.ext4 -L labdata /dev/loop0p1
+$ sudo mkdir -p /mnt/labdata
+$ sudo mount /dev/loop0p1 /mnt/labdata
+$ findmnt /mnt/labdata
+TARGET       SOURCE        FSTYPE OPTIONS
+/mnt/labdata /dev/loop0p1  ext4   rw,relatime
+$ sudo umount /mnt/labdata
+umount: /mnt/labdata: target is busy.
+$ sudo lsof +D /mnt/labdata        # кто держит</pre>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>ext4</th><th>xfs</th></tr>
+        <tr><td>Кто по умолчанию</td><td>Ubuntu</td><td>Rocky / RHEL</td></tr>
+        <tr><td>Увеличение</td><td><code>resize2fs</code> (даже в смонтированном виде)</td><td><code>xfs_growfs</code> (только в смонтированном виде)</td></tr>
+        <tr><td>Уменьшение</td><td>да (в размонтированном виде)</td><td>нет</td></tr>
+        <tr><td>Создание</td><td><code>mkfs.ext4 -L nom</code></td><td><code>mkfs.xfs -L nom</code></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">«target is busy» — кто-то стоит в этой папке (даже shell после <code>cd</code>!) или файл открыт.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · /etc/fstab</div>
+  <h2>Чтобы монтировалось и после перезагрузки</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="/etc/fstab">
+# &lt;устройство&gt;                              &lt;папка&gt;        &lt;тип&gt; &lt;опции&gt;           &lt;dump&gt; &lt;pass&gt;
+UUID=0b3c1d2e-aaaa-4bbb-8ccc-111122223333  /             ext4  errors=remount-ro  0      1
+UUID=5e6f7a8b-dddd-4eee-9fff-444455556666  /data         xfs   defaults,nofail    0      2
+UUID=9c0d…                                 /mnt/labdata  ext4  defaults,nofail    0      2</pre>
+      <pre class="term">
+$ sudo blkid /dev/loop0p1
+/dev/loop0p1: LABEL="labdata" UUID="9c0d…" TYPE="ext4"
+$ sudoedit /etc/fstab
+$ sudo findmnt --verify             # синтаксис и устройства
+$ sudo umount /mnt/labdata &amp;&amp; sudo mount -a &amp;&amp; findmnt /mnt/labdata</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>UUID, а не имя</h4><p><code>/dev/sdb1</code> после перезагрузки может стать <code>sdc1</code>. UUID не меняется.</p></div>
+      <div class="alert"><b><code>nofail</code>.</b> Даже если диск не подключился, сервер загрузится. Без него — emergency mode, исправлять можно только через консоль.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · LVM</div>
+  <h2>Объединяем диски в один пул</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk on"><b>LV <code>lv_db</code></b><i>40G</i></div>
+          <div class="blk on"><b>LV <code>lv_logs</code></b><i>20G</i></div>
+          <div class="blk"><b>свободное место</b><i><code>lvextend</code></i></div>
+          <div class="blk or"><b>VG <code>vg_data</code></b><i><code>sdb</code> + <code>sdc</code> — общий пул</i></div>
+          <div class="blk"><b>PV <code>/dev/sdb</code></b></div>
+          <div class="blk"><b>PV <code>/dev/sdc</code></b></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>PV — Physical Volume</h4><p>Диск или раздел, отданный LVM.</p></div>
+      <div class="card" data-n="2"><h4>VG — Volume Group</h4><p>Общее место из нескольких PV.</p></div>
+      <div class="card" data-n="3"><h4>LV — Logical Volume</h4><p>«Виртуальный раздел», вырезанный из VG. На него записывается файловая система, увеличивается без остановки.</p></div>
+      <div class="card" data-n="i"><h4>Где</h4><p>При установке Ubuntu Server по умолчанию LVM (<code>ubuntu-vg</code>), в Rocky — VG <code>rl</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · LVM на практике</div>
+  <h2>Создание и увеличение без остановки</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo pvcreate /dev/loop1 /dev/loop2
+$ sudo vgcreate vg_lab /dev/loop1 /dev/loop2
+$ sudo lvcreate -L 250M -n lv_data vg_lab
+$ sudo mkfs.ext4 /dev/vg_lab/lv_data
+$ sudo mount /dev/vg_lab/lv_data /mnt/lvdata
+$ sudo lvextend -r -L 350M vg_lab/lv_data    # -r: и ФС тоже
+$ sudo pvs; sudo vgs; sudo lvs
+  LV      VG     Attr       LSize
+  lv_data vg_lab -wi-ao---- 352.00m</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>-r</code> (<code>--resizefs</code>)</h4><p>Вместе с LV увеличивает и файловую систему (сам вызывает <code>resize2fs</code> / <code>xfs_growfs</code>). Без него <code>df</code> покажет старый размер.</p></div>
+      <div class="card" data-n="2"><h4>Место закончилось</h4><p>Новый диск → <code>pvcreate</code> → <code>vgextend vg_lab /dev/sdd</code> → <code>lvextend -r</code>. Сервер не останавливается.</p></div>
+      <div class="card" data-n="3"><h4>Всё сразу</h4><p><code>lvextend -r -l +100%FREE vg/lv</code> — всё свободное место VG.</p></div>
+    </div>
+  </div>
+  <div class="box"><b>Реальная ситуация:</b> установщик Ubuntu выделяет для <code>/</code> только половину диска. <code>sudo lvextend -r -l +100%FREE ubuntu-vg/ubuntu-lv</code> — место сразу возвращается.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · RAID</div>
+  <h2>Продолжать работу, даже если диск вышел из строя</h2>
+  <table class="tbl">
+    <tr><th>Уровень</th><th>Мин. дисков</th><th>Полезный объём</th><th>Выдерживает</th><th>Когда</th></tr>
+    <tr><td>RAID 0</td><td>2</td><td>100 %</td><td>0 дисков — при отказе одного пропадает всё</td><td>только скорость, временные данные</td></tr>
+    <tr><td>RAID 1</td><td>2</td><td>50 %</td><td>1 диск</td><td>системный диск, небольшие серверы</td></tr>
+    <tr><td>RAID 5</td><td>3</td><td>(n−1)/n</td><td>1 диск</td><td>архив; на больших дисках rebuild опасен</td></tr>
+    <tr><td>RAID 6</td><td>4</td><td>(n−2)/n</td><td>2 диска</td><td>большие массивы, NAS</td></tr>
+    <tr><td>RAID 10</td><td>4</td><td>50 %</td><td>по 1 диску из каждой пары</td><td>БД, высокая нагрузка</td></tr>
+  </table>
+  <div class="row">
+    <div class="alert"><b>RAID ≠ резервная копия.</b> <code>rm -rf</code>, вирус-шифровальщик или ошибочный <code>UPDATE</code> мгновенно записываются на оба диска. Резервная копия — Урок 10.</div>
+    <div class="box">В облаке RAID обычно не нужен — провайдер сам реплицирует диск. На физическом сервере и NAS — нужен.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · mdadm</div>
+  <h2>Программный RAID 1 — сборка, поломка, замена</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 \
+    /dev/loop3 /dev/loop4
+$ cat /proc/mdstat
+md0 : active raid1 loop4[1] loop3[0]
+      306176 blocks super 1.2 [2/2] [UU]
+$ sudo mdadm /dev/md0 --fail /dev/loop3 --remove /dev/loop3
+$ cat /proc/mdstat
+md0 : active raid1 loop4[1]      [2/1] [_U]
+$ sudo mdadm /dev/md0 --add /dev/loop5
+$ watch cat /proc/mdstat               # процесс rebuild
+$ sudo mdadm --detail /dev/md0</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>[UU]</code> / <code>[_U]</code></h4><p>Состояние каждого диска: <code>U</code> — работает, <code>_</code> — нет. <code>[_U]</code> — массив работает, но без защиты.</p></div>
+      <div class="card" data-n="2"><h4>Сохранение конфига</h4><p><code>mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf</code> (Rocky: <code>/etc/mdadm.conf</code>), затем <code>update-initramfs -u</code> (Rocky: <code>dracut -f</code>).</p></div>
+      <div class="card" data-n="3"><h4>Мониторинг</h4><p>Нужно знать, что массив сломался: <code>mdadm --monitor</code>, Prometheus <code>node_exporter</code> (в блоке Monitoring).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Типичные ошибки</div>
+  <h2>6 типичных ошибок с дисками</h2>
+  <div class="errs">
+    <div class="err"><h4>Не тот диск</h4><div class="bad">mkfs.ext4 /dev/sda1</div><div class="good">lsblk; mkfs.ext4 /dev/loop0p1</div><p>Системный диск будет отформатирован — не восстановить.</p></div>
+    <div class="err"><h4>Имя в fstab</h4><div class="bad">/dev/sdb1 /data ext4 defaults 0 2</div><div class="good">UUID=… /data ext4 defaults,nofail 0 2</div><p>Если имя диска изменится или исчезнет — сервер не загрузится.</p></div>
+    <div class="err"><h4>fstab не проверили</h4><div class="bad">sudoedit /etc/fstab; reboot</div><div class="good">findmnt --verify; mount -a</div><p>Ошибка проявится только при перезагрузке — в emergency mode.</p></div>
+    <div class="err"><h4><code>lvextend</code> без <code>-r</code></h4><div class="bad">lvextend -L +10G vg/lv</div><div class="good">lvextend -r -L +10G vg/lv</div><p>LV увеличился, а <code>df</code> показывает старый размер.</p></div>
+    <div class="err"><h4>RAID считают резервной копией</h4><div class="bad">rm -rf /data/*   # RAID 1 → оба диска</div><div class="good">tar -xpf /backup/data.tar.zst -C /</div><p>Удалённый файл удалится с обоих дисков.</p></div>
+    <div class="err"><h4>Стоять в смонтированной папке</h4><div class="bad">cd /mnt/data; sudo umount /mnt/data</div><div class="good">cd ~; sudo umount /mnt/data</div><p>«target is busy».</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Лаб · Окружение</div>
+  <h2>Подготовка лаб-окружения</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ ./linux-part4-lab.sh --setup K
+✓ ~/disk-lab/javoblar.txt
+✓ ~/disk-lab/disk1..6.img   (300 MB, sparse)
+✓ ~/disk-lab/fstab.broken   (K10)
+! Faqat ~/disk-lab dagi loop disklar bilan ishlang!
+$ sudo -v
+$ ./linux-part4-lab.sh --task K2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Файлы</h4><p><code>disk1</code> — K2–K5; <code>disk2</code>, <code>disk3</code> — LVM; <code>disk4</code>, <code>disk5</code> — RAID; <code>disk6</code> — для замены.</p></div>
+      <div class="card" data-n="2"><h4>Пакеты</h4><p><code>parted</code>, <code>lvm2</code>, <code>mdadm</code> — в Ubuntu Server обычно есть; Rocky: <code>sudo dnf install mdadm</code>.</p></div>
+      <div class="card" data-n="3"><h4>Очистка</h4><p><code>--clean K</code>: <code>umount</code>, остановка RAID, удаление VG, отключение loop и строки лабы из <code>/etc/fstab</code> (копия <code>/etc/fstab.fba-bak</code>).</p></div>
+    </div>
+  </div>
+  <div class="box">Loop-диски после перезагрузки не подключаются — закончите лабу в одной сессии или заново выполните <code>losetup</code>.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаб · <span class="lat">K1–K5</span></div>
+  <h2>Диски — базовые задания (на занятии)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K1"><p>На каком устройстве <code>/</code>? → <code>K1:</code> в <code>~/disk-lab/javoblar.txt</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K1</code></div><div class="hint"><code>findmnt -no SOURCE /</code></div></div>
+    <div class="task" data-id="K2"><p><code>disk1.img</code> → loop-устройство; таблица GPT и один раздел.</p><div class="chk"><code>./linux-part4-lab.sh --check K2</code></div><div class="hint"><code>losetup -fP --show</code>, <code>parted -s $L mklabel gpt mkpart data ext4 1MiB 100%</code></div></div>
+    <div class="task" data-id="K3"><p>ext4 с меткой <code>labdata</code> на разделе.</p><div class="chk"><code>./linux-part4-lab.sh --check K3</code></div><div class="hint"><code>sudo mkfs.ext4 -L labdata ${L}p1</code> — проверьте имя!</div></div>
+    <div class="task" data-id="K4"><p>Смонтируйте в <code>/mnt/labdata</code> и создайте <code>hello.txt</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K4</code></div><div class="hint"><code>mkdir -p</code>, <code>mount</code>, <code>sudo tee</code>.</div></div>
+    <div class="task" data-id="K5"><p>В <code>/etc/fstab</code>: по UUID, с <code>nofail</code>. Проверьте.</p><div class="chk"><code>./linux-part4-lab.sh --check K5</code></div><div class="hint"><code>blkid</code>, <code>sudoedit /etc/fstab</code>, <code>findmnt --verify</code>, <code>umount</code> + <code>mount -a</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Лаб · <span class="lat">K6–K10</span> ★</div>
+  <h2>Диски — сложные задания (дома)</h2>
+  <div class="tasks">
+    <div class="task" data-id="K6 ★"><p><code>disk2</code> + <code>disk3</code> → <code>vg_lab</code> → <code>lv_data</code> (250 MB, ext4) → <code>/mnt/lvdata</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K6</code></div><div class="hint"><code>pvcreate</code>, <code>vgcreate</code>, <code>lvcreate -L 250M -n lv_data vg_lab</code>, <code>mkfs.ext4</code>, <code>mount</code>.</div></div>
+    <div class="task" data-id="K7 ★"><p>Увеличьте <code>lv_data</code> до 350 MB в смонтированном виде.</p><div class="chk"><code>./linux-part4-lab.sh --check K7</code></div><div class="hint"><code>lvextend -r -L 350M vg_lab/lv_data</code>, <code>df -h /mnt/lvdata</code>.</div></div>
+    <div class="task" data-id="K8 ★"><p><code>disk4</code> + <code>disk5</code> → <code>/dev/md0</code> RAID 1.</p><div class="chk"><code>./linux-part4-lab.sh --check K8</code></div><div class="hint"><code>mdadm --create /dev/md0 --level=1 --raid-devices=2 …</code>, <code>cat /proc/mdstat</code>.</div></div>
+    <div class="task" data-id="K9 ★"><p><code>disk4</code> «вышел из строя»: <code>--fail</code>, <code>--remove</code>, вместо него <code>disk6</code>; дождитесь окончания rebuild.</p><div class="chk"><code>./linux-part4-lab.sh --check K9</code></div><div class="hint"><code>mdadm /dev/md0 --fail L4 --remove L4</code>, <code>--add L6</code>, <code>watch cat /proc/mdstat</code>.</div></div>
+    <div class="task" data-id="K10 ★"><p>Какая строка в <code>~/disk-lab/fstab.broken</code> может помешать серверу загрузиться? → <code>K10:</code>.</p><div class="chk"><code>./linux-part4-lab.sh --check K10</code></div><div class="hint"><code>cat -n</code> — в какой строке не UUID, а имя, и нет <code>nofail</code>?</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Домашнее задание</div>
+  <h2>Диски — домашнее задание</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. ★ задания</b> — K6–K10: <code>./linux-part4-lab.sh --check K</code>. Результат и код — в группу. В конце <code>--clean K</code>.</p></div>
+    <div class="task"><p><b>2. Ваш сервер</b> — <code>lsblk -f</code>, <code>df -hT</code>, <code>sudo vgs</code> (есть ли LVM?). Есть ли в Ubuntu неиспользуемое место для <code>/</code> — посчитайте и запишите.</p></div>
+    <div class="task"><p><b>★ 3. Из реальной жизни: runbook «диск заполнен»</b> — <code>df -h</code> → какая файловая система; <code>du -xh / --max-depth=1 | sort -h</code> → какая папка. Быстрые решения: старые логи (<code>journalctl --vacuum-time</code>), <code>apt clean</code>, старые архивы (ротация из Урока 10). <code>lsof +L1</code> — удалённые, но открытые файлы (Урок 6). Долгосрочно: если есть LVM — <code>vgextend</code> + <code>lvextend -r</code>; если нет — новый диск, перенос в <code>/data</code>. В <code>~/runbook-disk.md</code> запишите для каждого шага команду и «что нужно увидеть».</p></div>
+  </div>
+  <div class="box">Блок Linux завершён. Следующий блок: Git.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Шпаргалка · Диски</div>
+  <h2>Диски, LVM, RAID — на одной странице</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Просмотр</h5><dl>
+      <dt><code>lsblk -f</code></dt><dd>дерево + ФС + UUID</dd>
+      <dt><code>df -hT</code></dt><dd>место и тип</dd>
+      <dt><code>findmnt /data</code></dt><dd>что смонтировано</dd>
+      <dt><code>blkid /dev/X</code></dt><dd>UUID, метка</dd>
+      <dt><code>du -xh / --max-depth=1</code></dt><dd>кто занял место</dd></dl></div>
+    <div class="cs"><h5>Раздел и ФС</h5><dl>
+      <dt><code>parted -s D mklabel gpt</code></dt><dd>расписание</dd>
+      <dt><code>parted -s D mkpart p e…</code></dt><dd>раздел</dd>
+      <dt><code>mkfs.ext4 -L nom D1</code></dt><dd>ext4</dd>
+      <dt><code>mkfs.xfs -L nom D1</code></dt><dd>xfs</dd>
+      <dt><code>losetup -fP --show f.img</code></dt><dd>loop-диск</dd></dl></div>
+    <div class="cs"><h5>Монтирование</h5><dl>
+      <dt><code>mount D1 /mnt/x</code></dt><dd>монтирование</dd>
+      <dt><code>umount /mnt/x</code></dt><dd>отключить</dd>
+      <dt><code>UUID=… /x ext4 default…</code></dt><dd>строка fstab</dd>
+      <dt><code>findmnt --verify</code></dt><dd>проверка fstab</dd>
+      <dt><code>mount -a</code></dt><dd>проверить fstab</dd></dl></div>
+    <div class="cs"><h5>LVM</h5><dl>
+      <dt><code>pvcreate D</code></dt><dd>PV</dd>
+      <dt><code>vgcreate vg D1 D2</code></dt><dd>VG</dd>
+      <dt><code>lvcreate -L 10G -n lv …</code></dt><dd>LV</dd>
+      <dt><code>lvextend -r -L +5G vg/…</code></dt><dd>увеличение</dd>
+      <dt><code>pvs</code> <code>vgs</code> <code>lvs</code></dt><dd>состояние</dd></dl></div>
+    <div class="cs"><h5>RAID</h5><dl>
+      <dt><code>mdadm --create /dev/md…</code></dt><dd>собрать</dd>
+      <dt><code>cat /proc/mdstat</code></dt><dd>состояние [UU]</dd>
+      <dt><code>mdadm --detail /dev/md0</code></dt><dd>подробно</dd>
+      <dt><code>--fail D --remove D</code></dt><dd>убрать</dd>
+      <dt><code>--add D</code></dt><dd>замена</dd></dl></div>
+    <div class="cs"><h5>Увеличение</h5><dl>
+      <dt><code>resize2fs /dev/X</code></dt><dd>ext4</dd>
+      <dt><code>xfs_growfs /mnt</code></dt><dd>xfs</dd>
+      <dt><code>vgextend vg D</code></dt><dd>диск в VG</dd>
+      <dt><code>lvextend -r -l +100%FREE …</code></dt><dd>всё свободное место</dd>
+      <dt><code>growpart /dev/sda 2</code></dt><dd>раздел в облаке</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Диски · Итоги</div>
+  <h2>Сначала <code>lsblk</code>, потом команда</h2>
+  <p class="lead">Диск → раздел → файловая система → монтирование → <code>/etc/fstab</code> (UUID + <code>nofail</code> + <code>findmnt --verify</code>). Нужно место — LVM и <code>lvextend -r</code>. Диск сломался — RAID. Данные потеряны — только резервная копия.</p>
+  <div class="points"><div><code>lsblk -f</code>, <code>findmnt</code></div><div>LVM: <code>lvextend -r</code></div><div>RAID ≠ резервная копия</div></div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 2 — Fayl tizimi va paketlar · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): FHS, /proc va /dev, absolyut/nisbiy yoʻl, ls -l qatori, yashirin fayllar, qoʻshtirnoq va {}, mkdir/touch/tree/stat/file, apt/dnf
+     Kerak boʻladi: Linux · Dars 1 (pwd, ls, cd, man) -->
+<body data-modul="Linux" data-dars="2">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">2-bob · Dars 2 · 2 soat</div>
+  <h1>Fayl tizimi va paketlar</h1>
+  <div class="sub">Linux da hamma narsa qayerda turadi va dasturlar qanday oʻrnatiladi</div>
+  <div class="goal"><b>Bob maqsadi:</b> Direktoriyalar daraxti boʻylab ishonch bilan harakatlanish, fayl va papkalar yaratish, <code>apt</code> / <code>dnf</code> bilan paketlarni boshqarish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>FHS</span><span>absolyut / nisbiy yoʻl</span><span><code>ls -l</code></span><span>yashirin fayllar</span><span>qoʻshtirnoq va <code>{}</code></span><span><code>mkdir</code>, <code>touch</code></span><span><code>apt</code> / <code>dnf</code></span><span>lab</span></div>
+  <div class="date">Linux · 1-qism · 2-kun · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · FHS</div>
+  <h2>Bitta daraxt — <code>/</code> dan boshlanadi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Papka</th><th>Nima</th></tr>
+        <tr><td><code>/etc</code></td><td>konfiguratsiyalar</td></tr>
+        <tr><td><code>/home</code></td><td>foydalanuvchilar</td></tr>
+        <tr><td><code>/var</code></td><td>oʻzgaruvchan: <code>/var/log</code></td></tr>
+        <tr><td><code>/usr</code></td><td>dasturlar: <code>/usr/bin</code></td></tr>
+        <tr><td><code>/opt</code></td><td>qoʻshimcha ilovalar</td></tr>
+        <tr><td><code>/tmp</code></td><td>vaqtinchalik</td></tr>
+        <tr><td><code>/root</code></td><td>root ning uyi</td></tr>
+        <tr><td><code>/proc</code> <code>/sys</code></td><td>yadro maʼlumoti</td></tr>
+        <tr><td><code>/dev</code></td><td>qurilmalar</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Windows dan farqi</h4><p><code>C:\</code>, <code>D:\</code> yoʻq. Hamma disklar va qurilmalar bitta daraxtga ulanadi (mount).</p></div>
+      <div class="card" data-n="2"><h4>DevOps uchun eng muhimlari</h4><p><code>/etc</code> — servis konfiglari (<code>/etc/nginx</code>, <code>/etc/ssh</code>). <code>/var/log</code> — loglar. <code>/opt</code> — oʻz ilovalaringiz.</p></div>
+      <div class="card" data-n="3"><h4>FHS</h4><p>Filesystem Hierarchy Standard — barcha distributivlarda tuzilma deyarli bir xil.</p></div>
+      <pre class="term">
+$ ls /
+bin boot dev etc home lib opt proc root run
+sbin srv sys tmp usr var</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Hamma narsa — fayl</div>
+  <h2>Qurilma ham, jarayon ham — fayl koʻrinishida</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ cat /proc/cpuinfo | grep "model name" | head -1
+model name : Intel(R) Xeon(R) CPU @ 2.20GHz
+$ grep MemTotal /proc/meminfo
+MemTotal:        4011236 kB
+$ cat /proc/uptime
+9123.45 17890.12
+$ ls /dev/sd* /dev/vd* 2>/dev/null
+/dev/sda /dev/sda1 /dev/sda2</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>/proc</h4><p>Yadro va jarayonlar haqida «jonli» maʼlumot. Diskda joy egallamaydi — xotirada yaratiladi.</p></div>
+      <div class="card" data-n="2"><h4>/dev</h4><p>Qurilmalar: disklar (<code>/dev/sda</code>), terminallar, <code>/dev/null</code> — «qora tuynuk».</p></div>
+      <div class="card" data-n="3"><h4>Nega muhim</h4><p><code>free</code>, <code>top</code>, <code>nproc</code> kabi buyruqlar maʼlumotni aynan shu fayllardan oʻqiydi.</p></div>
+    </div>
+  </div>
+  <div class="box"><code>grep</code> va <code>|</code> (pipe) ni bugun 3-darsda, batafsil — keyingi mashgʻulotda oʻtamiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Yoʻllar</div>
+  <h2>Absolyut va nisbiy yoʻl</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Belgi</th><th>Maʼnosi</th><th>Misol</th></tr>
+        <tr><td><code>/</code></td><td>ildizdan boshlanadi — absolyut yoʻl</td><td><code>/var/log/syslog</code></td></tr>
+        <tr><td><code>.</code></td><td>joriy papka</td><td><code>./deploy.sh</code></td></tr>
+        <tr><td><code>..</code></td><td>bir daraja yuqori</td><td><code>cd ../config</code></td></tr>
+        <tr><td><code>~</code></td><td>uy papkangiz (<code>/home/dev</code>)</td><td><code>cd ~/lab2</code></td></tr>
+        <tr><td><code>-</code></td><td>oldingi papka (<code>cd</code> uchun)</td><td><code>cd -</code></td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ pwd
+/home/dev
+$ cd /var/log           # absolyut
+$ cd ../lib/apt         # nisbiy
+$ pwd
+/var/lib/apt
+$ cd ~ &amp;&amp; pwd
+/home/dev
+$ realpath ../../etc
+/etc</pre>
+    </div>
+  </div>
+  <div class="alert">Skript va <code>crontab</code> da doim absolyut yoʻl yozing — ular qaysi papkadan ishga tushishini bilmaysiz.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · ls -l</div>
+  <h2><code>ls -l</code> qatori nimani aytadi</h2>
+  <pre class="term">
+-rw-r--r--  1  root  root  12  Oct 19 14:05  hostname</pre>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Maydon</th><th>Maʼnosi</th></tr>
+        <tr><td><code>-</code></td><td>tur</td></tr>
+        <tr><td><code>rw-r--r--</code></td><td>huquqlar</td></tr>
+        <tr><td><code>1</code></td><td>havolalar</td></tr>
+        <tr><td><code>root</code> · <code>root</code></td><td>egasi · guruh</td></tr>
+        <tr><td><code>12</code></td><td>hajm (bayt)</td></tr>
+        <tr><td><code>Oct 19 14:05</code></td><td>oʻzgartirilgan</td></tr>
+        <tr><td><code>hostname</code></td><td>nom</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Tur</th><th>Maʼnosi</th></tr>
+        <tr><td><code>-</code></td><td>oddiy fayl</td></tr>
+        <tr><td><code>d</code></td><td>papka (directory)</td></tr>
+        <tr><td><code>l</code></td><td>simvolik havola (symlink)</td></tr>
+        <tr><td><code>c</code> / <code>b</code></td><td>qurilma (<code>/dev</code> da)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="box">Huquqlar (<code>rwx</code>) — Dars 5 da batafsil.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Yashirin fayllar</div>
+  <h2>Nuqta bilan boshlangan — yashirin</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>.bashrc</h4><p>shell sozlamalari va alias lar</p></div>
+      <div class="card" data-n="2"><h4>.ssh/</h4><p>kalitlar, <code>authorized_keys</code>, <code>config</code></p></div>
+      <div class="card" data-n="3"><h4>.gitconfig</h4><p>Git dagi ism va email</p></div>
+      <div class="card" data-n="4"><h4>.env</h4><p>ilova sozlamalari va sirlari — Git ga tushmasligi kerak!</p></div>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ ls ~
+lab1
+$ ls -a ~
+. .. .bashrc .cache .profile .ssh lab1
+$ ls -d ~/.*            # faqat yashirinlar
+$ cat ~/.ssh/config</pre>
+    </div>
+  </div>
+  <div class="alert">«Yashirin» — xavfsiz degani emas. Bu faqat <code>ls</code> chiqishini tozaroq qilish uchun kelishuv.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Qoʻshtirnoq va {}</div>
+  <h2>Shell buyruqni bajarishdan oldin nimani oʻzgartiradi</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Yozuv</th><th>Natija</th></tr>
+        <tr><td><code>echo "Salom $USER"</code></td><td><code>Salom dev</code> — oʻzgaruvchi ochiladi</td></tr>
+        <tr><td><code>echo 'Salom $USER'</code></td><td><code>Salom $USER</code> — soʻzma-soʻz</td></tr>
+        <tr><td><code>cd My\ Folder</code></td><td>boʻshliq ekranlangan</td></tr>
+        <tr><td><code>touch file{1..3}.txt</code></td><td><code>file1.txt file2.txt file3.txt</code></td></tr>
+        <tr><td><code>mkdir -p app/{src,docs,tests}</code></td><td>uchta papka birdan</td></tr>
+        <tr><td><code>ls *.log</code></td><td>barcha <code>.log</code> fayllar (glob)</td></tr>
+        <tr><td><code>ls file?.txt</code></td><td><code>file1.txt</code>, lekin <code>file10.txt</code> emas</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ echo {dev,stage,prod}.env
+dev.env stage.env prod.env
+$ echo img{01..03}.png
+img01.png img02.png img03.png
+$ mkdir "My Folder" &amp;&amp; ls
+'My Folder'</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Yaratish</div>
+  <h2>Papka va fayllar yaratish</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Buyruq</th><th>Nima qiladi</th></tr>
+        <tr><td><code>mkdir dir</code></td><td>papka yaratadi</td></tr>
+        <tr><td><code>mkdir -p a/b/c</code></td><td>butun yoʻlni birdan (bor boʻlsa — xato yoʻq)</td></tr>
+        <tr><td><code>touch f.txt</code></td><td>boʻsh fayl yaratadi yoki vaqtini yangilaydi</td></tr>
+        <tr><td><code>tree -L 2</code></td><td>daraxt koʻrinishida (<code>sudo apt install tree</code>)</td></tr>
+        <tr><td><code>stat f.txt</code></td><td>hajm, inode, huquqlar, vaqtlar</td></tr>
+        <tr><td><code>file f.txt</code></td><td>fayl turi (matn, binar, skript…)</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term">
+$ mkdir -p ~/lab2/project/{src,docs,tests}
+$ touch ~/lab2/project/src/app{1..3}.py
+$ tree ~/lab2
+/home/dev/lab2
+└── project
+    ├── docs
+    ├── src
+    │   ├── app1.py
+    │   ├── app2.py
+    │   └── app3.py
+    └── tests</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Paketlar</div>
+  <h2>Dastur qanday oʻrnatiladi: <code>apt</code> va <code>dnf</code></h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>Repozitoriy</b><i>archive.ubuntu.com</i></div><div class="ar w" data-l="apt update"></div>
+      <div class="nd or"><b>Paketlar roʻyxati</b><i>mahalliy indeks</i></div><div class="ar w" data-l="apt install"></div>
+      <div class="nd or"><b>.deb yuklab olinadi</b><i>bogʻliqliklar bilan</i></div><div class="ar w" data-l="dpkg"></div>
+      <div class="nd on"><b>Tizim</b><i>/usr/bin/tree</i></div>
+    </div>
+    <div class="flow-sub">Rocky: <code>dnf</code> — xuddi shu yoʻl, faqat <code>.rpm</code> paketlar va mirrorlist</div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Paket</h4><p>Dastur + kutubxonalar + konfig + bogʻliqliklar roʻyxati — bitta faylda (<code>.deb</code> yoki <code>.rpm</code>).</p></div>
+    <div class="card" data-n="2"><h4>Repozitoriy</h4><p>Distributiv imzolagan paketlar ombori. Faqat ishonchli manbadan oʻrnating.</p></div>
+    <div class="card" data-n="3"><h4>Paket menejeri</h4><p>Bogʻliqliklarni oʻzi topadi, yangilaydi va oʻchiradi. Qoʻlda <code>.deb</code> yuklash — oxirgi chora.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · apt vs dnf</div>
+  <h2>Kundalik paket buyruqlari</h2>
+  <table class="tbl">
+    <tr><th>Vazifa</th><th>Ubuntu (<code>apt</code>)</th><th>Rocky (<code>dnf</code>)</th></tr>
+    <tr><td>roʻyxatni yangilash</td><td><code>sudo apt update</code></td><td><code>sudo dnf makecache</code></td></tr>
+    <tr><td>hammasini yangilash</td><td><code>sudo apt upgrade</code></td><td><code>sudo dnf upgrade</code></td></tr>
+    <tr><td>qidirish</td><td><code>apt search nginx</code></td><td><code>dnf search nginx</code></td></tr>
+    <tr><td>maʼlumot</td><td><code>apt show nginx</code></td><td><code>dnf info nginx</code></td></tr>
+    <tr><td>oʻrnatish</td><td><code>sudo apt install -y nginx</code></td><td><code>sudo dnf install -y nginx</code></td></tr>
+    <tr><td>oʻchirish</td><td><code>sudo apt remove nginx</code> (<code>purge</code> — konfig bilan)</td><td><code>sudo dnf remove nginx</code></td></tr>
+    <tr><td>keraksizlarni tozalash</td><td><code>sudo apt autoremove</code></td><td><code>sudo dnf autoremove</code></td></tr>
+    <tr><td>oʻrnatilganlar</td><td><code>apt list --installed</code></td><td><code>dnf list installed</code></td></tr>
+    <tr><td>fayl qaysi paketdan</td><td><code>dpkg -S /usr/bin/ls</code></td><td><code>rpm -qf /usr/bin/ls</code></td></tr>
+    <tr><td>paket fayllari</td><td><code>dpkg -L tree</code></td><td><code>rpm -ql tree</code></td></tr>
+  </table>
+  <div class="box">Rocky da koʻp qoʻshimcha paketlar (<code>htop</code>, <code>ShellCheck</code>) EPEL repozitoriyasida: <code>sudo dnf install -y epel-release</code>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Tipik xatolar</div>
+  <h2>Fayl tizimi va paketlarda 6 ta tipik xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Nisbiy yoʻl skriptda</h4><div class="bad">./backup.sh <span class="uz">(cron dan)</span></div><div class="good">/home/dev/bin/backup.sh</div><p>Skript qaysi papkadan ishga tushishini bilmaysiz.</p></div>
+    <div class="err"><h4>apt update unutildi</h4><div class="bad">E: Unable to locate package</div><div class="good">sudo apt update &amp;&amp; sudo apt install …</div><p>Paketlar roʻyxati eskirgan yoki yoʻq.</p></div>
+    <div class="err"><h4>sudo siz oʻrnatish</h4><div class="bad">Permission denied … lock</div><div class="good">sudo apt install …</div><p>Paket oʻrnatish — tizim oʻzgarishi.</p></div>
+    <div class="err"><h4>mkdir -p siz</h4><div class="bad">mkdir a/b/c: No such file</div><div class="good">mkdir -p a/b/c</div><p>Oraliq papkalar yoʻq edi.</p></div>
+    <div class="err"><h4>Boʻshliqli nom</h4><div class="bad">touch my file.txt</div><div class="good">touch "my file.txt"</div><p>Ikki fayl yaratiladi: <code>my</code> va <code>file.txt</code>.</p></div>
+    <div class="err"><h4>Yashirinni koʻrmaslik</h4><div class="bad">ls → .env <span class="uz">yoʻq?</span></div><div class="good">ls -a</div><p>Nuqtali fayllar sukut boʻyicha koʻrinmaydi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D1–D5</span></div>
+  <h2>Dars 2 — bazaviy topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="D1"><p>Avval <code>--setup</code> (yangi <code>~/lab2</code> yaratiladi). Bitta buyruq bilan: <code>~/lab2/project/</code> ichida <code>src</code>, <code>docs</code>, <code>tests</code>, <code>logs</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D1</code></div><div class="hint"><code>mkdir -p ~/lab2/project/{src,docs,tests,logs}</code></div></div>
+    <div class="task" data-id="D2"><p><code>~/lab2/project/src/</code> ichida <code>app1.py</code> … <code>app5.py</code> — bitta buyruq bilan.</p><div class="chk"><code>./linux-part1-lab.sh --check D2</code></div><div class="hint"><code>touch ~/lab2/project/src/app{1..5}.py</code></div></div>
+    <div class="task" data-id="D3"><p>Tizim loglari qaysi papkada? → <code>~/lab2/javoblar.txt</code> dagi <code>D3:</code> qatoriga absolyut yoʻl.</p><div class="chk"><code>./linux-part1-lab.sh --check D3</code></div><div class="hint">FHS slaydiga qarang.</div></div>
+    <div class="task" data-id="D4"><p><code>/proc/cpuinfo</code> dan protsessor yadrolari sonini toping → <code>D4:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D4</code></div><div class="hint"><code>cat /proc/cpuinfo</code> — har bir yadro uchun <code>processor</code> qatori. Tekshirish: <code>nproc</code>.</div></div>
+    <div class="task" data-id="D5"><p>Yashirin fayl <code>~/lab2/project/.env</code>, ichida bitta qator: <code>APP_ENV=dev</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D5</code></div><div class="hint"><code>nano ~/lab2/project/.env</code> yoki <code>echo "APP_ENV=dev" &gt; …</code></div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · <span class="lat">D6–D10</span> ★</div>
+  <h2>Dars 2 — murakkab topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="D6 ★"><p><code>/etc/hostname</code> faylining egasi va hajmi (baytda) → <code>D6:</code> qatoriga, masalan <code>root 11</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D6</code></div><div class="hint"><code>ls -l /etc/hostname</code> yoki <code>stat /etc/hostname</code>.</div></div>
+    <div class="task" data-id="D7 ★"><p>Oʻrnatilgan <code>tree</code> paketining versiyasi → <code>D7:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D7</code></div><div class="hint"><code>apt show tree</code> yoki <code>apt list --installed tree</code> (Rocky: <code>dnf info tree</code>).</div></div>
+    <div class="task" data-id="D8 ★"><p><code>jq</code> paketini oʻrnating (JSON bilan ishlash uchun — CI/CD da kerak boʻladi).</p><div class="chk"><code>./linux-part1-lab.sh --check D8</code></div><div class="hint"><code>sudo apt install -y jq</code>, tekshirish: <code>jq --version</code>.</div></div>
+    <div class="task" data-id="D9 ★"><p><code>/usr/bin/ls</code> faylini qaysi paket oʻrnatgan? → <code>D9:</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D9</code></div><div class="hint"><code>dpkg -S /usr/bin/ls</code> (Rocky: <code>rpm -qf /usr/bin/ls</code>).</div></div>
+    <div class="task" data-id="D10 ★"><p><code>~/lab2/project/docs/my notes.txt</code> (nomida boʻshliq!) faylini yarating, ichida: <code>quoting works</code>.</p><div class="chk"><code>./linux-part1-lab.sh --check D10</code></div><div class="hint">Qoʻshtirnoq yoki <code>\</code> bilan. Tekshirish: <code>cat "…/my notes.txt"</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Dars 2 uy vazifasi</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Qolgan topshiriqlar</b> — D1–D10: <code>./linux-part1-lab.sh --check D</code>. Natija kodining skrinshoti — guruhga.</p></div>
+    <div class="task"><p><b>★ 2. Real hayot: FHS sayohati</b> — <code>/etc</code>, <code>/var/log</code>, <code>/usr/bin</code>, <code>/proc</code> papkalarida 10 daqiqa <code>ls -l</code>, <code>less</code>, <code>file</code> bilan sayr qiling. 3 ta qiziq fayl topib, <code>~/lab2/fhs.txt</code> ga yozing: yoʻli, turi (<code>file</code> natijasi) va nima uchun kerakligi (1 jumla). Bitta paket oʻrnating (masalan <code>cowsay</code> yoki <code>htop</code>) va <code>dpkg -L</code> (Rocky: <code>rpm -ql</code>) bilan uning fayllari FHS ning qaysi papkalariga tushganini yozing.</p></div>
+  </div>
+  <div class="box">Keyingi dars: fayllarni nusxalash va oʻchirish, havolalar, oqimlar va konveyer.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Dars 2</div>
+  <h2>Fayl tizimi va paketlar — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Yoʻllar</h5><dl>
+      <dt><code>/ . .. ~ -</code></dt><dd>ildiz, joriy, yuqori, uy, oldingi</dd>
+      <dt><code>realpath x</code></dt><dd>toʻliq yoʻl</dd>
+      <dt><code>ls -lah</code></dt><dd>batafsil + yashirin</dd>
+      <dt><code>tree -L 2</code></dt><dd>daraxt</dd>
+      <dt><code>stat f</code></dt><dd>metamaʼlumot</dd></dl></div>
+    <div class="cs"><h5>Yaratish</h5><dl>
+      <dt><code>mkdir -p a/{b,c}</code></dt><dd>papkalar</dd>
+      <dt><code>touch f{1..3}</code></dt><dd>fayllar</dd>
+      <dt><code>"my file"</code></dt><dd>boʻshliqli nom</dd>
+      <dt><code>ls *.log</code></dt><dd>glob</dd>
+      <dt><code>file f</code></dt><dd>fayl turi</dd></dl></div>
+    <div class="cs"><h5>Paketlar</h5><dl>
+      <dt><code>sudo apt update</code></dt><dd>roʻyxat</dd>
+      <dt><code>sudo apt install -y X</code></dt><dd>oʻrnatish</dd>
+      <dt><code>apt show X</code></dt><dd>maʼlumot</dd>
+      <dt><code>dpkg -S /path</code></dt><dd>qaysi paket</dd>
+      <dt><code>dnf … / rpm -qf</code></dt><dd>Rocky</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 2 · Xulosa</div>
+  <h2>Hamma narsa — bitta daraxtda</h2>
+  <p class="lead">Endi istalgan faylni qayerdan izlashni bilasiz va dasturlarni faqat repozitoriydan, paket menejeri orqali oʻrnatasiz.</p>
+  <div class="points"><div><code>/etc</code>, <code>/var/log</code>, <code>/opt</code> — qayerda nima</div><div>Absolyut yoʻl — skriptlarda doim</div><div><code>apt</code> / <code>dnf</code> — dasturlar faqat repozitoriydan</div></div>
+</section>
+
+</body>
+</html>

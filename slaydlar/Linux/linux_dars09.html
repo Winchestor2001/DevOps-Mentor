@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Linux · Dars 9 — Cron · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+</head>
+<!-- Yangi (shu darsda): cron/crond, crontab -e/-l/-r, 5 maydon, @makroslar, /etc/cron.d, SHELL/PATH/MAILTO/CRON_TZ, % ekranlash, flock
+     Kerak boʻladi: Linux · Dars 1–8 (bash skriptlar, >> 2>&1, journalctl, chmod, absolyut yoʻllar) -->
+<body data-modul="Linux" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">Dars 9 · 2 soat</div>
+  <h1>Cron</h1>
+  <div class="sub">Vazifalarni jadval boʻyicha avtomatik bajarish</div>
+  <div class="goal"><b>Bob maqsadi:</b> crontab yozuvlarini toʻgʻri tuzish, muhit va loglarni boshqarish, vazifalarni ustma-ust tushishdan himoya qilish.</div>
+  <div class="chips">Koʻrib chiqamiz: <span>cron demoni</span><span>5 maydon</span><span><code>@daily</code></span><span><code>crontab -e</code></span><span>PATH va <code>%</code></span><span>loglar</span><span><code>flock</code></span><span>lab</span></div>
+  <div class="date">Linux · 3-qism · Dars 9 · 2026</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Cron nima</div>
+  <h2>cron — har daqiqada jadvalni tekshiradigan demon</h2>
+  <div class="row">
+    <div class="col">
+      <div class="diagram">
+        <div class="stack">
+          <div class="blk on"><b>cron / crond</b><i>har daqiqa uygʻonadi</i></div>
+          <div class="blk"><b><code>crontab -e</code></b><i>foydalanuvchi jadvali</i></div>
+          <div class="blk"><b><code>/etc/crontab</code></b><i>tizim jadvali (+user)</i></div>
+          <div class="blk"><b><code>/etc/cron.d/*</code></b><i>paket va ilovalar (+user)</i></div>
+          <div class="blk"><b><code>/etc/cron.daily/</code></b><i>tayyor skriptlar</i></div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Ubuntu 24.04</th><th>Rocky 9</th></tr>
+        <tr><td>Paket</td><td><code>cron</code></td><td><code>cronie</code></td></tr>
+        <tr><td>Servis</td><td><code>cron</code></td><td><code>crond</code></td></tr>
+        <tr><td>Shaxsiy jadval</td><td><code>/var/spool/cron/crontabs/&lt;user&gt;</code></td><td><code>/var/spool/cron/&lt;user&gt;</code></td></tr>
+        <tr><td>Log</td><td><code>journalctl -u cron</code></td><td><code>/var/log/cron</code></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="alert">Shaxsiy jadval fayllarini qoʻlda tahrirlamang — faqat <code>crontab -e</code> orqali. U sintaksisni tekshiradi va demonga xabar beradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">02 · Sintaksis</div>
+  <h2>Besh vaqt maydoni + buyruq</h2>
+  <table class="tbl">
+    <tr><th><code>*/15</code></th><th><code>8-18</code></th><th><code>*</code></th><th><code>*</code></th><th><code>1-5</code></th><th><code>/opt/health.sh</code></th></tr>
+    <tr><td>daqiqa</td><td>soat</td><td>oy kuni</td><td>oy</td><td>hafta kuni</td><td>buyruq</td></tr>
+    <tr><td><code>0–59</code></td><td><code>0–23</code></td><td><code>1–31</code></td><td><code>1–12</code> / <code>JAN–DEC</code></td><td><code>0–7</code> / <code>SUN–SAT</code></td><td>absolyut yoʻl</td></tr>
+  </table>
+  <div class="row">
+    <div class="card" data-n="*"><h4>istalgan</h4><p>har daqiqa, har soat…</p></div>
+    <div class="card" data-n=","><h4>roʻyxat</h4><p><code>1,15</code> — 1 va 15</p></div>
+    <div class="card" data-n="-"><h4>diapazon</h4><p><code>9-17</code> — 9 dan 17 gacha</p></div>
+    <div class="card" data-n="/"><h4>qadam</h4><p><code>*/10</code> — har 10 birlikda</p></div>
+  </div>
+  <div class="alert"><b>Tuzoq:</b> oy kuni ham, hafta kuni ham berilsa — YOKI ishlaydi. <code>0 0 1 * 1</code> = har oyning 1-sanasi va har dushanba.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">03 · Misollar</div>
+  <h2>Jadvalni oʻqishni mashq qilamiz</h2>
+  <table class="tbl">
+    <tr><th>Yozuv</th><th>Qachon</th><th>DevOps vazifasi</th></tr>
+    <tr><td><code>*/5 * * * *</code></td><td>har 5 daqiqada</td><td>health check</td></tr>
+    <tr><td><code>0 2 * * *</code></td><td>har kuni 02:00 da</td><td>tungi backup</td></tr>
+    <tr><td><code>30 3 * * 0</code></td><td>har yakshanba 03:30 da</td><td>eski loglarni tozalash</td></tr>
+    <tr><td><code>0 9-18 * * 1-5</code></td><td>ish kunlari 9:00–18:00, har soat boshida</td><td>navbatchilik hisoboti</td></tr>
+    <tr><td><code>*/15 8-18 * * 1-5</code></td><td>ish vaqtida har 15 daqiqada</td><td>sayt mavjudligini tekshirish</td></tr>
+    <tr><td><code>0 0 1 * *</code></td><td>har oyning 1-sanasi 00:00 da</td><td>oylik arxiv</td></tr>
+    <tr><td><code>15 14 1,15 * *</code></td><td>oyning 1 va 15-sanasi 14:15 da</td><td>SSL sertifikat muddatini tekshirish</td></tr>
+  </table>
+  <div class="box">Vaqt — serverning vaqt zonasida (<code>timedatectl</code>). Oʻzingizni tekshirish uchun: <code>crontab.guru</code> — yozuvni oddiy tilda tushuntiradi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">04 · Maxsus qatorlar</div>
+  <h2><code>@</code>-makroslar: oʻqish oson, xato kam</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th>Makros</th><th>Ekvivalenti</th><th>Maʼnosi</th></tr>
+        <tr><td><code>@reboot</code></td><td>—</td><td>cron ishga tushganda bir marta</td></tr>
+        <tr><td><code>@hourly</code></td><td><code>0 * * * *</code></td><td>har soat boshida</td></tr>
+        <tr><td><code>@daily</code></td><td><code>0 0 * * *</code></td><td>har kuni yarim tunda</td></tr>
+        <tr><td><code>@weekly</code></td><td><code>0 0 * * 0</code></td><td>har yakshanba 00:00</td></tr>
+        <tr><td><code>@monthly</code></td><td><code>0 0 1 * *</code></td><td>har oyning 1-sanasi</td></tr>
+        <tr><td><code>@yearly</code></td><td><code>0 0 1 1 *</code></td><td>1-yanvar 00:00</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="crontab -e">
+@reboot  /home/dev/bin/startup-check.sh &gt;&gt; /home/dev/logs/boot.log 2&gt;&amp;1
+@daily   /opt/scripts/rotate.sh
+@weekly  /opt/scripts/cleanup.sh</pre>
+      <div class="card" data-n="i"><h4><code>@reboot</code> haqida</h4><p>Server qayta yuklanganda servisni koʻtarish uchun ishonchli yoʻl — systemd (keyingi hafta). <code>@reboot</code> — oddiy tekshiruvlar uchun.</p></div>
+      <div class="alert"><b><code>@daily</code> = 00:00.</b> Hamma serverlar bir vaqtda ishga tushadi. Aniq vaqt kerak boʻlsa, 5 maydonni yozing: <code>17 3 * * *</code>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">05 · Boshqaruv</div>
+  <h2><code>crontab -e</code> bilan tahrirlang — faylni qoʻlda emas</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term">
+$ crontab -e                    # tahrirlash
+$ crontab -l                    # roʻyxat
+$ crontab -l &gt; ~/crontab.bak    # zaxira
+$ crontab ~/crontab.bak         # tiklash
+$ crontab -r                    # hammasi oʻchadi!
+$ sudo crontab -u dev -l        # boshqa user
+$ EDITOR=nano crontab -e        # muharrir</pre>
+      <div class="alert"><code>-r</code> klaviaturada <code>-e</code> ning yonida. Bir harf xato — butun jadval yoʻq. Avval <code>crontab -l &gt; crontab.bak</code>.</div>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="/etc/cron.d/app">
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# m h dom mon dow USER buyruq
+30 1 * * * dev /opt/app/bin/cleanup.sh &gt;&gt; /var/log/app-cleanup.log 2&gt;&amp;1</pre>
+      <div class="card" data-n="1"><h4>Tizim fayllari: 6-maydon — user</h4><p><code>/etc/crontab</code> va <code>/etc/cron.d/*</code> da buyruqdan oldin foydalanuvchi nomi yoziladi.</p></div>
+      <div class="card" data-n="2"><h4>Fayl nomi va huquqlar</h4><p>Ubuntu: <code>/etc/cron.d</code> dagi fayl nomida nuqta boʻlmasin (<code>app.cron</code> eʼtiborsiz qoladi). Egasi <code>root</code>, huquq <code>644</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">06 · Muhit</div>
+  <h2>Cron ichida sizning terminal muhitingiz yoʻq</h2>
+  <div class="row">
+    <div class="col">
+      <table class="tbl">
+        <tr><th></th><th>Terminalda</th><th>cron ichida</th></tr>
+        <tr><td><code>PATH</code></td><td><code>~/.local/bin:/usr/local/bin:…</code></td><td><code>/usr/bin:/bin</code></td></tr>
+        <tr><td><code>SHELL</code></td><td><code>/bin/bash</code></td><td><code>/bin/sh</code> (Ubuntu da <code>dash</code>)</td></tr>
+        <tr><td><code>~/.bashrc</code></td><td>yuklanadi</td><td>yuklanmaydi</td></tr>
+      </table>
+      <pre class="term" data-title="crontab boshida">
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=""                    # pochta yubormaslik
+CRON_TZ=Asia/Tashkent        # faqat Rocky (cronie)
+0 2 * * * /opt/backup.sh &gt;&gt; /var/log/backup-$(date +\%F).log 2&gt;&amp;1</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="%"><h4><code>%</code> — maxsus belgi</h4><p>cron da <code>%</code> qator koʻchirishini bildiradi. <code>date +%F</code> → <code>date +\%F</code> deb yozing.</p></div>
+      <div class="card" data-n="@"><h4><code>MAILTO</code></h4><p>Chiqish pochtaga yuboriladi. Serverda pochta xizmati (MTA) boʻlmasa, chiqish yoʻqoladi — shuning uchun logga yoʻnaltiring.</p></div>
+      <div class="card" data-n="⏱"><h4><code>CRON_TZ</code></h4><p>Rocky (cronie) qoʻllab-quvvatlaydi. Ubuntu cron faqat tizim vaqt zonasi bilan ishlaydi (<code>/etc/localtime</code>).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">07 · Real misollar</div>
+  <h2>DevOps da cron nima qiladi</h2>
+  <div class="row">
+    <div class="card" data-n="1"><h4>Tungi backup</h4><p>Har kuni 02:00 da, natija logga.</p>
+      <pre class="term">0 2 * * * /opt/scripts/backup.sh &gt;&gt; /var/log/backup.log 2&gt;&amp;1</pre></div>
+    <div class="card" data-n="2"><h4>Eski loglarni tozalash</h4><p>14 kundan eski fayllar har yakshanba oʻchiriladi.</p>
+      <pre class="term">30 3 * * 0 find /var/log/app -name '*.log' -mtime +14 -delete</pre></div>
+  </div>
+  <div class="row">
+    <div class="card" data-n="3"><h4>Health check</h4><p>Har 5 daqiqada; javob boʻlmasa ogohlantirish skripti.</p>
+      <pre class="term">*/5 * * * * curl -fsS -o /dev/null http://localhost/health || /opt/scripts/alert.sh</pre></div>
+    <div class="card" data-n="4"><h4>Maʼlumotlar bazasi dumpi</h4><p>Sanali nom bilan. <code>pg_dump</code> — Docker/PostgreSQL bloklarida.</p>
+      <pre class="term">0 1 * * * /opt/scripts/pg-dump.sh &gt;&gt; /var/log/pg-dump.log 2&gt;&amp;1</pre></div>
+  </div>
+  <div class="box">Murakkab mantiq — skriptga, crontab da faqat bitta qator. Skript alohida tekshiriladi, <code>shellcheck</code> dan oʻtadi, Git da saqlanadi.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">08 · Loglash va debug</div>
+  <h2>Vazifa ishlamadi? 4 qadamli tekshiruv</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="1"><h4>Cron ishga tushirdimi?</h4><p>Ubuntu — birinchi ikki qator, Rocky — uchinchisi:</p>
+        <pre class="term">
+$ journalctl -u cron --since "1 hour ago"
+$ grep CRON /var/log/syslog | tail
+$ sudo tail /var/log/cron</pre></div>
+      <div class="card" data-n="3"><h4>Cron muhitida qoʻlda sinang</h4><p>Minimal muhit bilan — xuddi cron kabi:</p>
+        <pre class="term">
+$ env -i HOME="$HOME" PATH=/usr/bin:/bin \
+    /bin/sh -c '/home/dev/bin/job.sh'</pre></div>
+    </div>
+    <div class="col">
+      <div class="card" data-n="2"><h4>Skript nima dedi?</h4><p>Chiqish yoʻnaltirilmagan boʻlsa, Ubuntu logida: <code>No MTA installed, discarding output</code>.</p>
+        <pre class="term">* * * * * /home/dev/bin/job.sh &gt;&gt; /home/dev/logs/job.log 2&gt;&amp;1</pre></div>
+      <div class="card" data-n="4"><h4>Vaqt va jadval toʻgʻrimi?</h4><p>Server vaqti va zonasi, yozuv saqlanganmi:</p>
+        <pre class="term">
+$ timedatectl
+$ crontab -l</pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">09 · flock</div>
+  <h2><code>flock</code> — bitta vazifa, bitta nusxa</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>flock yoʻq</b><i>00:00 backup #1 · 00:01 backup #2 · 00:02 backup #3 · 00:03 backup #4 — hammasi ustma-ust</i></div>
+    </div>
+    <div class="flow">
+      <div class="nd on"><b>flock -n bilan</b><i>00:00 backup #1 ishlaydi</i></div><div class="ar w" data-l="00:01"></div>
+      <div class="nd or"><b>#2 oʻtkazib yuborildi</b><i>exit 1</i></div><div class="ar w" data-l="00:02"></div>
+      <div class="nd or"><b>#3 oʻtkazib yuborildi</b><i>exit 1</i></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="crontab">
+* * * * * flock -n /tmp/backup.lock /home/dev/bin/backup.sh &gt;&gt; /home/dev/logs/backup.log 2&gt;&amp;1</pre>
+    </div>
+    <div class="col">
+      <ul class="dots">
+        <li><code>-n</code> — qulf band boʻlsa, kutmasdan chiqadi (kod <code>1</code>).</li>
+        <li><code>-w 30</code> — 30 soniya kutib, keyin chiqadi.</li>
+        <li><code>flock</code> — <code>util-linux</code> paketida, ikkala distributivda ham bor.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">10 · Tipik xatolar</div>
+  <h2>Cron vazifasi «jim» ishlamay qolishining 6 sababi</h2>
+  <div class="errs">
+    <div class="err"><h4>Nisbiy yoʻl</h4><div class="bad">* * * * * ./backup.sh</div><div class="good">* * * * * /home/dev/bin/backup.sh</div><p>Cron <code>$HOME</code> dan boshlaydi, sizning papkangizdan emas.</p></div>
+    <div class="err"><h4>% ekranlanmagan</h4><div class="bad">… backup-$(date +%F).tgz</div><div class="good">… backup-$(date +\%F).tgz</div><p>Aks holda buyruq <code>%</code> da kesiladi.</p></div>
+    <div class="err"><h4>PATH da buyruq yoʻq</h4><div class="bad">pg_dump: command not found</div><div class="good">PATH=/usr/local/bin:/usr/bin:/bin</div><p>Yoki toʻliq yoʻl: <code>command -v pg_dump</code>.</p></div>
+    <div class="err"><h4>Chiqish yoʻqolmoqda</h4><div class="bad">* * * * * /opt/job.sh</div><div class="good">… /opt/job.sh &gt;&gt; /var/log/job.log 2&gt;&amp;1</div><p>Log boʻlmasa — xatoni koʻrmaysiz.</p></div>
+    <div class="err"><h4>cron.d da user yoʻq</h4><div class="bad">30 1 * * * /opt/app.sh</div><div class="good">30 1 * * * dev /opt/app.sh</div><p>Tizim fayllarida 6-maydon majburiy.</p></div>
+    <div class="err"><h4>Oxirgi qatorda newline yoʻq</h4><div class="bad">…/job.sh⏎ (yoʻq)</div><div class="good">…/job.sh⏎</div><p>Ubuntu cron oxirgi qatorni oʻqimasligi mumkin.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Cron lab muhitini tayyorlash</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" data-title="setup · 1/2">
+mkdir -p ~/cron-lab/{bin,logs,backups,data}
+touch ~/cron-lab/data/file{1..5}.txt
+cp ~/bash-lab/bin/report.sh ~/cron-lab/bin/
+
+cat &gt; ~/cron-lab/bin/health.sh &lt;&lt;'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if curl -fs -o /dev/null --max-time 3 http://localhost:8080; then
+  echo "$(date '+%F %T') UP"
+else
+  echo "$(date '+%F %T') DOWN"
+fi
+EOF</pre>
+      <pre class="term">
+$ sudo apt install -y cron &amp;&amp; systemctl status cron
+$ sudo dnf install -y cronie &amp;&amp; systemctl status crond
+$ cd ~/cron-lab &amp;&amp; python3 -m http.server 8080 &amp;</pre>
+    </div>
+    <div class="col">
+      <pre class="term" data-title="setup · 2/2">
+cat &gt; ~/cron-lab/bin/backup.sh &lt;&lt;'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+DST="$HOME/cron-lab/backups/data-$(date +%F_%H%M).tar.gz"
+tar -czf "$DST" -C "$HOME/cron-lab/data" .
+echo "$(date '+%F %T') backup -&gt; $DST"
+sleep 70
+EOF
+
+chmod +x ~/cron-lab/bin/*.sh</pre>
+      <ul class="dots">
+        <li><code>&lt;&lt;'EOF'</code> (heredoc) — bir nechta qatorni faylga yozish. Xohlasangiz faylni <code>nano</code> da yarating.</li>
+        <li><code>tar</code> — keyingi darsda batafsil; hozir tayyor buyruq. <code>sleep 70</code> — <code>flock</code> topshirigʻi uchun ataylab.</li>
+        <li>Topshiriqlarni avval <code>* * * * *</code> bilan sinang, ishlagach haqiqiy jadvalga oʻtkazing.</li>
+        <li>Ubuntu — 1-qator, Rocky — 2-qator; 3-qator — <code>health.sh</code> uchun test server.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">1–5</span></div>
+  <h2>Bazaviy topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="1"><p><code>health.sh</code> ni har daqiqada ishga tushiring, chiqish <code>~/cron-lab/logs/health.log</code> ga yozilsin.</p><div class="chk"><code>tail ~/cron-lab/logs/health.log</code> → 2 daqiqada 2 ta <code>UP</code> qatori</div><div class="hint">Absolyut yoʻl va <code>&gt;&gt; … 2&gt;&amp;1</code>. <code>echo $HOME</code> — yoʻlingizni bilib oling.</div></div>
+    <div class="task" data-id="2"><p>Joriy crontab ning zaxira nusxasini oling, <code>crontab -r</code> qiling va zaxiradan tiklang.</p><div class="chk"><code>crontab -l | diff - ~/cron-lab/crontab.bak</code> → chiqishsiz</div><div class="hint"><code>crontab -l &gt; ~/cron-lab/crontab.bak</code>, tiklash: <code>crontab ~/cron-lab/crontab.bak</code>.</div></div>
+    <div class="task" data-id="3"><p><code>backup.sh</code> ni har kuni 02:00 da ishlaydigan qiling. Sinash uchun avval har 2 daqiqada ishga tushiring.</p><div class="chk"><code>ls ~/cron-lab/backups/</code> → <code>data-…tar.gz</code> fayllar</div><div class="hint">Sinov: <code>*/2 * * * *</code>, keyin <code>0 2 * * *</code>.</div></div>
+    <div class="task" data-id="4"><p>Cron muhitini faylga yozing va terminaldagi <code>env</code> bilan solishtiring. <code>PATH</code> qanday farq qiladi?</p><div class="chk"><code>grep ^PATH ~/cron-lab/logs/cron-env.txt</code> → <code>PATH=/usr/bin:/bin</code></div><div class="hint"><code>* * * * * env &gt; ~/cron-lab/logs/cron-env.txt</code> — natijani olgach, qatorni oʻchiring.</div></div>
+    <div class="task" data-id="5"><p>Cron logidan vazifalaringiz ishga tushgan qatorlarni toping.</p><div class="chk"><code>journalctl -u cron -n 20 | grep $USER</code> → <code>CMD (…health.sh…)</code> qatorlari</div><div class="hint">Ubuntu: <code>journalctl -u cron</code>. Rocky: <code>sudo grep $USER /var/log/cron</code>.</div></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">Lab · <span class="lat">6–10</span> ★</div>
+  <h2>Murakkab topshiriqlar</h2>
+  <div class="tasks">
+    <div class="task" data-id="6 ★"><p><code>backup.sh</code> (70 s ishlaydi) ni har daqiqada ishga tushiring va <code>flock -n</code> bilan ustma-ust tushishdan himoyalang.</p><div class="chk"><code>grep backup ~/cron-lab/logs/backup.log</code> → yozuvlar har 2 daqiqada</div><div class="hint"><code>flock -n /tmp/cronlab-backup.lock &lt;skript&gt;</code>. Logdagi vaqtlarni solishtiring.</div></div>
+    <div class="task" data-id="7 ★"><p><code>report.sh</code> ni ish kunlari 07:00 da, 0–300 soniyalik tasodifiy kechikish bilan ishga tushiring (herd effect ga qarshi).</p><div class="chk"><code>crontab -l</code> → <code>0 7 * * 1-5 … RANDOM \% 300 …</code></div><div class="hint"><code>SHELL=/bin/bash</code> kerak (<code>$RANDOM</code> <code>dash</code> da yoʻq) va <code>\%</code>: <code>sleep $((RANDOM \% 300)) &amp;&amp; …</code>.</div></div>
+    <div class="task" data-id="8 ★"><p><code>report.sh</code> uchun stdout → <code>logs/report.log</code>, stderr → <code>logs/report.err</code>. Xatoni ataylab chaqirib, <code>.err</code> toʻlishini koʻring.</p><div class="chk"><code>cat ~/cron-lab/logs/report.err</code> → <code>command not found</code> qatori</div><div class="hint"><code>&gt;&gt; report.log 2&gt;&gt; report.err</code>. Xato uchun skriptga mavjud boʻlmagan buyruq qoʻshing.</div></div>
+    <div class="task" data-id="9 ★"><p><code>/etc/cron.d/cronlab</code> tizim faylini yarating: <code>health.sh</code> sizning foydalanuvchingiz nomidan har daqiqada. Keyin uni faylni oʻchirmasdan oʻchirib qoʻying.</p><div class="chk"><code>sudo cat /etc/cron.d/cronlab</code> → <code># * * * * * &lt;user&gt; …</code></div><div class="hint">6-maydon — user. Nomda nuqta yoʻq. Oʻchirish: qator boshiga <code>#</code>.</div></div>
+    <div class="task" data-id="10 ★"><p>Bitta «production» qator yozing: <code>SHELL</code>, <code>PATH</code>, <code>MAILTO=""</code>, <code>flock</code>, absolyut yoʻl, sanali log nomi (<code>\%F</code>).</p><div class="chk"><code>ls ~/cron-lab/logs/</code> → <code>backup-2026-10-17.log</code></div><div class="hint">Hammasi Dars 9 slaydlarida. Ishlaganini log fayl nomidagi sana bilan tekshiring.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>Keyingi darsgacha</h2>
+  <div class="tasks">
+    <div class="task"><p><b>1. Bajarilmagan topshiriqlar</b> — Cron 1–10 dan qolganlari: <code>./linux-part3-lab.sh --check C</code>. Har bir skript <code>shellcheck</code> dan toza oʻtsin.</p></div>
+    <div class="task"><p><b>Topshirish</b> — <code>~/bash-lab/bin/</code>, <code>~/cron-lab/bin/</code> dagi skriptlar + <code>crontab -l</code> chiqishi + log namunasi.</p></div>
+    <div class="task"><p><b>★ 2. Real hayot: tungi backup tizimi</b> — <code>backup.sh &lt;src&gt; &lt;dst&gt; [days]</code> — manba, manzil va saqlash muddati (kun), <code>set -euo pipefail</code>, <code>log()</code> funksiyasi. Manba papkani sanali arxivga oladi (<code>tar -czf</code>), <code>days</code> (standart 7) dan eski arxivlarni <code>find -mtime</code> bilan oʻchiradi. Xatoda <code>exit 1</code> va logda <code>ERROR</code> qatori. Crontab: har kuni 02:30, <code>flock</code>, absolyut yoʻllar, <code>\%F</code> bilan sanali log. Isbot: 2 ta ishga tushish logi (sinovda <code>*/2</code>).</p></div>
+  </div>
+  <div class="box">Keyingi dars: arxivlash (<code>tar</code>, <code>gzip</code>, <code>zstd</code>) va systemd — cron ning zamonaviy muqobili, timer bilan.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · Cron</div>
+  <h2>Cron — bir sahifada</h2>
+  <div class="cheat">
+    <div class="cs"><h5>Boshqaruv</h5><dl>
+      <dt><code>crontab -e</code></dt><dd>tahrirlash</dd>
+      <dt><code>crontab -l</code></dt><dd>roʻyxat</dd>
+      <dt><code>crontab -l &gt; bak</code></dt><dd>zaxira</dd>
+      <dt><code>crontab bak</code></dt><dd>tiklash</dd>
+      <dt><code>crontab -r</code></dt><dd>hammasini oʻchirish ⚠</dd></dl></div>
+    <div class="cs"><h5>Sintaksis</h5><dl>
+      <dt><code>m h dom mon dow cmd</code></dt><dd>5 maydon + buyruq</dd>
+      <dt><code>*/N</code></dt><dd>har N birlikda</dd>
+      <dt><code>A-B</code> | <code>A,B</code></dt><dd>diapazon / roʻyxat</dd>
+      <dt><code>0 2 * * *</code></dt><dd>har kuni 02:00</dd>
+      <dt><code>*/5 9-18 * * 1-5</code></dt><dd>ish vaqti, 5 daqiqa</dd></dl></div>
+    <div class="cs"><h5>Makroslar</h5><dl>
+      <dt><code>@reboot</code></dt><dd>yuklanganda</dd>
+      <dt><code>@hourly</code></dt><dd><code>0 * * * *</code></dd>
+      <dt><code>@daily</code></dt><dd><code>0 0 * * *</code></dd>
+      <dt><code>@weekly</code></dt><dd><code>0 0 * * 0</code></dd>
+      <dt><code>@monthly</code></dt><dd><code>0 0 1 * *</code></dd></dl></div>
+    <div class="cs"><h5>Fayllar</h5><dl>
+      <dt><code>/etc/crontab</code></dt><dd>tizim (+user)</dd>
+      <dt><code>/etc/cron.d/&lt;nom&gt;</code></dt><dd>nomda nuqta yoʻq</dd>
+      <dt><code>/etc/cron.daily/</code></dt><dd>tayyor skriptlar</dd>
+      <dt><code>/var/spool/cron/</code></dt><dd>shaxsiy jadvallar</dd>
+      <dt><code>chmod 644</code>, root</dt><dd>cron.d huquqlari</dd></dl></div>
+    <div class="cs"><h5>Muhit</h5><dl>
+      <dt><code>SHELL=/bin/bash</code></dt><dd>sukut: <code>/bin/sh</code></dd>
+      <dt><code>PATH=/usr/bin:/bin</code></dt><dd>minimal PATH</dd>
+      <dt><code>MAILTO=""</code></dt><dd>pochtasiz</dd>
+      <dt><code>CRON_TZ=…</code></dt><dd>faqat cronie</dd>
+      <dt><code>date +\%F</code></dt><dd>% ni ekranlash</dd></dl></div>
+    <div class="cs"><h5>Log va himoya</h5><dl>
+      <dt><code>&gt;&gt; log 2&gt;&amp;1</code></dt><dd>chiqishni saqlash</dd>
+      <dt><code>journalctl -u cron</code></dt><dd>Ubuntu log</dd>
+      <dt><code>/var/log/cron</code></dt><dd>Rocky log</dd>
+      <dt><code>flock -n f.lock cmd</code></dt><dd>bitta nusxa</dd>
+      <dt><code>timedatectl</code></dt><dd>vaqt zonasi</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">Dars 9 · Xulosa</div>
+  <h2>Avtomatlashtiring — lekin kuzating</h2>
+  <p class="lead">Skript takrorlanadigan ishni bir xil bajaradi, cron uni oʻz vaqtida ishga tushiradi. Lekin log va chiqish kodi boʻlmasa — vazifa ishladimi yoki yoʻqmi, hech kim bilmaydi.</p>
+  <div class="points"><div>Skript: <code>set -euo pipefail</code> + <code>shellcheck</code></div><div>Cron: absolyut yoʻl, <code>\%</code>, <code>flock</code></div><div>Nazorat: log fayl + exit kodi</div></div>
+</section>
+
+</body>
+</html>
