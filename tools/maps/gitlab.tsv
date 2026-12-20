@@ -59,3 +59,10 @@ hello@|%i\b|--now hello|slot-deploy|traffic\.sh	7	(slot: systemd shablon birligi
 \bGitHub Actions\b|self-hosted|[Rr]equired reviewers|Review deployments|svc\.sh|config\.sh	8	(GitHub Actions: runner, muhit, tasdiq)
 Jenkinsfile|pipeline \{|agent (any|\{)|stages \{|stage\('|withCredentials|credentialsId|archiveArtifacts|\binput message|jenkins-plugin-cli|jenkins_home	8	(Jenkins: Jenkinsfile, credentials, input)
 \bJenkins\b	8	(Jenkins)
+
+# Dars 9 — Pipeline sifati: junit/coverage hisobot, ruff format, monorepo (changes:paths, compare_to), child pipeline (trigger), GIT_DEPTH, cache:policy, resource_group
+junit|--junitxml|\bcoverage:|pytest-cov|--cov\b|badges/	9	(test va coverage hisobotlari)
+ruff format|--output-format	9	(format tekshiruvi)
+compare_to|api/\*\*	9	(monorepo, changes:paths)
+(?m)^\s*trigger:|strategy: ?depend|[Cc]hild pipeline|artifact: ?child|job: ?generate	9	(parent/child pipeline)
+GIT_DEPTH|policy: ?pull|pull-push|resource_group	9	(tezlik va navbat)

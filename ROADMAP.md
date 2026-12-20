@@ -3,7 +3,7 @@
 **Format:** haftada 1 kun × 4 soat → Dars A (2 soat) → ☕ coffee break (15 daq) → Dars B (2 soat)
 **Nisbat:** 30 % nazariya / 70 % amaliyot
 **Yoʻllar:** tayyor darslar `DevOps-UZB/` ga, `presantations/` esa `~/my-projects/DevOps-course-afb/presantations/` ga nisbatan.
-**Mavjud material:** 36 dars / 18 kun ≈ 4 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
+**Mavjud material:** 37 dars / 19 kun ≈ 4 oy (Bash skriptlar — qoʻshimcha, raqamsiz). Qolgan ~2.3 oy — Monitoring, IaC, Kubernetes (keyin qoʻshiladi).
 
 ---
 
@@ -48,6 +48,7 @@
 | 17 | 34 | `GitLab/latn/gitlab_dars06_latn.pdf` | 1–22 | Reliz, paket registry, SSH deploy + loyiha |
 | 18 | 35 | `GitLab/latn/gitlab_dars07_latn.pdf` | 1–24 | Deploy strategiyalari: blue-green, canary |
 | 18 | 36 | `GitLab/latn/gitlab_dars08_latn.pdf` | 1–22 | GitHub Actions va Jenkins |
+| 19 | 37 | `GitLab/latn/gitlab_dars09_latn.pdf` | 1–20 | Pipeline sifati: hisobotlar, monorepo, child pipeline |
 
 ---
 
@@ -834,6 +835,24 @@ Oʻz kichik ilovangizni GitLab ga koʻchirib, pipeline yozish: MR — lint + tes
 
 ---
 
+## 19-kun · Dars 37
+
+### Dars 37 — Pipeline sifati: hisobotlar, monorepo, child pipeline
+**Fayl:** `GitLab/latn/gitlab_dars09_latn.pdf`, `GitLab/cyrl/gitlab_dars09_cyrl.pdf` · slayd 1–20 (belgi: Q)
+**Lab:** `GitLab/lab/gitlab-part5-lab.sh` — G15–G17; zip: `lab-zips/gitlab-dars9-lab.zip`. Skript GitLab VM da ishlaydi (3-qismning tekshiruv tokenidan foydalanadi); `--setup H` — `mono-stand` (api/ va web/) kodini tayyorlaydi
+**Kerak (oldingidan):** GitLab · Dars 4–7 (`stage`, `script`, `artifacts`, `rules`, `needs`, `extends`, `include`, `cache:key:files`, `deploy-idle` / `promote`); Python (`pytest`, `ruff`, `venv`).
+**Yangi:** test hisoboti (`artifacts:reports:junit`, `--junitxml`, `when: always`), `coverage:` (`pytest-cov`, badge), `ruff format --check`, monorepo (`rules:changes:paths` + `compare_to`), child pipeline (`trigger:include`, `strategy: depend`, dinamik child — artifact), `GIT_DEPTH`, `cache:policy`, `resource_group`.
+
+- Hisobotlar: JUnit va coverage MR da
+- Lint qatlamlari (parallel, `needs: []`)
+- Monorepo va child pipeline (oddiy va dinamik)
+- Tezlik: oʻlchash, kritik yoʻl, kesh siyosati
+- `resource_group`: deploy navbati (chegarasi bilan)
+
+**Amaliyot:** G15–G17 ★: hello da hisobotlar va alohida lint; `fba/mono` da faqat oʻzgargan child; `resource_group` bilan `v1.5.0` → `v1.5.1`. Uy vazifasi: dinamik child, oʻz loyihasida hisobot va tezlashtirish.
+
+---
+
 # Keyingi bosqich (17–26 haftalar)
 
 Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
@@ -851,6 +870,6 @@ Prezentatsiyalar tayyor boʻlgach shu roadmapʼga qoʻshiladi:
 - Dars raqami roadmap boʻyicha umumiy; PDF ichidagi raqam modul boʻyicha (masalan, roadmap Dars 23 = Docker · Dars 5).
 - `linux_dars08` (Bash skriptlar) roadmap jadvalida alohida kunga ega emas — «8+» sifatida belgilangan.
 - Slaydsiz darslar: Dars 28 — yakuniy lab va mini-loyiha. `CMDvsENTRY.md` diskda topilmadi.
-- GitLab bloki (Dars 29–36) — `GitLab/` papkasida: 8 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar; 4-qism — GitHub Actions va Jenkins, Jenkins VM da, GitHub va Jenkins API orqali); oʻqituvchi javoblari yaratilmaydi.
+- GitLab bloki (Dars 29–37) — `GitLab/` papkasida: 9 ta deck (latn/cyrl, 17–23 slayd), 3 ta lab skripti (1-qism — oʻrnatish va boshqaruv, 2-qism — serversiz CI/CD simulyatori, 3-qism — haqiqiy GitLab CE 19.5.3 Omnibus VM da; runner va prod — alohida VM lar; 4-qism — GitHub Actions va Jenkins, Jenkins VM da, GitHub va Jenkins API orqali; 5-qism — pipeline sifati, GitLab VM da); oʻqituvchi javoblari yaratilmaydi.
 - `presantations/docker-cli.pptx` va `presantations/docker-compose-.pdf` — shpargalkalar, oʻquvchilarga tarqatib berish uchun.
 - Har dars oxirida uy vazifasi: shu bobning 10 ta amaliyotidan bajarilmaganlari.

@@ -54,6 +54,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars6-lab.zip</b><span>Урок 6 — Package Registry, SSH-деплой, schedule. Задания: <code>G6–G8</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>16.8 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars6-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars7-lab.zip</b><span>Урок 7 — стратегии deploy: blue-green, canary. Задания: <code>G9–G11</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>18.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars7-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars8-lab.zip</b><span>Урок 8 — GitHub Actions и Jenkins. Задания: <code>G12–G14</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>9.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars8-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars9-lab.zip</b><span>Урок 9 — качество pipeline: отчёты, monorepo, child pipeline. Задания: <code>G15–G17</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>9.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars9-lab.zip" download>⬇ Скачать</a></div>
 </div>
 <!--/fayllar-->
 
@@ -2177,7 +2178,7 @@ $ ./gitlab-part4-lab.sh --clean</pre>
   </div>
 <h3><small>8.16</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> G12–G14: <code>./gitlab-part4-lab.sh --check G</code> (все ✓). Результат — группе.</li><li><b>2. <code>workflow_dispatch</code>.</b> Добавьте в workflow ручной запуск и поле ввода <code>VERSION</code> — как <code>parameters</code> в Jenkins.</li><li><b>3. Сравнение и решение.</b> Для pipeline вашего промежуточного проекта запишите в таблицу недостатки и преимущества трёх инструментов; выберите инструмент для команды и обоснуйте в README, почему именно его.</li><li>Составьте список секретов pipeline: где хранится, кто может прочитать, как заменить.</li></ul>
-<p class="later">Следующий урок: качество pipeline — тесты, linting, child pipeline и ускорение кэша.</p>
+<p class="later">Следующий раздел: качество pipeline — отчёты, monorepo, child pipeline и скорость.</p>
 <h3><small>8.17</small>Шпаргалка</h3>
   <div class="cheat">
     <div class="cs"><h5>Actions: файл</h5><dl>
@@ -2201,6 +2202,280 @@ $ ./gitlab-part4-lab.sh --clean</pre>
 <dt><code>archiveArtifacts</code> · <code>docker run -v jenkins_home:…</code></dt><dd>файл · состояние</dd></dl></div>
   </div>
 <div class="sum"><div class="kicker">Итог модуля</div><p>Событие, этап, исполнитель, секрет, artifact и ручное подтверждение есть во всех трёх инструментах; отличие — в названии и в том, кто это обслуживает. Правило self-hosted runner и environment в Actions, Jenkinsfile, credentials и input в Jenkins запускают deploy из раздела 7 без изменений. <b>идея одна — инструмент другой</b>; секреты не в репозитории; логика — в скрипте.</p></div>
+</section>
+
+<section class="sec" id="pipeline-sifati" data-n="09" data-sum="JUnit, coverage, lint, monorepo, child pipeline, cache policy, resource_group">
+  <div class="sec-head">
+    <div class="kicker">Раздел 09</div>
+    <h2>Качество pipeline: отчёты, monorepo, child pipeline</h2>
+    <p class="lead">Мало, чтобы pipeline работал: он должен быть быстрым, его результат — видимым, а в большом репозитории — управляемым. Показываем отчёт о тестах и coverage в MR, делим lint на уровни, в monorepo запускаем только изменённую часть через child pipeline, измеряем и ускоряем pipeline и ставим deploy в очередь через resource_group.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 4–7: <code>stage</code>, <code>artifacts</code>, <code>rules</code>, <code>needs</code>, <code>extends</code>, <code>include</code>, <code>cache:key:files</code>, <code>deploy-idle</code> / <code>promote</code>; Python: <code>pytest</code>, <code>ruff</code>, <code>venv</code></span><span class="chip new"><b>Новое</b><code>reports: junit</code>, <code>coverage:</code>, <code>ruff format --check</code>, <code>changes:paths</code> + <code>compare_to</code>, <code>trigger</code> (child pipeline), <code>GIT_DEPTH</code>, <code>cache:policy</code>, <code>resource_group</code></span></div>
+  </div>
+<h3><small>9.1</small>Зелёный pipeline — ещё не качественный pipeline</h3>
+  <div class="flow"><div class="nd"><b>открыт MR</b><i>событие</i></div><div class="ar">→</div><div class="nd on"><b>lint + test</b><i>параллельно</i></div><div class="ar">hisobot<br>→</div><div class="nd on"><b>на странице MR</b><i>test · coverage</i></div><div class="ar">→</div><div class="nd or"><b>решение</b><i>принять / исправить</i></div></div>
+<div class="cards"><div class="card" data-n="1"><h4>Видимость</h4><p>«Pipeline красный» — мало. Какой тест, какая строка, упал ли coverage — это должно быть видно, не открывая лог job.</p></div><div class="card" data-n="2"><h4>Скорость</h4><p>10-минутный pipeline никто не ждёт: изменения копятся, MR накапливаются. Скорость — метрика качества (<i>lead time</i> из DORA, Урок 4).</p></div><div class="card" data-n="3"><h4>Масштаб</h4><p>Если в репозитории несколько сервисов, изменение одного не должно заново тестировать все.</p></div></div>
+<h3><small>9.2</small>Что готово, что нового</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Тема</th><th>Готово (из прошлых уроков)</th><th>Нового на этом уроке</th></tr>
+<tr><td>Тест</td><td><code>pytest -q</code>, job <code>test</code> (Урок 4)</td><td>результат в MR: <code>reports: junit</code>; процент <span class="lat">coverage</span></td></tr>
+<tr><td>Lint</td><td><code>ruff check .</code> (Урок 5)</td><td><code>ruff format --check</code>; отдельные параллельные job</td></tr>
+<tr><td>Условие запуска</td><td><code>rules</code>, простой <code>changes</code> (Урок 5)</td><td>по путям: <code>paths</code> + <code>compare_to</code> — monorepo</td></tr>
+<tr><td>Несколько pipeline</td><td><code>include</code>, <code>extends</code> (Урок 5)</td><td><span class="lat">child pipeline</span>: <code>trigger</code>, <code>strategy: depend</code></td></tr>
+<tr><td>Скорость</td><td><code>needs</code>, <code>cache:key:files</code> (Урок 5)</td><td>измерение, <code>GIT_DEPTH</code>, <code>cache:policy</code></td></tr>
+<tr><td>Deploy</td><td><code>deploy-idle</code>, <code>promote</code> (Уроки 6–7)</td><td><code>resource_group</code> — очередь</td></tr>
+</table></div>
+<div class="box good"><span class="lbl">Правило</span>Ключи из Урока 5 здесь <i>не объясняются заново</i> — только надстраиваются.</div>
+<h3><small>9.3</small><code>reports: junit</code> — результат тестов в MR</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+test:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml</pre>
+  <pre class="term" data-title="">
+# Страница MR → «Test summary»
+Test summary: 1 failed, 11 passed
+  ✗ tests/test_api.py::test_health_ok   (0.02s)
+# или через API
+$ curl -s --header "PRIVATE-TOKEN: $T" \
+    "$URL/api/v4/projects/$ID/pipelines/$P/test_report_summary"</pre>
+<div class="cards"><div class="card" data-n="1"><h4>JUnit XML — общий формат</h4><p>Его понимают <code>pytest</code>, <code>Jenkins</code>, <code>GitHub</code>. GitLab превращает его в таблицу на странице MR.</p></div><div class="card" data-n="2"><h4><code>when: always</code> — обязательно</h4><p>Отчёт должен загружаться и при падении тестов. Иначе в самый нужный момент — при падении — отчёта нет.</p></div><div class="card" data-n="3"><h4>Упавший тест — сразу</h4><p>Вместо лога: какой файл, какой тест, сколько времени. Сравнение с прошлыми pipeline — «новое падение» и «падает всегда» (<span class="lat">flaky</span>).</p></div></div>
+<h3><small>9.4</small><span class="lat">coverage</span>: сколько кода покрыто тестами</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml (test job ga)">
+test:
+  script:
+    - .venv/bin/pip install -r requirements.txt pytest-cov
+    - .venv/bin/pytest -q --junitxml=report.xml --cov=app --cov-report=term
+  coverage: '/TOTAL.*\s+(\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml</pre>
+  <pre class="term" data-title="">
+---------- coverage: platform linux ----------
+Name            Stmts   Miss  Cover
+app/server.py      38      6    84%
+TOTAL              52      8    85%
+# GitLab: в job и MR «Coverage: 85%»
+# badge: Settings → General → Badges
+#   .../badges/main/coverage.svg</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>coverage:</code> — regex</h4><p>GitLab читает процент из лога job этим выражением: число в скобках — результат. Если вывод инструмента изменится, изменится и regex.</p></div><div class="card" data-n="2"><h4><code>pytest-cov</code> — новая зависимость</h4><p>Зачем: coverage нет в <code>pytest</code> из коробки. Ставим не в <code>requirements</code>, а только в CI через <code>pip install</code>.</p></div><div class="card" data-n="3"><h4>Цифра — не цель</h4><p>И 100 % не гарантирует качество. Полезно видеть <i>падение</i>: если в MR coverage уменьшился — вопрос «почему».</p></div></div>
+<h3><small>9.5</small>Lint — отдельно, быстро и параллельно</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+.py:
+  before_script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+
+lint:
+  stage: test
+  needs: []
+  extends: .py
+  script: [".venv/bin/ruff check ."]
+
+format:
+  stage: test
+  needs: []
+  extends: .py
+  script: [".venv/bin/ruff format --check ."]</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Две разные проверки</h4><p><code>ruff check</code> — ошибки и правила стиля; <code>ruff format --check</code> — различия форматирования. Обе только проверяют, код <i>не меняют</i>.</p></div><div class="card" data-n="2"><h4>Отдельный job — точная ошибка</h4><p>Когда падает один «lint-и-test», вы ищете причину. Отдельный job — название само говорит.</p></div><div class="card" data-n="3"><h4><code>needs: []</code> — сразу</h4><p>Эти job не ждут предыдущий stage и идут <i>одновременно</i> с тестом (<code>needs</code> из Урока 5); общая часть — <code>extends</code> (Урок 5).</p></div></div>
+<div class="box bad"><span class="lbl">И локально</span><code>ruff format .</code> исправляет формат; если запускать перед push, в CI не будет ошибки формата.</div>
+<h3><small>9.6</small>Пусть запускается только изменённая часть</h3>
+  <pre class="term" data-title="">
+fba/mono/
+├── api/            # Python-сервис + тесты
+│   ├── app.py
+│   └── test_app.py
+├── web/            # второй сервис
+│   ├── app.py
+│   └── test_app.py
+└── .gitlab-ci.yml</pre>
+  <pre class="term raw" data-title="rules ning bir qismi">
+rules:
+  - changes:
+      paths: ["api/**/*"]
+      compare_to: "refs/heads/main"</pre>
+<div class="cards"><div class="card" data-n="1"><h4><span class="lat">monorepo</span></h4><p>Несколько сервисов в одном репозитории: общая история, несколько частей в одном MR, общее версионирование. Цена — CI не должен перезапускать всё.</p></div><div class="card" data-n="2"><h4><code>paths</code> — какие пути</h4><p>В Уроке 5: <code>changes: ["**/*.py"]</code> — весь репозиторий. Здесь — по папке сервиса: <code>api/**/*</code>.</p></div><div class="card" data-n="3"><h4><code>compare_to</code> — с чем сравнивать</h4><p>По умолчанию в новой ветке нет «предыдущего commit» — job запускается <i>всегда</i>. <code>compare_to: refs/heads/main</code> — сравнение с <code>main</code>.</p></div></div>
+<div class="box bad"><span class="lbl">Ловушка</span>если меняется общий файл (например, <code>requirements.txt</code>), проверять нужно оба сервиса: добавьте его в оба <code>paths</code>.</div>
+<h3><small>9.7</small><span class="lat">parent</span> → <span class="lat">child</span>: <code>trigger</code></h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml (parent)">
+stages: [test]
+
+api:
+  stage: test
+  trigger:
+    include: api/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        paths: ["api/**/*"]
+        compare_to: "refs/heads/main"
+
+web:
+  stage: test
+  trigger:
+    include: web/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        paths: ["web/**/*"]
+        compare_to: "refs/heads/main"</pre>
+  <pre class="term raw" data-title="api/.gitlab-ci.yml (child)">
+default: {tags: [shell]}
+
+test:
+  script:
+    - cd api
+    - python3 -m venv .venv
+    - .venv/bin/pip install pytest
+    - .venv/bin/pytest -q</pre>
+<div class="cards"><div class="card" data-n="1" style="margin-top:8px"><h4>Child — отдельный pipeline</h4><p>Свои stage и job; в parent он виден как <i>один</i> job «trigger».</p></div><div class="card" data-n="2"><h4><code>strategy: depend</code></h4><p>Parent <i>ждёт</i> завершения child и делает его результат своим. Без этого parent может стать зелёным сразу.</p></div></div>
+<h3><small>9.8</small>Пусть child пишет код: <code>trigger</code> из artifact</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+generate:
+  stage: build
+  script:
+    - python3 ci/gen.py &gt; child.yml
+  artifacts:
+    paths: [child.yml]
+
+run-children:
+  stage: test
+  needs: [generate]
+  trigger:
+    include:
+      - artifact: child.yml
+        job: generate
+    strategy: depend</pre>
+  <pre class="term" data-title="">
+# вывод ci/gen.py (если два сервиса)
+test-api:
+  script: ["cd api &amp;&amp; …pytest -q"]
+test-web:
+  script: ["cd web &amp;&amp; …pytest -q"]</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Когда нужно</h4><p>Число сервисов переменное (из списка папок), либо конфигурация строится из файлов или шаблона. Для 2–3 сервисов хватает обычного <code>trigger</code>.</p></div><div class="card" data-n="2"><h4>YAML — это текст вывода</h4><p>Job <code>generate</code> — обычный скрипт: обходит папки и пишет YAML. Pipeline стал кодом.</p></div></div>
+<div class="box bad"><span class="lbl">Цена сложности</span>сгенерированный YAML читать трудно. Сохраняйте <code>child.yml</code> как artifact — при поиске ошибки увидите его.</div>
+<h3><small>9.9</small>Сначала измеряем, потом ускоряем</h3>
+  <pre class="term" data-title="">
+# Build → Pipelines → pipeline → «Pipeline details»
+ lint       0:21
+ format     0:19
+ test       2:48   ← eng uzun
+ package    0:25
+ deploy-idle 0:40
+ Total (kritik yoʻl):  test + package + deploy-idle
+# Analytics: Analyze → CI/CD analytics</pre>
+  <pre class="term raw" data-title="variables">
+variables:
+  GIT_DEPTH: "20"        # вместо полной истории — последние 20 commit</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Критический путь</h4><p>Длительность pipeline — самая длинная <i>цепочка</i>, а не сумма всех job. Сначала сократите самый долгий job этой цепочки.</p></div><div class="card" data-n="2"><h4><code>needs</code> — DAG (Урок 5)</h4><p>Начинать не после всего stage, а после конкретного job, от которого зависишь — это сокращает критический путь.</p></div><div class="card" data-n="3"><h4><code>GIT_DEPTH</code></h4><p>Runner клонирует репозиторий. Если история большая, <code>GIT_DEPTH</code> сокращает время клонирования. Учтите: если нужна история (например, для <code>git describe</code>), оставьте достаточную глубину.</p></div></div>
+<h3><small>9.10</small><code>cache:policy</code> — кто пишет, кто только читает</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+.deps:
+  cache:
+    key: {files: [requirements.txt]}
+    paths: [.venv/]   # soddalik uchun; pip keshi (Dars 5) ham mumkin
+
+install:
+  extends: .deps
+  stage: build
+  cache:
+    policy: pull-push
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+
+test:
+  extends: .deps
+  cache:
+    policy: pull
+  script: [".venv/bin/pytest -q"]</pre>
+<div class="cards"><div class="card" data-n="1"><h4><code>pull-push</code> (по умолчанию)</h4><p>Job <i>берёт</i> кэш и в конце <i>загружает</i> обратно. Загрузка в каждом job — время и трафик.</p></div><div class="card" data-n="2"><h4><code>pull</code> — только получение</h4><p>Кэш обновляется в <i>одном</i> job (<code>install</code>), остальные только читают — параллельные job не затирают кэш друг друга.</p></div><div class="card" data-n="3"><h4>Ключ — <code>files</code> (Урок 5)</h4><p>Кэш обновляется при изменении <code>requirements.txt</code>. Слишком слабый ключ — устаревший кэш; слишком точный — кэш никогда не находится.</p></div></div>
+<h3><small>9.11</small><code>resource_group</code>: один deploy за раз</h3>
+  <pre class="term raw" data-title=".gitlab-ci.yml">
+deploy-idle:
+  stage: deploy
+  needs: [package]
+  resource_group: hello-prod
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    # … скрипт из Урока 7 не меняется</pre>
+  <pre class="term" data-title="">
+v1.5.0  deploy-idle  ▶ running
+v1.5.1  deploy-idle  ⏳ waiting for resource: hello-prod
+        … v1.5.0 tugadi …
+v1.5.1  deploy-idle  ▶ running</pre>
+<div class="cards"><div class="card" data-n="1"><h4>Проблема</h4><p>Два тега отправлены подряд: оба <code>deploy-idle</code> могут писать в один слот одновременно. Результат — наполовину записанный слот.</p></div><div class="card" data-n="2"><h4>Решение — блокировка</h4><p>Job с одним и тем же <code>resource_group</code> идут <i>по очереди</i>; ожидающий стоит в «waiting for resource».</p></div><div class="card" data-n="3"><h4>Граница</h4><p>Блокировка — на один job, а не на всю цепочку: между <code>deploy-idle</code> и <code>promote</code> может встать другой. Поэтому выпускайте релизы по одному.</p></div></div>
+<div class="box good"><span class="lbl">Примечание</span>Если runner один (<code>concurrent = 1</code>), job и так идут подряд; <code>resource_group</code> — <i>гарантия</i>, нужная при нескольких runner.</div>
+<h3><small>9.12</small>Проблема — инструмент</h3>
+  <div class="tw"><table class="tbl">
+<tr><th>Проблема</th><th>Инструмент</th><th>Результат</th></tr>
+<tr><td>Долго искать, что упало</td><td><code>reports: junit</code></td><td>имя упавшего теста в MR</td></tr>
+<tr><td>Не замечаем падение покрытия тестами</td><td><code>coverage:</code> + badge</td><td>процент в MR</td></tr>
+<tr><td>Ошибка lint задерживает тест</td><td>отдельные <code>lint</code> / <code>format</code> + <code>needs: []</code></td><td>быстрее ответ</td></tr>
+<tr><td>Маленькое изменение — всё тестируется заново</td><td><code>changes</code> + <span class="lat">child pipeline</span></td><td>только нужная часть</td></tr>
+<tr><td>Pipeline медленный</td><td>измерение, <code>needs</code>, <code>cache:policy</code>, <code>GIT_DEPTH</code></td><td>короткий критический путь</td></tr>
+<tr><td>Релизы сталкиваются</td><td><code>resource_group</code></td><td>deploy по очереди</td></tr>
+</table></div>
+<div class="cards"><div class="card" data-n="1"><h4>Сначала измерение</h4><p>Оптимизируйте не «по ощущениям», а по цифрам: какой job самый долгий? Иначе ускорите не то место.</p></div></div>
+<div class="box good"><span class="lbl">Запомните</span>У сложности есть цена: <span class="lat">child pipeline</span> и динамический YAML — только когда нужно.</div>
+<h3><small>9.13</small>6 ошибок в качестве pipeline</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td><span class="uz">junit </span><code>when: always</code> <span class="uz">без</span></td><td><code>when: always</code></td><td>При падении тестов отчёт не загружается — его нет именно тогда, когда нужен.</td></tr>
+    <tr><td><code>coverage:</code> <span class="uz">не соответствует логу</span></td><td><span class="uz">пишите по строке из лога</span></td><td>Процент остаётся «—». Скопируйте строку <code>TOTAL</code> из лога job.</td></tr>
+    <tr><td><code>trigger</code> <span class="uz">без ожидания результата</span></td><td><code>strategy: depend</code></td><td>Parent становится зелёным раньше child; даже если child упал, MR выглядит «готовым».</td></tr>
+    <tr><td><span class="uz">в новой ветке </span><code>changes</code> <span class="uz">всегда «true»</span></td><td><code>compare_to: refs/heads/main</code></td><td>В новой ветке нет «предыдущего commit» — запускаются все child.</td></tr>
+    <tr><td><code>requirements.txt</code> <span class="uz">нет в paths</span></td><td><span class="uz">общий файл — в обоих</span> <code>paths</code> <span class="uz">есть</span></td><td>Зависимость изменилась, ни один сервис не проверен.</td></tr>
+    <tr><td><span class="uz">параллельные job — </span><code>pull-push</code></td><td><span class="uz">один — </span><code>pull-push</code><span class="uz">, остальные — </span><code>pull</code></td><td>Параллельные job затирают кэш друг друга; время и трафик тратятся зря.</td></tr>
+  </table></div>
+  <div class="lab">
+    <h3><small>LAB</small>Лаба · G15–G17 ★ — отчёты, monorepo, очередь deploy</h3>
+    <p>Скрипт работает на VM GitLab; использует токен проверки из 3-й части (сначала <code>./gitlab-part3-lab.sh --check G1</code>). Цепочка: G15 (отчёты в hello) → G16 (новый <code>fba/mono</code>, только изменённый child) → G17 (<code>resource_group</code>, <code>v1.5.0</code> → <code>v1.5.1</code>). Для <code>fba/mono</code> включите runner (<i>Settings → CI/CD → Runners → Enable for this project</i>) и пропишите в child <code>default: {tags: [shell]}</code>. В конце модуля очистка: <code>./gitlab-part5-lab.sh --clean</code>.</p>
+    <pre class="term" data-title="">
+# на GitLab VM
+$ ./gitlab-part5-lab.sh --setup H
+# пример mono: ~/gitlab-lab/mono-stand
+$ ls ~/gitlab-lab/mono-stand
+api  web
+$ ./gitlab-part5-lab.sh --task G15
+# очистка — в конце модуля
+$ ./gitlab-part5-lab.sh --clean</pre>
+    <p class="tasks-h">★ Сложные</p>
+    <div class="tasks">
+      <div class="task" data-id="G15"><p>В <code>fba/hello</code>, job <code>test</code>: <code>pytest --junitxml</code> + <code>--cov</code> (<code>pytest-cov</code> ставится в CI), <code>artifacts: when: always, reports: junit</code> и regex <code>coverage:</code>. Отдельные job <code>lint</code> и <code>format</code> (<code>needs: []</code>). Откройте MR: должны быть видны <i>Test summary</i> и <i>Coverage</i>; pipeline зелёный. Затем влейте MR в <code>main</code> (merge).</p><div class="chk">ПРОВЕРКА <code>./gitlab-part5-lab.sh --check G15</code></div></div>
+      <div class="task" data-id="G16"><p>Создайте <code>fba/mono</code> (с кодом из <code>mono-stand</code>). В parent <code>.gitlab-ci.yml</code> <code>api</code> и <code>web</code> — <code>trigger:include</code> + <code>strategy: depend</code>, <code>rules:changes</code> (<code>paths</code> + <code>compare_to</code>). Два MR: один меняет только <code>api/</code>, другой — только <code>web/</code>; в каждом запускается только нужный child и он зелёный.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part5-lab.sh --check G16</code></div></div>
+      <div class="task" data-id="G17"><p>В <code>fba/hello</code> добавьте в job <code>deploy-idle</code> <code>resource_group: hello-prod</code>. Отправьте два тега подряд: <code>v1.5.0</code>, затем сразу <code>v1.5.1</code>. Изменение должно быть в <code>main</code> (merge MR). Оба <code>deploy-idle</code> должны пройти успешно (второй начинается после первого). Для <code>v1.5.1</code> нажмите <code>promote</code>; production должен показывать <code>1.5.1</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part5-lab.sh --check G17</code></div></div>
+    </div>
+  </div>
+<h3><small>9.14</small>Домашнее задание</h3>
+<ul class="dots"><li><b>1. Задания ★.</b> G15–G17: <code>./gitlab-part5-lab.sh --check G</code> (все ✓). Результат — группе.</li><li><b>2. Динамический child.</b> В <code>fba/mono</code> напишите <code>ci/gen.py</code>: обходит папки и создаёт YAML child; parent запускает его через <code>trigger:include:artifact</code>.</li><li><b>3. Для своего проекта.</b> Включите в промежуточном проекте отчёт о тестах и coverage; добавьте скриншот из MR в README. Измерьте pipeline, сделайте одно ускорение и запишите результат.</li><li>Для каких частей нужен child pipeline, а для каких нет — обоснуйте в 5 строках.</li></ul>
+<p class="later">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</p>
+<h3><small>9.15</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>Отчёты</h5><dl>
+<dt><code>pytest --junitxml=report.xml</code></dt><dd>отчёт о тестах</dd>
+<dt><code>artifacts: {when: always, reports: {junit: report.xml}}</code></dt><dd>результат в MR</dd>
+<dt><code>pytest --cov=app</code> · <code>coverage: '/TOTAL.*\s+(\d+)%/'</code></dt><dd>процент</dd></dl></div>
+    <div class="cs"><h5>Lint</h5><dl>
+<dt><code>ruff check .</code></dt><dd>ошибки, стиль</dd>
+<dt><code>ruff format --check .</code></dt><dd>формат</dd>
+<dt><code>needs: []</code></dt><dd>сразу, параллельно</dd></dl></div>
+    <div class="cs"><h5>Monorepo и child</h5><dl>
+<dt><code>rules: [{changes: {paths: […], compare_to: refs/heads/main}}]</code></dt><dd>по путям</dd>
+<dt><code>trigger: {include: api/.gitlab-ci.yml, strategy: depend}</code></dt><dd>child</dd>
+<dt><code>trigger: {include: [{artifact: child.yml, job: generate}]}</code></dt><dd>динамический</dd></dl></div>
+    <div class="cs"><h5>Скорость и очередь</h5><dl>
+<dt><code>variables: {GIT_DEPTH: "20"}</code></dt><dd>быстрый клон</dd>
+<dt><code>cache: {policy: pull}</code> · <code>pull-push</code></dt><dd>кто пишет</dd>
+<dt><code>resource_group: hello-prod</code></dt><dd>очередь deploy</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог модуля</div><p>Отчёт о тестах и coverage — в MR, lint отдельно и параллельно; в monorepo changes + child pipeline запускают только изменённую часть; pipeline сначала измеряют, потом ускоряют; resource_group ставит deploy в очередь. <b>отчёт — в MR</b>; сначала измерь; запускай изменённое.</p></div>
 </section>
 
 <footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · GitLab</span><a href="../">← Модули</a></footer>

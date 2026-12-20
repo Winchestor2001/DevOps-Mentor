@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>GitLab · Dars 9 — Pipeline sifati: hisobotlar, monorepo, child pipeline · Fido-Biznes Academy</title>
+<link rel="stylesheet" href="../_theme/theme.css">
+<script src="../_theme/keep-latin.js"></script>
+<script src="../_theme/deck.js" defer></script>
+<style>
+.slide.roomy .card h4{font-size:12.5px}
+.slide.roomy .card p,.slide.roomy .card li,.slide.roomy .alert,.slide.roomy .next{font-size:12px}
+.slide.roomy .box{font-size:13px;padding:14px 18px}
+.slide.roomy .task{font-size:12px;padding-top:12px;padding-bottom:12px}
+.slide.roomy .task .chk{font-size:9.5px}
+.slide.roomy .task code{font-size:.92em}
+.slide.roomy .card{padding-top:14px;padding-bottom:14px}
+.slide.roomy pre.term{font-size:10px}
+.slide.roomy table.tbl{font-size:10.5px}
+</style>
+</head>
+<!-- Yangi (shu darsda): test hisoboti (artifacts:reports:junit, pytest --junitxml, when: always), coverage (pytest-cov, coverage: regex, badge),
+     lint qatlamlari (ruff check / ruff format --check, alohida job lar), monorepo (rules:changes:paths + compare_to), child pipeline (trigger:include, strategy: depend, dinamik child — artifact),
+     tezlashtirish (pipeline davomiyligi tahlili, GIT_DEPTH, cache:policy pull / pull-push), resource_group (deploy lar navbati).
+     Kerak boʻladi: GitLab · Dars 4 (stage, script, artifacts, runner, CI Lint), Dars 5 (rules, needs, extends, include, cache:key:files, variables, workflow), Dars 6–7 (deploy-idle, promote, slot-deploy.sh, environments),
+     Python (pytest, ruff, venv — oldingi darslardagi hello). Amaliyot — GitLab VM va runner (shell), fba/hello va yangi fba/mono; Docker yoʻq -->
+<body data-modul="GitLab" data-dars="9">
+
+<section class="slide cover">
+  <div class="brand">Fido-Biznes Academy</div>
+  <div class="meta">GitLab · Dars 9 · 2 soat</div>
+  <h1>Pipeline sifati</h1>
+  <div class="sub" style="max-width:640px">Pipeline ishlashi yetarli emas: u <i>tez</i> boʻlishi, natijasi <i>koʻrinishi</i> va katta repo da ham <i>boshqariladigan</i> boʻlishi kerak.</div>
+  <div class="goal"><b>Bob maqsadi:</b> test va coverage hisobotini MR da koʻrsatish; <span class="lat">lint</span> ni qatlamlarga ajratish; <span class="lat">monorepo</span> da faqat oʻzgargan qismni ishga tushirish (<span class="lat">child pipeline</span>); pipeline ni oʻlchab tezlashtirish; deploy lar toʻqnashmasligini taʼminlash.</div>
+  <div class="chips">Koʻrib chiqamiz: <span><span class="lat">JUnit</span></span><span><span class="lat">coverage</span></span><span><span class="lat">monorepo</span></span><span><span class="lat">child pipeline</span></span><span><span class="lat">cache policy</span></span><span><span class="lat">resource_group</span></span></div>
+  <div class="date">GitLab · Dars 9 · 2026</div>
+  <img class="icon" src="../_theme/icons/gitlab.svg" alt="">
+</section>
+
+<section class="slide">
+  <div class="kicker">01 · Maqsad</div>
+  <h2>Yashil pipeline — hali sifatli pipeline emas</h2>
+  <div class="diagram">
+    <div class="flow">
+      <div class="nd"><b>MR ochildi</b><i>hodisa</i></div><div class="ar w"></div>
+      <div class="nd on"><b>lint + test</b><i>parallel</i></div><div class="ar w" data-l="hisobot"></div>
+      <div class="nd on"><b>MR sahifasida</b><i>test · coverage</i></div><div class="ar w"></div>
+      <div class="nd or"><b>qaror</b><i>qabul / tuzatish</i></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Koʻrinish</h4><p>«Pipeline qizil» — yetarli emas. Qaysi test, qaysi qator, coverage tushdimi — MR ni ochmasdan, job logini titkilamasdan koʻrinishi kerak.</p></div>
+    <div class="card" data-n="2"><h4>Tezlik</h4><p>10 daqiqalik pipeline ni hech kim kutmaydi: oʻzgartirish koʻpayadi, MR lar yigʻiladi. Tezlik — sifat metrikasi (Dars 4 dagi DORA ning <i>lead time</i> i).</p></div>
+    <div class="card" data-n="3"><h4>Masshtab</h4><p>Repo da bir nechta xizmat boʻlsa, bittasining oʻzgarishi hammasini qayta test qilmasligi kerak.</p></div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">02 · Eslatma va yangilik</div>
+  <h2>Nima tayyor, nima yangi</h2>
+  <table class="tbl">
+    <tr><th>Mavzu</th><th>Tayyor (oldingi darslardan)</th><th>Bu darsda yangi</th></tr>
+    <tr><td>Test</td><td><code>pytest -q</code>, <code>test</code> job (Dars 4)</td><td>natija MR da: <code>reports: junit</code>; <span class="lat">coverage</span> foizi</td></tr>
+    <tr><td>Lint</td><td><code>ruff check .</code> (Dars 5)</td><td><code>ruff format --check</code>; alohida, parallel job lar</td></tr>
+    <tr><td>Ishga tushirish sharti</td><td><code>rules</code>, oddiy <code>changes</code> (Dars 5)</td><td>yoʻl boʻyicha: <code>paths</code> + <code>compare_to</code> — monorepo</td></tr>
+    <tr><td>Bir nechta pipeline</td><td><code>include</code>, <code>extends</code> (Dars 5)</td><td><span class="lat">child pipeline</span>: <code>trigger</code>, <code>strategy: depend</code></td></tr>
+    <tr><td>Tezlik</td><td><code>needs</code>, <code>cache:key:files</code> (Dars 5)</td><td>oʻlchash, <code>GIT_DEPTH</code>, <code>cache:policy</code></td></tr>
+    <tr><td>Deploy</td><td><code>deploy-idle</code>, <code>promote</code> (Dars 6–7)</td><td><code>resource_group</code> — navbat</td></tr>
+  </table>
+  <div class="box" style="margin-top:8px"><span class="lbl">Qoida</span>Dars 5 dagi kalitlar bu yerda <i>qayta oʻrgatilmaydi</i> — faqat ustiga quriladi.</div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">03 · Test hisoboti</div>
+  <h2><code>reports: junit</code> — MR da test natijasi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+test:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+    - .venv/bin/pytest -q --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml</pre>
+      <pre class="term" style="font-size:9.5px;margin-top:8px">
+# MR sahifasi → «Test summary»
+Test summary: 1 failed, 11 passed
+  ✗ tests/test_api.py::test_health_ok   (0.02s)
+# yoki API orqali
+$ curl -s --header "PRIVATE-TOKEN: $T" \
+    "$URL/api/v4/projects/$ID/pipelines/$P/test_report_summary"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>JUnit XML — umumiy format</h4><p><code>pytest</code>, <code>Jenkins</code>, <code>GitHub</code> hammasi shuni tushunadi. GitLab uni MR sahifasida jadvalga aylantiradi.</p></div>
+      <div class="card" data-n="2"><h4><code>when: always</code> — shart</h4><p>Test yiqilganda ham hisobot yuklansin. Aks holda aynan kerakli paytda — yiqilganda — hisobot yoʻq.</p></div>
+      <div class="card" data-n="3"><h4>Yiqilgan test — darrov</h4><p>Log oʻrniga: qaysi fayl, qaysi test, qancha vaqt. Har oʻtmishdagi pipeline bilan solishtirish — «yangi yiqilish» va «doim yiqiladigan» (<span class="lat">flaky</span>).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">04 · Coverage</div>
+  <h2><span class="lat">coverage</span>: qancha kod testdan oʻtadi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml (test job ga)" style="font-size:9.5px">
+test:
+  script:
+    - .venv/bin/pip install -r requirements.txt pytest-cov
+    - .venv/bin/pytest -q --junitxml=report.xml --cov=app --cov-report=term
+  coverage: '/TOTAL.*\s+(\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml</pre>
+      <pre class="term" style="font-size:9.5px;margin-top:8px">
+---------- coverage: platform linux ----------
+Name            Stmts   Miss  Cover
+app/server.py      38      6    84%
+TOTAL              52      8    85%
+# GitLab: job va MR da «Coverage: 85%»
+# badge: Settings → General → Badges
+#   .../badges/main/coverage.svg</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>coverage:</code> — regex</h4><p>GitLab job logidan foizni shu ifoda bilan oʻqiydi: qavs ichidagi raqam — natija. Tool ning chiqishi oʻzgarsa, regex ham oʻzgaradi.</p></div>
+      <div class="card" data-n="2"><h4><code>pytest-cov</code> — yangi bogʻliqlik</h4><p>Nega: coverage <code>pytest</code> da oʻrnatilmagan. <code>requirements</code> ga emas, faqat CI da <code>pip install</code> qilamiz.</p></div>
+      <div class="card" data-n="3"><h4>Raqam — maqsad emas</h4><p>100 % ham sifat kafolati emas. Foydali — <i>tushishni</i> koʻrish: MR da coverage kamaysa, nega — savol.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">05 · Lint qatlamlari</div>
+  <h2>Lint — alohida, tez va parallel</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+.py:
+  before_script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+
+lint:
+  stage: test
+  needs: []
+  extends: .py
+  script: [".venv/bin/ruff check ."]
+
+format:
+  stage: test
+  needs: []
+  extends: .py
+  script: [".venv/bin/ruff format --check ."]</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Ikki xil tekshiruv</h4><p><code>ruff check</code> — xato va uslub qoidalari; <code>ruff format --check</code> — format (joylashuv) farqi. Ikkalasi — kodni <i>oʻzgartirmaydi</i>, faqat tekshiradi.</p></div>
+      <div class="card" data-n="2"><h4>Alohida job — aniq xato</h4><p>Bitta «lint-va-test» job i yiqilganda sabab qidirasiz. Alohida job — nomi oʻzi aytadi.</p></div>
+      <div class="card" data-n="3"><h4><code>needs: []</code> — darrov</h4><p>Bu job lar oldingi stage ni kutmaydi va test bilan <i>bir vaqtda</i> ketadi (Dars 5 dagi <code>needs</code>); umumiy qism — <code>extends</code> (Dars 5).</p></div>
+      <div class="alert"><b>Lokalda ham:</b> <code>ruff format .</code> — formatni tuzatadi; push dan oldin ishlatsangiz, CI da format xatosi chiqmaydi.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">06 · Monorepo: <code>changes</code></div>
+  <h2>Faqat oʻzgargan qism ishga tushsin</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+fba/mono/
+├── api/            # Python xizmat + testlar
+│   ├── app.py
+│   └── test_app.py
+├── web/            # ikkinchi xizmat
+│   ├── app.py
+│   └── test_app.py
+└── .gitlab-ci.yml</pre>
+      <pre class="term raw" data-title="rules ning bir qismi" style="font-size:9.5px;margin-top:8px">
+rules:
+  - changes:
+      paths: ["api/**/*"]
+      compare_to: "refs/heads/main"</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><span class="lat">monorepo</span></h4><p>Bir nechta xizmat bitta repo da: umumiy tarix, bitta MR da bir necha qism, birgalikda versiyalash. Narxi — CI hammasini qayta ishga tushirmasligi kerak.</p></div>
+      <div class="card" data-n="2"><h4><code>paths</code> — qaysi yoʻllar</h4><p>Dars 5 da <code>changes: ["**/*.py"]</code> — butun repo. Bu yerda — xizmat papkasi boʻyicha: <code>api/**/*</code>.</p></div>
+      <div class="card" data-n="3"><h4><code>compare_to</code> — nima bilan solishtirish</h4><p>Standart holda yangi branch da «oldingi commit» yoʻq — job <i>doim</i> ishlaydi. <code>compare_to: refs/heads/main</code> — <code>main</code> dan farq boʻyicha.</p></div>
+      <div class="alert"><b>Tuzoq:</b> umumiy fayl (masalan, <code>requirements.txt</code>) oʻzgarsa, ikkala xizmat ham tekshirilsin: ikkala <code>paths</code> ga qoʻshing.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">07 · Child pipeline</div>
+  <h2><span class="lat">parent</span> → <span class="lat">child</span>: <code>trigger</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml (parent)" style="font-size:9.3px">
+stages: [test]
+
+api:
+  stage: test
+  trigger:
+    include: api/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        paths: ["api/**/*"]
+        compare_to: "refs/heads/main"
+
+web:
+  stage: test
+  trigger:
+    include: web/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        paths: ["web/**/*"]
+        compare_to: "refs/heads/main"</pre>
+    </div>
+    <div class="col">
+      <pre class="term raw" data-title="api/.gitlab-ci.yml (child)" style="font-size:9.3px">
+default: {tags: [shell]}
+
+test:
+  script:
+    - cd api
+    - python3 -m venv .venv
+    - .venv/bin/pip install pytest
+    - .venv/bin/pytest -q</pre>
+      <div class="card" data-n="1" style="margin-top:8px"><h4>Child — alohida pipeline</h4><p>Oʻz stage va job lari; parent da u <i>bitta</i> «trigger» job i sifatida koʻrinadi.</p></div>
+      <div class="card" data-n="2"><h4><code>strategy: depend</code></h4><p>Parent child tugashini <i>kutadi</i> va uning natijasini oʻzining natijasi qiladi. Busiz parent darrov yashil boʻlib qolishi mumkin.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">08 · Dinamik child</div>
+  <h2>Child ni kod yozsin: artifact dan <code>trigger</code></h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml" style="font-size:9.3px">
+generate:
+  stage: build
+  script:
+    - python3 ci/gen.py &gt; child.yml
+  artifacts:
+    paths: [child.yml]
+
+run-children:
+  stage: test
+  needs: [generate]
+  trigger:
+    include:
+      - artifact: child.yml
+        job: generate
+    strategy: depend</pre>
+      <pre class="term" style="font-size:9.3px;margin-top:8px">
+# ci/gen.py chiqishi (ikki xizmat boʻlsa)
+test-api:
+  script: ["cd api &amp;&amp; …pytest -q"]
+test-web:
+  script: ["cd web &amp;&amp; …pytest -q"]</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Qachon kerak</h4><p>Xizmatlar soni oʻzgaruvchan (papkalar roʻyxatidan), yoki konfiguratsiya fayllar yoki shablondan yasaladi. 2–3 ta xizmat uchun — oddiy <code>trigger</code> yetadi.</p></div>
+      <div class="card" data-n="2"><h4>YAML — chiqish matni</h4><p><code>generate</code> job i oddiy skript: papkalarni aylanib, YAML yozadi. Pipeline — kod boʻldi.</p></div>
+      <div class="alert"><b>Murakkablik narxi:</b> yaratilgan YAML ni oʻqish qiyin. <code>child.yml</code> ni artifact sifatida saqlang — xato izlaganda koʻrasiz.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">09 · Tezlik (1): oʻlchash</div>
+  <h2>Avval oʻlchaymiz, keyin tezlashtiramiz</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term" style="font-size:9.5px">
+# Build → Pipelines → pipeline → «Pipeline details»
+ lint       0:21
+ format     0:19
+ test       2:48   ← eng uzun
+ package    0:25
+ deploy-idle 0:40
+ Total (kritik yoʻl):  test + package + deploy-idle
+# Analytics: Analyze → CI/CD analytics</pre>
+      <pre class="term raw" data-title="variables" style="font-size:9.5px;margin-top:8px">
+variables:
+  GIT_DEPTH: "20"        # toʻliq tarix oʻrniga oxirgi 20 commit</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Kritik yoʻl</h4><p>Pipeline ning davomiyligi — eng uzun <i>zanjir</i>, hamma job ning yigʻindisi emas. Avval shu zanjirdagi eng uzun job ni qisqartiring.</p></div>
+      <div class="card" data-n="2"><h4><code>needs</code> — DAG (Dars 5)</h4><p>Stage ni kutmasdan, aniq bogʻliq job dan keyin boshlash — kritik yoʻlni qisqartiradi.</p></div>
+      <div class="card" data-n="3"><h4><code>GIT_DEPTH</code></h4><p>Runner repo ni klonlaydi. Tarix katta boʻlsa, <code>GIT_DEPTH</code> — klonlash vaqtini kamaytiradi. Eslatma: <code>git describe</code> kabi tarix kerak boʻlsa, yetarli chuqurlik qoldiring.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">10 · Tezlik (2): kesh siyosati</div>
+  <h2><code>cache:policy</code> — kim yozadi, kim faqat oʻqiydi</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+.deps:
+  cache:
+    key: {files: [requirements.txt]}
+    paths: [.venv/]   # soddalik uchun; pip keshi (Dars 5) ham mumkin
+
+install:
+  extends: .deps
+  stage: build
+  cache:
+    policy: pull-push
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/pip install -r requirements.txt
+
+test:
+  extends: .deps
+  cache:
+    policy: pull
+  script: [".venv/bin/pytest -q"]</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4><code>pull-push</code> (standart)</h4><p>Job kesh ni <i>oladi</i> va oxirida qaytib <i>yuklaydi</i>. Har job da yuklash — vaqt va trafik.</p></div>
+      <div class="card" data-n="2"><h4><code>pull</code> — faqat olish</h4><p>Kesh <i>bitta</i> job da yangilanadi (<code>install</code>), boshqalar faqat oʻqiydi — parallel job lar bir-birining keshini ustiga yozmaydi.</p></div>
+      <div class="card" data-n="3"><h4>Kalit — <code>files</code> (Dars 5)</h4><p>Kesh <code>requirements.txt</code> oʻzgarsa yangilanadi. Kalit sust boʻlsa — eskirgan kesh; juda aniq boʻlsa — kesh hech qachon topilmaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">11 · Deploy navbati</div>
+  <h2><code>resource_group</code>: bir vaqtda bitta deploy</h2>
+  <div class="row">
+    <div class="col">
+      <pre class="term raw" data-title=".gitlab-ci.yml" style="font-size:9.5px">
+deploy-idle:
+  stage: deploy
+  needs: [package]
+  resource_group: hello-prod
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    # … Dars 7 dagi skript oʻzgarmaydi</pre>
+      <pre class="term" style="font-size:9.5px;margin-top:8px">
+v1.5.0  deploy-idle  ▶ running
+v1.5.1  deploy-idle  ⏳ waiting for resource: hello-prod
+        … v1.5.0 tugadi …
+v1.5.1  deploy-idle  ▶ running</pre>
+    </div>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Muammo</h4><p>Ikki teg ketma-ket push qilindi: ikkala <code>deploy-idle</code> bir slotga bir vaqtda yozishi mumkin. Natija — yarim yozilgan slot.</p></div>
+      <div class="card" data-n="2"><h4>Yechim — qulf</h4><p>Bir xil <code>resource_group</code> nomli job lar <i>navbat bilan</i> ishlaydi; kutayotgani «waiting for resource» da turadi.</p></div>
+      <div class="card" data-n="3"><h4>Chegara</h4><p>Qulf — bitta job ga, butun zanjirga emas: <code>deploy-idle</code> va <code>promote</code> orasiga ikkinchisi kirib qolishi mumkin. Shuning uchun relizlarni birin-ketin chiqaring.</p></div>
+      <div class="box"><span class="lbl">Eslatma</span>Runner bitta (<code>concurrent = 1</code>) boʻlsa, job lar baribir ketma-ket; <code>resource_group</code> — bir nechta runner da kerak boʻladigan <i>kafolat</i>.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide dense">
+  <div class="kicker">12 · Tanlash</div>
+  <h2>Muammo — vosita</h2>
+  <table class="tbl">
+    <tr><th>Muammo</th><th>Vosita</th><th>Natija</th></tr>
+    <tr><td>Nima yiqilganini topish uzoq</td><td><code>reports: junit</code></td><td>MR da yiqilgan test nomi</td></tr>
+    <tr><td>Test qamrovi tushayotganini sezmaymiz</td><td><code>coverage:</code> + badge</td><td>MR da foiz</td></tr>
+    <tr><td>Lint xatosi testni kechiktiradi</td><td>alohida <code>lint</code> / <code>format</code> + <code>needs: []</code></td><td>tezroq javob</td></tr>
+    <tr><td>Kichik oʻzgarish — hamma narsa qayta test</td><td><code>changes</code> + <span class="lat">child pipeline</span></td><td>faqat tegishli qism</td></tr>
+    <tr><td>Pipeline sekin</td><td>oʻlchash, <code>needs</code>, <code>cache:policy</code>, <code>GIT_DEPTH</code></td><td>qisqa kritik yoʻl</td></tr>
+    <tr><td>Reliz lar toʻqnashadi</td><td><code>resource_group</code></td><td>ketma-ket deploy</td></tr>
+  </table>
+  <div class="row" style="margin-top:8px">
+    <div class="card" data-n="1"><h4>Avval oʻlchash</h4><p>Optimizatsiyani «tuyg‘u» bilan emas, raqam bilan qiling: qaysi job eng uzun? Aks holda tezlatilgan joy — muammo joyi emas.</p></div>
+    <div class="box"><span class="lbl">Eslab qoling</span>Murakkablik narxi bor: <span class="lat">child pipeline</span> va dinamik YAML faqat kerak boʻlganda.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">13 · Tipik xatolar</div>
+  <h2>Pipeline sifatidagi 6 ta xato</h2>
+  <div class="errs">
+    <div class="err"><h4>Hisobot faqat muvaffaqiyatda</h4><div class="bad"><span class="uz">junit </span><code>when: always</code> <span class="uz">siz</span></div><div class="good"><code>when: always</code></div><p>Test yiqilsa hisobot yuklanmaydi — aynan kerak paytda yoʻq.</p></div>
+    <div class="err"><h4>Regex mos kelmaydi</h4><div class="bad"><code>coverage:</code> <span class="uz">ning ifodasi log bilan mos emas</span></div><div class="good"><span class="uz">logdagi qatorga qarab yozing</span></div><p>Foiz «—» boʻlib qoladi. Job logidagi <code>TOTAL</code> qatorini nusxa qiling.</p></div>
+    <div class="err"><h4><code>strategy: depend</code> yoʻq</h4><div class="bad"><code>trigger</code> <span class="uz">siz natijani kutish</span></div><div class="good"><code>strategy: depend</code></div><p>Parent child dan oldin yashil boʻladi; child yiqilsa ham MR «tayyor» koʻrinadi.</p></div>
+    <div class="err"><h4><code>compare_to</code> unutildi</h4><div class="bad"><span class="uz">yangi branch da </span><code>changes</code> <span class="uz">doim «true»</span></div><div class="good"><code>compare_to: refs/heads/main</code></div><p>Yangi branch da «oldingi commit» yoʻq — hamma child ishga tushadi.</p></div>
+    <div class="err"><h4>Umumiy fayl hisobga olinmagan</h4><div class="bad"><code>requirements.txt</code> <span class="uz">paths da yoʻq</span></div><div class="good"><span class="uz">umumiy fayl — har ikkala</span> <code>paths</code> <span class="uz">da</span></div><p>Bogʻliqlik oʻzgardi, hech bir xizmat tekshirilmadi.</p></div>
+    <div class="err"><h4>Kesh — hammada yoziladi</h4><div class="bad"><span class="uz">parallel job lar </span><code>pull-push</code></div><div class="good"><span class="uz">bittasi </span><code>pull-push</code><span class="uz">, qolgani </span><code>pull</code></div><p>Parallel job lar bir-birining keshini ustiga yozadi; vaqt va trafik behuda ketadi.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Lab · Muhit</div>
+  <h2>Lab muhiti: <span class="lat">fba/hello</span> va yangi <span class="lat">fba/mono</span></h2>
+  <div class="row">
+    <pre class="term" style="font-size:9.5px">
+# GitLab VM da
+$ ./gitlab-part5-lab.sh --setup H
+# mono namunasi: ~/gitlab-lab/mono-stand
+$ ls ~/gitlab-lab/mono-stand
+api  web
+$ ./gitlab-part5-lab.sh --task G15
+# tozalash — modul oxirida
+$ ./gitlab-part5-lab.sh --clean</pre>
+    <div class="col">
+      <div class="card" data-n="1"><h4>Avval Dars 6–7</h4><p><code>fba/hello</code> da pipeline ishlayapti (<code>test</code>, <code>package</code>, <code>deploy-idle</code>), runner online (G1). G15 va G17 — shu repo da.</p></div>
+      <div class="card" data-n="2"><h4>Yangi loyiha: <code>fba/mono</code></h4><p><code>--setup H</code> <code>mono-stand</code> papkasini tayyorlaydi (<code>api/</code> va <code>web/</code>, har birida test). Siz <code>fba/mono</code> ni yaratasiz, runner ni unga yoqasiz (<i>Settings → CI/CD → Runners → Enable for this project</i>) va kodni yuborasiz.</p></div>
+      <div class="card" data-n="3"><h4>Zanjir: <span class="lat">G15</span> → <span class="lat">G16</span> → <span class="lat">G17</span></h4><p>G15 — hisobotlar (hello); G16 — monorepo (mono); G17 — <code>resource_group</code> (hello).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G15–G16</span> ★</div>
+  <h2>GitLab · Dars 9 — murakkab topshiriqlar (1)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G15 ★"><p><code>fba/hello</code> da <code>test</code> job i: <code>pytest --junitxml</code> + <code>--cov</code> (<code>pytest-cov</code> CI da oʻrnatiladi), <code>artifacts: when: always, reports: junit</code> va <code>coverage:</code> regex. Alohida <code>lint</code> va <code>format</code> job lari (<code>needs: []</code>). MR oching: <i>Test summary</i> va <i>Coverage</i> koʻrinsin; pipeline yashil. Soʻng MR ni <code>main</code> ga qoʻshing (merge).</p><div class="chk">TEKSHIRISH <code>./gitlab-part5-lab.sh --check G15</code></div></div>
+    <div class="task" data-id="G16 ★"><p><code>fba/mono</code> yarating (<code>mono-stand</code> kodi bilan). Parent <code>.gitlab-ci.yml</code> da <code>api</code> va <code>web</code> — <code>trigger:include</code> + <code>strategy: depend</code>, <code>rules:changes</code> (<code>paths</code> + <code>compare_to</code>). Ikki MR: biri faqat <code>api/</code> ni, ikkinchisi faqat <code>web/</code> ni oʻzgartirsin — har birida faqat tegishli child ishlasin va yashil boʻlsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part5-lab.sh --check G16</code></div></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <div class="kicker">Lab · <span class="lat">G17</span> ★</div>
+  <h2>GitLab · Dars 9 — murakkab topshiriq (2)</h2>
+  <div class="tasks">
+    <div class="task" data-id="G17 ★"><p><code>fba/hello</code> da <code>deploy-idle</code> job iga <code>resource_group: hello-prod</code> qoʻshing. Ikki tegni ketma-ket push qiling: <code>v1.5.0</code>, soʻng darrov <code>v1.5.1</code>. Oʻzgarish <code>main</code> da boʻlsin (MR merge). Ikkala <code>deploy-idle</code> muvaffaqiyatli oʻtsin (ikkinchisi birinchisidan keyin boshlansin). <code>v1.5.1</code> uchun <code>promote</code> ni bosing; production <code>1.5.1</code> ni koʻrsatsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part5-lab.sh --check G17</code></div></div>
+  </div>
+  <div class="box" style="margin-top:10px"><span class="lbl">Keyin</span>Pipeline lingizdagi eng uzun job ni toping (Pipeline details) va uni qisqartirish uchun bitta oʻzgartirish qiling. Oldin/keyin vaqtini yozib boring.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Uy vazifasi</div>
+  <h2>GitLab · Dars 9 uy vazifasi</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card" data-n="📋"><h4>1. ★ topshiriqlar</h4><p><span class="lat">G15–G17</span>: <code>./gitlab-part5-lab.sh --check G</code> (hammasi ✓ boʻlsin). Natija — guruhga.</p></div>
+      <div class="card" data-n="⚡"><h4>2. Dinamik child</h4><p><code>fba/mono</code> da <code>ci/gen.py</code> yozing: papkalarni aylanib child YAML yaratsin; parent <code>trigger:include:artifact</code> bilan ishga tushirsin.</p></div>
+    </div>
+    <div class="card big" data-n="★"><h4>3. Oʻz loyihangiz uchun</h4><ul class="dots">
+      <li>Oraliq loyihangiz (Dars 6) pipeline ida test hisoboti va coverage ni yoqing; MR dagi skrinshotni README ga qoʻshing.</li>
+      <li>Pipeline ni oʻlchang: eng uzun job va kritik yoʻl; bitta tezlashtirish qiling va natijani yozing.</li>
+      <li>Qaysi qismlar uchun <span class="lat">child pipeline</span> kerak, qaysilari uchun kerak emas — 5 qatorda asoslang.</li></ul></div>
+  </div>
+  <div class="next">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Shpargalka · GitLab 9</div>
+  <h2>Pipeline sifati — bir sahifada</h2>
+  <div class="cheat wide">
+    <div class="cs"><h5>Hisobotlar</h5><dl>
+      <dt><code>pytest --junitxml=report.xml</code></dt><dd>test hisoboti</dd>
+      <dt><code>artifacts: {when: always, reports: {junit: report.xml}}</code></dt><dd>MR da natija</dd>
+      <dt><code>pytest --cov=app</code> · <code>coverage: '/TOTAL.*\s+(\d+)%/'</code></dt><dd>foiz</dd></dl></div>
+    <div class="cs"><h5>Lint</h5><dl>
+      <dt><code>ruff check .</code></dt><dd>xato, uslub</dd>
+      <dt><code>ruff format --check .</code></dt><dd>format</dd>
+      <dt><code>needs: []</code></dt><dd>darrov, parallel</dd></dl></div>
+    <div class="cs"><h5>Monorepo va child</h5><dl>
+      <dt><code>rules: [{changes: {paths: […], compare_to: refs/heads/main}}]</code></dt><dd>yoʻl boʻyicha</dd>
+      <dt><code>trigger: {include: api/.gitlab-ci.yml, strategy: depend}</code></dt><dd>child</dd>
+      <dt><code>trigger: {include: [{artifact: child.yml, job: generate}]}</code></dt><dd>dinamik</dd></dl></div>
+    <div class="cs"><h5>Tezlik va navbat</h5><dl>
+      <dt><code>variables: {GIT_DEPTH: "20"}</code></dt><dd>tez klon</dd>
+      <dt><code>cache: {policy: pull}</code> · <code>pull-push</code></dt><dd>kim yozadi</dd>
+      <dt><code>resource_group: hello-prod</code></dt><dd>deploy navbati</dd></dl></div>
+  </div>
+</section>
+
+<section class="slide summary">
+  <div class="kicker">GitLab · Dars 9 · Xulosa</div>
+  <h2>Natija koʻrinadi, pipeline tez va boshqariladi</h2>
+  <p class="lead">Test va <span class="lat">coverage</span> hisoboti MR da, <span class="lat">lint</span> alohida va parallel; <span class="lat">monorepo</span> da <code>changes</code> + <span class="lat">child pipeline</span> faqat oʻzgargan qismni ishga tushiradi; pipeline avval oʻlchanadi, keyin tezlashtiriladi; <code>resource_group</code> deploy larni navbatga qoʻyadi.</p>
+  <div class="points"><div>hisobot — MR da</div><div>avval oʻlcha</div><div>oʻzgargan qism — ishga</div></div>
+</section>
+
+</body>
+</html>

@@ -119,7 +119,7 @@ Barcha 6 dars: tag va branch buyruqlari oʻz darsidan oldin chiqadigan joylarni 
 | 6 | Image yigʻish, registry, environments, rollback, schedule + oraliq loyiha | A | ✅ |
 | 7 | **Deploy strategiyalari**: blue-green, canary (ikki slot + nginx asoslari va vaznlari), smoke tekshiruv, himoyalangan teg (CE da approvals — tushuncha), semver (environments va rollback — GitLab Dars 6 da oʻtilgan) | A | ✅ |
 | 8 | **GitHub Actions va Jenkins** — bir xil pipeline uch vositada (self-hosted runner, environment + reviewers, `Jenkinsfile`, credentials, `input`), taqqoslash | Q | ✅ |
-| 9 | Pipeline sifati: testlar, linting, monorepo, child pipeline, keshni tezlashtirish | Q | 🆕 |
+| 9 | **Pipeline sifati**: test va coverage hisoboti, linting qatlamlari, monorepo (`changes` + child pipeline), tezlik (oʻlchash, `cache:policy`), `resource_group` | Q | ✅ |
 
 ### 7 · Cloud (AWS) — 8 dars 🆕
 Lab — ikki muhitda: **akademiya lokal serveri** (AWS API emulyatsiyasi — LocalStack, S3 uchun MinIO; har darsda) va **haqiqiy AWS** (Free Tier, budjet ogohlantirishi 1-darsda majburiy). Lab skript ikkalasini ham tekshiradi: `--target local|aws`.
@@ -208,13 +208,13 @@ Kod → GitLab CI (test + SAST + image skan) → registry → Terraform (Proxmox
 | Scripting | 4 | 🆕 |
 | Git | 6 | 🔧 |
 | Docker | 9 + lab | 🔧 |
-| GitLab va CI/CD | 9 | 8 ✅ · 1 🆕 |
+| GitLab va CI/CD | 9 | ✅ |
 | Cloud | 8 | 🆕 |
 | IaC | 7 | 🆕 |
 | Kubernetes | 11 | 🆕 |
 | Monitoring | 8 | ✅ |
 | DevSecOps | 7 | ✅ |
-| **Jami** | **≈ 90 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 48 tayyor · 42 yangi |
+| **Jami** | **≈ 90 dars** (≈ 45 kun, haftada 1 kun → ≈ 10 oy) | 49 tayyor · 41 yangi |
 
 Faqat **A** darslar bilan — taxminan 75 dars (≈ 8.5 oy). Mentor Q darslarni olib tashlab yoki ikki darsni bitta kunga siqib, kursni guruhga moslaydi.
 

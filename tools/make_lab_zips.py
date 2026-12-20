@@ -43,6 +43,10 @@ add(GL, "GitLab", 8, "GitHub Actions va Jenkins", [("gitlab-part4-lab.sh", "G", 
     "GitHub akkaunti (ommaviy repo), prod VM (Dars 7 holati: ikki slot) va Docker bor VM (Jenkins). Skript Jenkins VM da ishlaydi, internet kerak (GitHub API).",
     "Avval `./gitlab-part4-lab.sh --setup G`, keyin `~/.fba-lab/cicd.env` ni toʻldiring (GitHub token, prod manzili, Jenkins login/API token). G12 → G13 → G14: v1.3.0 (Actions) → 1.4.0 (Jenkins).")
 
+add(GL, "GitLab", 9, "Pipeline sifati: hisobotlar, monorepo, child pipeline", [("gitlab-part5-lab.sh", "H", rng("G", 15, 17), "G15 G16 G17")],
+    "GitLab VM, runner (4-dars), fba/hello (Dars 7 holati: v1.2.2 gacha chiqarilgan, prod VM da ikki slot) va yangi fba/mono. Avval 3-qismda `./gitlab-part3-lab.sh --check G1` (tekshiruv tokeni yaratiladi).",
+    "`--setup H` mono-stand (api/ va web/) papkasini tayyorlaydi; fba/mono loyihasini GitLab da oʻzingiz yaratasiz. G15 va G17 — fba/hello da, G16 — fba/mono da. Teglar: v1.5.0, v1.5.1.")
+
 IAC = "Terraform (`terraform version`), Proxmox qiymatlari `~/.fba-iac.env` da (zipdagi `.env.example` dan nusxa: `cp .env.example ~/.fba-iac.env && chmod 600 ~/.fba-iac.env`)."
 IAC_L = "Dars 1–2 da Proxmox siz mashq ham bor: `--target local` (local_file resursi) — `./check.sh --target local` hammasiga uzatiladi."
 add("IaC", "IaC", 1, "Terraform asoslari", [("iac-part1-lab.sh", "T", rng("T", 1, 5), "all")], IAC, IAC_L + " Tartib: T1–T4 → apply holati → T5 destroy (T1–T4 destroy dan keyin oʻtmaydi).")

@@ -2,6 +2,7 @@
 ## Active
 (none)
 ## Done
+- 2026-12-21 GitLab · Dars 9 (pipeline sifati) — deck latn+cyrl+ru (20 slayd), lab G15–G17 (gitlab-part5-lab.sh) + zip, map, ROADMAP (Dars 37)/KURS-REJASI, sayt 9-bo‘lim; reviewer topilmalari tuzatildi (runner fba/mono uchun, merge talabi). Haqiqiy GitLab da sinalmagan (uncommitted)
 - 2026-12-21 GitLab · Dars 8 (GitHub Actions + Jenkins) — deck latn+cyrl+ru (22 slayd), lab G12–G14 (gitlab-part4-lab.sh) + zip, map, ROADMAP/KURS-REJASI, sayt 8-bo‘lim; reviewer topilmalari tuzatildi (curl -g, sayt data-n, token huquqi, birinchi Jenkins build). Haqiqiy GitHub/Jenkins da sinalmagan (uncommitted)
 - 2026-12-20 GitLab · Dars 7 (deploy strategiyalari: blue-green, canary) — deck latn+cyrl+ru (23 slayd), lab G9–G11 + zip + prod-setup.sh, map, ROADMAP/KURS-REJASI, sayt Fayllar bloki; reviewer toʻgʻrilandi (rollback/promote versiya bilan). Real GitLab da sinalmagan; nginx — Networking · Dars 4 ga forward ref (qaror kerak); G11 protected-tag qismi Dars 6 bilan takror; saytda Dars 7 bobi yoʻq (uncommitted)
 - 2026-12-20 Linux + Kirish RU deck — 11 dars + disklar + devops_intro: uz HTML PDF dan qayta tiklandi (slaydlar/Linux, slaydlar/devops_intro.html) + *_ru.html → DevOps-UZB/Linux/ru/*.pdf, devops_intro_ru.pdf; mavjud latn/cyrl PDF tegilmagan (uncommitted)
