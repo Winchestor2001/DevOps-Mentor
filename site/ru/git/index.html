@@ -1408,13 +1408,7 @@ $ ./git-part3-lab.sh --task M1</pre>
 
   <h3><small>9.1</small>Что такое remote</h3>
 <figure class="fig" data-fig="g5-remote"><svg viewBox="0 0 720 190" role="img" aria-label="Remote: ссылка на репозиторий в другом месте"><defs><marker id="arg5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#c2410c"/></marker></defs><rect class="n o" x="20" y="50" width="170" height="66" rx="8"/><text class="m lat" x="105.0" y="81.0">alice</text><text class="s" x="105.0" y="97.0">полная копия · есть история</text><rect class="n on" x="275" y="50" width="170" height="66" rx="8"/><text class="m w lat" x="360.0" y="81.0">origin</text><text class="s w" x="360.0" y="97.0">shop.git</text><rect class="n o" x="530" y="50" width="170" height="66" rx="8"/><text class="m lat" x="615.0" y="81.0">bob</text><text class="s" x="615.0" y="97.0">полная копия · есть история</text><path class="a k" d="M190 74 H273" marker-end="url(#arg5)"/><path class="a k" d="M273 94 H192" marker-end="url(#arg5)"/><path class="a k" d="M445 74 H528" marker-end="url(#arg5)"/><path class="a k" d="M528 94 H447" marker-end="url(#arg5)"/><text class="s" x="360" y="156" style="text-anchor:middle">сервер — не центр, а договорная точка обмена; у каждого полная история</text></svg><figcaption>Remote — имя + URL, обычное имя origin; у каждого участника полная копия.</figcaption></figure>
-  <div class="flow">
-    <div class="nd"><b>alice</b><i>полная копия · история есть</i></div>
-    <div class="ar">origin (у alice)<br>→</div>
-    <div class="nd on"><b>server</b><i>shop.git · точка обмена</i></div>
-    <div class="ar">origin (у bob)<br>→</div>
-    <div class="nd"><b>bob</b><i>полная копия · история есть</i></div>
-  </div>
+  
   <div class="cards">
     <div class="card nonum"><h4>Remote</h4><p><b>Ссылка</b> на репозиторий в другом месте: имя + URL. Обычное имя — <code>origin</code>.</p></div>
     <div class="card nonum"><h4>Сервер — не центр</h4><p>У каждого полная история. GitLab — согласованная «точка обмена» + MR, CI, права доступа.</p></div>
@@ -1527,14 +1521,7 @@ $ git ls-remote --tags origin</pre>
 
   <h3><small>9.8</small>GitLab Flow: как код попадает в <code>main</code></h3>
 <figure class="fig" data-fig="g6-flow"><svg viewBox="0 0 720 150" role="img" aria-label="GitLab Flow: как код попадает в main"><defs><marker id="arg6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#c2410c"/></marker></defs><rect class="n" x="6" y="30" width="104" height="56" rx="8"/><text class="m lat" x="58.0" y="56.0">Issue</text><text class="s" x="58.0" y="72.0">#42</text><rect class="n" x="126" y="30" width="104" height="56" rx="8"/><text class="m lat" x="178.0" y="56.0">Branch</text><text class="s" x="178.0" y="72.0">feature/42-cart</text><path class="a k" d="M110 58.0 H124" marker-end="url(#arg6)"/><rect class="n" x="246" y="30" width="104" height="56" rx="8"/><text class="m lat" x="298.0" y="56.0">Commit</text><text class="s" x="298.0" y="72.0">push -u</text><path class="a k" d="M230 58.0 H244" marker-end="url(#arg6)"/><rect class="n o" x="366" y="30" width="104" height="56" rx="8"/><text class="m lat" x="418.0" y="56.0">Merge Request</text><text class="s" x="418.0" y="72.0">review + CI</text><path class="a k" d="M350 58.0 H364" marker-end="url(#arg6)"/><rect class="n on" x="486" y="30" width="104" height="56" rx="8"/><text class="m w lat" x="538.0" y="56.0">main</text><text class="s w" x="538.0" y="72.0">merge</text><path class="a k" d="M470 58.0 H484" marker-end="url(#arg6)"/><rect class="n good" x="606" y="30" width="104" height="56" rx="8"/><text class="m lat" x="658.0" y="56.0">Deploy</text><text class="s" x="658.0" y="72.0">CI/CD</text><path class="a k" d="M590 58.0 H604" marker-end="url(#arg6)"/><text class="s" x="360" y="124" style="text-anchor:middle">main защищена: код попадает в неё только через Merge Request</text></svg><figcaption>От issue до deploy: отдельная ветка, Merge Request, review и CI, затем main.</figcaption></figure>
-  <div class="flow">
-    <span class="nd">Issue <small>#42</small></span><span class="ar">→</span>
-    <span class="nd">Branch <small>feature/42-cart</small></span><span class="ar">→</span>
-    <span class="nd">Commit + push <small>-u origin</small></span><span class="ar">→</span>
-    <span class="nd on">Merge Request <small>review + CI</small></span><span class="ar">→</span>
-    <span class="nd">Merge <small>main</small></span><span class="ar">→</span>
-    <span class="nd or">Deploy <small>CI/CD</small></span>
-  </div>
+  
   <pre class="term">
 $ git switch main && git pull
 $ git switch -c feature/42-cart
