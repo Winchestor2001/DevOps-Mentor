@@ -1,13 +1,9 @@
 # Progress
 ## Active
-### Qolgan modullarga sxemalar (inline SVG, uz+ru) — in progress
-- Goal: ~43 sxema, 3 PR: (1) Linux 8 + Git 6; (2) Docker 8 + GitLab 7; (3) IaC 6 + Cloud 8. Har PR: check_ru_ids, teg balansi, kirill, rasm, reviewer, PR, merge, Pages ✓
-- Steps: [x] PR1 Linux+Git ✓ / [x] PR2 Docker+GitLab ✓ / [x] Accordion (LAB+Fayllar, PR #7) / [ ] PR3 IaC+Cloud
-- Next: PR3 IaC (6) + Cloud (8) sxemalari (figs3.py ga qo‘shish, REG iac/cloud tayyor)
-- Files: site/<modul>/index.html (+ru)
-- Notes: keep-latin.js ni QAYTA GENERATSIYA QILMANG; o‘zbekcha so‘z lotinda qolsa qo‘lda olib tashlang; faqat shu/oldingi bo‘lim terminlari
+(none)
 
 ## Done
+- 2026-12-21 Sxemalar barcha modullarga (Kubernetes 14, Monitoring 10, DevSecOps 8, Linux 8, Git 6, Docker 8, GitLab 7, IaC 6, Cloud 9 = 76, uz+ru) + LAB/Fayllar accordion (PR #3–#8). Real brauzer/mobil/dark sinalmagan
 - 2026-12-21 Monitoring (10) + DevSecOps (8) sxemalari — inline SVG uz+ru; keep-latin.js dan 18 o‘zbekcha so‘z olib tashlandi (kirill rejimi); reviewer ✓ (blokersiz). Real brauzer/mobil sinalmagan (PR #4)
 - 2026-12-21 Kubernetes sxemalari — 14 inline SVG (har bo‘limga 1–2, uz+ru), .fig CSS, site.js SKIP ga svg (glossary tooltip SVG ni buzardi), kirill rejimida .lat; reviewer: 1 ta tartib nuqsoni tuzatildi. Real brauzer/mobil/dark sinalmagan; boshqa modullar (Monitoring, DevSecOps, qolganlari) hali yo‘q (uncommitted)
 - 2026-12-21 IaC · Insident lab (Bo‘lim 08, INC1–INC8) — iac-insident-lab.sh (--setup/--check/--reset/--list/--clean/--target local) + zip (15.0 KB), iac.tsv Dars 8, sayt uz+ru bo‘lim 08, KURS-REJASI; yechimlar ~/iac_insident_answers.md (repodan tashqarida). Hamma INC macOS da sinalgan; INC8 Ubuntu 24.04 + Rocky 9 (Docker). Proxmox, haqiqiy GitLab, Rocky+SELinux, real mobil/dark sinalmagan (uncommitted)

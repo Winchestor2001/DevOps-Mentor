@@ -32,7 +32,7 @@ yangi konteyner buyruq kod nom nomi kalit servis eski natija versiya javob loyih
 shablon muallif hodisa amal javoblar argumentlar opsiyalar ismingiz tavsif yoq
 bu teg parol manzil deb ha ism tur li mi ini ad ere
 ilova qoida qoidalar metrika metrikalar muammo sabab bir shu hamma reja ishlatish xavfsizlik yoziladi ketdi ruxsat yerdan treys autentifikatsiya
-yuqori daq daraja yadro oddiy foydalanuvchi paket
+yuqori daq daraja yadro oddiy foydalanuvchi paket hammasi uchun qabul
 """.split())
 
 class H(HTMLParser):
