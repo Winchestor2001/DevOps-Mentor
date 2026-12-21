@@ -31,6 +31,7 @@ yangilandi summasini fayl kerak skript papka
 yangi konteyner buyruq kod nom nomi kalit servis eski natija versiya javob loyiha resurs vaqt qiymat qisqa sozlama hisob matn
 shablon muallif hodisa amal javoblar argumentlar opsiyalar ismingiz tavsif yoq
 bu teg parol manzil deb ha ism tur li mi ini ad ere
+ilova qoida qoidalar metrika metrikalar muammo sabab bir shu hamma reja ishlatish xavfsizlik yoziladi ketdi ruxsat yerdan treys autentifikatsiya
 """.split())
 
 class H(HTMLParser):
