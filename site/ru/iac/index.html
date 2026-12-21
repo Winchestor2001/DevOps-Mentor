@@ -54,6 +54,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars5-lab.zip</b><span>Урок 5 — основы Ansible. Задания: <code>A1–A5</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>5.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars5-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars6-lab.zip</b><span>Урок 6 — roles, templates, handlers, Vault, Terraform → inventory. Задания: <code>A6–A11</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>6.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars6-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars7-lab.zip</b><span>Урок 7 — итоговая лаба. Задания: <code>F1–F4</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>7.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars7-lab.zip" download>⬇ Скачать</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-insident-lab.zip</b><span>Инцидент-лаба — восстанавливаем вместе (раздел 08). Инциденты: <code>INC1–INC8</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>15.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-insident-lab.zip" download>⬇ Скачать</a></div>
 </div>
 <!--/fayllar-->
 
@@ -770,6 +771,218 @@ resource "proxmox_virtual_environment_vm" "template" {
     <div class="cs"><h5>Цепочка</h5><dl><dt>Terraform → inventory → Ansible → destroy</dt><dd>создать, настроить, очистить</dd></dl></div>
   </div>
 <div class="sum"><div class="kicker">Итог модуля</div><p>Terraform (provider, resource, variable, output, <code>for_each</code>, module) создаёт VM; state — в GitLab, с lock; Ansible (inventory, role, template, handler, Vault) настраивает внутренность; Terraform сам пишет inventory. Шаблон — от ментора или кодом; OpenTofu — альтернативный инструмент для того же кода. Всё — в git, воспроизводимо.</p></div>
+</section>
+
+<section class="sec" id="insident" data-n="08" data-sum="инцидент-лаба (вместе с преподавателем): state lock, drift, rename + moved, идемпотентность, восстановление tfstate + import, sensitive, версия провайдера + lock-файл, nginx validate + Vault; постмортем">
+  <div class="sec-head">
+    <div class="kicker">Раздел 08</div>
+    <h2>Инцидент-лаба: восстанавливаем вместе</h2>
+    <p class="lead">Как настоящий инцидент: приходит сигнал, преподаватель ведёт на экране, а вы у себя вместе чините «сломанную» инфраструктуру. 8 инцидентов (4 базовых + 4 ★), ~2 часа.</p>
+    <div class="needs"><span class="chip need"><b>Нужно</b>Разделы 1–7: <code>plan</code>/<code>apply</code>, state (<code>import</code>, <code>force-unlock</code>), <code>for_each</code>, Ansible playbook/template/handler, Vault, remote state (GitLab), Git</span><span class="chip new"><b>Новое</b><code>moved {}</code>, <code>state mv</code>, <code>prevent_destroy</code>, <code>-refresh-only</code>, <code>sensitive</code>, <code>~&gt;</code> + <code>init -upgrade</code>, <code>changed_when</code>, <code>creates:</code>, <code>validate:</code> + <code>nginx -t</code>, <code>--check --diff</code></span></div>
+  </div>
+<h3><small>8.1</small>Формат: как проходит инцидент</h3>
+<div class="flow"><div class="nd">Сигнал<br><small>alert</small></div><div class="ar">→</div><div class="nd">Симптомы<br><small>текст ошибки</small></div><div class="ar">→</div><div class="nd">Триаж<br><small>2–3 вопроса</small></div><div class="ar">→</div><div class="nd on">Расследование<br><small>команды</small></div><div class="ar">→</div><div class="nd">Исправление<br><small>сами</small></div><div class="ar">→</div><div class="nd">Проверка<br><small>--check</small></div><div class="ar">→</div><div class="nd">Постмортем<br><small>3 строки</small></div></div>
+<div class="box info"><span class="lbl">Порядок</span>Преподаватель показывает сигнал на экране и задаёт вопросы для триажа; затем все повторяют расследование у себя. Решения нет ни на странице, ни в README — <code>Подсказка</code> открывается в два шага: сначала направление, потом конкретная команда. Каждый инцидент ≤ 15 минут.</div>
+  <pre class="term" data-title="iac-insident-lab.sh">./iac-insident-lab.sh --list               # инциденты и их состояние
+./iac-insident-lab.sh --setup INC1         # создаёт «сломанное» состояние (повторный запуск — то же самое)
+./iac-insident-lab.sh --task INC1          # сигнал и первый шаг
+./iac-insident-lab.sh --hint INC1 [2]      # 1 — направление, 2 — конкретная команда
+./iac-insident-lab.sh --check INC1         # ✓ / ✗ и чего не хватает
+./iac-insident-lab.sh --reset INC1         # удалить и вернуть в исходное «сломанное» состояние
+./iac-insident-lab.sh --clean              # удалить всё (сервер state и nginx тоже останавливаются)</pre>
+<div class="box bad"><span class="lbl">⚠ Только в лаб-среде</span><code>terraform force-unlock</code>, <code>terraform state mv</code> / <code>state rm</code> и <code>terraform destroy</code> — на реальном стенде осторожно: сначала поймите, что они делают. Инцидент-лаба работает локально, без Proxmox, на <code>local_file</code> и <code>terraform_data</code> (<code>--target local</code>, по умолчанию).</div>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Ubuntu 24.04</th><th>Rocky Linux 9</th></tr>
+    <tr><td>Пакеты</td><td><code>sudo apt install -y python3 git curl nginx ansible</code></td><td><code>sudo dnf install -y python3 git curl nginx ansible-core</code></td></tr>
+    <tr><td>Terraform</td><td colspan="2">установка из раздела 1 (репозиторий HashiCorp)</td></tr>
+    <tr><td>Порты</td><td colspan="2">INC1 — <code>8765</code> (небольшой сервер state), INC8 — <code>8088</code> (nginx)</td></tr>
+    <tr><td>SELinux</td><td>—</td><td>при Enforcing для INC8 на время лабы <code>sudo setenforce 0</code> (затем <code>sudo setenforce 1</code>) — на Rocky + SELinux не проверялось</td></tr>
+  </table></div>
+<h3><small>8.2</small>Новые понятия (объясняются по ходу инцидента)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Понятие</th><th>Что делает</th></tr>
+    <tr><td><code>moved { from = …  to = … }</code></td><td>блок в коде переносит имя ресурса в state без пересоздания</td></tr>
+    <tr><td><code>terraform state mv A B</code></td><td>то же самое вручную, командой</td></tr>
+    <tr><td><code>lifecycle { prevent_destroy = true }</code></td><td>защищает ресурс от случайного удаления</td></tr>
+    <tr><td><code>plan -refresh-only</code></td><td>показывает расхождение реальности и state, код не трогает</td></tr>
+    <tr><td><code>sensitive = true</code></td><td>скрывает в выводе CLI; в state всё равно открыто</td></tr>
+    <tr><td><code>version = "~&gt; 3.4"</code>, <code>init -upgrade</code></td><td>ограничение версии; осознанное повышение</td></tr>
+    <tr><td><code>creates:</code>, <code>changed_when</code></td><td>делают command/shell идемпотентными</td></tr>
+    <tr><td><code>validate: nginx -t … %s</code></td><td>конфиг проверяется до записи</td></tr>
+    <tr><td><code>--check --diff</code></td><td>показывает изменения, не применяя</td></tr>
+  </table></div>
+<h3><small>8.3</small>Инциденты</h3>
+    <p class="tasks-h">Базовые · INC1–INC4</p>
+  <div class="lab" id="inc1">
+    <h3><small>INC1</small>apply оборвался — state lock</h3>
+    <p><b>Сигнал.</b> «Пайплайн висит 47 минут, каждый новый запуск падает с ошибкой.»</p>
+    <pre class="term" data-title="симптомы">$ terraform plan
+
+Error: Error acquiring the state lock
+
+Error message: HTTP remote state already locked:
+ID=47524010-8223-4723-9f04-6060721bd584</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Зачем Terraform блокирует state? Что было бы без блокировки?</li><li>Кто держит блокировку и работает ли он ещё?</li><li>Когда блокировку безопасно снять, а когда нет?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>terraform plan</code> — <code>ID=…</code> в тексте ошибки — ID блокировки</li><li><code>curl -s http://127.0.0.1:8765/lock</code> — владелец: <code>Who</code>, <code>Created</code>, <code>Operation</code> (в GitLab: Operate → Terraform states)</li><li><code>ps aux | grep -E 'terraform|gitlab-runner'</code> — жив ли процесс владельца? (в лабе — нет)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC1"><p>Безопасно снимите блокировку и доведите оборванный <code>apply</code> до конца (<code>release.txt</code> → <code>release=1.5.0</code>).</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC1</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>ID=…</code> в ошибке — ID блокировки. Чья она и с какого времени? Владелец ещё работает или процесс умер?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>terraform force-unlock &lt;ID&gt;</code> (подтвердите «yes»), затем <code>terraform apply</code>. ⚠ Только убедившись, что владелец мёртв, и только в лабе.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> CI-задачу убили, блокировка осталась «сиротой» на сервере state.</li><li><b>Исправление:</b> убедиться, что владелец мёртв, <code>force-unlock &lt;ID&gt;</code>, затем снова <code>apply</code>.</li><li><b>Профилактика:</b> таймаут у CI-задачи и корректная отмена; правило «сначала проверь владельца».</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc2">
+    <h3><small>INC2</small>VM изменили вручную — drift</h3>
+    <p><b>Сигнал.</b> «Мониторинг: у web VM RAM 4096, а в коде 2048. И <code>plan</code> показывает неожиданный diff.»</p>
+    <pre class="term" data-title="симптомы">$ terraform plan
+  # local_file.web will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+$ terraform plan -refresh-only
+Note: Objects have changed outside of Terraform
+  # local_file.web has been deleted</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Почему код и реальность расходятся? Кто менял?</li><li>Откуда Terraform знает, что что-то изменили снаружи?</li><li>Кто прав: код или ручное изменение?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>terraform plan</code> — неожиданный diff</li><li><code>terraform plan -refresh-only</code> — что Terraform считает изменённым снаружи — без изменения state</li><li><code>cat vm-web.txt; grep -n ram main.tf</code> — реальное состояние (<code>ram=4096</code>) и код (<code>ram=2048</code>)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC2"><p>Примите решение (откат или принять в код) и приведите <code>plan</code> к «No changes». <i>Заметка: в этой лабе провайдер видит изменённый файл как «пропавший»; у Proxmox VM это выглядело бы как <code>~ memory = 2048 -&gt; 4096</code>.</i></p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC2</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>plan -refresh-only</code> показывает, что изменено снаружи. Решение: откатить (прав код) или принять в код (ручное изменение верное)?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">Откат: <code>terraform apply</code>. Принять: перенесите значение из <code>vm-web.txt</code> в <code>main.tf</code> → <code>terraform apply</code> → <code>terraform plan</code> (No changes).</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> кто-то изменил инфраструктуру вручную, мимо Terraform.</li><li><b>Исправление:</b> посмотреть через <code>plan -refresh-only</code>, откатить или принять в код.</li><li><b>Профилактика:</b> запретить ручные правки/ограничить права; регулярный <code>plan</code> в CI (ловит drift рано).</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc3">
+    <h3><small>INC3</small>переименовали ресурс — db VM пересоздаётся</h3>
+    <p><b>Сигнал.</b> «После code review ресурс <code>db</code> переименовали в <code>database</code>. А <code>plan</code> в CI хочет удалить db VM и создать заново — там данные!»</p>
+    <pre class="term" data-title="симптомы">$ terraform plan
+  # local_file.database will be created
+  # local_file.db will be destroyed
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Как Terraform понимает смену имени: «переименовать» или «удалить + создать»?</li><li>Под каким именем объект лежит в state?</li><li>Что защищает ресурс с данными от случайного удаления?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>terraform plan</code> — <code>will be destroyed</code> + <code>will be created</code> — это не «rename», а замена</li><li><code>terraform state list</code> — в state всё ещё старое имя: <code>local_file.db</code></li><li><code>grep -n resource main.tf</code> — в коде новое имя: <code>local_file.database</code></li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC3"><p>Переименуйте ресурс в state без пересоздания (<code>plan</code> — «No changes»), затем защитите <code>database</code> через <code>prevent_destroy</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC3</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Terraform читает смену имени как «удалить старое + создать новое». Нужно перенести объект в state со старого имени на новое: блок <code>moved</code> в коде или <code>terraform state mv</code>.</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>moved { from = local_file.db  to = local_file.database }</code> или <code>terraform state mv local_file.db local_file.database</code>. Затем в ресурс <code>database</code> добавьте <code>lifecycle { prevent_destroy = true }</code>.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> ресурс переименовали в коде, а в state осталось старое имя.</li><li><b>Исправление:</b> перенести имя в state через блок <code>moved</code> или <code>state mv</code>.</li><li><b>Профилактика:</b> <code>prevent_destroy</code> на важных ресурсах; читать <code>plan</code> в CI до merge.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc4">
+    <h3><small>INC4</small>playbook каждый раз «changed» — идемпотентность</h3>
+    <p><b>Сигнал.</b> «В отчёте о деплое каждый раз <code>changed=4</code>, даже если ничего не менялось. Реальные изменения не разглядеть.»</p>
+    <pre class="term" data-title="симптомы">$ ansible-playbook site.yml      # 1-marta
+localhost : ok=4  changed=4  unreachable=0  failed=0
+$ ansible-playbook site.yml      # 2-marta
+localhost : ok=4  changed=4  unreachable=0  failed=0</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Что такое идемпотентность и почему она важна?</li><li>Какие задачи — <code>command</code>/<code>shell</code>, а какие — модули?</li><li>Если команда нужна, как объяснить Ansible, когда считать задачу «изменившей»?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>ansible-playbook site.yml</code> — запустите дважды: оба раза <code>changed=4</code></li><li><code>ansible-playbook site.yml -v</code> — какие задачи дают <code>changed</code> — вывод каждой</li><li><code>cat site.yml</code> — найдите задачи с <code>command</code>/<code>shell</code></li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC4"><p>Сделайте так, чтобы второй запуск давал <code>changed=0</code>, а файлы результата (<code>out/app.conf</code>, <code>out/VERSION</code>) остались на месте.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC4</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Для каждой задачи спросите: она описывает <i>состояние</i> (модуль) или выполняет <i>команду</i>? Если команда нужна — сами определите, когда считать «изменилось».</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>mkdir</code> → <code>file: state=directory</code>; <code>cp</code> → <code>copy:</code>; <code>echo &gt; файл</code> → <code>creates:</code> или <code>copy: content=</code>; <code>cat</code> → <code>changed_when: false</code>.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> задачи <code>command</code>/<code>shell</code> всегда считаются изменившими.</li><li><b>Исправление:</b> модуль (<code>file</code>, <code>copy</code>), <code>creates:</code>, <code>changed_when</code>.</li><li><b>Профилактика:</b> сначала ищите модуль; в CI запускайте playbook дважды и проверяйте <code>changed=0</code>.</li></ul></div></details>
+  </div>
+    <p class="tasks-h">★ Сложные · INC5–INC8</p>
+  <div class="lab" id="inc5">
+    <h3><small>INC5 ★</small>tfstate потерян — восстановление и import</h3>
+    <p><b>Сигнал.</b> «Кто-то удалил <code>terraform.tfstate</code> на лаб-VM. <code>plan</code> хочет создать все 3 ресурса заново — а они уже существуют!»</p>
+    <pre class="term" data-title="симптомы">$ terraform plan
+  # terraform_data.web will be created
+  # terraform_data.db will be created
+  # terraform_data.cache will be created
+Plan: 3 to add, 0 to change, 0 to destroy.</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>State пропал — значит ли это, что ресурсов нет? Что будет, если сделать <code>apply</code>?</li><li>Есть ли резервная копия? Насколько она свежая?</li><li>Как вернуть в state ресурс, которого нет в бэкапе, не пересоздавая его?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>ls -a</code> — есть <code>terraform.tfstate.backup</code> — состояние до последнего <code>apply</code></li><li><code>terraform show terraform.tfstate.backup</code> — что в бэкапе: <code>web</code>, <code>db</code>; <code>cache</code> нет</li><li><code>cat ids.txt</code> — ID существующих ресурсов (считайте, что взяты из API провайдера)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC5"><p>Верните все 3 ресурса в state <i>с исходными ID</i> (без пересоздания), <code>plan</code> — «No changes».</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC5</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>terraform.tfstate.backup</code> — состояние до последнего <code>apply</code>. Что из него восстановится, чего не хватает? Недостающее верните через <code>import</code> (ID — в <code>ids.txt</code>).</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>cp terraform.tfstate.backup terraform.tfstate</code> → <code>terraform plan</code> (чего не хватает?) → <code>import { to = terraform_data.cache  id = "&lt;id из ids.txt&gt;" }</code> → <code>terraform apply</code>.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> локальный state удалили, remote state не использовался.</li><li><b>Исправление:</b> восстановить из <code>.tfstate.backup</code> и вернуть недостающее через <code>import</code>.</li><li><b>Профилактика:</b> remote state (GitLab) — с версиями и блокировкой; не удалять state вручную.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc6">
+    <h3><small>INC6 ★</small>пароль открыт в output и state</h3>
+    <p><b>Сигнал.</b> «Security-аудит: пароль БД виден в логах <code>terraform plan</code> и в <code>terraform output</code>. Логи CI видят все.»</p>
+    <pre class="term" data-title="симптомы">$ terraform output
+db_password = "DemoPass-2024-OLD"
+
+$ grep -c DemoPass terraform.tfstate
+3</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Где пароль виден: CLI, логи, state, код?</li><li>Что <code>sensitive</code> скрывает, а что нет?</li><li>Если пароль уже утёк, достаточно ли просто скрыть?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>terraform plan; terraform output</code> — в выводе CLI пароль открыт</li><li><code>grep -n password terraform.tfstate*</code> — в state (и в <code>.backup</code>) пароль открытым текстом</li><li><code>grep -n DemoPass *.tf</code> — пароль прописан в коде как default</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC6"><p>Скройте пароль в CLI, <b>смените его</b> (ротация), чтобы старого не осталось ни в одном state/backup, а state и tfvars не попадали в git.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC6</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Две разные проблемы: (1) скрыть в выводе CLI — <code>sensitive</code>; (2) в state всё равно открыт — проверьте через <code>grep</code>. Считайте, что пароль уже утёк.</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>sensitive = true</code> в <code>variable</code> и <code>output</code>; уберите пароль из <code>main.tf</code>, задайте <b>новый</b> в <code>terraform.tfvars</code>; <code>apply</code>; в <code>.gitignore</code> — <code>*.tfstate*</code> и <code>*.tfvars</code>. Старый пароль останется и в <code>terraform.tfstate.backup</code>!</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> пароль в коде как default и не скрыт в <code>output</code>; state всё равно хранит секрет.</li><li><b>Исправление:</b> <code>sensitive</code>, ротация пароля, чистка старого state/backup, <code>.gitignore</code>.</li><li><b>Профилактика:</b> секреты только из env/tfvars/Vault; хранить state в защищённом remote backend и ограничить доступ.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc7">
+    <h3><small>INC7 ★</small>lock-файл удалён — версия провайдера уехала</h3>
+    <p><b>Сигнал.</b> «В CI <code>init</code> прошёл, а <code>validate</code> красный. Вчера всё работало, никто вроде не обновлял провайдер.»</p>
+    <pre class="term" data-title="симптомы">$ terraform init
+- Installing hashicorp/tls v4.4.2...
+$ terraform validate
+
+Error: Invalid Configuration for Read-Only Attribute
+
+  with tls_self_signed_cert.web,
+  on main.tf line 7, in resource "tls_self_signed_cert" "web":
+   7:   key_algorithm         = tls_private_key.web.algorithm
+
+Cannot set value for this attribute as the provider has marked it as
+read-only. Remove the configuration line setting the value.</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Вчера код работал — что изменилось: код, окружение или провайдер?</li><li>Что определяет версию провайдера и где она хранится?</li><li>Почему lock-файл должен лежать в Git?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>git log --stat --oneline</code> — что удалил последний коммит: lock-файл и ограничение версии</li><li><code>git show HEAD~1:.terraform.lock.hcl</code> — какая версия была зафиксирована вчера (<code>3.4.0</code>)</li><li><code>terraform init && terraform version</code> — какая версия установилась сегодня (<code>4.4.2</code>)</li><li><code>cat .gitignore</code> — lock-файл попал в <code>.gitignore</code></li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC7"><p>Верните провайдер на <code>3.x</code>: ограничение (<code>~&gt;</code>) + lock-файл в Git; <code>init</code> и <code>validate</code> должны проходить.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC7</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>git log -p</code> и <code>terraform version</code>: что изменилось между вчера и сегодня? Что определяет версию провайдера и где она хранится?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">В <code>versions.tf</code> — <code>version = "~&gt; 3.4"</code>; верните lock-файл: <code>git checkout HEAD~1 -- .terraform.lock.hcl</code>; уберите его из <code>.gitignore</code> и сделайте <code>git add</code>. Осознанное обновление версии — <code>terraform init -upgrade</code>.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> коммит «cleanup» убрал lock-файл и ограничение версии; <code>init</code> взял самую новую (breaking) версию.</li><li><b>Исправление:</b> вернуть ограничение <code>~&gt;</code> и lock-файл в Git.</li><li><b>Профилактика:</b> lock-файл всегда в Git; версию повышать только через <code>init -upgrade</code>, отдельным MR.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc8">
+    <h3><small>INC8 ★</small>ошибка в шаблоне уронила nginx</h3>
+    <p><b>Сигнал.</b> «Новый конфиг не выкатывается: playbook падает. Поправили пароль, запустили снова — сайт упал.»</p>
+    <pre class="term" data-title="симптомы">$ ansible-playbook site.yml
+ERROR! Decryption failed (no vault secrets were found that could decrypt) on …/secrets.yml
+
+# (Vault tuzatilgach, qayta ishga tushirilsa)
+fatal: [localhost]: FAILED! => … "stderr": "nginx: [emerg] unexpected \"}\" in …/nginx.conf:15"
+$ curl -sS localhost:8088
+curl: (7) Failed to connect to localhost port 8088: Connection refused</pre>
+    <p class="tasks-h">Вопросы для триажа</p>
+    <ul class="dots"><li>Почему playbook остановился на первой ошибке? Где пароль Vault?</li><li>Что сделал handler после записи сломанного конфига?</li><li>Есть ли способ проверить конфиг <i>до применения</i>?</li></ul>
+    <p class="tasks-h">Расследование</p>
+    <ul class="dots"><li><code>ansible-vault view secrets.yml</code> — открывается ли Vault? проверьте пароль в <code>.vault_pass</code></li><li><code>nginx -t -p . -e logs/error.log -c $PWD/nginx.conf</code> — ошибка конфига: <code>unexpected "}"</code> (строка 15)</li><li><code>ansible-playbook site.yml --check --diff</code> — посмотреть изменения <i>не применяя</i>: что изменит шаблон</li><li><code>curl -sS localhost:8088</code> — жив ли сайт</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC8"><p>Исправьте Vault и ошибку в шаблоне и добавьте в playbook <code>validate:</code> — чтобы сломанный конфиг больше никогда не применялся. Сайт должен отвечать.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC8</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Две проблемы подряд: (1) пароль Vault; (2) ошибка в шаблоне. <code>nginx -t</code> проверяет конфиг <i>до применения</i> — как встроить это в playbook?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">В <code>.vault_pass</code> демо-пароль: <code>lab-vault-demo</code>. В задачу template добавьте: <code>validate: nginx -t -p {{ lab_dir }} -e {{ lab_dir }}/logs/error.log -c %s</code>. В шаблоне после <code>index  index.html</code> нет <code>;</code>. Проверка: <code>ansible-playbook site.yml --check --diff</code>.</div></details></div>
+    </div>
+    <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> в шаблоне пропущена <code>;</code>; handler перезапустил nginx, не проверив конфиг.</li><li><b>Исправление:</b> починить шаблон, <code>validate: nginx -t … %s</code>, верный пароль Vault.</li><li><b>Профилактика:</b> <code>validate:</code> в каждой задаче с конфигом; <code>--check --diff</code> в CI; <code>nginx -t</code> в handler перед перезапуском.</li></ul></div></details>
+  </div>
+<h3><small>8.4</small>Шаблон постмортема</h3>
+  <pre class="term" data-title="postmortem">Причина:        что сломалось и почему (1 фраза)
+Исправление:    что именно сделали (команда/изменение)
+Профилактика:   какое правило/автоматика не даст повториться</pre>
+<div class="box info"><span class="lbl">Правило</span>Постмортем — не поиск виноватого, а поиск дыры в системе. В конце каждого инцидента заполните 3 строки вместе с преподавателем.</div>
+<h3><small>8.5</small>Типичные ошибки</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Ошибка</th><th>Правильно</th><th>Причина</th></tr>
+    <tr><td>При ошибке блокировки сразу <code>-lock=false</code> или <code>force-unlock</code></td><td>сначала проверьте владельца: он ещё работает?</td><td>Сняв блокировку живого процесса, два <code>apply</code> испортят state.</td></tr>
+    <tr><td><code>apply</code> без чтения <code>plan</code> после переименования ресурса</td><td><code>apply</code> только после <code>moved</code> / <code>state mv</code></td><td>Иначе VM с данными будет удалена и создана заново.</td></tr>
+    <tr><td>При потере state сразу <code>apply</code></td><td>сначала <code>.tfstate.backup</code>, потом <code>import</code></td><td><code>apply</code> пересоздаст существующие ресурсы или упадёт с конфликтом.</td></tr>
+    <tr><td>«Поставил <code>sensitive</code> — пароль в безопасности»</td><td>защитите и state, смените пароль</td><td><code>sensitive</code> скрывает только вывод CLI; в state — открытый текст.</td></tr>
+    <tr><td>Добавлять <code>.terraform.lock.hcl</code> в <code>.gitignore</code></td><td>lock-файл хранится в Git</td><td>Каждая машина берёт самую новую версию провайдера — код внезапно ломается.</td></tr>
+    <tr><td>В задаче с конфигом нет <code>validate:</code>, handler сразу перезапускает</td><td>сначала проверка (<code>nginx -t</code>), потом применение</td><td>Со сломанным конфигом сервис не поднимется — сайт упадёт.</td></tr>
+  </table></div>
+<h3><small>8.6</small>Шпаргалка</h3>
+  <div class="cheat">
+    <div class="cs"><h5>State и блокировка</h5><dl><dt><code>terraform force-unlock &lt;ID&gt;</code></dt><dd>«осиротевшая» блокировка (⚠ когда владелец мёртв)</dd><dt><code>moved {}</code> · <code>state mv</code></dt><dd>перенос имени в state</dd><dt><code>import {}</code></dt><dd>существующий ресурс — в state</dd></dl></div>
+    <div class="cs"><h5>Drift и защита</h5><dl><dt><code>plan -refresh-only</code></dt><dd>внешнее изменение</dd><dt><code>prevent_destroy = true</code></dt><dd>защита от удаления</dd><dt><code>sensitive = true</code></dt><dd>скрыть в CLI (в state — нет)</dd></dl></div>
+    <div class="cs"><h5>Версии</h5><dl><dt><code>version = "~&gt; 3.4"</code></dt><dd>в пределах 3.x</dd><dt><code>terraform init -upgrade</code></dt><dd>осознанное повышение</dd><dt>lock-файл</dt><dd>в Git</dd></dl></div>
+    <div class="cs"><h5>Ansible</h5><dl><dt><code>creates:</code> · <code>changed_when</code></dt><dd>идемпотентные command/shell</dd><dt><code>validate: nginx -t … %s</code></dt><dd>проверка до записи</dd><dt><code>--check --diff</code></dt><dd>посмотреть, не применяя</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Итог раздела</div><p>Инцидент — сигнал → расследование → исправление → проверка → постмортем. Блокировка и state — осторожно, проверив владельца; переименование — <code>moved</code>; drift — <code>-refresh-only</code>; секреты опасны и в state; версии — lock-файл в Git; конфиг — с <code>validate:</code>.</p></div>
 </section>
 
 <footer class="foot"><span>Fido-Biznes Academy · Курс DevOps · IaC</span><a href="../">← Модули</a></footer>
