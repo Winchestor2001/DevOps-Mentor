@@ -36,7 +36,7 @@ do_setup() {
   for t in docker kind kubectl; do
     if command -v "$t" >/dev/null 2>&1; then ok "$t: $(command -v "$t")"; else bad "$t topilmadi"; bad_tool=1; fi
   done
-  [[ $bad_tool -eq 0 ]] || { warn "Oʻrnatish: brew install kind kubectl (docker — Docker Desktop)"; return 1; }
+  [[ $bad_tool -eq 0 ]] || { warn "Oʻrnatish: macOS — brew install kind kubectl; Linux — saytdagi Kubernetes 1.4-boʻlim (kind va kubectl binar). docker — Docker moduli"; return 1; }
   docker info >/dev/null 2>&1 && ok "docker ishlayapti" || { bad "docker ishlamayapti (Docker Desktop ni yoqing)"; return 1; }
   say "  K1 dan boshlang: kind create cluster --name $CLUSTER"
 }

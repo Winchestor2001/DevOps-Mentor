@@ -102,11 +102,11 @@
 <h3><small>1.5</small>OWASP Top 10 — самые частые уязвимости</h3>
   <div class="tw"><table class="tbl">
     <tr><th>Категория</th><th>Кратко</th><th>Сегодня</th></tr>
-    <tr><td>A01 Broken Access Control</td><td>доступ к чужим данным / функциям</td><td>✔ лаба</td></tr>
-    <tr><td>A02 Cryptographic Failures</td><td>слабое шифрование, слабый хеш пароля</td><td>✔ лаба</td></tr>
-    <tr><td>A03 Injection</td><td>введённый текст выполняется как команда</td><td>✔ лаба</td></tr>
+    <tr><td>A01 Broken Access Control</td><td>доступ к чужим данным / функциям</td><td><i class="ic ic-ok" aria-hidden="true"></i> лаба</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>слабое шифрование, слабый хеш пароля</td><td><i class="ic ic-ok" aria-hidden="true"></i> лаба</td></tr>
+    <tr><td>A03 Injection</td><td>введённый текст выполняется как команда</td><td><i class="ic ic-ok" aria-hidden="true"></i> лаба</td></tr>
     <tr><td>A04 Insecure Design</td><td>безопасность забыли на этапе дизайна</td><td>threat model</td></tr>
-    <tr><td>A05 Security Misconfiguration</td><td>включён debug, лишняя информация</td><td>✔ лаба</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>включён debug, лишняя информация</td><td><i class="ic ic-ok" aria-hidden="true"></i> лаба</td></tr>
     <tr><td>A06–A10</td><td>устаревший компонент, аутентификация, целостность, лог, SSRF</td><td>следующие уроки</td></tr>
   </table></div>
   <div class="box info"><span class="lbl">Напоминание</span>OWASP — некоммерческая организация; список Top 10 периодически обновляется. Список — это <b>язык</b>: фраза «у нас A01» понятна всем.</div>
@@ -715,6 +715,17 @@ $ docker compose run --rm checkov -d terraform --compact --quiet</pre>
   </div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/6-k8s-security.zip" download>⬇ Скачать</a></div>
 <h3><small>6.1</small>Обычный Pod — открытая дверь</h3>
+<div class="box info"><span class="lbl">Установка</span>Лаба этого раздела идёт в локальном kind-кластере: kind и <code>kubectl</code> (разобраны в Kubernetes · Урок 1).</div>
+  <pre class="term" data-title="Установка">
+# macOS
+$ brew install kind kubectl
+# Ubuntu / Debian (для arm64 замените amd64 на arm64)
+$ curl -Lo kind https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64
+$ sudo install -m 0755 kind /usr/local/bin/kind
+$ curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+$ sudo install -m 0755 kubectl /usr/local/bin/kubectl
+$ kind version
+$ kubectl version --client</pre>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Настройки по умолчанию удобны, но небезопасны</h4><p>Контейнер часто работает от <b>root</b>, файловая система доступна для записи, <b>любой pod может подключиться к любому pod</b>, в pod есть токен API.</p></div>
     <div class="card" data-n="2"><h4>Если взломан один pod</h4><p>Атакующий внутри: переходит на другие сервисы (lateral movement), обращается к API с токеном, а если pod privileged — выходит на сам node.</p></div>

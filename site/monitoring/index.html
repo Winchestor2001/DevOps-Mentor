@@ -782,6 +782,20 @@ $ curl -s -H "Accept: application/json" http://127.0.0.1:3200/api/traces/&lt;tra
   </div>
   <div class="box info">Amalda Grafana da Tempo datasource (Dars 4 dagidek) shu ishni vizual qiladi: «waterfall» koʻrinish.</div>
 <h3><small>7.5</small>kube-prometheus-stack</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>Bu bo‘limda lokal klaster kerak: kind, <code>kubectl</code> va Helm (Kubernetes · Dars 1 va Dars 10 da ko‘rilgan).</div>
+  <pre class="term" data-title="O‘rnatish">
+# macOS
+$ brew install kind kubectl helm
+# Ubuntu / Debian (arm64 bo‘lsa — amd64 o‘rniga arm64)
+$ curl -Lo kind https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64
+$ sudo install -m 0755 kind /usr/local/bin/kind
+$ curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+$ sudo install -m 0755 kubectl /usr/local/bin/kubectl
+$ kind version
+$ kubectl version --client
+# Helm — Linux
+$ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+$ helm version</pre>
 <figure class="fig" data-fig="m9-kps"><svg viewBox="0 0 720 260" role="img" aria-label="kube-prometheus-stack: tayyor monitoring to‘plami"><defs><marker id="arm9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="#c2410c"/></marker></defs><rect class="g" x="10" y="12" width="700" height="236" rx="12"/><text class="gl lat" x="22" y="33">namespace: monitoring</text><rect class="n" x="270" y="40" width="190" height="40" rx="8"/><text class="m lat" x="365.0" y="64.5">Prometheus Operator</text><rect class="n on" x="290" y="120" width="150" height="56" rx="8"/><text class="m w lat" x="365.0" y="152.5">Prometheus</text><path class="a d" d="M365 80 V118" marker-end="url(#arm9)"/><text class="s lat" x="400" y="104" style="text-anchor:start">CRD</text><rect class="n" x="40" y="60" width="170" height="50" rx="8"/><text class="m lat" x="125.0" y="83.0">node-exporter</text><text class="s" x="125.0" y="99.0"><tspan class="lat">DaemonSet</tspan></text><rect class="n" x="40" y="150" width="170" height="50" rx="8"/><text class="m lat" x="125.0" y="179.5">kube-state-metrics</text><path class="a" d="M210 85 H250 V140 H288" marker-end="url(#arm9)"/><path class="a" d="M210 175 H250 V158 H288" marker-end="url(#arm9)"/><rect class="n" x="520" y="52" width="160" height="46" rx="8"/><text class="m lat" x="600.0" y="79.5">Alertmanager</text><rect class="n" x="520" y="150" width="160" height="46" rx="8"/><text class="m lat" x="600.0" y="177.5">Grafana</text><path class="a" d="M440 136 H480 V75 H518" marker-end="url(#arm9)"/><path class="a" d="M440 160 H480 V173 H518" marker-end="url(#arm9)"/><text class="s" x="120" y="228" style="text-anchor:middle">host va klaster metrikalari</text></svg><figcaption>Operator Prometheus ni CRD orqali boshqaradi; exporter lar metrika beradi; Alertmanager va Grafana tayyor keladi.</figcaption></figure>
 <div class="cards">
     <div class="card" data-n="1"><h4>Prometheus Operator</h4><p>Prometheus ni Kubernetes obyektlari (CRD) orqali boshqaradi.</p></div>

@@ -75,6 +75,17 @@
     <tr><td>Desired state</td><td>Состояние, описанное в коде. Terraform приводит реальное состояние к нему: <i>что</i> нужно — пишете вы, <i>как</i> — делает Terraform.</td></tr>
   </table></div>
 <h3><small>1.2</small>Provider — в коде, ключ — в env</h3>
+<div class="box info"><span class="lbl">Установка</span>Terraform — из официального репозитория HashiCorp (в стандартном apt Ubuntu его нет).</div>
+  <pre class="term" data-title="Установка">
+# macOS
+$ brew tap hashicorp/tap
+$ brew install hashicorp/tap/terraform
+# Ubuntu / Debian
+$ curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+$ echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+$ sudo apt update
+$ sudo apt install -y terraform
+$ terraform version</pre>
   <pre class="term" data-title="provider.tf">
 terraform {
   required_providers {
@@ -518,6 +529,15 @@ academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
 ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
 <div class="box info"><span class="lbl">Правило</span>Команда отправляется по группе (<code>[web]</code>, <code>[db]</code>). Пароль — не в inventory, а по ключу. Адрес — выданный Terraform: <code>terraform output web_ip</code> (раздел 2); пользователь — <code>ubuntu</code> из cloud-init.</div>
 <h3><small>5.2</small>Ad-hoc: одна команда</h3>
+<div class="box info"><span class="lbl">Установка</span>Ansible ставится на управляющую машину; на управляемых серверах нужны только SSH и Python.</div>
+  <pre class="term" data-title="Установка">
+# Ubuntu / Debian
+$ sudo apt install -y ansible
+# Rocky
+$ sudo dnf install -y ansible-core
+# macOS
+$ brew install ansible
+$ ansible --version</pre>
   <pre class="term" data-title="ad-hoc">
 $ ansible -i inventory.ini web -m ping
 $ ansible -i inventory.ini web -m command -a "uptime"

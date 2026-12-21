@@ -39,7 +39,7 @@ do_setup() {
   head1 "Kubernetes · 10-dars lab — muhit"
   if ! kind get clusters 2>/dev/null | grep -qx fido; then bad "kind klaster 'fido' yoq — avval 1-dars (K1)"; return 1; fi
   k get nodes >/dev/null 2>&1 && ok "klaster kind-fido ulanadi" || { bad "kind-fido ga ulanib boʻlmadi"; return 1; }
-  command -v helm >/dev/null 2>&1 && ok "helm bor ($(helm version --short 2>/dev/null))" || { bad "helm yoq (brew install helm)"; return 1; }
+  command -v helm >/dev/null 2>&1 && ok "helm bor ($(helm version --short 2>/dev/null))" || { bad "helm yoq (macOS: brew install helm; Linux: curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash)"; return 1; }
   mkdir -p "$LAB_DIR"
   ok "~/k8s-lab tayyor"
 }

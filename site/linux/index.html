@@ -1464,6 +1464,12 @@ $ sudo ip route add 10.99.0.0/16 via 10.0.2.2     # vaqtinchalik</pre>
 <div class="cards"><div class="card" data-n="1"><h4><code>default via</code></h4><p>Boshqa hech bir qatorga mos kelmagan hamma narsa shlyuzga ketadi. Default marshrut yo‘q — internet yo‘q.</p></div><div class="card" data-n="2"><h4><code>ip route get</code></h4><p>Aniq manzilga qaysi interfeys va qaysi <code>src</code> IP bilan chiqilishini ko‘rsatadi — ko‘p interfeysli serverda juda foydali.</p></div></div>
 <div class="alert">Vaqtinchalik! <code>ip route add</code> / <code>ip addr add</code> qayta yuklashda yo‘qoladi. Doimiy sozlash — 7.8.</div>
 <h3><small>7.4</small>Ulanishni tekshirish: <code>ping</code>, <code>tracepath</code>, <code>mtr</code></h3>
+<div class="box info"><span class="lbl">O‘rnatish</span><code>dig</code> va <code>nc</code> har doim ham o‘rnatilgan bo‘lmaydi.</div>
+  <pre class="term" data-title="O‘rnatish">
+# Ubuntu / Debian
+$ sudo apt install -y dnsutils netcat-openbsd
+# Rocky
+$ sudo dnf install -y bind-utils nmap-ncat</pre>
   <pre class="term" data-title="ping">
 $ ping -c 3 10.0.2.2
 64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=0.4 ms
@@ -1547,6 +1553,10 @@ $ sudo nmcli con mod enp0s3 ipv4.addresses 10.0.2.50/24 ipv4.gateway 10.0.2.2 ip
 $ sudo nmcli con up enp0s3</pre>
 <div class="alert">Masofadagi serverda tarmoqni o‘zgartirish — SSH ni yo‘qotish xavfi. Avval konsol (VM oynasi) borligiga ishonch hosil qiling. Ubuntu: YAML da bo‘shliq bilan chekinish, tab emas. <code>netplan try</code> SSH uzilsa, avtomatik orqaga qaytaradi.</div>
 <h3><small>7.9</small>Firewall: <code>ufw</code> (Ubuntu) va <code>firewalld</code> (Rocky)</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span><code>ufw</code> Ubuntu da odatda bor; minimal image da yo‘q bo‘lishi mumkin. Rocky da <code>firewalld</code> — o‘rnatilgan.</div>
+  <pre class="term" data-title="O‘rnatish">
+# Ubuntu / Debian
+$ sudo apt install -y ufw</pre>
   <div class="tw"><table class="tbl">
     <tr><th>Vazifa</th><th>Ubuntu — ufw</th><th>Rocky — firewalld</th></tr>
     <tr><td>holat</td><td><code>sudo ufw status verbose</code></td><td><code>sudo firewall-cmd --list-all</code></td></tr>
@@ -2056,6 +2066,12 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
     <div class="needs"><span class="chip need"><b>Kerak</b>4-bo‘lim: <code>find</code>; 6-bo‘lim: <code>nice</code>; 8–9-bo‘limlar: bash, cron</span><span class="chip new"><b>Yangi</b><code>tar</code>, <code>zstd</code>, <code>rsync</code>, <code>sha256sum</code>, <code>split</code>, <code>zip</code>, 3-2-1</span></div>
   </div>
 <h3><small>10.1</small>Zaxira — tiklab bo‘lgandagina zaxira</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>Zaxira buyruqlari uchun <code>rsync</code> kerak (<code>tar</code> tizimda bor).</div>
+  <pre class="term" data-title="O‘rnatish">
+# Ubuntu / Debian
+$ sudo apt install -y rsync
+# Rocky
+$ sudo dnf install -y rsync</pre>
 <div class="cards"><div class="card" data-n="1"><h4>Nimani</h4><p>Konfiglar (<code>/etc</code>), ilova ma’lumotlari (<code>/var/lib/…</code>, <code>/srv</code>), DB dumplari. Paketlar va <code>/usr</code> — yo‘q: ularni qayta o‘rnatish oson.</p></div><div class="card" data-n="2"><h4>Qachon</h4><p>Avtomatik — cron (9-bo‘lim) yoki systemd timer (keyingi bo‘lim). Qo‘lda qilinadigan zaxira — unutiladigan zaxira.</p></div><div class="card" data-n="3"><h4>Tekshirish</h4><p>Oyda bir marta tiklashni sinang. Hech kim tiklab ko‘rmagan zaxira — umid, zaxira emas.</p></div></div>
 <div class="box info"><span class="lbl">3-2-1 qoidasi</span><b>3</b> nusxa (asl + 2 ta zaxira) · <b>2</b> xil muhit (server diski + NAS / boshqa disk) · <b>1</b> nusxa boshqa joyda (bulut yoki boshqa ofis).</div>
 <div class="alert">RAID, snapshot va rsync oynasi — zaxira emas: <code>rm -rf</code> yoki shifrlovchi virus nusxaga ham darhol tushadi.</div>

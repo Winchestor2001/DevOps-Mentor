@@ -1001,8 +1001,8 @@ $ git revert --abort                       # при конфликте — пр�
     <tr><th></th><th><code>reset</code></th><th><code>revert</code></th></tr>
     <tr><td>Что делает</td><td>сдвигает branch назад</td><td>добавляет новый commit с обратным изменением</td></tr>
     <tr><td>История</td><td>переписывается (SHA исчезают)</td><td>сохраняется</td></tr>
-    <tr><td>Отправленный commit</td><td>❌ конфликт у коллег, следующие commit тоже уходят</td><td>✅ просто</td></tr>
-    <tr><td>Commit из середины</td><td>❌ нужна принудительная отправка</td><td>✅ только этот commit</td></tr>
+    <tr><td>Отправленный commit</td><td><i class="ic ic-no" aria-hidden="true"></i> конфликт у коллег, следующие commit тоже уходят</td><td><i class="ic ic-ok" aria-hidden="true"></i> просто</td></tr>
+    <tr><td>Commit из середины</td><td><i class="ic ic-no" aria-hidden="true"></i> нужна принудительная отправка</td><td><i class="ic ic-ok" aria-hidden="true"></i> только этот commit</td></tr>
     <tr><td>Когда</td><td>локальная уборка, squash, «пересборка на части»</td><td>ошибка в <code>main</code> / prod, инцидент</td></tr>
   </table></div>
   <div class="box good"><span class="lbl">Инцидент на prod</span>Сначала <b>revert</b> (быстро, безопасно) → сервис восстановлен → потом спокойное исправление.</div>

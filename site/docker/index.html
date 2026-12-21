@@ -70,6 +70,7 @@
 <div class="cards"><div class="card" data-n="1"><h4>Turli muhit</h4><p>Dasturchida Python 3.12, serverda 3.9; <code>libssl</code> boshqa versiya; bitta paket yetishmaydi — prod da xato.</p></div><div class="card" data-n="2"><h4>Bog‘liqliklar jangi</h4><p>Bitta serverda ikki ilova: biriga nodejs 18, ikkinchisiga nodejs 22 kerak.</p></div><div class="card" data-n="3"><h4>Sekin deploy</h4><p>Yangi server: OS + paketlar + konfig — soatlar. Qo‘lda qilingan har qadam — xato manbai.</p></div></div>
 <div class="cards"><div class="card nonum good"><h4>Konteyner yechimi</h4><p>Ilova barcha bog‘liqliklari bilan bitta <b>image</b> ga qadoqlanadi. Bir xil image — noutbukda, CI da, prod da.</p></div><div class="card nonum good"><h4>Izolyatsiya</h4><p>Har ilova — o‘z izolyatsiyasida, bir-biriga xalaqit bermaydi. Ishga tushish — soniyalarda, o‘chirish — izsiz.</p></div></div>
 <h3><small>1.2</small>Konteyner nima: bu — jarayon</h3>
+<div class="box info"><span class="lbl">Eslatma</span>Bu bo‘limdagi <code>docker</code> buyruqlarini hozircha o‘qing: Docker ni o‘rnatish — 1.8 da. 1.8 dan keyin ularni o‘zingiz bajarasiz.</div>
 <p>Konteyner — «kichik virtual mashina» emas. Bu hostning <b>oddiy Linux jarayoni</b>, uni yadro ikki mexanizm bilan o‘rab qo‘ygan: <b>namespaces</b> (nimani ko‘radi) va <b>cgroups</b> (qancha resurs oladi).</p>
   <pre class="term" data-title="Konteyner — host da oddiy jarayon">
 $ docker run -d --name web nginx

@@ -88,7 +88,7 @@ EOF
 
 do_setup() {
   head1 "IaC · 1-dars lab — muhit ($TARGET)"
-  command -v terraform >/dev/null 2>&1 || { bad "terraform topilmadi (brew install terraform / apt)"; return 1; }
+  command -v terraform >/dev/null 2>&1 || { bad "terraform topilmadi (macOS: brew install hashicorp/tap/terraform; Ubuntu: HashiCorp apt repozitoriysi — saytdagi IaC 1.2-boʻlim)"; return 1; }
   if [[ "$TARGET" == "proxmox" ]]; then
     command -v curl >/dev/null 2>&1 || { bad "curl topilmadi"; return 1; }
     need_env || return 1

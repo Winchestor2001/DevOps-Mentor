@@ -103,11 +103,11 @@
 <h3><small>1.5</small>OWASP Top 10 — eng ko‘p uchraydigan zaifliklar</h3>
   <div class="tw"><table class="tbl">
     <tr><th>Toifa</th><th>Qisqacha</th><th>Bugun</th></tr>
-    <tr><td>A01 Broken Access Control</td><td>boshqaning ma’lumotiga / funksiyasiga kirish</td><td>✔ lab</td></tr>
-    <tr><td>A02 Cryptographic Failures</td><td>zaif shifrlash, zaif parol xeshi</td><td>✔ lab</td></tr>
-    <tr><td>A03 Injection</td><td>kiritilgan matn buyruq sifatida bajariladi</td><td>✔ lab</td></tr>
+    <tr><td>A01 Broken Access Control</td><td>boshqaning ma’lumotiga / funksiyasiga kirish</td><td><i class="ic ic-ok" aria-hidden="true"></i> lab</td></tr>
+    <tr><td>A02 Cryptographic Failures</td><td>zaif shifrlash, zaif parol xeshi</td><td><i class="ic ic-ok" aria-hidden="true"></i> lab</td></tr>
+    <tr><td>A03 Injection</td><td>kiritilgan matn buyruq sifatida bajariladi</td><td><i class="ic ic-ok" aria-hidden="true"></i> lab</td></tr>
     <tr><td>A04 Insecure Design</td><td>xavfsizlik dizaynda unutilgan</td><td>threat model</td></tr>
-    <tr><td>A05 Security Misconfiguration</td><td>debug yoqilgan, ortiqcha ma’lumot</td><td>✔ lab</td></tr>
+    <tr><td>A05 Security Misconfiguration</td><td>debug yoqilgan, ortiqcha ma’lumot</td><td><i class="ic ic-ok" aria-hidden="true"></i> lab</td></tr>
     <tr><td>A06–A10</td><td>eskirgan komponent, autentifikatsiya, yaxlitlik, log, SSRF</td><td>keyingi darslar</td></tr>
   </table></div>
   <div class="box info"><span class="lbl">Eslatma</span>OWASP — notijorat tashkilot; Top 10 ro‘yxati yangilanib turadi. Ro‘yxat — <b>til</b>: «bizda A01 bor» deyish hammaga tushunarli.</div>
@@ -716,6 +716,17 @@ $ docker compose run --rm checkov -d terraform --compact --quiet</pre>
   </div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/6-k8s-security.zip" download>⬇ Yuklab olish</a></div>
 <h3><small>6.1</small>Oddiy Pod — ochiq eshik</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>Bu bo‘limdagi lab lokal kind klasterida ishlaydi: kind va <code>kubectl</code> (Kubernetes · Dars 1 da ko‘rilgan).</div>
+  <pre class="term" data-title="O‘rnatish">
+# macOS
+$ brew install kind kubectl
+# Ubuntu / Debian (arm64 bo‘lsa — amd64 o‘rniga arm64)
+$ curl -Lo kind https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64
+$ sudo install -m 0755 kind /usr/local/bin/kind
+$ curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+$ sudo install -m 0755 kubectl /usr/local/bin/kubectl
+$ kind version
+$ kubectl version --client</pre>
   <div class="cards">
     <div class="card bad" data-n="1"><h4>Standart sozlamalar qulay, xavfsiz emas</h4><p>Konteyner ko‘pincha <b>root</b> bilan ishlaydi, fayl tizimi yoziladi, <b>istalgan pod istalgan podga</b> ulana oladi, podda API tokeni bor.</p></div>
     <div class="card" data-n="2"><h4>Bitta pod buzilsa</h4><p>Hujumchi ichkarida: boshqa servislarga o‘tadi (lateral movement), tokendan API ga murojaat qiladi, privileged bo‘lsa — nodening o‘ziga chiqadi.</p></div>

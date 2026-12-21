@@ -66,6 +66,7 @@
 <div class="cards"><div class="card" data-n="1"><h4>Провайдер (AWS)</h4><p>Дата-центр, серверы, сетевое оборудование, слой виртуализации — безопасность «облака».</p></div><div class="card" data-n="2"><h4>Вы (клиент)</h4><p>Данные, пользователи IAM, права, патчи ОС, конфигурация приложения — безопасность «в облаке».</p></div></div>
 <div class="box info"><span class="lbl">Правило</span>Если созданный вами S3 bucket остался открытым — это ваша ошибка, а не AWS.</div>
 <h3><small>1.4</small>IAM: кто что может делать</h3>
+<div class="box info"><span class="lbl">Заметка</span>Команды <code>aws</code> в этом разделе пока просто читайте: установка и настройка CLI — в 1.8.</div>
   <div class="tw"><table class="tbl">
     <tr><th>Понятие</th><th>Что это</th></tr>
     <tr><td>User</td><td>постоянная учётная запись для человека или программы</td></tr>
@@ -96,6 +97,16 @@ $ aws iam attach-user-policy --user-name lab-ali \
 <div class="cards"><div class="card" data-n="1"><h4>Billing</h4><p>Показывает, сколько и на что потрачено. Проверяйте каждый день.</p></div><div class="card" data-n="2"><h4>Бюджет</h4><p>Месячный лимит (например, $5). При приближении к лимиту приходит email-оповещение.</p></div><div class="card" data-n="3"><h4>Free Tier</h4><p>Ряд сервисов бесплатен в ограниченном объёме. Выйдете за лимит — оплата.</p></div></div>
 <div class="box good"><span class="lbl">Обязательно</span>Перед началом лабы включите бюджетное оповещение. Это одно из условий выполнения раздела 1.</div>
 <h3><small>1.8</small>CLI: вход в AWS из терминала</h3>
+<div class="box info"><span class="lbl">Установка</span>AWS CLI v2 (LocalStack тоже работает через этот CLI).</div>
+  <pre class="term" data-title="Установка">
+# macOS
+$ brew install awscli
+# Linux
+$ sudo apt install -y unzip curl
+$ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o awscliv2.zip
+$ unzip -q awscliv2.zip
+$ sudo ./aws/install
+$ aws --version</pre>
   <pre class="term" data-title="aws configure">
 $ aws configure
 AWS Access Key ID [None]: AKIA…

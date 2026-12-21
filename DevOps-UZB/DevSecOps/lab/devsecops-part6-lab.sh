@@ -42,7 +42,7 @@ except Exception: print("no 0 - None")'; }
 
 do_setup() {
   head1 "DevSecOps · 6-dars lab — muhit"
-  local c; for c in docker kind kubectl python3; do command -v "$c" >/dev/null 2>&1 && ok "$c bor" || { bad "$c topilmadi"; return 1; }; done
+  local c; for c in docker kind kubectl python3; do command -v "$c" >/dev/null 2>&1 && ok "$c bor" || { bad "$c topilmadi (oʻrnatish: macOS — brew install kind kubectl; Linux — saytdagi DevSecOps 6.1-boʻlim; docker — Docker moduli)"; return 1; }; done
   [[ -f "$LAB_DIR/k8s/insecure.yaml" ]] && ok "$LAB_DIR tayyor" \
     || { bad "$(pick "loyiha topilmadi: unzip 6-k8s-security.zip -d ~/devsecops-lab" "лойиҳа топилмади: unzip 6-k8s-security.zip -d ~/devsecops-lab")"; return 1; }
   kind get clusters 2>/dev/null | grep -qx sec && ok "kind klaster sec bor" || echo "  · klaster hali yo'q: kind create cluster --name sec (K1)"

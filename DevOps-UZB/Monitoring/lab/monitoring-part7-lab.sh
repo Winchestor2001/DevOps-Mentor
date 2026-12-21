@@ -47,7 +47,7 @@ except Exception: print("")'; }
 do_setup() {
   head1 "Monitoring · 7-dars lab — muhit"
   local c
-  for c in docker python3 kind helm kubectl; do command -v "$c" >/dev/null 2>&1 && ok "$c bor" || { bad "$c topilmadi"; return 1; }; done
+  for c in docker python3 kind helm kubectl; do command -v "$c" >/dev/null 2>&1 && ok "$c bor" || { bad "$c topilmadi (oʻrnatish: macOS — brew install kind kubectl helm; Linux — saytdagi Monitoring 7.5-boʻlim; docker — Docker moduli)"; return 1; }; done
   [[ -f "$LAB_DIR/compose.yaml" ]] && ok "$LAB_DIR tayyor" \
     || { bad "$(pick "loyiha topilmadi: unzip 7-tracing-k8s.zip -d ~/monitoring-lab" "лойиҳа топилмади: unzip 7-tracing-k8s.zip -d ~/monitoring-lab")"; return 1; }
 }

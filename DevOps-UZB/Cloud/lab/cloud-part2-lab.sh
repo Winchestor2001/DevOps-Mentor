@@ -53,7 +53,7 @@ awsl() { lab_env; aws "$@"; }
 # ---------------------------------------------------------------- setup
 do_setup() {
   head1 "Cloud · 2-dars lab — muhit ($TARGET)"
-  if ! command -v aws >/dev/null 2>&1; then bad "aws CLI topilmadi (brew install awscli)"; return 1; fi
+  if ! command -v aws >/dev/null 2>&1; then bad "aws CLI topilmadi (macOS: brew install awscli; Linux: saytdagi Cloud 1.8-boʻlim — AWS CLI v2)"; return 1; fi
   if [[ "$TARGET" == "local" ]]; then
     if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$LS_NAME"; then
       bad "LocalStack ishlamayapti — avval 1-dars labini ishga tushiring: ./cloud-part1-lab.sh --setup C"

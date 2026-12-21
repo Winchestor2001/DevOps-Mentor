@@ -67,6 +67,7 @@
 <div class="cards"><div class="card" data-n="1"><h4>Provayder (AWS)</h4><p>Datacenter, serverlar, tarmoq uskunasi, virtualizatsiya qatlami — «bulut ichidagi» xavfsizlik.</p></div><div class="card" data-n="2"><h4>Siz (mijoz)</h4><p>Ma’lumot, IAM foydalanuvchilari, ruxsatlar, OS yamoqlari, ilova konfiguratsiyasi — «bulutdagi» xavfsizlik.</p></div></div>
 <div class="box info"><span class="lbl">Qoida</span>O‘zingiz ochgan S3 bucket ochiq qolsa — bu sizning xatoyingiz, AWS niki emas.</div>
 <h3><small>1.4</small>IAM: kim, nima qila oladi</h3>
+<div class="box info"><span class="lbl">Eslatma</span>Bu bo‘limdagi <code>aws</code> buyruqlarini hozircha o‘qing: CLI ni o‘rnatish va sozlash — 1.8 da.</div>
   <div class="tw"><table class="tbl">
     <tr><th>Tushuncha</th><th>Nima</th></tr>
     <tr><td>User</td><td>bitta odam yoki dastur uchun doimiy hisob</td></tr>
@@ -97,6 +98,16 @@ $ aws iam attach-user-policy --user-name lab-ali \
 <div class="cards"><div class="card" data-n="1"><h4>Billing</h4><p>Qancha va nimaga sarflanganini ko‘rsatadi. Har kuni tekshiring.</p></div><div class="card" data-n="2"><h4>Budjet</h4><p>Oylik chegara (masalan, $5). Chegaraga yaqinlashganda email ogohlantirish keladi.</p></div><div class="card" data-n="3"><h4>Free Tier</h4><p>Bir qator xizmatlar cheklangan miqdorda bepul. Chegaradan o‘tsangiz — to‘lov.</p></div></div>
 <div class="box good"><span class="lbl">Majburiy</span>Lab boshlanishidan oldin budjet ogohlantirishini yoqing. Bu 1-bo‘lim bajarilishi shartlaridan biri.</div>
 <h3><small>1.8</small>CLI: terminaldan AWS ga kirish</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>AWS CLI v2 (LocalStack ham shu CLI orqali ishlaydi).</div>
+  <pre class="term" data-title="O‘rnatish">
+# macOS
+$ brew install awscli
+# Linux
+$ sudo apt install -y unzip curl
+$ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o awscliv2.zip
+$ unzip -q awscliv2.zip
+$ sudo ./aws/install
+$ aws --version</pre>
   <pre class="term" data-title="aws configure">
 $ aws configure
 AWS Access Key ID [None]: AKIA…

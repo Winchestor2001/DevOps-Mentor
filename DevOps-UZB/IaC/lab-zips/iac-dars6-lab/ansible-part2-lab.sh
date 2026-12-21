@@ -38,7 +38,7 @@ inv_host() { awk '/^\[web\]/{f=1;next} /^\[/{f=0} f && NF {print $1; exit}' "$IN
 # ---------------------------------------------------------------- setup
 do_setup() {
   head1 "IaC · 6-dars lab — muhit"
-  if ! command -v ansible >/dev/null 2>&1; then bad "ansible topilmadi (pip3 install ansible)"; return 1; fi
+  if ! command -v ansible >/dev/null 2>&1; then bad "ansible topilmadi (Ubuntu: sudo apt install -y ansible; Rocky: sudo dnf install -y ansible-core; macOS: brew install ansible)"; return 1; fi
   if ! command -v ansible-vault >/dev/null 2>&1; then bad "ansible-vault topilmadi (ansible bilan birga keladi)"; return 1; fi
   mkdir -p "$LAB_DIR/group_vars/web"
   cat > "$LAB_DIR/ansible.cfg" <<EOF

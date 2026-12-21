@@ -1463,6 +1463,12 @@ $ sudo ip route add 10.99.0.0/16 via 10.0.2.2     # vaqtinchalik</pre>
 <div class="cards"><div class="card" data-n="1"><h4><code>default via</code></h4><p>Всё, что не подошло ни к одной другой строке, уходит на шлюз. Нет маршрута по умолчанию — нет интернета.</p></div><div class="card" data-n="2"><h4><code>ip route get</code></h4><p>Показывает, через какой интерфейс и с каким <code>src</code> IP пойдёт трафик на конкретный адрес — очень полезно на сервере с несколькими интерфейсами.</p></div></div>
 <div class="alert">Временно! <code>ip route add</code> / <code>ip addr add</code> пропадают при перезагрузке. Постоянная настройка — 7.8.</div>
 <h3><small>7.4</small>Проверка связи: <code>ping</code>, <code>tracepath</code>, <code>mtr</code></h3>
+<div class="box info"><span class="lbl">Установка</span><code>dig</code> и <code>nc</code> установлены не всегда.</div>
+  <pre class="term" data-title="Установка">
+# Ubuntu / Debian
+$ sudo apt install -y dnsutils netcat-openbsd
+# Rocky
+$ sudo dnf install -y bind-utils nmap-ncat</pre>
   <pre class="term" data-title="ping">
 $ ping -c 3 10.0.2.2
 64 bytes from 10.0.2.2: icmp_seq=1 ttl=64 time=0.4 ms
@@ -1546,6 +1552,10 @@ $ sudo nmcli con mod enp0s3 ipv4.addresses 10.0.2.50/24 ipv4.gateway 10.0.2.2 ip
 $ sudo nmcli con up enp0s3</pre>
 <div class="alert">Менять сеть на удалённом сервере — риск потерять SSH. Сначала убедитесь, что есть консоль (окно VM). Ubuntu: в YAML отступы пробелами, не tab. <code>netplan try</code> автоматически откатывает изменения, если SSH оборвётся.</div>
 <h3><small>7.9</small>Firewall: <code>ufw</code> (Ubuntu) и <code>firewalld</code> (Rocky)</h3>
+<div class="box info"><span class="lbl">Установка</span><code>ufw</code> в Ubuntu обычно есть; в минимальном образе может не быть. В Rocky <code>firewalld</code> уже установлен.</div>
+  <pre class="term" data-title="Установка">
+# Ubuntu / Debian
+$ sudo apt install -y ufw</pre>
   <div class="tw"><table class="tbl">
     <tr><th>Задача</th><th>Ubuntu — ufw</th><th>Rocky — firewalld</th></tr>
     <tr><td>состояние</td><td><code>sudo ufw status verbose</code></td><td><code>sudo firewall-cmd --list-all</code></td></tr>
@@ -2055,6 +2065,12 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
     <div class="needs"><span class="chip need"><b>Нужно</b>Раздел 4: <code>find</code>; Раздел 6: <code>nice</code>; Разделы 8–9: bash, cron</span><span class="chip new"><b>Новое</b><code>tar</code>, <code>zstd</code>, <code>rsync</code>, <code>sha256sum</code>, <code>split</code>, <code>zip</code>, 3-2-1</span></div>
   </div>
 <h3><small>10.1</small>Резервная копия — это копия, из которой можно восстановиться</h3>
+<div class="box info"><span class="lbl">Установка</span>Для команд резервного копирования нужен <code>rsync</code> (<code>tar</code> в системе есть).</div>
+  <pre class="term" data-title="Установка">
+# Ubuntu / Debian
+$ sudo apt install -y rsync
+# Rocky
+$ sudo dnf install -y rsync</pre>
 <div class="cards"><div class="card" data-n="1"><h4>Что</h4><p>Конфиги (<code>/etc</code>), данные приложений (<code>/var/lib/…</code>, <code>/srv</code>), дампы БД. Пакеты и <code>/usr</code> — нет: их легко установить заново.</p></div><div class="card" data-n="2"><h4>Когда</h4><p>Автоматически — cron (Раздел 9) или таймер systemd (следующий раздел). Копия, которую делают вручную, — копия, про которую забывают.</p></div><div class="card" data-n="3"><h4>Проверка</h4><p>Раз в месяц пробуйте восстановление. Копия, которую никто не пробовал восстановить, — это надежда, а не резервная копия.</p></div></div>
 <div class="box info"><span class="lbl">Правило 3-2-1</span><b>3</b> копии (оригинал + 2 резервные) · <b>2</b> разных носителя (диск сервера + NAS / другой диск) · <b>1</b> копия в другом месте (облако или другой офис).</div>
 <div class="alert">RAID, snapshot и зеркало rsync — не резервная копия: <code>rm -rf</code> или вирус-шифровальщик сразу попадает и в копию.</div>

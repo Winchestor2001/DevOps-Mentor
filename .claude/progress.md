@@ -3,6 +3,7 @@
 (none)
 
 ## Done
+- 2026-12-21 Accordion chevron (SVG mask), emoji→.ic ikonka, 9 modul install-buyruqlari review: 13 ta o‘rnatish bloki sayt uz+ru + lab hintlari + 5 zip qayta yig‘ildi; reviewer ✓ (blokersiz). Git/Linux/Docker/GitLab lab lari yashirilgan — tegilmadi; real brauzer/mobil/dark sinalmagan (uncommitted)
 - 2026-12-21 Sxemalar barcha modullarga (Kubernetes 14, Monitoring 10, DevSecOps 8, Linux 8, Git 6, Docker 8, GitLab 7, IaC 6, Cloud 9 = 76, uz+ru) + LAB/Fayllar accordion (PR #3–#8). Real brauzer/mobil/dark sinalmagan
 - 2026-12-21 Monitoring (10) + DevSecOps (8) sxemalari — inline SVG uz+ru; keep-latin.js dan 18 o‘zbekcha so‘z olib tashlandi (kirill rejimi); reviewer ✓ (blokersiz). Real brauzer/mobil sinalmagan (PR #4)
 - 2026-12-21 Kubernetes sxemalari — 14 inline SVG (har bo‘limga 1–2, uz+ru), .fig CSS, site.js SKIP ga svg (glossary tooltip SVG ni buzardi), kirill rejimida .lat; reviewer: 1 ta tartib nuqsoni tuzatildi. Real brauzer/mobil/dark sinalmagan; boshqa modullar (Monitoring, DevSecOps, qolganlari) hali yo‘q (uncommitted)

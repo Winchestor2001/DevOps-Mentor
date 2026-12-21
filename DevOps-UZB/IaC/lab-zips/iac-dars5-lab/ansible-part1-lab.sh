@@ -40,7 +40,7 @@ inv_ok() { [[ -f "$INV" ]] && grep -q '^\[web\]' "$INV" && ! grep -q 'CHANGE_ME'
 # ---------------------------------------------------------------- setup
 do_setup() {
   head1 "IaC · 5-dars lab — muhit"
-  if ! command -v ansible >/dev/null 2>&1; then bad "ansible topilmadi (pip3 install ansible yoki brew install ansible)"; return 1; fi
+  if ! command -v ansible >/dev/null 2>&1; then bad "ansible topilmadi (Ubuntu: sudo apt install -y ansible; Rocky: sudo dnf install -y ansible-core; macOS: brew install ansible)"; return 1; fi
   mkdir -p "$LAB_DIR"
   if [[ ! -f "$LAB_DIR/ansible.cfg" ]]; then
     cat > "$LAB_DIR/ansible.cfg" <<EOF

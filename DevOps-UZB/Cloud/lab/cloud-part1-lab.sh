@@ -54,7 +54,7 @@ lab_env() {
 # ---------------------------------------------------------------- setup
 do_setup() {
   head1 "Cloud · 1-dars lab — muhit ($TARGET)"
-  if ! command -v aws >/dev/null 2>&1; then bad "aws CLI topilmadi (brew install awscli)"; return 1; fi
+  if ! command -v aws >/dev/null 2>&1; then bad "aws CLI topilmadi (macOS: brew install awscli; Linux: saytdagi Cloud 1.8-boʻlim — AWS CLI v2)"; return 1; fi
   if ! command -v docker >/dev/null 2>&1; then bad "docker topilmadi"; return 1; fi
   mkdir -p "$AWS_HOME" "$LAB_DIR/c5"
   # Lab profili — LocalStack uchun dummy kalitlar (haqiqiy emas)

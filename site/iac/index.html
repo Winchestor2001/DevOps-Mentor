@@ -76,6 +76,17 @@
     <tr><td>Desired state</td><td>Kodda yozilgan holat. Terraform haqiqiy holatni shunga keltiradi: <i>nima</i> kerak — siz yozasiz, <i>qanday</i> — Terraform.</td></tr>
   </table></div>
 <h3><small>1.2</small>Provider — kod ichida, kalit — env da</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>Terraform — HashiCorp ning rasmiy repozitoriyidan (Ubuntu da standart apt da yo‘q).</div>
+  <pre class="term" data-title="O‘rnatish">
+# macOS
+$ brew tap hashicorp/tap
+$ brew install hashicorp/tap/terraform
+# Ubuntu / Debian
+$ curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+$ echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+$ sudo apt update
+$ sudo apt install -y terraform
+$ terraform version</pre>
   <pre class="term" data-title="provider.tf">
 terraform {
   required_providers {
@@ -519,6 +530,15 @@ academy2 ansible_host=203.0.113.11 ansible_user=ubuntu
 ansible_ssh_private_key_file=~/.ssh/id_ed25519</pre>
 <div class="box info"><span class="lbl">Qoida</span>Buyruq guruh (<code>[web]</code>, <code>[db]</code>) bo‘yicha yuboriladi. Parol inventory ga emas — kalit bilan. Manzil — Terraform bergan: <code>terraform output web_ip</code> (2-bo‘lim); foydalanuvchi — cloud-init dagi <code>ubuntu</code>.</div>
 <h3><small>5.2</small>Ad-hoc: bitta buyruq</h3>
+<div class="box info"><span class="lbl">O‘rnatish</span>Ansible boshqaruvchi mashinaga o‘rnatiladi; boshqariladigan serverlarga faqat SSH va Python kerak.</div>
+  <pre class="term" data-title="O‘rnatish">
+# Ubuntu / Debian
+$ sudo apt install -y ansible
+# Rocky
+$ sudo dnf install -y ansible-core
+# macOS
+$ brew install ansible
+$ ansible --version</pre>
   <pre class="term" data-title="ad-hoc">
 $ ansible -i inventory.ini web -m ping
 $ ansible -i inventory.ini web -m command -a "uptime"
