@@ -1,6 +1,11 @@
 # Progress
 ## Active
-(none)
+### Qolgan modullarga sxemalar (inline SVG, uz+ru) — in progress
+- Goal: ~43 sxema, 3 PR: (1) Linux 8 + Git 6; (2) Docker 8 + GitLab 7; (3) IaC 6 + Cloud 8. Har PR: check_ru_ids, teg balansi, kirill, rasm, reviewer, PR, merge, Pages ✓
+- Steps: [x] PR1 Linux+Git (merge kutilmoqda → keyin ✓) / [ ] PR2 Docker+GitLab / [ ] PR3 IaC+Cloud
+- Next: PR2 Docker+GitLab (figs3.py ga qo‘shish: REG docker/gitlab tayyor)
+- Files: site/<modul>/index.html (+ru)
+- Notes: keep-latin.js ni QAYTA GENERATSIYA QILMANG; o‘zbekcha so‘z lotinda qolsa qo‘lda olib tashlang; faqat shu/oldingi bo‘lim terminlari
 
 ## Done
 - 2026-12-21 Monitoring (10) + DevSecOps (8) sxemalari — inline SVG uz+ru; keep-latin.js dan 18 o‘zbekcha so‘z olib tashlandi (kirill rejimi); reviewer ✓ (blokersiz). Real brauzer/mobil sinalmagan (PR #4)
