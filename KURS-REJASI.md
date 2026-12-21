@@ -148,6 +148,7 @@ Lab — **faqat Proxmox** (`bpg/proxmox`): har oʻquvchiga alohida API token, po
 | 5 | **Ansible** asoslari: inventory, ad-hoc buyruqlar, playbook, idempotency | A |
 | 6 | Ansible roles, templates (Jinja2), handlers, Ansible Vault; Terraform + Ansible birga (Terraform → `inventory.ini`) | A |
 | 7 | Shablon VM (`template = true`), statik IP, OpenTofu; **yakuniy lab**: Terraform + GitLab state + Ansible (nginx) | A |
+| + | **Insident lab** (Bo‘lim 08, o‘qituvchi bilan ~2 soat; deck yo‘q — lab + sayt): 8 insident — state lock, drift, rename (`moved`), idempotentlik, tfstate tiklash (`import`), `sensitive`, provider versiyasi + lock fayl, nginx `validate:` + Vault. `--target local` (Proxmox siz), `iac-insident-lab.sh` | A |
 
 ### 9 · Kubernetes — 11 dars 🆕
 Lab: **akademiya lokal serveri** — har oʻquvchiga alohida namespace yoki VM ichida `k3s`. EKS — faqat Cloud 7 dagi umumiy qarash.

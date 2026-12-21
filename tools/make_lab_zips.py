@@ -57,6 +57,10 @@ add("IaC", "IaC", 5, "Ansible asoslari", [("ansible-part1-lab.sh", "A", rng("A",
 add("IaC", "IaC", 6, "roles, templates, handlers, Vault, Terraform → inventory", [("ansible-part2-lab.sh", "A", rng("A", 6, 11), "all")], "Ansible, Terraform; 5-dars muhiti (`~/ansible-lab`) va Proxmox VM.", "Vault paroli `~/ansible-lab/.vault_pass` da — gitga qoʻshmang.")
 add("IaC", "IaC", 7, "yakuniy lab: Terraform + GitLab state + Ansible", [("iac-part5-lab.sh", "F", rng("F", 1, 4), "all")], IAC + " Ansible ham kerak.", "Zanjir: Terraform 2 VM (state — GitLab) → inventory.ini → Ansible nginx roli → tekshiruv → destroy. Tartib: F1 → F2 → F3 → F4 (destroy eng oxirida).")
 
+add("IaC", "IaC", "insident", "birgalikda insident (INC1–INC8)", [("iac-insident-lab.sh", "INC1", rng("INC", 1, 8), "INC1 INC2 INC3 INC4 INC5 INC6 INC7 INC8")],
+    "Terraform, Git, curl, python3; INC4 va INC8 uchun Ansible, INC8 uchun nginx (Ubuntu 24.04: `sudo apt install -y nginx ansible`; Rocky Linux 9: `sudo dnf install -y nginx ansible-core`). Proxmox shart emas: insidentlar `local_file` / `terraform_data` bilan lokal ishlaydi.",
+    "O‘qituvchi bilan birga: signal → tergov → tuzatish → `--check`. Har insident ≤ 15 daqiqa. `--setup INC<N>` buzilgan holatni yaratadi, `--reset INC<N>` boshiga qaytaradi. ⚠ `force-unlock`, `state mv`, `destroy` faqat lab muhitida. INC1 8765-portda kichik state serveri ishga tushiradi, INC8 — 8088-portda nginx (`--clean` ularni toʻxtatadi).")
+
 K8 = "Docker, `kind`, `kubectl`; lokal klaster `kind-fido` (1-dars yaratadi: `kind create cluster --name fido`). Fayllar `~/k8s-lab` papkasida."
 kt = [("Klaster va kubectl", 1, 3, "Klaster 1-dars topshiriqlarida yaratiladi — keyingi darslar shu `kind-fido` klasteriga tayanadi."),
       ("Pod va manifest", 4, 8, ""), ("Deployment, rolling update, rollback", 9, 13, ""), ("Services va DNS", 14, 18, ""),
@@ -79,16 +83,16 @@ for n, (s, a, b, t) in enumerate([("linux-part1-lab.sh", "", "L", "Ilk qadamlar"
 EXTRA = {("GitLab", 7): ["prod-setup.sh"]}   # skriptdan tashqari lab fayllari (lab/ dan nusxalanadi)
 
 def readme(mod, folder, n, title, parts, pre, note):
-    name = f"{folder.lower()}-dars{n}-lab" if n != "final" else f"{folder.lower()}-final-lab"
+    name = f"{folder.lower()}-final-lab" if n == "final" else f"{folder.lower()}-{n}-lab" if n == "insident" else f"{folder.lower()}-dars{n}-lab"
     sc = [p[0] for p in parts]
     first = parts[0]
-    lines = [f"# {mod} · Dars {n} — {title}: lab" if n != "final" else f"# {mod} · Yakuniy lab — {title}", "",
+    lines = [f"# {mod} · Insident lab — {title}" if n == "insident" else f"# {mod} · Dars {n} — {title}: lab" if n != "final" else f"# {mod} · Yakuniy lab — {title}", "",
              "Bu papka — shu darsning lab muhiti. Slaydga qaytmasdan, shu fayl bo‘yicha ishlang: muhit tayyorlanadi, topshiriqlarni bajarasiz, natijani o‘zingiz tekshirasiz.", "",
              "## Kerak", "", f"- {pre}", "", "## 1. Tayyorlash", "", "```bash",
              f"unzip {name}.zip && cd {name}", "chmod +x *.sh"]
     for s, a, ids, c in parts:
         lines.append(f"./{s} --setup {a}".rstrip() + "      # muhitni yaratadi")
-    lines += ["```", "", "`--setup` nima yaratganini ekranga chiqaradi (papkalar, javoblar fayli). Buzib qo‘ysangiz — shu buyruqni qaytaring.", "",
+    lines += ["```", "", ("`--setup` buzilgan holatni yaratadi va signalni ekranga chiqaradi. Boshqa insidentga o‘tish — `--setup INC2` va hokazo; buzib qo‘ysangiz — `--reset INC<N>`." if n == "insident" else "`--setup` nima yaratganini ekranga chiqaradi (papkalar, javoblar fayli). Buzib qo‘ysangiz — shu buyruqni qaytaring."), "",
               "## 2. Topshiriqlar", "", "| Skript | Topshiriqlar |", "|---|---|"]
     for s, a, ids, c in parts:
         lines.append(f"| `{s}` | {ids[0]} … {ids[-1]} |" if len(ids) > 1 else f"| `{s}` | {ids[0]} |")
@@ -127,7 +131,7 @@ for mod, folder, n, title, parts, pre, note in L:
         os.chmod(os.path.join(d, s), 0o755)
     for ex in EXTRA.get((mod, n), []):
         shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ex), d); os.chmod(os.path.join(d, ex), 0o755)
-    if mod == "IaC": shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ".env.example"), d)
+    if mod == "IaC" and n != "insident": shutil.copy(os.path.join(R, "DevOps-UZB", mod, "lab", ".env.example"), d)
     cp = os.path.join(d, "check.sh"); open(cp, "w").write(check_sh(parts)); os.chmod(cp, 0o755)
     z = d + ".zip"
     if os.path.exists(z): os.remove(z)

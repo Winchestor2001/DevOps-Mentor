@@ -55,6 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars5-lab.zip</b><span>Dars 5 — Ansible asoslari. Topshiriqlar: <code>A1–A5</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>5.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/iac-dars5-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars6-lab.zip</b><span>Dars 6 — roles, templates, handlers, Vault, Terraform → inventory. Topshiriqlar: <code>A6–A11</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>6.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/iac-dars6-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars7-lab.zip</b><span>Dars 7 — yakuniy lab: Terraform + GitLab state + Ansible. Topshiriqlar: <code>F1–F4</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>7.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/iac-dars7-lab.zip" download>⬇ Yuklab olish</a></div>
+<div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-insident-lab.zip</b><span>Insident lab — birgalikda tiklash (Bo‘lim 08). Insidentlar: <code>INC1–INC8</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/iac-insident-lab.zip" download>⬇ Yuklab olish</a></div>
 </div>
 <!--/fayllar-->
 
@@ -771,6 +772,218 @@ resource "proxmox_virtual_environment_vm" "template" {
     <div class="cs"><h5>Zanjir</h5><dl><dt>Terraform → inventory → Ansible → destroy</dt><dd>yaratish, sozlash, tozalash</dd></dl></div>
   </div>
 <div class="sum"><div class="kicker">Modul xulosasi</div><p>Terraform (provider, resource, variable, output, <code>for_each</code>, module) VM yaratadi; state — GitLab da, lock bilan; Ansible (inventory, role, template, handler, Vault) ichini sozlaydi; Terraform inventory ni o‘zi yozadi. Shablon — mentor yoki kod bilan; OpenTofu — shu kodning muqobil vositasi. Hammasi — git da, takrorlanadi.</p></div>
+</section>
+
+<section class="sec" id="insident" data-n="08" data-sum="insident lab (birgalikda): state lock, drift, rename + moved, idempotentlik, tfstate tiklash + import, sensitive, provider versiyasi + lock fayl, nginx validate + Vault; postmortem">
+  <div class="sec-head">
+    <div class="kicker">Bo‘lim 08</div>
+    <h2>Insident lab: birgalikda tiklash</h2>
+    <p class="lead">Real hodisa kabi: signal keladi, o‘qituvchi ekranda boshqaradi, siz o‘z muhitingizda «buzilgan» infratuzilmani birga tiklaysiz. 8 ta insident (4 bazaviy + 4 ★), ~2 soat.</p>
+    <div class="needs"><span class="chip need"><b>Kerak</b>1–7-bo‘limlar: <code>plan</code>/<code>apply</code>, state (<code>import</code>, <code>force-unlock</code>), <code>for_each</code>, Ansible playbook/template/handler, Vault, remote state (GitLab), Git</span><span class="chip new"><b>Yangi</b><code>moved {}</code>, <code>state mv</code>, <code>prevent_destroy</code>, <code>-refresh-only</code>, <code>sensitive</code>, <code>~&gt;</code> + <code>init -upgrade</code>, <code>changed_when</code>, <code>creates:</code>, <code>validate:</code> + <code>nginx -t</code>, <code>--check --diff</code></span></div>
+  </div>
+<h3><small>8.1</small>Format: insident qanday o‘tadi</h3>
+<div class="flow"><div class="nd">Signal<br><small>alert</small></div><div class="ar">→</div><div class="nd">Simptom<br><small>xato matni</small></div><div class="ar">→</div><div class="nd">Triaj<br><small>2–3 savol</small></div><div class="ar">→</div><div class="nd on">Tergov<br><small>buyruqlar</small></div><div class="ar">→</div><div class="nd">Tuzatish<br><small>o‘zingiz</small></div><div class="ar">→</div><div class="nd">Tekshirish<br><small>--check</small></div><div class="ar">→</div><div class="nd">Postmortem<br><small>3 qator</small></div></div>
+<div class="box info"><span class="lbl">Tartib</span>O‘qituvchi signalni ekranda ko‘rsatadi va triaj savollarini auditoriyaga beradi; keyin hamma tergovni o‘z muhitida takrorlaydi. Yechim sahifada ham, README da ham yo‘q — <code>Maslahat</code> ikki bosqichda ochiladi: avval yo‘nalish, keyin aniq buyruq. Har insident ≤ 15 daqiqa.</div>
+  <pre class="term" data-title="iac-insident-lab.sh">./iac-insident-lab.sh --list               # insidentlar va holati
+./iac-insident-lab.sh --setup INC1         # «buzilgan» holatni yaratadi (qayta ishga tushirsa ham xuddi shu)
+./iac-insident-lab.sh --task INC1          # signal va birinchi qadam
+./iac-insident-lab.sh --hint INC1 [2]      # 1 — yo‘nalish, 2 — aniq buyruq
+./iac-insident-lab.sh --check INC1         # ✓ / ✗ va nima yetishmayotgani
+./iac-insident-lab.sh --reset INC1         # o‘chirib, boshidan buzilgan holatga
+./iac-insident-lab.sh --clean              # hammasini o‘chiradi (state serveri va nginx ham to‘xtaydi)</pre>
+<div class="box bad"><span class="lbl">⚠ Faqat lab muhitida</span><code>terraform force-unlock</code>, <code>terraform state mv</code> / <code>state rm</code> va <code>terraform destroy</code> — real stendda ehtiyotkorlik bilan: avval nima qilishini tushuning. Insident lab Proxmox siz, <code>local_file</code> va <code>terraform_data</code> bilan lokal ishlaydi (<code>--target local</code>, standart).</div>
+  <div class="tw"><table class="tbl">
+    <tr><th></th><th>Ubuntu 24.04</th><th>Rocky Linux 9</th></tr>
+    <tr><td>Paketlar</td><td><code>sudo apt install -y python3 git curl nginx ansible</code></td><td><code>sudo dnf install -y python3 git curl nginx ansible-core</code></td></tr>
+    <tr><td>Terraform</td><td colspan="2">1-bo‘limdagi o‘rnatish (HashiCorp repo)</td></tr>
+    <tr><td>Portlar</td><td colspan="2">INC1 — <code>8765</code> (kichik state serveri), INC8 — <code>8088</code> (nginx)</td></tr>
+    <tr><td>SELinux</td><td>—</td><td>Enforcing bo‘lsa INC8 uchun lab davomida <code>sudo setenforce 0</code> (keyin <code>sudo setenforce 1</code>) — Rocky + SELinux da sinalmagan</td></tr>
+  </table></div>
+<h3><small>8.2</small>Yangi tushunchalar (insident ichida tushuntiriladi)</h3>
+  <div class="tw"><table class="tbl">
+    <tr><th>Tushuncha</th><th>Nima qiladi</th></tr>
+    <tr><td><code>moved { from = …  to = … }</code></td><td>kodda resurs nomini state da ko‘chiradi, resurs o‘chmaydi</td></tr>
+    <tr><td><code>terraform state mv A B</code></td><td>xuddi shuni qo‘lda, buyruq bilan</td></tr>
+    <tr><td><code>lifecycle { prevent_destroy = true }</code></td><td>resursni tasodifan o‘chirishdan himoyalaydi</td></tr>
+    <tr><td><code>plan -refresh-only</code></td><td>haqiqiy holat va state farqini ko‘rsatadi, kodga tegmaydi</td></tr>
+    <tr><td><code>sensitive = true</code></td><td>CLI chiqishida yashiradi; state da baribir ochiq</td></tr>
+    <tr><td><code>version = "~&gt; 3.4"</code>, <code>init -upgrade</code></td><td>versiya chegarasi; ataylab ko‘tarish</td></tr>
+    <tr><td><code>creates:</code>, <code>changed_when</code></td><td>command/shell ni idempotent qiladi</td></tr>
+    <tr><td><code>validate: nginx -t … %s</code></td><td>konfig yozilishidan oldin tekshiriladi</td></tr>
+    <tr><td><code>--check --diff</code></td><td>o‘zgarishlarni qo‘llamasdan ko‘rsatadi</td></tr>
+  </table></div>
+<h3><small>8.3</small>Insidentlar</h3>
+    <p class="tasks-h">Bazaviy · INC1–INC4</p>
+  <div class="lab" id="inc1">
+    <h3><small>INC1</small>apply o‘rtada uzildi — state lock</h3>
+    <p><b>Signal.</b> «Pipeline 47 daqiqadan beri osilib turibdi, har bir yangi ishga tushirish xato beradi.»</p>
+    <pre class="term" data-title="simptom">$ terraform plan
+
+Error: Error acquiring the state lock
+
+Error message: HTTP remote state already locked:
+ID=47524010-8223-4723-9f04-6060721bd584</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Nega Terraform state ni qulflaydi? Qulf bo‘lmasa nima bo‘lardi?</li><li>Qulfni kim ushlab turibdi va u hali ishlayaptimi?</li><li>Qachon qulfni olib tashlash xavfsiz, qachon yo‘q?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>terraform plan</code> — xato matnidagi <code>ID=…</code> — qulf ID si</li><li><code>curl -s http://127.0.0.1:8765/lock</code> — qulf egasi: <code>Who</code>, <code>Created</code>, <code>Operation</code> (GitLab da: Operate → Terraform states)</li><li><code>ps aux | grep -E 'terraform|gitlab-runner'</code> — egasi jarayoni hali tirikmi? (labda — yo‘q)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC1"><p>Qulfni xavfsiz olib tashlang va to‘xtab qolgan <code>apply</code> ni tugating (<code>release.txt</code> → <code>release=1.5.0</code>).</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC1</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint">Xatodagi <code>ID=…</code> — qulf ID si. Qulf kimniki va qachondan? Egasi hali ishlayaptimi, yoki jarayon o‘lganmi?</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>terraform force-unlock &lt;ID&gt;</code> («yes» bilan tasdiqlang), so‘ng <code>terraform apply</code>. ⚠ Faqat egasi o‘lganiga ishonch hosil qilgach, lab muhitida.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> CI job o‘ldirildi, qulf state serverda yetim qoldi.</li><li><b>Tuzatish:</b> egasi o‘lganini tekshirib, <code>force-unlock &lt;ID&gt;</code>, keyin qayta <code>apply</code>.</li><li><b>Oldini olish:</b> CI job ga timeout va to‘g‘ri bekor qilish; qulfni olishdan oldin egasini tekshirish qoidasi.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc2">
+    <h3><small>INC2</small>VM qo‘lda o‘zgartirildi — drift</h3>
+    <p><b>Signal.</b> «Monitoring: web VM da RAM 4096, kodda esa 2048. Va <code>plan</code> kutilmagan diff ko‘rsatyapti.»</p>
+    <pre class="term" data-title="simptom">$ terraform plan
+  # local_file.web will be created
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+$ terraform plan -refresh-only
+Note: Objects have changed outside of Terraform
+  # local_file.web has been deleted</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Kod va haqiqiy holat nega farq qilyapti? Kim o‘zgartirdi?</li><li>Terraform «tashqarida o‘zgargan» narsani qayerdan biladi?</li><li>Qaysi biri haq: kodmi yoki qo‘lda qilingan o‘zgarishmi?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>terraform plan</code> — kutilmagan diff</li><li><code>terraform plan -refresh-only</code> — Terraform nimani «tashqarida o‘zgargan» deb ko‘ryapti — state ga tegmasdan</li><li><code>cat vm-web.txt; grep -n ram main.tf</code> — haqiqiy holat (<code>ram=4096</code>) va kod (<code>ram=2048</code>)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC2"><p>Qaror qabul qiling (qaytarish yoki kodga qabul qilish) va <code>plan</code> ni «No changes» holatiga keltiring. <i>Eslatma: bu labda provider o‘zgargan faylni «yo‘qolgan» deb ko‘radi; Proxmox VM da bu <code>~ memory = 2048 -&gt; 4096</code> ko‘rinishida bo‘ladi.</i></p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC2</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint"><code>plan -refresh-only</code> nimani «tashqarida o‘zgargan» deb ko‘rayotganini ko‘rsatadi. Qaror: qaytarasizmi (kod haq) yoki kodga qabul qilasizmi (qo‘lda o‘zgarish to‘g‘ri)?</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint">Qaytarish: <code>terraform apply</code>. Qabul qilish: <code>vm-web.txt</code> dagi qiymatni <code>main.tf</code> ga ko‘chiring → <code>terraform apply</code> → <code>terraform plan</code> (No changes).</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> kimdir infratuzilmani Terraform dan tashqarida qo‘lda o‘zgartirdi.</li><li><b>Tuzatish:</b> <code>plan -refresh-only</code> bilan ko‘rib, qaytarish yoki kodga qabul qilish.</li><li><b>Oldini olish:</b> qo‘lda o‘zgartirishni taqiqlash/ruxsatlarni cheklash; CI da muntazam <code>plan</code> (drift ni erta ushlaydi).</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc3">
+    <h3><small>INC3</small>resurs nomi o‘zgardi — db VM o‘chib, qayta yaratilmoqchi</h3>
+    <p><b>Signal.</b> «Code review dan keyin db resursi <code>db</code> dan <code>database</code> ga qayta nomlandi. CI da <code>plan</code> esa db VM ni o‘chirib, yangidan yaratmoqchi — ichida ma’lumot bor!»</p>
+    <pre class="term" data-title="simptom">$ terraform plan
+  # local_file.database will be created
+  # local_file.db will be destroyed
+Plan: 1 to add, 0 to change, 1 to destroy.</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Terraform nom o‘zgarishini qanday tushunadi: «nomini o‘zgartirish» yoki «o‘chir + yarat»?</li><li>State da ob’ekt qaysi nom bilan turibdi?</li><li>Ma’lumotli resursni tasodifan o‘chirishdan nima himoya qiladi?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>terraform plan</code> — <code>will be destroyed</code> + <code>will be created</code> — «rename» emas, almashtirish</li><li><code>terraform state list</code> — state da hali eski nom: <code>local_file.db</code></li><li><code>grep -n resource main.tf</code> — kodda yangi nom: <code>local_file.database</code></li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC3"><p>Resursni o‘chirmasdan state da qayta nomlang (<code>plan</code> — «No changes»), so‘ng <code>database</code> ni <code>prevent_destroy</code> bilan himoyalang.</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC3</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint">Terraform nom o‘zgarishini «eskisini o‘chir + yangisini yarat» deb tushunadi. Uni state da eski → yangi nomga ko‘chirish kerak: kodda <code>moved</code> bloki yoki <code>terraform state mv</code>.</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>moved { from = local_file.db  to = local_file.database }</code> yoki <code>terraform state mv local_file.db local_file.database</code>. Keyin <code>database</code> resursiga <code>lifecycle { prevent_destroy = true }</code>.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> kodda resurs qayta nomlandi, state esa eski nomda qoldi.</li><li><b>Tuzatish:</b> <code>moved</code> bloki yoki <code>state mv</code> bilan nomni state ga ko‘chirish.</li><li><b>Oldini olish:</b> <code>prevent_destroy</code> muhim resurslarda; CI da <code>plan</code> ni merge dan oldin o‘qish.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc4">
+    <h3><small>INC4</small>playbook har safar «changed» — idempotentlik</h3>
+    <p><b>Signal.</b> «Deploy hisobotida har safar <code>changed=4</code>, hech narsa o‘zgarmagan bo‘lsa ham. Haqiqiy o‘zgarishni ko‘rib bo‘lmayapti.»</p>
+    <pre class="term" data-title="simptom">$ ansible-playbook site.yml      # 1-marta
+localhost : ok=4  changed=4  unreachable=0  failed=0
+$ ansible-playbook site.yml      # 2-marta
+localhost : ok=4  changed=4  unreachable=0  failed=0</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Idempotentlik nima va nega u muhim?</li><li>Qaysi tasklar <code>command</code>/<code>shell</code>, qaysilari modul?</li><li>Buyruq kerak bo‘lsa, Ansible ga «o‘zgardi» deb qachon aytish kerakligini qanday o‘rgatamiz?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>ansible-playbook site.yml</code> — ikki marta ishga tushiring: ikkalasida ham <code>changed=4</code></li><li><code>ansible-playbook site.yml -v</code> — qaysi task <code>changed</code> deydi — har birining natijasi</li><li><code>cat site.yml</code> — <code>command</code>/<code>shell</code> bor tasklarni toping</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC4"><p>Playbook ni ikkinchi ishga tushirishda <code>changed=0</code> bo‘ladigan qiling, natija fayllari (<code>out/app.conf</code>, <code>out/VERSION</code>) joyida qolsin.</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC4</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint">Har task uchun so‘rang: bu <i>holatni</i> tavsiflaydimi (modul) yoki <i>buyruq</i> bajaradimi? Buyruq kerak bo‘lsa — qachon «o‘zgardi» deyilishini o‘zingiz belgilang.</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>mkdir</code> → <code>file: state=directory</code>; <code>cp</code> → <code>copy:</code>; <code>echo &gt; fayl</code> → <code>creates:</code> yoki <code>copy: content=</code>; <code>cat</code> → <code>changed_when: false</code>.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> <code>command</code>/<code>shell</code> tasklari har safar «o‘zgardi» deb hisoblanadi.</li><li><b>Tuzatish:</b> modul (<code>file</code>, <code>copy</code>), <code>creates:</code>, <code>changed_when</code>.</li><li><b>Oldini olish:</b> avval modul qidiring; CI da playbook ni ikki marta ishga tushirib <code>changed=0</code> ni tekshiring.</li></ul></div></details>
+  </div>
+    <p class="tasks-h">★ Murakkab · INC5–INC8</p>
+  <div class="lab" id="inc5">
+    <h3><small>INC5 ★</small>tfstate yo‘qoldi — tiklash va import</h3>
+    <p><b>Signal.</b> «Kimdir lab VM dagi <code>terraform.tfstate</code> ni o‘chirib yubordi. <code>plan</code> 3 ta resursni ham yangidan yaratmoqchi — lekin ular allaqachon bor!»</p>
+    <pre class="term" data-title="simptom">$ terraform plan
+  # terraform_data.web will be created
+  # terraform_data.db will be created
+  # terraform_data.cache will be created
+Plan: 3 to add, 0 to change, 0 to destroy.</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>State yo‘q — resurslar ham yo‘qmi? <code>apply</code> qilsak nima bo‘ladi?</li><li>Zaxira nusxa bormi? U qanchalik yangi?</li><li>Zaxirada yo‘q resursni qanday qilib «qayta yaratmasdan» state ga qaytaramiz?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>ls -a</code> — <code>terraform.tfstate.backup</code> bor — oxirgi <code>apply</code> dan oldingi holat</li><li><code>terraform show terraform.tfstate.backup</code> — zaxirada nima bor: <code>web</code>, <code>db</code>; <code>cache</code> yo‘q</li><li><code>cat ids.txt</code> — mavjud resurslarning ID lari (mijoz API sidan olingan deb hisoblang)</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC5"><p>3 ta resursni state ga <i>asl ID lari bilan</i> qaytaring (qayta yaratmasdan), <code>plan</code> — «No changes».</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC5</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint"><code>terraform.tfstate.backup</code> — oxirgi <code>apply</code> dan oldingi holat. Undan nima tiklanadi, nima yetishmaydi? Yetishmaganini <code>import</code> bilan qaytaring (ID lar <code>ids.txt</code> da).</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>cp terraform.tfstate.backup terraform.tfstate</code> → <code>terraform plan</code> (nima yetishmaydi?) → <code>import { to = terraform_data.cache  id = "&lt;ids.txt dagi id&gt;" }</code> → <code>terraform apply</code>.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> lokal state fayl o‘chirildi, remote state yo‘q edi.</li><li><b>Tuzatish:</b> <code>.tfstate.backup</code> dan tiklash + yetishmaganini <code>import</code> bilan qaytarish.</li><li><b>Oldini olish:</b> remote state (GitLab) — versiyalar va qulf bilan; state ni qo‘lda o‘chirmaslik.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc6">
+    <h3><small>INC6 ★</small>parol output va state da ochiq</h3>
+    <p><b>Signal.</b> «Security audit: <code>terraform plan</code> loglari va <code>terraform output</code> da DB paroli ochiq. CI loglarini hamma ko‘radi.»</p>
+    <pre class="term" data-title="simptom">$ terraform output
+db_password = "DemoPass-2024-OLD"
+
+$ grep -c DemoPass terraform.tfstate
+3</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Parol qayerlarda ochiq ko‘rinadi: CLI, log, state, kodda?</li><li><code>sensitive</code> nimani yashiradi va nimani yashirmaydi?</li><li>Parol allaqachon oqqan bo‘lsa, faqat yashirish yetarlimi?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>terraform plan; terraform output</code> — CLI chiqishida parol ochiq</li><li><code>grep -n password terraform.tfstate*</code> — state (va <code>.backup</code>) da parol ochiq matn</li><li><code>grep -n DemoPass *.tf</code> — parol kodda default sifatida yozilgan</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC6"><p>Parolni CLI dan yashiring, <b>rotatsiya qiling</b> (yangi parol), eski parol hech qaysi state/backup faylda qolmasin, state va tfvars git ga tushmasin.</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC6</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint">Ikki alohida masala: (1) CLI chiqishida yashirish — <code>sensitive</code>; (2) state faylda baribir ochiq — <code>grep</code> bilan tekshiring. Parol allaqachon oqqan deb hisoblang.</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>variable</code> va <code>output</code> ga <code>sensitive = true</code>; parolni <code>main.tf</code> dan olib, <code>terraform.tfvars</code> ga <b>yangi</b> qiymat bilan yozing; <code>apply</code>; <code>.gitignore</code> ga <code>*.tfstate*</code> va <code>*.tfvars</code>. Eski parol <code>terraform.tfstate.backup</code> da ham qoladi!</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> parol kodda default sifatida va <code>output</code> da yashirilmagan; state sirni baribir saqlaydi.</li><li><b>Tuzatish:</b> <code>sensitive</code>, parolni rotatsiya qilish, eski state/backup ni tozalash, <code>.gitignore</code>.</li><li><b>Oldini olish:</b> sirlar faqat env/tfvars/Vault dan; state ni himoyalangan remote backend da saqlash va unga kirishni cheklash.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc7">
+    <h3><small>INC7 ★</small>lock fayl o‘chirildi — provider versiyasi siljidi</h3>
+    <p><b>Signal.</b> «CI da <code>init</code> o‘tdi-yu, <code>validate</code> qizil. Kecha hammasi ishlagan edi, hech kim providerni yangilamagan deydi.»</p>
+    <pre class="term" data-title="simptom">$ terraform init
+- Installing hashicorp/tls v4.4.2...
+$ terraform validate
+
+Error: Invalid Configuration for Read-Only Attribute
+
+  with tls_self_signed_cert.web,
+  on main.tf line 7, in resource "tls_self_signed_cert" "web":
+   7:   key_algorithm         = tls_private_key.web.algorithm
+
+Cannot set value for this attribute as the provider has marked it as
+read-only. Remove the configuration line setting the value.</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Kod kecha ishlagan — nima o‘zgardi: kodmi, muhitmi, providermi?</li><li>Provider versiyasini nima belgilaydi va u qayerda saqlanadi?</li><li>Nega lock fayl Git da turishi kerak?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>git log --stat --oneline</code> — oxirgi commit nimani o‘chirgan: lock fayl va versiya cheklovi</li><li><code>git show HEAD~1:.terraform.lock.hcl</code> — kecha qaysi versiya qulflangan edi (<code>3.4.0</code>)</li><li><code>terraform init && terraform version</code> — bugun qaysi versiya o‘rnatildi (<code>4.4.2</code>)</li><li><code>cat .gitignore</code> — lock fayl <code>.gitignore</code> ga tushib qolgan</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC7"><p>Providerni <code>3.x</code> ga qaytaring: cheklov (<code>~&gt;</code>) + lock fayl Git da; <code>init</code> va <code>validate</code> o‘tsin.</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC7</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint"><code>git log -p</code> va <code>terraform version</code>: kecha bilan bugun orasida nima o‘zgardi? Provider versiyasini nima belgilaydi va u qayerda saqlanadi?</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>versions.tf</code> da <code>version = "~&gt; 3.4"</code>; lock faylni <code>git checkout HEAD~1 -- .terraform.lock.hcl</code> bilan qaytaring; <code>.gitignore</code> dan lock faylni olib tashlab, <code>git add</code>. Versiyani ataylab ko‘tarish — <code>terraform init -upgrade</code>.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> «tozalash» commiti lock fayl va versiya cheklovini olib tashladi; <code>init</code> eng yangi (breaking) versiyani oldi.</li><li><b>Tuzatish:</b> cheklov <code>~&gt;</code> + lock faylni Git ga qaytarish.</li><li><b>Oldini olish:</b> lock fayl doim Git da; versiyani faqat <code>init -upgrade</code> bilan, alohida MR da ko‘tarish.</li></ul></div></details>
+  </div>
+  <div class="lab" id="inc8">
+    <h3><small>INC8 ★</small>shablondagi xato nginx ni yiqitdi</h3>
+    <p><b>Signal.</b> «Yangi konfig deploy bo‘lmayapti: playbook xato bilan to‘xtaydi. Parolni tuzatib qayta ishga tushirgach — sayt yiqildi.»</p>
+    <pre class="term" data-title="simptom">$ ansible-playbook site.yml
+ERROR! Decryption failed (no vault secrets were found that could decrypt) on …/secrets.yml
+
+# (Vault tuzatilgach, qayta ishga tushirilsa)
+fatal: [localhost]: FAILED! => … "stderr": "nginx: [emerg] unexpected \"}\" in …/nginx.conf:15"
+$ curl -sS localhost:8088
+curl: (7) Failed to connect to localhost port 8088: Connection refused</pre>
+    <p class="tasks-h">Triaj savollari</p>
+    <ul class="dots"><li>Nega playbook birinchi xatoda to‘xtadi? Vault paroli qayerda?</li><li>Buzuq konfig diskka yozilgandan keyin handler nima qildi?</li><li>Konfigni <i>qo‘llashdan oldin</i> tekshirishning yo‘li bormi?</li></ul>
+    <p class="tasks-h">Tergov</p>
+    <ul class="dots"><li><code>ansible-vault view secrets.yml</code> — Vault ochiladimi? <code>.vault_pass</code> ichidagi parolni tekshiring</li><li><code>nginx -t -p . -e logs/error.log -c $PWD/nginx.conf</code> — konfig xatosi: <code>unexpected "}"</code> (qator 15)</li><li><code>ansible-playbook site.yml --check --diff</code> — o‘zgarishlarni <i>qo‘llamasdan</i> ko‘rish: shablon nimani o‘zgartiradi</li><li><code>curl -sS localhost:8088</code> — sayt tirikmi</li></ul>
+    <div class="tasks">
+      <div class="task" data-id="INC8"><p>Vault ni tuzating, shablondagi xatoni tuzating va playbook ga <code>validate:</code> qo‘shing — shunda buzuq konfig bundan keyin hech qachon qo‘llanmaydi. Sayt javob bersin.</p><div class="chk">TEKSHIRISH <code>./iac-insident-lab.sh --check INC8</code></div><details><summary>Maslahat 1 — yo‘nalish</summary><div class="hint">Ikki muammo ketma-ket: (1) Vault paroli; (2) shablondagi xato. <code>nginx -t</code> konfigni qo‘llashdan <i>oldin</i> tekshiradi — buni playbook ga qanday joylash mumkin?</div></details><details><summary>Maslahat 2 — aniq buyruq</summary><div class="hint"><code>.vault_pass</code> ichida demo parol: <code>lab-vault-demo</code>. template task ga: <code>validate: nginx -t -p {{ lab_dir }} -e {{ lab_dir }}/logs/error.log -c %s</code>. Shablonda <code>index  index.html</code> dan keyin <code>;</code> yo‘q. Sinash: <code>ansible-playbook site.yml --check --diff</code>.</div></details></div>
+    </div>
+    <details><summary>Postmortem (tugagach oching)</summary><div class="hint"><ul class="dots"><li><b>Sabab:</b> shablonda <code>;</code> yetishmasdi; handler konfigni tekshirmasdan nginx ni qayta ishga tushirdi.</li><li><b>Tuzatish:</b> shablonni tuzatish, <code>validate: nginx -t … %s</code>, to‘g‘ri Vault paroli.</li><li><b>Oldini olish:</b> har konfig task ida <code>validate:</code>; CI da <code>--check --diff</code>; handlerda qayta ishga tushirishdan oldin <code>nginx -t</code>.</li></ul></div></details>
+  </div>
+<h3><small>8.4</small>Postmortem shabloni</h3>
+  <pre class="term" data-title="postmortem">Sabab:          nima buzildi va nega (1 gap)
+Tuzatish:       aynan nima qilindi (buyruq/o‘zgarish)
+Oldini olish:   qaysi qoida/avtomatika qaytarilishiga yo‘l qo‘ymaydi</pre>
+<div class="box info"><span class="lbl">Qoida</span>Postmortem — kimnidir ayblash emas, tizimdagi bo‘shliqni topish. Har insident oxirida o‘qituvchi bilan birga 3 qatorni to‘ldiring.</div>
+<h3><small>8.5</small>Tipik xatolar</h3>
+  <div class="tw"><table class="tbl err">
+    <tr><th>Xato</th><th>To‘g‘ri</th><th>Sabab</th></tr>
+    <tr><td>Qulf xatosini ko‘rishi bilan <code>-lock=false</code> yoki darrov <code>force-unlock</code></td><td>avval egasini tekshiring: u hali ishlayaptimi</td><td>Tirik jarayonning qulfini olib tashlasangiz, ikki <code>apply</code> state ni buzadi.</td></tr>
+    <tr><td>Qayta nomlangan resurs uchun <code>plan</code> ni o‘qimay <code>apply</code></td><td><code>moved</code> / <code>state mv</code> dan keyingina <code>apply</code></td><td>Aks holda ma’lumotli VM o‘chib, qayta yaratiladi.</td></tr>
+    <tr><td>State yo‘qolganda darrov <code>apply</code></td><td>avval <code>.tfstate.backup</code>, keyin <code>import</code></td><td><code>apply</code> mavjud resurslarni takror yaratadi yoki ziddiyat beradi.</td></tr>
+    <tr><td>«<code>sensitive</code> qildim — parol xavfsiz»</td><td>state ni ham himoyalang, parolni rotatsiya qiling</td><td><code>sensitive</code> faqat CLI chiqishini yashiradi; state da ochiq matn.</td></tr>
+    <tr><td><code>.terraform.lock.hcl</code> ni <code>.gitignore</code> ga qo‘shish</td><td>lock fayl Git da turadi</td><td>Har mashina eng yangi provider versiyasini oladi — kod kutilmaganda buziladi.</td></tr>
+    <tr><td>Konfig task ida <code>validate:</code> yo‘q, handler to‘g‘ridan-to‘g‘ri qayta ishga tushiradi</td><td>avval tekshiring (<code>nginx -t</code>), keyin qo‘llang</td><td>Buzuq konfig bilan servis ishga tushmaydi — sayt yiqiladi.</td></tr>
+  </table></div>
+<h3><small>8.6</small>Shpargalka</h3>
+  <div class="cheat">
+    <div class="cs"><h5>State va qulf</h5><dl><dt><code>terraform force-unlock &lt;ID&gt;</code></dt><dd>yetim qulf (⚠ egasi o‘lgach)</dd><dt><code>moved {}</code> · <code>state mv</code></dt><dd>nomni state da ko‘chirish</dd><dt><code>import {}</code></dt><dd>mavjud resursni state ga</dd></dl></div>
+    <div class="cs"><h5>Drift va himoya</h5><dl><dt><code>plan -refresh-only</code></dt><dd>tashqi o‘zgarish</dd><dt><code>prevent_destroy = true</code></dt><dd>o‘chirishdan himoya</dd><dt><code>sensitive = true</code></dt><dd>CLI da yashirish (state da — yo‘q)</dd></dl></div>
+    <div class="cs"><h5>Versiyalar</h5><dl><dt><code>version = "~&gt; 3.4"</code></dt><dd>3.x ichida</dd><dt><code>terraform init -upgrade</code></dt><dd>ataylab ko‘tarish</dd><dt>lock fayl</dt><dd>Git da</dd></dl></div>
+    <div class="cs"><h5>Ansible</h5><dl><dt><code>creates:</code> · <code>changed_when</code></dt><dd>idempotent command/shell</dd><dt><code>validate: nginx -t … %s</code></dt><dd>yozishdan oldin tekshirish</dd><dt><code>--check --diff</code></dt><dd>qo‘llamasdan ko‘rish</dd></dl></div>
+  </div>
+<div class="sum"><div class="kicker">Bo‘lim xulosasi</div><p>Insident — signal → tergov → tuzatish → tekshirish → postmortem. Qulf va state — egasini tekshirib, ehtiyotkor; nom o‘zgarishi — <code>moved</code>; drift — <code>-refresh-only</code>; sirlar — state da ham xavfli; versiyalar — lock fayl Git da; konfig — <code>validate:</code> bilan.</p></div>
 </section>
 
 <footer class="foot"><span>Fido-Biznes Academy · DevOps kursi · IaC</span><a href="../">← Modullar</a></footer>
