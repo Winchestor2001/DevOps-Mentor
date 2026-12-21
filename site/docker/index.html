@@ -44,8 +44,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (shell, huquqlar, jarayonlar, tarmoq) va Git moduli (9-bo‘limdagi reliz skripti uchun). Ishlaydigan Docker Engine.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars1-lab.zip</b><span>Dars 1 — Kirish. Topshiriqlar: <code>K1–K10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars2-lab.zip</b><span>Dars 2 — Asoslar. Topshiriqlar: <code>B1–B10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
@@ -56,7 +56,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars7-lab.zip</b><span>Dars 7 — Compose. Topshiriqlar: <code>C1–C10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>12.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars7-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars8-lab.zip</b><span>Dars 8 — Debugging. Topshiriqlar: <code>T1–T10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars9-lab.zip</b><span>Dars 9 — Optimizatsiya va production. Topshiriqlar: <code>P1–P10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>14.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/docker-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="kirish" data-n="01" data-sum="konteyner = jarayon, namespaces, cgroups, o‘rnatish, docker run">
@@ -221,8 +221,8 @@ net:[4026531840]               # boshqa raqam</pre>
     <tr><td><code>docker run alpine …</code> (100 marta)</td><td><code>docker run --rm …</code></td><td><code>docker ps -a</code> da yuzlab Exited.</td></tr>
     <tr><td><code>--hostname lab-box</code> o‘rniga <code>--name</code></td><td><code>--name</code> Docker dagi nom, <code>--hostname</code> — ichkaridagi hostname</td><td>Ikkalasi boshqa narsa.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · muhit va K1–K10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · muhit va K1–K10</h3></summary>
     <p>Tartib: K1–K2 bajaring, so‘ng <code>./docker-part1-lab.sh --setup K</code> (muhit: to‘xtagan <code>old-1..3</code>, ishlayotgan <code>keep</code>, <code>k6</code>), keyin <code>./docker-part1-lab.sh --task K3</code>. Javoblar: <code>~/docker-lab/javoblar.txt</code> (<code>K3:</code>, <code>K4:</code>, <code>K6:</code>, <code>K7:</code>, <code>K8:</code>, <code>K10:</code>). Image lar (<code>alpine</code>, <code>hello-world</code>) Docker Hub dan yuklanadi. <code>--clean</code> — faqat lab konteynerlari va <code>~/docker-lab</code>. Har topshiriq: <code>./docker-part1-lab.sh --check K1</code> → ✓.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -240,7 +240,7 @@ net:[4026531840]               # boshqa raqam</pre>
       <div class="task" data-id="K9"><p><code>k9</code>: fonda, hostname <code>lab-box</code> (<code>alpine sleep infinity</code>).</p><div class="chk">TEKSHIRISH <code>./docker-part1-lab.sh --check K9</code></div><details><summary>Maslahat</summary><div class="hint"><code>--hostname</code>, <code>--name</code> emas</div></details></div>
       <div class="task" data-id="K10"><p><code>k6</code> ning net namespace raqami → <code>K10:</code>.</p><div class="chk">TEKSHIRISH <code>./docker-part1-lab.sh --check K10</code></div><details><summary>Maslahat</summary><div class="hint"><code>sudo readlink /proc/PID/ns/net</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> K6–K10: <code>./docker-part1-lab.sh --check K</code>. Natija va kod — guruhga.</li><li><b>Ikki OS:</b> Docker ni ikkinchi VM ga ham o‘rnating (Ubuntu ↔ Rocky). Farqlarni 3–4 qatorda yozing.</li><li><b>★ Real hayot: «konteyner — bu jarayon» hisoboti.</b> <code>docker run -d --name demo nginx</code> ishga tushiring. Hostda nginx jarayonlarini toping (<code>ps -ef --forest</code>), ota jarayon kimligini yozing (<code>containerd-shim</code>). <code>lsns</code> bilan konteynerning namespace larini host bilan solishtiring — qaysilari farq qiladi? <code>/proc/PID/cgroup</code> dan konteyner cgroup ini toping; <code>memory.max</code> nima deydi va nega? Hisobot: buyruqlar + chiqish + 3 ta xulosa (<code>report.md</code>).</li></ul>
 <p class="later">Keyingi bo‘lim: Docker asoslari — arxitektura, image va konteyner, hayot sikli, logs, exec, inspect.</p>
@@ -423,8 +423,8 @@ $ docker system prune         # hammasi (volume siz)</pre>
     <tr><td><code>docker exec web apk add …</code></td><td>yangi image (4-bo‘lim)</td><td>Konteyner qayta yaratilsa — yo‘qoladi.</td></tr>
     <tr><td><code>--rm --restart always</code></td><td>bittasini tanlang</td><td>Docker xato beradi: bir-biriga zid.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · B1–B10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · B1–B10</h3></summary>
     <p>Muhit: <code>./docker-part1-lab.sh --setup B</code> (nginx yuklanadi; <code>old-web</code> ishlayapti, <code>crash</code> yiqilgan, <code>lab/unused:1</code> va 3 ta dangling image). Keyin <code>./docker-part1-lab.sh --task B1</code>. Javoblar: <code>~/docker-lab/javoblar.txt</code> (<code>B2:</code>, <code>B4:</code>, <code>B6:</code>, <code>B8:</code>). 8080 band bo‘lsa: <code>ss -ltnp | grep 8080</code> — boshqa servisni to‘xtating (topshiriq aynan 8080 ni tekshiradi). <code>curl</code> yo‘q bo‘lsa: <code>sudo apt install -y curl</code> / <code>sudo dnf install -y curl</code>. Har topshiriq: <code>./docker-part1-lab.sh --check B1</code> → ✓.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -442,7 +442,7 @@ $ docker system prune         # hammasi (volume siz)</pre>
       <div class="task" data-id="B9"><p><code>~/docker-lab/ps.txt</code>: NAMES, IMAGE, STATUS jadvali.</p><div class="chk">TEKSHIRISH <code>./docker-part1-lab.sh --check B9</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker ps -a --format 'table …'</code></div></details></div>
       <div class="task" data-id="B10"><p>Faqat dangling image larni o‘chiring.</p><div class="chk">TEKSHIRISH <code>./docker-part1-lab.sh --check B10</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker image prune</code> (<code>-a</code> siz)</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>2.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> B6–B10: <code>./docker-part1-lab.sh --check B</code>. Natija va kod — guruhga.</li><li><b>Signal tajribasi:</b> <code>docker run -d --name t alpine sh -c 'trap "echo bye; exit 0" TERM; sleep 1000 &amp; wait'</code> — <code>docker stop t</code> dan keyin exit code va log nima? Nega?</li><li><b>★ Real hayot: statik sayt + runbook.</b> <code>nginx:alpine</code> da site konteyneri: port 8081, <code>--restart unless-stopped</code>. <code>docker exec</code> bilan o‘z <code>index.html</code> ingizni joylang (ism, guruh, sana). Server qayta yuklangandan keyin (<code>sudo reboot</code>) sayt o‘zi ochilishini isbotlang. <code>runbook.md</code>: ishga tushirish, loglarni ko‘rish, qayta ishga tushirish, to‘liq o‘chirish buyruqlari. Savol: konteynerni qayta yaratsak <code>index.html</code> nima bo‘ladi? (javob — 5-bo‘lim: volume)</li></ul>
 <p class="later">Keyingi bo‘lim: image lar va registry — pull, push, qatlamlar va kesh, history.</p>
@@ -645,8 +645,8 @@ $ curl -s localhost:5000/v2/lab/alpine/tags/list
     <tr><td><code>docker rmi -f nginx:1.27-alpine</code> (ishlayotgan)</td><td><code>docker rm -f web && docker rmi nginx:1.27-alpine</code></td><td><code>-f</code> faqat nomni o‘chiradi — konteyner nomsiz image da qoladi.</td></tr>
     <tr><td><code>git add .docker/config.json</code></td><td>token ni bekor qilish + <code>.gitignore</code></td><td>base64 — shifr emas. Tarixni tozalash yetmaydi: token ni darhol bekor qiling.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · I1–I10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · I1–I10</h3></summary>
     <p>Muhit: <code>chmod +x docker-part2-lab.sh</code>, so‘ng <code>./docker-part2-lab.sh --setup I</code> (alpine:3.20, nginx:1.27-alpine, registry:3 va <code>lab2/fat:1</code> yuklanadi; ~50 MB). <code>./docker-part2-lab.sh --list</code>, <code>--task I1</code>. Javoblar: <code>~/docker-lab/javoblar2.txt</code> (<code>I1:</code>, <code>I3:</code>, <code>I4:</code>, <code>I9:</code>). I5 da siz ko‘taradigan <code>reg</code> konteyneri (<code>localhost:5000</code>) I6, I7, I10 da ishlatiladi. Docker Hub limitiga tushsangiz — <code>docker login</code>. Tozalash: <code>--clean</code>. Har topshiriq: <code>./docker-part2-lab.sh --check I1</code> → ✓.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -664,7 +664,7 @@ $ curl -s localhost:5000/v2/lab/alpine/tags/list
       <div class="task" data-id="I9"><p><code>nginx:1.27-alpine</code> da nechta platforma (<code>unknown/unknown</code> siz)? → <code>I9:</code>.</p><div class="chk">TEKSHIRISH <code>./docker-part2-lab.sh --check I9</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker buildx imagetools inspect … | grep Platform:</code></div></details></div>
       <div class="task" data-id="I10"><p>Registry katalogi → <code>~/docker-lab/img/catalog.json</code>.</p><div class="chk">TEKSHIRISH <code>./docker-part2-lab.sh --check I10</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s localhost:5000/v2/_catalog > …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> I6–I10: <code>./docker-part2-lab.sh --check I</code>. Natija va kod — guruhga.</li><li><b>Solishtirish:</b> <code>python:3.12</code>, <code>python:3.12-slim</code>, <code>python:3.12-alpine</code>: qatlamlar soni, eng og‘ir qatlam va <code>DISK USAGE</code> → kichik jadval. Qaysi birini prod uchun tanlaysiz va nega?</li><li><b>★ Real hayot: yopiq kontur.</b> Ikkinchi VM da Docker Hub ga chiqish yo‘q deb hisoblang (yoki <code>/etc/hosts</code> da <code>registry-1.docker.io</code> ni bloklang). Unga <code>nginx:1.27-alpine</code> ni yetkazing: A — <code>save</code> / <code>load</code>, yoki B — o‘z registry ingiz + <code>insecure-registries</code> (<code>daemon.json</code>). <code>nginx</code> ni ishga tushirib, <code>curl</code> bilan isbotlang. Hisobot: buyruqlar, arxiv hajmi, <code>daemon.json</code> dagi o‘zgarish va nega bu prod da xavfli.</li></ul>
 <p class="later">Keyingi bo‘lim: Dockerfile — FROM, RUN, COPY, kesh, .dockerignore, multi-stage.</p>
@@ -898,8 +898,8 @@ Check complete, 2 warnings have been found!</pre>
     <tr><td><code>EXPOSE 8080</code> va <code>run</code> da <code>-p</code> yo‘q</td><td><code>docker run -p 8080:8080 shop:1.0</code></td><td><code>EXPOSE</code> — faqat hujjat; port chiqarish — <code>-p</code>.</td></tr>
     <tr><td><code>FROM python:latest</code></td><td><code>FROM python:3.12-slim</code></td><td>Ertaga Python 3.14 → build kutilmaganda buziladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · D1–D10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · D1–D10</h3></summary>
     <p>Muhit: <code>./docker-part2-lab.sh --setup D</code> — <code>python:3.12-slim</code> va <code>python:3.12</code> (~400 MB) yuklanadi; <code>~/docker-lab/df</code> da <code>app.py</code> (aiohttp: <code>GET /</code> → status/version, <code>GET /health</code>, port 8080, versiya — <code>APP_VERSION</code>), <code>requirements.txt</code>, <code>.env.example</code> va «axlat» (<code>.git/</code>, <code>__pycache__/</code>, <code>.venv/</code>, <code>big.log</code> 50 MB, <code>secret.env</code>), <code>ping/</code> (D7), <code>broken/</code> (D8: SIGTERM ni ushlaydigan worker, lekin CMD shell-formada). Topshiriq: <code>--task D1</code>, tekshirish: <code>--check D1</code>. D blokida <code>javoblar2.txt</code> kerak emas — skript image va konteynerlarni o‘zi tekshiradi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -917,7 +917,7 @@ Check complete, 2 warnings have been found!</pre>
       <div class="task" data-id="D9"><p><code>Dockerfile.multi</code> → <code>lab2/shop:slim</code> va <code>--target builder</code> → <code>lab2/shop:builder</code>; slim ≥ 20 % kichik.</p><div class="chk">TEKSHIRISH <code>./docker-part2-lab.sh --check D9</code></div><details><summary>Maslahat</summary><div class="hint"><code>FROM python:3.12 AS builder</code> … <code>COPY --from=builder /venv /venv</code></div></details></div>
       <div class="task" data-id="D10"><p><code>lab2/shop:slim</code> ga HEALTHCHECK (curl siz); <code>shop-h</code> → healthy.</p><div class="chk">TEKSHIRISH <code>./docker-part2-lab.sh --check D10</code></div><details><summary>Maslahat</summary><div class="hint"><code>python -c "import urllib.request; …"</code>; <code>docker ps</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> D6–D10: <code>./docker-part2-lab.sh --check D</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Signal tajribasi:</b> <code>broken/</code> ning ikkala variantini (<code>:bad</code> va <code>:fixed</code>) ishga tushirib, <code>time docker stop</code> ni solishtiring. PID 1 kim — <code>docker exec … ps</code> orqali (agar image da bo‘lsa) yoki <code>docker inspect</code> dan Cmd ni ko‘rib. Natijani 3 jumlada tushuntiring.</li><li><b>★ Real hayot: o‘z loyihangiz.</b> O‘z loyihangizni (yoki kursdagi istalgan async Python skriptni) konteynerlang. Dockerfile: to‘g‘ri tartib (kesh), <code>.dockerignore</code>, <code>USER</code> (root emas), multi-stage, <code>HEALTHCHECK</code>. <code>docker build --check</code> — ogohlantirishsiz. <code>localhost:5000</code> ga aniq versiya tegi bilan push (<code>:1.0</code>, <code>latest</code> emas — 3-bo‘lim). <code>README.md</code>: build va run buyruqlari, image hajmi «oldin / keyin» jadvali.</li></ul>
 <p class="later">Keyingi bo‘lim: konteynerlar bilan ishlash va volume — env, resurs limitlari, bind mount va named volume.</p>
@@ -1146,8 +1146,8 @@ $ ls -ln ~/docker-lab/vol/uploads
     <tr><td><code>-v /srv/cofnig:/etc/app</code></td><td><code>--mount type=bind,src=/srv/config,dst=/etc/app</code></td><td>Yo‘lda xato harf: <code>-v</code> root egasi bo‘lgan bo‘sh papka yaratib, jim ishlaydi; <code>--mount</code> — darhol xato.</td></tr>
     <tr><td><code>chmod -R 777 ~/docker-lab/vol/uploads</code></td><td><code>--user "$(id -u):$(id -g)"</code></td><td>Muammo — huquqlarda emas, UID mos kelmasligida. 777 — host dagi har bir foydalanuvchiga yozish.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · V1–V10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · V1–V10</h3></summary>
     <p>Muhit: <code>./docker-part3-lab.sh --setup V</code> — <code>alpine:3.20</code>, <code>nginx:1.27-alpine</code>, <code>python:3.12-slim</code> yuklanadi; <code>lab3/notes:1</code> (aiohttp: <code>GET /</code>, <code>GET /notes</code>, <code>POST /notes</code>, <code>GET /health</code>; yozuvlar — <code>/data/notes.txt</code>, uid 10001 <code>app</code>), <code>lab3/hog:1</code> (xotirani 16 MB dan egallaydi, V6) va <code>lab3/flaky:1</code> (1 soniyadan keyin exit 1, V7) yig‘iladi; <code>notes</code> konteyneri (volume siz, 2 ta yozuv, <code>localhost:8084</code>) va <code>~/docker-lab/vol</code> (<code>app.env</code>, <code>site/</code>, <code>uploads/</code>, <code>backup/</code>) tayyorlanadi. <code>javoblar3.txt</code> da faqat <code>V6:</code> va <code>V7:</code>; qolganini skript konteyner, volume va fayllardan o‘zi tekshiradi. Host da 8083–8086 portlar bo‘sh bo‘lsin. Topshiriq: <code>--task V1</code>, tekshirish: <code>--check V1</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1165,7 +1165,7 @@ $ ls -ln ~/docker-lab/vol/uploads
       <div class="task" data-id="V9"><p><code>notes-bind</code>: <code>~/docker-lab/vol/uploads</code> → <code>/data</code>, <code>-p 8086:8080</code>; yozuvlar ishlasin, fayllar sizniki; <code>chmod 777</code> va <code>sudo chown</code> siz.</p><div class="chk">TEKSHIRISH <code>./docker-part3-lab.sh --check V9</code></div><details><summary>Maslahat</summary><div class="hint"><code>--user "$(id -u):$(id -g)"</code></div></details></div>
       <div class="task" data-id="V10"><p><code>ro</code>: <code>lab3/notes:1</code>, root fayl tizimi faqat o‘qish uchun, <code>/tmp</code> — tmpfs, <code>/data</code> — <code>ro-data</code> volume.</p><div class="chk">TEKSHIRISH <code>./docker-part3-lab.sh --check V10</code></div><details><summary>Maslahat</summary><div class="hint"><code>--read-only --tmpfs /tmp</code>; <code>docker exec ro touch /app/x</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> V6–V10: <code>./docker-part3-lab.sh --check V</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Restart tajribasi:</b> <code>always</code> va <code>unless-stopped</code> bilan ikkita nginx konteyneri. Ikkalasini <code>docker stop</code>, keyin <code>sudo systemctl restart docker</code>. Qaysi biri qaytdi va nega? <code>docker inspect</code> natijasi bilan 3 jumlada tushuntiring.</li><li><b>★ Real hayot: Postgres + backup.</b> <code>postgres:17-alpine</code>: <code>pgdata</code> named volume, parol — <code>--env-file</code> dan (<code>chmod 600</code>), <code>--memory 512m</code>, <code>--restart unless-stopped</code>, faqat <code>127.0.0.1:5432</code>. Jadval yarating, bir nechta qator qo‘shing. <code>pg_dump</code> → <code>~/backup/db-$(date +%F).sql.gz</code> (<code>docker exec</code> orqali). Konteyner va volume ni o‘chiring, yangisiga tiklang — qatorlar joyida. <code>backup.sh</code> + cron (Linux · 9-bo‘lim): har kuni 02:00, 7 kundan eskilari o‘chsin. <code>README.md</code>: buyruqlar va tiklash tekshiruvi.</li></ul>
 <p class="later">Keyingi bo‘lim: Docker networking — bridge tarmoqlar, konteynerlar bir-birini nomi bilan qanday topadi.</p>
@@ -1427,8 +1427,8 @@ $ docker logs --tail 1 shop-app
     <tr><td><code>docker run -p 5432:5432 postgres</code></td><td><code>--network backend</code></td><td>Ilova bitta tarmoqda bo‘lsa, <code>-p</code> kerak emas. DB internetga ochilmaydi.</td></tr>
     <tr><td>VPN: 172.18.0.0/16 + Docker</td><td><code>--subnet 10.50.0.0/24</code></td><td>Host VPN ga yo‘lini yo‘qotadi: SSH uziladi. <code>daemon.json</code> da <code>default-address-pools</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · N1–N10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · N1–N10</h3></summary>
     <p>Muhit: <code>./docker-part3-lab.sh --setup N</code> — <code>alpine:3.20</code>, <code>nginx:1.27-alpine</code>; tayyor konteynerlar: <code>old-web</code>, <code>old-client</code> (default bridge, N3) va <code>shop-app</code> (<code>shop-front</code>), <code>shop-db</code> (<code>shop-back</code>) — turli tarmoqda, nosoz (N8). Qolganini o‘zingiz yaratasiz. <code>javoblar3.txt</code> da faqat <code>N2:</code> va <code>N3:</code>; qolganini skript konteyner, tarmoq va real so‘rovlar orqali tekshiradi. Skript — 5-bo‘limdagi o‘sha <code>docker-part3-lab.sh</code>, unga N bloki qo‘shilgan: <code>--check N</code> — faqat shu blok, <code>--check all</code> — V + N. Tartib muhim: N1 → N2 → N5 (<code>api</code>, <code>client</code>, <code>dev</code> keyingi topshiriqlarda kerak); N6 uchun N4 dagi <code>db1</code> kerak.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1446,7 +1446,7 @@ $ docker logs --tail 1 shop-app
       <div class="task" data-id="N9"><p><code>p1</code>, <code>p2</code> (<code>nginx:1.27-alpine</code>, <code>dev</code> da) umumiy <code>pool</code> nomiga ega. <code>client</code> da <code>nslookup pool</code> ikkita manzil qaytarsin.</p><div class="chk">TEKSHIRISH <code>./docker-part3-lab.sh --check N9</code></div><details><summary>Maslahat</summary><div class="hint"><code>--network-alias pool</code> ikkalasida ham</div></details></div>
       <div class="task" data-id="N10"><p><code>side</code>: <code>alpine:3.20</code>, <code>sleep 1d</code>, <code>api</code> ning network namespace ida. Ichidan <code>http://127.0.0.1</code> nginx ni ochsin.</p><div class="chk">TEKSHIRISH <code>./docker-part3-lab.sh --check N10</code></div><details><summary>Maslahat</summary><div class="hint"><code>--network container:api</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> N6–N10: <code>./docker-part3-lab.sh --check N</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Tashxis tajribasi:</b> <code>nicolaka/netshoot</code> ni <code>dev</code> ga va <code>api</code> namespace iga ulang. <code>dig</code>, <code>ss -ltn</code>, <code>ip route</code> natijalarini saqlang. Nega ikki holatda <code>ss</code> chiqishi farq qiladi? 3 jumlada tushuntiring.</li><li><b>★ Real hayot: uch qatlamli stack (Compose siz).</b> <code>frontend</code> va <code>--internal</code> <code>backend</code> tarmoqlari. <code>proxy</code> (<code>nginx:1.27-alpine</code>): faqat frontend, <code>-p 127.0.0.1:8088:80</code>, konfiguratsiya — bind mount <code>:ro</code>. <code>notes</code> (<code>lab3/notes:1</code>, avval <code>--setup V</code>): frontend + backend, port chiqarmasdan. <code>proxy</code> unga <code>http://notes:8080</code> orqali ulanadi. <code>db</code> (<code>postgres:17-alpine</code>): faqat backend, <code>pgdata</code> volume, parol env-faylda. Isbotlang: <code>curl 127.0.0.1:8088/notes</code> ishlaydi; <code>proxy</code> dan <code>db</code> ko‘rinmaydi; <code>db</code> dan internet yo‘q; <code>notes</code> yangilansa <code>proxy</code> ishlashda davom etadi. <code>README.md</code>: tarmoq sxemasi va barcha buyruqlar.</li></ul>
 <p class="later">Keyingi bo‘lim: Docker Compose — bu bo‘limdagi tarmoq va konteyner sozlamalari bitta fayl ichida.</p>
@@ -1801,8 +1801,8 @@ redis:service_healthy:false</pre>
     <tr><td><code>ports: ["8091:8080"]</code> + <code>--scale web=2</code></td><td><code>proxy :8091 → web:8080</code></td><td>Ikkinchi nusxa portni ololmaydi. Port — faqat proxy da.</td></tr>
     <tr><td>faqat <code>depends_on: [db]</code></td><td><code>condition: service_healthy</code></td><td>Konteyner ishga tushdi ≠ baza tayyor. Healthcheck qo‘shing.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · C1–C10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · C1–C10</h3></summary>
     <p>Muhit: <code>./docker-part4-lab.sh --setup C</code> — <code>~/docker-lab/cmp/app</code> da <code>app.py</code> (<code>/</code> · <code>/hits</code> · <code>/secret</code> · <code>/health</code>; <code>/hits</code> Redis dagi hisoblagichni oshiradi, <code>/secret</code> kalit fayli o‘qilganini ko‘rsatadi), <code>worker.py</code> (Redis navbatidan ish oladi), <code>Dockerfile</code> (<code>python:3.12-slim</code>, uid 10001), <code>requirements.txt</code>; <code>~/docker-lab/cmp/.env</code> (<code>APP_TITLE=FBA Compose</code>) va <code>secrets/api_key.txt</code>; <code>~/docker-lab/javoblar4.txt</code> (faqat <code>C5:</code>). <code>compose.yaml</code> ni siz yozasiz — skript uni yaratmaydi: C1 dan C10 gacha bitta faylni bosqichma-bosqich to‘ldirasiz, C10 da yoniga <code>compose.override.yaml</code>. Kodni o‘zgartirmaysiz. Tekshiruv fayl matniga emas, natijaga qaraydi (konteyner label lari, <code>docker compose config</code>, real HTTP so‘rovlar). Barcha buyruqlar <code>~/docker-lab/cmp</code> ichida; har topshiriqdan keyin <code>docker compose up -d</code> va <code>./docker-part4-lab.sh --check C1</code> (<code>--check C</code> — butun blok). Topshiriq: <code>--task C1</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1820,7 +1820,7 @@ redis:service_healthy:false</pre>
       <div class="task" data-id="C9"><p><code>worker</code>: <code>web</code> bilan bir xil build, buyruq <code>python worker.py</code>, Redis ga ulanadi, port yo‘q. 3 nusxada ishlasin.</p><div class="chk">TEKSHIRISH <code>./docker-part4-lab.sh --check C9</code></div><details><summary>Maslahat</summary><div class="hint"><code>command: ["python", "worker.py"]</code>; <code>up -d --scale worker=3</code></div></details></div>
       <div class="task" data-id="C10"><p><code>compose.override.yaml</code>: <code>web</code> ga <code>APP_ENV=dev</code> va <code>./app</code> → <code>/app</code> faqat o‘qish uchun. <code>compose.yaml</code> ni o‘zgartirmang.</p><div class="chk">TEKSHIRISH <code>./docker-part4-lab.sh --check C10</code></div><details><summary>Maslahat</summary><div class="hint"><code>volumes: [./app:/app:ro]</code>; <code>docker compose config</code> da natijani ko‘ring</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> C6–C10: <code>./docker-part4-lab.sh --check C</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Tartibni his qiling:</b> C6 dagi <code>condition: service_healthy</code> ni vaqtincha qisqa <code>depends_on: [redis]</code> ga almashtiring, <code>down</code> va <code>up -d</code> qiling. <code>docker compose up</code> chiqishidagi <code>Waiting</code> / <code>Healthy</code> qatorlari qanday o‘zgardi? 3 jumlada tushuntiring.</li><li><b>★ Real hayot: 6-bo‘limdagi stack — Compose da.</b> O‘tgan bo‘lim uy vazifasidagi proxy + notes + db ni bitta <code>compose.yaml</code> ga ko‘chiring. Tarmoqlar: <code>front</code> va <code>back</code> (<code>internal: true</code>). <code>proxy</code> — faqat front, <code>db</code> — faqat back. <code>db</code> (<code>postgres:17-alpine</code>): <code>pgdata</code> volume, parol — secret va <code>POSTGRES_PASSWORD_FILE</code>, healthcheck — <code>pg_isready</code>. <code>notes</code> faqat <code>db</code> healthy bo‘lgach ishga tushsin; <code>adminer</code> — debug profilida. Isbotlang: <code>down</code> + <code>up -d</code> dan keyin ma’lumot joyida; <code>docker inspect</code> da parol yo‘q; <code>docker compose config -q</code> toza. <code>README.md</code>: ishga tushirish, <code>.env.example</code>, <code>.gitignore</code> (<code>secrets/</code>, <code>.env</code>).</li></ul>
 <p class="later">Keyingi bo‘lim: debugging va troubleshooting — loglar, exit kodlar, unhealthy konteynerlar va «port ochilmayapti» zanjiri.</p>
@@ -2203,8 +2203,8 @@ map[80/tcp:{}]                    # EXPOSE 80 — faqat hujjat</pre>
     <tr><td><code>LISTEN=127.0.0.1:8080</code></td><td><code>LISTEN=0.0.0.0:8080</code></td><td>Konteyner ichidagi loopback — faqat o‘zi uchun. <code>-p</code> ham, qo‘shni konteyner ham yetmaydi.</td></tr>
     <tr><td><code>chmod 777 ./data</code></td><td><code>--user "$(id -u):$(id -g)"</code></td><td>Muammo — UID. Egasini moslang, papkani hammaga ochmang.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · T1–T10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · T1–T10</h3></summary>
     <p>Muhit: <code>./docker-part5-lab.sh --setup T</code> — 11 ta konteyner (<code>dbg-logs</code> … <code>dbg-writer</code>), tarmoq <code>dbg-net</code>, Compose loyiha <code>dbg</code>; <code>~/docker-lab/dbg</code> da <code>web/</code> (Dockerfile, entrypoint.sh, index.html), <code>stack/</code> (compose.yaml, nginx.conf), <code>loop/</code> (app.config), <code>data/</code>; <code>~/docker-lab/javoblar5.txt</code> (faqat <code>T1:</code>–<code>T3:</code> — topilgan faktlar). Hamma narsa ataylab buzilgan: kodni emas, sababni toping. Tuzatish = qayta yaratish: konteynerni xuddi shu nom bilan <code>rm</code> + <code>run</code> qilasiz, image ni qayta yig‘asiz yoki <code>compose.yaml</code> ni tuzatasiz; ilova kodiga tegmaysiz. Tekshiruv natijaga qaraydi (holat, inspect, real HTTP so‘rovlar). Tartib: avval faktlar (<code>ps -a</code>, <code>logs</code>, <code>inspect</code>), keyin tuzatish, keyin <code>--check</code>. Muhitni boshidan: <code>--setup T</code> — insidentlar qaytadan yaratiladi. <code>--task T1</code>, <code>--check T</code> — butun blok.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2222,7 +2222,7 @@ map[80/tcp:{}]                    # EXPOSE 80 — faqat hujjat</pre>
       <div class="task" data-id="T9"><p><code>dbg-writer</code> <code>~/docker-lab/dbg/data</code> ga hisobot yozolmay yiqiladi. Shu papka bilan qayta ishga tushiring — 0 bilan tugasin. <code>chmod 777</code> — mumkin emas.</p><div class="chk">TEKSHIRISH <code>./docker-part5-lab.sh --check T9</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker run --rm lab5/app:1 id</code> · <code>ls -ln</code> · <code>--user</code></div></details></div>
       <div class="task" data-id="T10"><p><code>~/docker-lab/dbg/stack</code>: <code>curl 127.0.0.1:8096</code> → 502. Zanjirni proxy dan api gacha tekshirib, <code>compose.yaml</code> ni tuzating.</p><div class="chk">TEKSHIRISH <code>./docker-part5-lab.sh --check T10</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose logs proxy</code> · <code>docker compose exec api netstat -ltn</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> T6–T10: <code>./docker-part5-lab.sh --check T</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Insident hisoboti:</b> T10 uchun qisqa postmortem yozing (yarim sahifa): simptom, vaqt chizig‘i, qaysi buyruq qaysi faktni berdi, ildiz sabab, tuzatish, qanday oldini olish mumkin. Aybdor qidirmang — jarayonni tasvirlang.</li><li><b>★ Real hayot: «buzib, almashing».</b> Juftlikda ishlang. 7-bo‘limdagi <code>cmp</code> stack ini <code>~/docker-lab/cmp</code> da ko‘taring (<code>docker-part4-lab.sh --setup C</code> va o‘z <code>compose.yaml</code> ingiz). Sherigingiz bilmasligi kerak bo‘lgan bitta nosozlik kiriting: noto‘g‘ri <code>REDIS_HOST</code>, healthcheck da yo‘q buyruq, <code>--memory</code> juda kichik, port <code>127.0.0.1</code> emas va h.k. Sherigingiz faqat <code>ps</code>, <code>logs</code>, <code>inspect</code>, <code>exec</code>, <code>events</code> bilan sababni topadi — kodni va <code>compose.yaml</code> ni o‘qimasdan. U ishlatgan har bir buyruq va olgan faktini yozib boradi. Keyin rollarni almashtiring. Guruhga: ikki insident, har biri uchun 3–5 qadamli tashxis yo‘li.</li></ul>
 <p class="later">Keyingi bo‘lim: optimizatsiya va production — image hajmi, qatlamlar, non-root, registry va versiyalash.</p>
@@ -2595,8 +2595,8 @@ docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
     <tr><td>scratch da <code>USER app</code></td><td><code>USER 65532:65532</code></td><td>scratch da <code>/etc/passwd</code> yo‘q: konteyner umuman ishga tushmaydi.</td></tr>
     <tr><td><code>docker tag …:1.1.0-rc.1 $R:latest</code></td><td><code>docker push $R:1.1.0-rc.1</code>  # faqat</td><td><code>latest</code> yoki <code>1</code> ni olganlar sinalmagan kodni oladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · P1–P10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · P1–P10</h3></summary>
     <p>Muhit: <code>./docker-part6-lab.sh --setup P</code> — <code>~/docker-lab/prod</code> da <code>main.go</code> (<code>/</code>, <code>/version</code>, <code>/health</code>, <code>/time</code>; <code>app health</code>), <code>go.mod</code>, <code>Dockerfile.fat</code> (P1: «ishlaydi» — 508 MB), <code>README.md</code>, <code>build.log</code>, <code>secrets/deploy_token</code>, <code>testdata/fixtures.bin</code> (30 MB). Git: <code>v1.0.0</code> (<code>main</code>) va <code>release/1.1</code> (<code>v1.1.0-rc.1</code>). Lokal registry: <code>prod-reg</code> (<code>registry:3</code>) — <code>127.0.0.1:5050</code>. <code>~/docker-lab/javoblar6.txt</code> da faqat <code>P1:</code> va <code>P9:</code>. Dockerfile ni o‘zingiz yozasiz (<code>~/docker-lab/prod/Dockerfile</code>). P1–P5 da image ni kichraytirib, xavfsiz qilasiz; P6–P10 da uni relizga chiqarasiz. <code>VERSION</code> va <code>COMMIT</code> git dan olinadi, qo‘lda emas. Tekshiruv natijaga qaraydi: image hajmi, inspect, label lar, real HTTP so‘rovlar, registry dagi digest lar. Muhitni boshidan: <code>--setup P</code>. Keyingi qadam: <code>--task P1</code>; <code>--check P</code> — butun blok.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2614,7 +2614,7 @@ docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
       <div class="task" data-id="P9"><p><code>release/1.1</code> dan <code>1.1.0-rc.1</code> ni push qilib, <code>prod-canary</code> (<code>127.0.0.1:8099</code>) da sinang. Sog‘lom emasligi sababini yozing. <code>prod-app</code> va suzuvchi teglar rc ga ko‘chmasin.</p><div class="chk">TEKSHIRISH <code>./docker-part6-lab.sh --check P9</code></div><details><summary>Maslahat</summary><div class="hint"><code>git switch release/1.1</code> · <code>curl 127.0.0.1:8099/health</code> · oxirida <code>git switch main</code>; <code>javoblar6.txt</code> dagi <code>P9:</code></div></details></div>
       <div class="task" data-id="P10"><p><code>1.0.0</code> da <code>/time</code> ishlamaydi. Tuzating, <code>v1.0.1</code> tegi, <code>1.0.1</code> push, <code>1.0</code> va <code>1</code> ni ko‘chiring, <code>prod-app</code> ni <code>1.0.1</code> digest iga yangilang. <code>1.0.0</code> o‘zgarmasin.</p><div class="chk">TEKSHIRISH <code>./docker-part6-lab.sh --check P10</code></div><details><summary>Maslahat</summary><div class="hint">9.4: <code>-tags timetzdata</code> · <code>git tag v1.0.1</code> · <code>1.0.0</code> ni qayta push qilmang</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>★ topshiriqlar:</b> P6–P10: <code>./docker-part6-lab.sh --check P</code>, keyin <code>--check all</code>. Natija va kod — guruhga.</li><li><b>Reliz jurnali va rollback:</b> <code>~/docker-lab/prod/RELEASES.md</code> yozing: versiya, digest, commit, sana, o‘zgarish. Keyin <code>prod-app</code> ni 1.0.0 ga qaytaring va yana 1.0.1 ga chiqaring — faqat jurnaldagi digest lar bilan. Ikkala buyruqni jurnalga qo‘shing.</li><li><b>★ Real hayot: o‘z ilovangiz production ga.</b> 4–7-bo‘limlardagi ilovangizni oling (Python yoki Node). Hozirgi image hajmi va <code>docker history</code> ni yozib qo‘ying. Multi-stage, <code>-slim</code> yoki distroless yakuniy bosqich, <code>.dockerignore</code>, non-root <code>USER</code>, <code>HEALTHCHECK</code>, OCI label lar. <code>trivy image</code> (yoki <code>docker scout cves</code>) bilan oldin va keyin skanerlang: CRITICAL va HIGH soni qanchaga kamaydi? <code>release.sh</code> ni o‘z ilovangiz uchun moslang (9.12): <code>v*</code> tegidan semver teglar va <code>sha-…</code> bilan push. Guruhga: hajm oldin va keyin, CVE oldin va keyin, registry dagi teglar skrinshoti.</li></ul>
 <p class="later">Keyingi qadam: Docker mini-loyiha — o‘z ilovangizni Compose, healthcheck, sirlar va registry bilan to‘liq konteynerlashtirish.</p>

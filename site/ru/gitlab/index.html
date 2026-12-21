@@ -43,8 +43,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Linux (shell, права, systemd, ssh), модуль Git (remote, push, тег, MR) и модуль Docker (Compose, volume, healthcheck — для раздела 1). Для лабы: VM с GitLab, VM для runner и prod VM (выдаёт преподаватель).</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars1-lab.zip</b><span>Урок 1 — стенд GitLab. Задания: <code>A1</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>13.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars1-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars2-lab.zip</b><span>Урок 2 — установка Omnibus (VM). Задания: <code>A2</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>13.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars2-lab.zip" download>⬇ Скачать</a></div>
@@ -55,7 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars7-lab.zip</b><span>Урок 7 — стратегии deploy: blue-green, canary. Задания: <code>G9–G11</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>18.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars7-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars8-lab.zip</b><span>Урок 8 — GitHub Actions и Jenkins. Задания: <code>G12–G14</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>9.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars8-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars9-lab.zip</b><span>Урок 9 — качество pipeline: отчёты, monorepo, child pipeline. Задания: <code>G15–G17</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>9.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../gitlab/files/gitlab-dars9-lab.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="docker" data-n="01" data-sum="что такое GitLab, Omnibus, compose.yaml, external_url, пароль root, gitlab-ctl status">
@@ -238,14 +238,14 @@ $ docker exec gitlab gitlab-ctl tail puma
     <tr><td>Спешка: 502 через 2 минуты → down</td><td>дождитесь <b>healthy</b></td><td>Первый старт 3–5 минут. Поспешно пересоздавать — снова с нуля.</td></tr>
     <tr><td>Файл с паролем исчез: назавтра файла нет</td><td>смените пароль при первом входе</td><td><code>initial_root_password</code> удаляется через 24 часа.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · среда и A1</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · среда и A1</h3></summary>
     <p>Отправьте скрипт со своего компьютера на VM: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, зайдите на VM по <code>ssh</code> и запустите <code>./gitlab-part1-lab.sh --setup</code>. Он создаст <code>~/gitlab-lab/stand</code> (внутри только <code>README.md</code> — <code>compose.yaml</code> пишете вы), <code>~/gitlab-lab/hello</code> (готовый git-репозиторий, для раздела 3) и <code>javoblar1.txt</code>. Скрипт смотрит не на текст <code>compose.yaml</code>, а на результат: <code>docker compose config</code>, состояние контейнера и страницу <code>sign_in</code>. Скрипт лабы части 1 охватывает разделы 1–3; здесь только A1. Порядок: <code>--task A1</code> — текст, <code>--hint A1</code> — подсказка, <code>--check A1</code> — проверка.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
       <div class="task" data-id="A1"><p>Напишите <code>~/gitlab-lab/stand/compose.yaml</code> и запустите. Один сервис <code>gitlab</code>: <code>gitlab/gitlab-ce:19.5.3-ce.0</code> (точная версия), <code>external_url 'http://&lt;VM IP&gt;:8929'</code> (адрес вашей VM), SSH-порт 2222, порты 8929→8929, 2222→22, три volume (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>), <code>shm_size: 256m</code>, настройки экономии памяти. GitLab должен быть <b>healthy</b>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part1-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint">внутри <code>GITLAB_OMNIBUS_CONFIG: |</code> — <code>external_url</code>, <code>gitlab_shell_ssh_port</code>, <code>puma</code>, <code>sidekiq</code>, <code>prometheus_monitoring</code>; <code>docker compose up -d</code>; пароль — <code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Дальше</span>В браузере войдите на <code>http://&lt;VM IP&gt;:8929</code> как <code>root</code>, смените пароль, откройте Admin и отключите открытую регистрацию. В конце <code>docker exec gitlab gitlab-ctl status</code> — все сервисы <code>run:</code>?</div>
 <h3><small>1.12</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Докажите, что стенд работает.</b> <code>./gitlab-part1-lab.sh --check A1</code> — отправьте результат в группу. В <code>docker ps</code> должно быть видно <b>(healthy)</b>.</li><li><b>2. Измерьте ресурс.</b> Сколько памяти использует контейнер <code>gitlab</code> по <code>docker stats --no-stream</code>, и в 3 предложениях: почему для стенда мы рекомендуем 6 GB?</li><li><b>3. Изучите внутренности.</b> Перепишите в тетрадь вывод <code>docker exec gitlab gitlab-ctl status</code>; для каждого сервиса напишите, что он делает, сверяясь с 1.2.</li><li>Откройте <code>docker exec gitlab gitlab-ctl tail nginx</code>, обновите страницу в браузере — какая строка появилась в логе?</li><li>Сделайте <code>docker compose down</code> и <code>up -d</code>: на месте ли пароль root и настройки благодаря volume? Почему?</li><li>Измените порт в <code>external_url</code> с 8929 на 8080, не меняя <code>ports:</code>: что перестанет работать? Затем верните обратно.</li></ul>
@@ -437,14 +437,14 @@ HTTP/2 302</pre>
     <tr><td><code>restart</code> без имени: <code>gitlab-ctl restart</code></td><td><code>gitlab-ctl restart puma</code></td><td>Весь GitLab отключается; пользователи не могут работать.</td></tr>
     <tr><td>Скрипт вслепую: <code>curl … | sudo bash</code></td><td>скачать → <code>less</code> → запустить</td><td>Непрочитанный код с правами root — опасная привычка.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · на VM Ubuntu сервера академии · A2</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · на VM Ubuntu сервера академии · A2</h3></summary>
     <p>Отправьте скрипт на VM: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, зайдите по <code>ssh</code>. Сегодня тоже <code>gitlab-part1-lab.sh</code>, задание A2 — но <code>--check A2</code> запускается на VM: он сам читает <code>/etc/gitlab/gitlab.rb</code> и <code>gitlab.yml</code>. Стенд A1 из раздела 1 для этого задания не нужен. Это другая, чистая VM, не та, что в разделе 1; login и &lt;VM IP&gt; — у преподавателя. Установка занимает 5–10 минут: <code>apt</code> скачивает пакет (~1,3 GB; на диске нужно минимум 10 GB свободного места). Все команды — на VM, с <code>sudo</code>; <code>reconfigure</code> занимает 1–2 минуты. Порядок: <code>sudo gitlab-ctl status gitaly</code>, <code>./gitlab-part1-lab.sh --task A2</code>, <code>--check A2</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
       <div class="task" data-id="A2"><p>Установите на VM пакет Omnibus (<code>EXTERNAL_URL</code> — адрес VM). Затем добавьте в файл <code>/etc/gitlab/gitlab.rb</code> строку <code>gitlab_rails['time_zone'] = 'Asia/Tashkent'</code> (без знака комментария) и выполните <code>sudo gitlab-ctl reconfigure</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part1-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint">2.3 — установка; <code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code>; <code>sudo gitlab-ctl reconfigure</code>; проверка — <code>sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Дальше</span>Посмотрите <code>systemctl status gitlab-runsvdir</code> и <code>sudo gitlab-ctl status</code>: все ли сервисы в состоянии <code>run:</code>? После <code>sudo gitlab-ctl restart puma</code> строка в <code>gitlab.rb</code> на месте? Затем разберите вторую настройку теми же 4 шагами: посмотрите через <code>grep</code> текущее значение <code>gitlab_rails['gitlab_shell_ssh_port']</code>, не меняя его.</div>
 <h3><small>2.12</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Докажите A2.</b> Результат <code>./gitlab-part1-lab.sh --check A2</code> и новую строку в <code>gitlab.rb</code> — в группу.</li><li><b>2. Docker или пакет.</b> Для вашей команды (или компании) в 5 предложениях: какой способ и почему? Используйте таблицы 2.1 и 2.2.</li><li><b>3. Попробуйте сами.</b> Нарочно запишите <code>gitlab_rails['time_zone']</code> с ошибкой (без кавычек). Какое сообщение даст <code>reconfigure</code>? Исправьте и выполните снова.</li><li>Выполните <code>sudo gitlab-ctl stop sidekiq</code>, увидите <code>down:</code> в <code>sudo gitlab-ctl status</code>, верните через <code>start</code>.</li><li>Зайдите из браузера на <code>http://&lt;VM IP&gt;</code>: войдите как <code>root</code> с паролем из <code>/etc/gitlab/initial_root_password</code>. Сразу смените пароль: файл удаляется при первом <code>reconfigure</code> после 24 часов.</li><li>Напишите блок <code>gitlab.rb</code> для HTTPS под свой домен (не применяя) и перечислите, что для этого нужно.</li></ul>
@@ -658,8 +658,8 @@ Version:        19.5.3</pre>
     <tr><td>Все — Owner</td><td>самая низкая достаточная роль</td><td>Одна ошибка — и вся группа удалена.</td></tr>
     <tr><td>Скачок версий: 19.2 → 19.5.3 сразу</td><td>по upgrade path</td><td>Миграция базы ломается, путь назад — копия.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · группа, push, копия — на вашем GitLab-сервере · A3–A6</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · группа, push, копия — на вашем GitLab-сервере · A3–A6</h3></summary>
     <p>Всё — на VM из раздела 2 (git должен быть установлен). Сначала <code>./gitlab-part1-lab.sh --check A2</code> (работает ли Omnibus GitLab?), затем <code>./gitlab-part1-lab.sh --setup A</code> — он создаст репозиторий <code>hello</code>, <code>a6</code> и <code>javoblar1.txt</code>. Цепочка заданий: A3 (проект) → A4 (копия) → A5★ (восстановление): каждое опирается на предыдущее. A6★ — на бумаге: пять сценариев без сервера и таблица 2.2. Порядок: <code>--task A3</code>, <code>--hint A3</code>, <code>--check A3</code>; весь блок — <code>--check A</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -671,7 +671,7 @@ Version:        19.5.3</pre>
       <div class="task" data-id="A5"><p>Сначала создайте в группе <code>fba</code> пустой проект <code>after-backup</code>, затем удалите <code>fba/hello</code>. После этого восстановите из копии A4. Результат: <code>fba/hello</code> вернулся со своей историей и прежним id, а <code>after-backup</code> нет (он был создан после копии).</p><div class="chk">ПРОВЕРКА <code>./gitlab-part1-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint">сначала <code>sudo gitlab-ctl stop puma</code> и <code>stop sidekiq</code>; <code>sudo gitlab-backup restore BACKUP=…</code> (из имени уберите <code>_gitlab_backup.tar</code>), <code>yes</code>; в конце <code>sudo gitlab-ctl reconfigure</code> и <code>restart</code></div></details></div>
       <div class="task" data-id="A6"><p><code>~/gitlab-lab/a6/stsenariylar.md</code> — пять компаний. Для каждой: как использовать GitLab — <code>saas</code>, <code>omnibus</code>, <code>docker</code>, <code>hybrid</code>, <code>ha</code>. Ответ: <code>~/gitlab-lab/javoblar1.txt</code> → <code>A6: a=… b=… c=… d=… e=…</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part1-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint">один сервер — <code>omnibus</code>; 3 000+ и простоев быть не должно — <code>ha</code>; команда Kubernetes — <code>hybrid</code>; нет команды ops — <code>saas</code>; обучение — <code>docker</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> A5, A6: <code>./gitlab-part1-lab.sh --check A</code>, затем <code>--check all</code>. Результат — в группу.</li><li><b>2. Push двумя способами.</b> Сделайте push в <code>hello</code> по HTTP + token и по SSH, один за другим. Напишите достоинство каждого в 2 предложениях.</li><li><b>3. Упражнение по обновлению.</b> Запишите версию GitLab на вашем сервере: <code>sudo gitlab-rake gitlab:env:info</code>.</li><li>В инструменте Upgrade path GitLab получите путь от версии на одну старше до целевой и запишите шаги в тетрадь.</li><li>Напишите план «на бумаге»: копия → maintenance mode → обновление → проверка background migrations → путь возврата.</li><li>Опишите в 5 строках, что на каком шаге может пойти не так и что делать в этом случае (restore — откуда?).</li></ul>
 <p class="later">Следующий раздел: теория CI/CD, Runner и первый pipeline — ваш GitLab-сервер теперь запускает код (runner — на отдельной машине).</p>
@@ -895,8 +895,8 @@ Simulyatsiya · push main · FAYL
     <tr><td>VM runner не готова: нет <code>git</code> / <code>python3-venv</code></td><td>инструменты установлены заранее</td><td>Job падает с <code>command not found</code>: в shell executor нет image.</td></tr>
     <tr><td>Token <code>glrt-</code> открыт: token в чате или в repo</td><td>только в <code>config.toml</code></td><td>С token кто-то получит job от имени runner.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · C1–C2 (без сервера) и G1–G2 (VM runner + GitLab)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · C1–C2 (без сервера) и G1–G2 (VM runner + GitLab)</h3></summary>
     <p>Два скрипта — два режима: <code>gitlab-part2-lab.sh</code> — без GitLab, на файлах (C); <code>gitlab-part3-lab.sh</code> — на настоящем GitLab (G): он работает на VM GitLab и проверяет runner через API GitLab. Для C: <code>./gitlab-part2-lab.sh --setup C</code> (<code>~/gitlab-lab/ci: c1 … c9</code>), затем <code>--task C1</code>. Для G: сначала <code>./gitlab-part1-lab.sh --check A3</code> (раздел 3: <code>fba/hello</code> готов), затем <code>./gitlab-part3-lab.sh --setup G</code> (<code>~/gitlab-lab/app_token.txt</code>), <code>--task G1</code>. VM runner — у преподавателя: отдельная чистая VM Ubuntu (login и &lt;runner IP&gt;); установка runner — на этой VM, <code>--check G1</code> — на VM GitLab. Порядок: <code>--task</code>, <code>--hint</code>, <code>--check</code>; блок — <code>--check C</code> и <code>--check G</code>.</p>
     <p class="tasks-h">Базовые · без сервера</p>
     <div class="tasks">
@@ -908,7 +908,7 @@ Simulyatsiya · push main · FAYL
       <div class="task" data-id="G1"><p>Установите на VM runner пакет <code>gitlab-runner</code> (скрипт репозитория, с <code>git</code> и <code>python3-venv</code>). Создайте для <code>fba/hello</code> project runner (тег <code>shell</code>) и зарегистрируйте его на VM runner через <code>sudo gitlab-runner register</code>: executor — shell. Runner должен быть в GitLab «online». <code>--check G1</code> — на VM GitLab.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G1</code></div><details><summary>Подсказка</summary><div class="hint">4.8: <code>script.deb.sh</code> → <code>apt install gitlab-runner</code>; Settings → CI/CD → Runners → New project runner → <code>glrt-…</code>; <code>sudo gitlab-runner register --non-interactive --url http://&lt;GitLab IP&gt; --token glrt-… --executor shell</code>; проверьте связь через <code>curl</code></div></details></div>
       <div class="task" data-id="G2"><p>Добавьте в <code>hello</code> файл <code>.gitlab-ci.yml</code>: stage <code>build</code>, <code>test</code>, <code>deploy</code>. <code>build</code> — собирает приложение в <code>dist/</code> и делает artifact; <code>test</code> — pytest (в <code>.venv</code>); <code>deploy</code> — пока <code>echo</code>. Pipeline в <code>main</code> должен быть «passed».</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G2</code></div><details><summary>Подсказка</summary><div class="hint"><code>default: {tags: [shell]}</code>; <code>artifacts: {paths: [dist/], expire_in: 1 week}</code>; <code>python3 -m venv .venv</code> и <code>.venv/bin/pytest -q</code>. Если job остаётся в «pending» — тег или runner (G1)</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.15</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Базовые задания.</b> C1–C2 (<code>--check C</code>) и G1–G2 (<code>--check G</code>) — результат в группу.</li><li><b>2. Сломайте намеренно.</b> Добавьте в job <code>test</code> нарочно <code>exit 1</code>: чем закончился pipeline, запустилась ли <code>deploy</code>? Затем напишите <code>stage: tets</code> — что скажет GitLab? Объясните оба случая в 3 предложениях.</li><li><b>3. Улучшите pipeline.</b> Разделите <code>test</code> на две — <code>unit</code> и <code>lint</code> (<code>python -m pyflakes</code> или <code>ruff</code>): пусть оба в одном stage и работают параллельно? Посмотрите на схеме pipeline.</li><li>Измените <code>expire_in</code> в <code>build</code> и понаблюдайте, сколько artifact хранится в UI.</li><li>На VM runner увеличьте <code>concurrent</code> до 2 и выполните <code>sudo systemctl restart gitlab-runner</code>: <code>unit</code> и <code>lint</code> теперь работают параллельно? Посмотрите на схеме pipeline и во времени job. На что хватает ресурсов VM? Верните обратно.</li><li>Сделайте расчёт из C2 для своего проекта: примерно запишите даты последних 5 deploy и время восстановления.</li></ul>
 <p class="later">Следующий раздел: pipeline глубже — когда запускать, секреты, artifacts и cache.</p>
@@ -1222,8 +1222,8 @@ Simulyatsiya · push feature/login · …
     <tr><td>Protected — в MR пусто: ждать секрет prod в MR</td><td>используйте секрет только в <code>main</code> и тегах</td><td>Feature branch защищённая переменная не выдаётся.</td></tr>
     <tr><td>cache и artifact перепутаны: <code>dist/</code> — cache</td><td><code>dist/</code> — artifact; <code>node_modules/</code> — cache</td><td>Кеш без гарантии: deploy может выйти с пустым <code>dist/</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · C3–C9 (без сервера) и G3–G5 (на стенде)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · C3–C9 (без сервера) и G3–G5 (на стенде)</h3></summary>
     <p>Два скрипта, два режима. Без сервера — файлы и симулятор: в <code>~/gitlab-lab/ci</code> папки <code>c1 … c9</code>, <code>./gitlab-part2-lab.sh --task C3</code>. Настоящий стенд — runner + <code>hello</code> из раздела 4: <code>./gitlab-part3-lab.sh --setup G</code> (секрет), <code>--task G3</code>. Общий порядок: <code>./gitlab-part2-lab.sh --plan ФАЙЛ СОБЫТИЕ</code>, <code>--check C</code>, <code>./gitlab-part3-lab.sh --check G</code>. C3–C9 — в каждой папке готовый <code>.gitlab-ci.yml</code>: вы исправляете или дополняете; настоящий GitLab не нужен. G3–G5 — в <code>hello</code>: runner из раздела 4 online, в <code>main</code> должен быть зелёный pipeline (G1–G2). Сначала проверьте на симуляторе, потом на стенде: ошибка на симуляторе находится за 1 секунду, на стенде — за 1 минуту.</p>
     <p class="tasks-h">Базовые · без сервера</p>
     <div class="tasks">
@@ -1247,7 +1247,7 @@ Simulyatsiya · push feature/login · …
       <div class="task" data-id="G4"><p>Внесите изменение в новом branch и откройте MR. Pipeline для MR должен запуститься и быть «passed», без <code>deploy</code>. Пока MR открыт, сделайте в branch ещё push: должен появиться новый pipeline MR, а отдельный pipeline branch не создаётся (без дубликата). Pipeline <code>main</code> и тегов работают как раньше.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G4</code></div><details><summary>Подсказка</summary><div class="hint"><code>workflow: rules</code> из C8 (симулятор). Для <code>deploy</code>: <code>rules: [{if: '$CI_COMMIT_BRANCH == "main"'}]</code>. Сначала откройте MR, потом сделайте ещё push в branch</div></details></div>
       <div class="task" data-id="G5"><p>Пусть <code>pip install</code> в job <code>test</code> не скачивает каждый раз из интернета: сохраняйте кеш pip в cache GitLab (ключ от <code>requirements.txt</code>). Перезапустите pipeline <code>main</code> — в логе job должно появиться «Successfully extracted cache».</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G5</code></div><details><summary>Подсказка</summary><div class="hint"><code>variables: {PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"}</code> и <code>cache: {key: {files: [requirements.txt]}, paths: [.cache/pip]}</code>. Первый pipeline создаёт кеш, второй берёт</div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Проверьте</span>Запустите новый pipeline в feature branch: <code>APP_TOKEN</code> здесь пуст? Почему? Напишите результат в 2 предложениях.</div>
 <h3><small>5.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> C7–C9 (<code>--check C</code>) и G4–G5 (<code>--check G</code>), затем <code>--check all</code>. Результат — в группу.</li><li><b>2. Проверка allow_failure.</b> Напишите <code>deploy-prod</code> двумя способами (на уровне job и <code>when: manual</code> внутри <code>rules</code>). Посмотрите разницу в <code>--plan</code> и объясните в 3 предложениях.</li><li><b>3. needs и include.</b> Разделите в <code>hello</code> <code>test</code> на <code>unit</code> и <code>lint</code>; запускайте <code>deploy</code> с <code>needs: [unit]</code>, не ожидая <code>lint</code>. Как это изменилось на схеме pipeline?</li><li>Вынесите общую часть (<code>default</code>, шаблон <code>.python</code>) в <code>ci/common.yml</code> и подключите через <code>include: local:</code>.</li><li>Создайте второй проект <code>fba/ci-templates</code> и подключите шаблон в <code>hello</code> через <code>include: project:</code>.</li><li>Перепишите в тетрадь итоговый YAML после <code>extends</code> и <code>include</code> из <b>Full configuration</b> в Pipeline editor.</li></ul>
@@ -1508,8 +1508,8 @@ ok</pre>
     <tr><td>sudo на всё: <code>deploy ALL=(ALL) NOPASSWD: ALL</code></td><td>только <code>systemctl restart hello</code></td><td>Если ключ CI утечёт — сервер полностью захвачен.</td></tr>
     <tr><td>Ключ в repo: <code>deploy_key</code> — в repo или чате</td><td>File variable, protected</td><td>Замените ключ: старый ключ остаётся везде.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · G6–G8 ★ — runner, registry и prod VM</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · G6–G8 ★ — runner, registry и prod VM</h3></summary>
     <p>Три VM: VM GitLab (разделы 2–3), VM runner (раздел 4), prod VM — новая в этом разделе: приложение работает на ней (чистая Ubuntu, <code>python3</code> есть; login и &lt;prod IP&gt; — у преподавателя; проверьте через <code>sudo -v</code>). На VM GitLab: <code>./gitlab-part3-lab.sh --check G</code> (пройдены ли G1–G5?), <code>--task G6</code>. Цепочка: G6 → G7 — сначала в package registry, затем deploy оттуда; G8 — отдельно. В этом разделе все задания ★: на уроке вместе пишем G6, G7–G8 и промежуточный проект — дома. В конце модуля очистка (на VM GitLab): <code>./gitlab-part3-lab.sh --clean</code>.</p>
     <p class="tasks-h">★ Сложные</p>
     <div class="tasks">
@@ -1517,7 +1517,7 @@ ok</pre>
       <div class="task" data-id="G7"><p>Подготовьте prod VM (пользователи <code>deploy</code> и <code>hello</code>, <code>hello.service</code>, sudoers, ключ CI) и внесите variable <code>SSH_PRIVATE_KEY</code> (File, protected), <code>SSH_KNOWN_HOSTS</code>, <code>PROD_HOST</code>; защитите теги <code>v*</code> (Settings → Repository → Protected tags). Job <code>deploy-prod</code>: только в pipeline тега <code>vX.Y.Z</code>, только вручную (пока не нажата кнопка, pipeline не завершается), <code>environment: production</code> (url — <code>http://&lt;prod IP&gt;:8000</code>), берёт пакет из registry, кладёт на prod VM и перезапускает службу <code>hello</code>. Сделайте deploy для <code>v1.0.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G7</code></div><details><summary>Подсказка</summary><div class="hint">6.5–6.8. <code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> — у <code>when: manual</code> внутри <code>rules</code> <code>allow_failure</code> по умолчанию false. <code>needs: [package]</code>; <code>deploy.sh</code> в repo; старую job deploy (<code>echo</code>) превратите в <code>deploy-prod</code>. Пересоздать тег: <code>git tag -d v1.0.0</code>; <code>git push origin :v1.0.0</code>. На prod VM: <code>systemctl status hello</code>, <code>journalctl -u hello</code></div></details></div>
       <div class="task" data-id="G8"><p>Создайте pipeline schedule для <code>main</code>: каждый день в 02:00, часовой пояс <code>Asia/Tashkent</code>. В pipeline по расписанию должны работать только job <code>nightly</code> (например, <code>pip list --outdated</code>) и тесты — не загрузка пакета и не deploy. Запустите schedule один раз через «Play», pipeline должен быть «passed».</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G8</code></div><details><summary>Подсказка</summary><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly: rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code>; для <code>package</code>, <code>deploy</code> и <code>deploy-prod</code> первое правило — schedule + <code>when: never</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Дальше</span>На готовом pipeline попробуйте подряд все события: MR, <code>main</code>, тег, расписание. Запишите в таблицу, какие job запускались в каждом случае — это основа промежуточного проекта.</div>
 <h3><small>6.14</small>Промежуточный проект: ваше приложение — в вашем CI/CD</h3>
 <div class="box info"><span class="lbl">Задача</span>Перенесите в GitLab своё небольшое приложение (например, добавьте в <code>hello</code> новый endpoint и тест) и опишите весь путь в pipeline: test — пакет — registry — deploy на prod VM по SSH. Срок — 1 неделя, 100 баллов.</div>
@@ -1866,8 +1866,8 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
     <tr><td>добавить столбец и удалить старый в одном релизе</td><td><span class="lat">expand / contract</span></td><td>Когда две версии работают вместе, одна из них ломается.</td></tr>
     <tr><td>исправить v1.2.1 и снова push</td><td>новый тег v1.2.2</td><td>Один номер — два разных кода: прослеживаемость теряется.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · G9–G11 ★ — два слота, blue-green, canary</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · G9–G11 ★ — два слота, blue-green, canary</h3></summary>
     <p>На prod VM сначала <code>sudo bash prod-setup.sh</code> (файл из zip; прочитайте до запуска): nginx, <code>hello@.service</code>, <code>sudoers</code>. Состояние Урока 6 должно быть пройдено: <code>./gitlab-part3-lab.sh --check G7</code>. До первого релиза (<code>v1.1.0</code>) <code>:8000</code> не отвечает — это нормально. Цепочка: G9 (<code>v1.1.0</code>, blue-green) → G10 (<code>v1.2.0</code>, canary) → G11 (сломанный <code>v1.2.1</code>, затем <code>v1.2.2</code>). В конце модуля очистка (на VM GitLab): <code>./gitlab-part3-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # на GitLab VM — сначала проверьте состояние Урока 6
@@ -1885,7 +1885,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
       <div class="task" data-id="G10"><p><span class="lat">canary</span>: добавьте в pipeline кнопки <code>canary</code> (10 %) и <code>abort</code> (<code>allow_failure: true</code>). Выпустите <code>v1.2.0</code>: <code>deploy-idle</code> → <code>canary</code> ▶ → посмотрите распределение по 100 запросам (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Результат: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G10</code></div><details><summary>Подсказка</summary><div class="hint">Слайды 11–12. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — должны появиться обе версии. В выводе <code>canary</code> должна быть строка <code>canary:</code> (её печатает скрипт).</div></details></div>
       <div class="task" data-id="G11"><p>Выпустите <code>v1.2.1</code> <i>намеренно сломанным</i>: unit-тесты проходят, но приложение запускается на неверном порту (например, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> должен упасть на <span class="lat">smoke</span>, а production — остаться на <code>1.2.0</code>. Затем исправьте ошибку и выпустите <code>v1.2.2</code> (не перезаписывайте <code>v1.2.1</code>).</p><div class="chk">ПРОВЕРКА <code>./gitlab-part3-lab.sh --check G11</code></div><details><summary>Подсказка</summary><div class="hint">Слайд 13 — ожидаемая картина. В сломанном <code>v1.2.1</code> job <code>package</code> проходит (в registry остаётся <code>1.2.1</code>), <code>deploy-idle</code> становится красным. Текущий <code>/version</code> должен совпадать с последним успешным релизом.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.18</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> G9–G11: <code>./gitlab-part3-lab.sh --check G</code> (все G1–G11 должны быть ✓). Результат — группе.</li><li><b>2. Этап 50 %.</b> Добавьте к <code>canary</code> шаг <code>canary-50</code>: 10 % → 50 % → <code>promote</code>. После каждого этапа записывайте распределение по 100 запросам.</li><li><b>3. Решение для вашего проекта.</b> Для вашего промежуточного проекта (раздел 6) выберите стратегию и запишите в README, <b>почему</b> именно её (цена ошибки, простой, ресурсы).</li><li>Опишите правило релиза и отката: по какому сигналу <code>abort</code> и кто нажимает.</li><li>Если есть изменение базы, разделите его на два релиза expand / contract (можно и на бумаге).</li></ul>
 <p class="later">Следующий раздел: GitHub Actions и Jenkins — один pipeline в трёх инструментах.</p>
@@ -2163,8 +2163,8 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
     <tr><td><code>docker run</code> <span class="uz">без -v</span></td><td><code>-v jenkins_home:…</code></td><td>При пересоздании контейнера пропадут job, секреты и настройки.</td></tr>
     <tr><td><span class="uz">команды deploy отдельно в каждом из трёх инструментов</span></td><td><code>deploy/*.sh</code> <span class="uz">— одна копия</span></td><td>Скрипт один — работает и при смене инструмента; ошибка исправляется в одном месте.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · G12–G14 ★ — GitHub Actions и Jenkins</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · G12–G14 ★ — GitHub Actions и Jenkins</h3></summary>
     <p>Скрипт работает на Jenkins VM (есть Docker); читает GitHub API и Jenkins API. Сначала состояние раздела 7: на prod VM два слота (<code>prod-setup.sh</code>). Цепочка: G12 (<code>v1.3.0</code>, test + пакет) → G13 (self-hosted runner, <code>promote</code> с подтверждением) → G14 (Jenkins, <code>1.4.0</code>). В конце модуля очистка: <code>./gitlab-part4-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # на Jenkins VM (есть Docker): lab-скрипт здесь
@@ -2181,7 +2181,7 @@ $ ./gitlab-part4-lab.sh --clean</pre>
       <div class="task" data-id="G13"><p>Установите на prod VM <span class="lat">self-hosted runner</span> (метка <code>prod</code>, от <code>deploy</code>, как службу). Добавьте job <code>deploy-idle</code> и <code>promote</code>; для окружения <code>production</code> задайте <span class="lat">Required reviewers</span> (себя). Запустите тег <code>v1.3.0</code>: <code>deploy-idle</code> — автоматически, <code>promote</code> — после подтверждения. Результат: <code>/version</code> — <code>1.3.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part4-lab.sh --check G13</code></div></div>
       <div class="task" data-id="G14"><p>На Jenkins VM соберите image из своего <code>Dockerfile</code> (python3, ssh, plugin) и запустите с volume <code>jenkins_home</code>. Добавьте <span class="lat">credentials</span> <code>prod-ssh</code> и <code>prod-host</code>. Добавьте в репозиторий <code>Jenkinsfile</code> (<code>test</code>, <code>package</code>, <code>deploy-idle</code>, <code>promote</code> — с <code>input</code>), создайте job <code>hello</code> как <i>Pipeline from SCM</i>. Запустите с <code>VERSION=1.4.0</code> и подтвердите <code>promote</code>. Результат: <code>/version</code> — <code>1.4.0</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part4-lab.sh --check G14</code></div></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.16</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> G12–G14: <code>./gitlab-part4-lab.sh --check G</code> (все ✓). Результат — группе.</li><li><b>2. <code>workflow_dispatch</code>.</b> Добавьте в workflow ручной запуск и поле ввода <code>VERSION</code> — как <code>parameters</code> в Jenkins.</li><li><b>3. Сравнение и решение.</b> Для pipeline вашего промежуточного проекта запишите в таблицу недостатки и преимущества трёх инструментов; выберите инструмент для команды и обоснуйте в README, почему именно его.</li><li>Составьте список секретов pipeline: где хранится, кто может прочитать, как заменить.</li></ul>
 <p class="later">Следующий раздел: качество pipeline — отчёты, monorepo, child pipeline и скорость.</p>
@@ -2441,8 +2441,8 @@ v1.5.1  deploy-idle  ▶ running</pre>
     <tr><td><code>requirements.txt</code> <span class="uz">нет в paths</span></td><td><span class="uz">общий файл — в обоих</span> <code>paths</code> <span class="uz">есть</span></td><td>Зависимость изменилась, ни один сервис не проверен.</td></tr>
     <tr><td><span class="uz">параллельные job — </span><code>pull-push</code></td><td><span class="uz">один — </span><code>pull-push</code><span class="uz">, остальные — </span><code>pull</code></td><td>Параллельные job затирают кэш друг друга; время и трафик тратятся зря.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · G15–G17 ★ — отчёты, monorepo, очередь deploy</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · G15–G17 ★ — отчёты, monorepo, очередь deploy</h3></summary>
     <p>Скрипт работает на VM GitLab; использует токен проверки из 3-й части (сначала <code>./gitlab-part3-lab.sh --check G1</code>). Цепочка: G15 (отчёты в hello) → G16 (новый <code>fba/mono</code>, только изменённый child) → G17 (<code>resource_group</code>, <code>v1.5.0</code> → <code>v1.5.1</code>). Для <code>fba/mono</code> включите runner (<i>Settings → CI/CD → Runners → Enable for this project</i>) и пропишите в child <code>default: {tags: [shell]}</code>. В конце модуля очистка: <code>./gitlab-part5-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # на GitLab VM
@@ -2459,7 +2459,7 @@ $ ./gitlab-part5-lab.sh --clean</pre>
       <div class="task" data-id="G16"><p>Создайте <code>fba/mono</code> (с кодом из <code>mono-stand</code>). В parent <code>.gitlab-ci.yml</code> <code>api</code> и <code>web</code> — <code>trigger:include</code> + <code>strategy: depend</code>, <code>rules:changes</code> (<code>paths</code> + <code>compare_to</code>). Два MR: один меняет только <code>api/</code>, другой — только <code>web/</code>; в каждом запускается только нужный child и он зелёный.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part5-lab.sh --check G16</code></div></div>
       <div class="task" data-id="G17"><p>В <code>fba/hello</code> добавьте в job <code>deploy-idle</code> <code>resource_group: hello-prod</code>. Отправьте два тега подряд: <code>v1.5.0</code>, затем сразу <code>v1.5.1</code>. Изменение должно быть в <code>main</code> (merge MR). Оба <code>deploy-idle</code> должны пройти успешно (второй начинается после первого). Для <code>v1.5.1</code> нажмите <code>promote</code>; production должен показывать <code>1.5.1</code>.</p><div class="chk">ПРОВЕРКА <code>./gitlab-part5-lab.sh --check G17</code></div></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. Задания ★.</b> G15–G17: <code>./gitlab-part5-lab.sh --check G</code> (все ✓). Результат — группе.</li><li><b>2. Динамический child.</b> В <code>fba/mono</code> напишите <code>ci/gen.py</code>: обходит папки и создаёт YAML child; parent запускает его через <code>trigger:include:artifact</code>.</li><li><b>3. Для своего проекта.</b> Включите в промежуточном проекте отчёт о тестах и coverage; добавьте скриншот из MR в README. Измерьте pipeline, сделайте одно ускорение и запишите результат.</li><li>Для каких частей нужен child pipeline, а для каких нет — обоснуйте в 5 строках.</li></ul>
 <p class="later">Следующий этап: Monitoring и Observability — Prometheus, Grafana, логи и alerting.</p>

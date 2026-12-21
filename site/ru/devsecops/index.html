@@ -43,8 +43,8 @@
 <div class="box bad"><span class="lbl">Внимание</span>Уязвимое приложение и сканеры используются <b>только в лабе</b> и <b>только на ваших собственных</b> сервисах: сканировать чужой сайт — правонарушение. По окончании <code>docker compose down -v</code>.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip, в конце — инцидент модуля. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>--check</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shift-left.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>9.6 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/1-shift-left.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-vault.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.3 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/2-vault.zip" download>⬇ Скачать</a></div>
@@ -54,7 +54,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.2 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/6-k8s-security.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-dast-compliance.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>15.1 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/7-dast-compliance.zip" download>⬇ Скачать</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>уязвимый shop-api и его конвейер, 10 заданий (I1–I10). Начало: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (в начале всё ✗). После исправлений всё должно стать ✓.</span><small>14.4 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../devsecops/files/incident.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="shift-left" data-n="01" data-sum="DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection и параметризованный запрос, IDOR / Broken Access Control, хеширование паролей (salt, pbkdf2), утечка через ошибки">
@@ -150,24 +150,24 @@ $ docker compose up -d --build
 $ ./exploit.sh                  # 5 атак — все работают</pre>
   <div class="box info"><span class="lbl">Напоминание</span>В <code>app/main.py</code> 7 уязвимостей. Вы: смотрите атаку, затем исправляете код, пересобираете (<code>docker compose up -d --build</code>) и проверяете через <code>./lab.sh --check</code>. Приложение открывается только на <code>127.0.0.1</code>.</div>
   <div class="box bad"><b>Внимание:</b> этот код намеренно уязвим — не выкладывайте в production. Атаковать можно только в своей лабе.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 1 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 1 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="S1"><p>Поднимите приложение и убедитесь через <code>./exploit.sh</code>, что 5 атак работают.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="S2"><p><b>SQL injection:</b> сделайте запрос <code>/products</code> параметризованным; <code>name=Laptop</code> должен продолжать работать.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S2</code></div><details><summary>Подсказка</summary><div class="hint">вместо f-string — <code>?</code> и <code>(name,)</code></div></details></div>
 <div class="task" data-id="S3"><p><b>IDOR:</b> пользователь видит только свой заказ (чужой — 403 или 404).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S3</code></div><details><summary>Подсказка</summary><div class="hint"><code>user_id</code> заказа должен равняться id текущего пользователя</div></details></div>
 <div class="task" data-id="S4"><p><code>/admin/users</code> только для <code>role=admin</code>; обычному пользователю 403.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S4</code></div><details><summary>Подсказка</summary><div class="hint"><code>current_user(...)["role"]</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 1 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 1 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="S5"><p><b>Пароль:</b> вместо md5 — медленный хеш с солью (<code>pbkdf2_hmac</code>). У двух пользователей с одинаковым паролем хеши разные; login работает.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S5</code></div><details><summary>Подсказка</summary><div class="hint">измените <code>hash_password</code> и <code>verify_password</code>; хранение: <code>salt$хеш</code></div></details></div>
 <div class="task" data-id="S6"><p><b>Утечка ошибки:</b> при неожиданной ошибке в ответе не должно быть traceback и путей; подробности — в лог.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S6</code></div><details><summary>Подсказка</summary><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + общий ответ</div></details></div>
 <div class="task" data-id="S7"><p><b>Validation:</b> в заказе <code>quantity ≥ 1</code>; отрицательное или 0 — 4xx; правильный заказ работает.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S7</code></div><details><summary>Подсказка</summary><div class="hint"><code>Field(ge=1)</code></div></details></div>
 <div class="task" data-id="S8"><p><code>threat-model.md</code>: активы, границы и таблица STRIDE (минимум 4 категории), без TODO.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part1-lab.sh --check S8</code></div><details><summary>Подсказка</summary><div class="hint">в каждой строке — угроза и защита, специфичные для этого приложения</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>1.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — в <code>/login</code> возможны бесконечные попытки (brute force). Какой это тип STRIDE? Какую защиту добавите (минимум два способа)?</li><li><b>2. Понятие</b> — почему «скрыть кнопку» или «проверка на frontend» не заменяет авторизацию? Двумя предложениями.</li><li><b>3. Понятие</b> — для своего проекта (или сервиса на работе) запишите 3 актива и 3 границы доверия.</li></ul>
@@ -293,22 +293,22 @@ $ cd ~/devsecops-lab/2-vault
 $ docker compose up -d
 $ ./setup-leak.sh          # leaky-repo: 3 commit, внутри секрет</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Vault в dev-режиме (в памяти): если сделать <code>docker compose down</code>, записанные секреты пропадут. <code>docker compose exec vault vault …</code> — CLI внутри контейнера, <code>VAULT_TOKEN</code> уже задан.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 2 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 2 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="V1"><p>Поднимите стек (<code>docker compose up -d</code>); Vault unsealed, postgres готов; запустите <code>./setup-leak.sh</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec vault vault status</code></div></details></div>
 <div class="task" data-id="V2"><p><b>KV:</b> запишите в <code>secret/shop/db</code> <code>username</code> и <code>password</code> (≥ 12 символов); прочитайте обратно.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V2</code></div><details><summary>Подсказка</summary><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></details></div>
 <div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — только чтение <code>secret/shop/*</code>; создайте token с этой policy и запишите в <code>shop-token.txt</code> (не root).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V3</code></div><details><summary>Подсказка</summary><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 2 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 2 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="V4"><p><b>Динамические секреты:</b> database engine, подключение <code>shop</code> и роль <code>shop-ro</code> (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> должна работать.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V4</code></div><details><summary>Подсказка</summary><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — готовый SQL-файл</div></details></div>
 <div class="task" data-id="V5"><p><b>gitleaks:</b> просканируйте <code>leaky-repo</code>; короткий sha commit, в который попал секрет, запишите в <code>leak-commit.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V5</code></div><details><summary>Подсказка</summary><div class="hint">в результате строка <code>Commit:</code>; сверьте с <code>git log --oneline</code></div></details></div>
 <div class="task" data-id="V6"><p><b>Исправление:</b> в <code>config.py</code> читайте секреты из env, сделайте commit; сканер <code>--no-git</code> чист; сохраните <code>api_key</code> в Vault в <code>secret/shop/api</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part2-lab.sh --check V6</code></div><details><summary>Подсказка</summary><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>2.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — выполните <code>vault read database/creds/shop-ro</code> 2 раза и подождите 90 секунд. В <code>psql</code> через <code>\du</code> посмотрите, как пользователи устарели. Что вы заметили?</li><li><b>2. Понятие</b> — почему недостаточно просто удалить утёкший секрет из истории git? Какой первый шаг?</li><li><b>3. Понятие</b> — разница между статическим паролем (KV) и динамическим секретом (database engine), когда удобен каждый.</li></ul>
@@ -412,22 +412,22 @@ $ cd ~/devsecops-lab/3-sast-sca
 $ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>app/</code> — код, который вы исправляете (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — неизменная уязвимая копия (для проверки правил и gate). При первом запуске загружаются image — подождите.</div>
   <div class="box bad"><b>Внимание:</b> выполните <b>A1</b> <b>до</b> исправления кода — в <code>semgrep.json</code> должны быть находки.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 3 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 3 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="A1"><p><b>SAST:</b> запустите semgrep с <code>rules/</code> на <code>app/</code>; JSON-результат запишите в <code>semgrep.json</code> (≥ 4 находки).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint"><code>--json -o semgrep.json</code></div></details></div>
 <div class="task" data-id="A2"><p>Исправьте 4 находки в <code>app/server.py</code> (endpoint должны сохраниться).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint">аргументы списком · <code>safe_load</code> · убрать <code>verify</code> · <code>ast.literal_eval</code></div></details></div>
 <div class="task" data-id="A3"><p><b>Своё правило:</b> <code>rules/no-debug.yml</code> — должно находить <code>debug=True</code> (≥ 1 в <code>samples/</code>); в <code>app/</code> — 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A3</code></div><details><summary>Подсказка</summary><div class="hint">скопируйте из <code>no-debug.yml.template</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 3 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 3 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="A4"><p><b>SCA:</b> запустите pip-audit на <code>samples/requirements.txt</code>; сколько <b>пакетов</b> уязвимо? Запишите в <code>vuln-count.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint">считайте пакеты, а не версии</div></details></div>
 <div class="task" data-id="A5"><p>Обновите пакеты в <code>app/requirements.txt</code> (все должны остаться в списке); уязвимостей должно быть 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint">столбец Fix Versions; пишите точную версию через <code>==</code></div></details></div>
 <div class="task" data-id="A6"><p><b>Quality gate:</b> дополните <code>gate.sh</code>: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part3-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint"><code>--error</code> и <code>|| fail=1</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>3.12</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — в <code>.gitlab-ci.yml</code> напишите stage <code>security</code> и job, вызывающую <code>gate.sh</code> (в формате из GitLab · Урок 4). В каких случаях вы поставите <code>allow_failure: true</code>?</li><li><b>2. Понятие</b> — как определить, что находка SAST — «false positive», и как это задокументировать?</li><li><b>3. Понятие</b> — уязвимость CVSS 9.8 в неиспользуемой функции, а CVSS 5.0 — в endpoint, открытом в интернет. Какую исправите первой и почему?</li></ul>
@@ -544,22 +544,22 @@ $ docker compose up -d registry
 $ docker build -t shop:1.0 .          # уязвимый image — T1</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>trivy</code> и <code>cosign</code> — контейнеры-инструменты в compose (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. При первом запуске trivy загружается база — подождите.</div>
   <div class="box bad"><b>Внимание:</b> выполните <b>T1</b> <b>до</b> изменения Dockerfile. <code>cosign.key</code> — для лабы; в git не кладите.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 4 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 4 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="T1"><p>Соберите <code>shop:1.0</code> (уязвимый Dockerfile); отчёт trivy запишите в <code>trivy-before.json</code> (HIGH/CRITICAL).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T1</code></div><details><summary>Подсказка</summary><div class="hint"><code>--format json -o trivy-before.json</code></div></details></div>
 <div class="task" data-id="T2"><p>Исправьте Dockerfile и <code>requirements.txt</code> и соберите <code>shop:2.0</code>: новый base, новые пакеты, <code>apt upgrade</code>, non-root <code>USER</code>. trivy не должен ничего находить.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T2</code></div><details><summary>Подсказка</summary><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></details></div>
 <div class="task" data-id="T3"><p><b>SBOM:</b> создайте CycloneDX <code>sbom.json</code> для <code>shop:2.0</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T3</code></div><details><summary>Подсказка</summary><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 4 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 4 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="T4"><p><b>Gate:</b> дополните <code>scan-gate.sh</code>: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint"><code>--exit-code 1</code>; верните код выхода</div></details></div>
 <div class="task" data-id="T5"><p>Отправьте <code>shop:2.0</code> в <code>localhost:5000/shop:2.0</code> (push); полную ссылку с digest запишите в <code>pinned-image.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>Docker-Content-Digest</code> — в ответе registry</div></details></div>
 <div class="task" data-id="T6"><p><b>cosign:</b> пара ключей; подпишите <code>shop:2.0</code> по digest; неподписанный <code>shop:1.0</code> тоже должен быть в registry — verify должен проходить только для 2.0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part4-lab.sh --check T6</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>4.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — сравните через trivy <code>python:3.12-alpine</code> и <code>python:3.12-slim</code>: число уязвимостей и размер image (<code>docker image ls</code>). Какой выберете и почему?</li><li><b>2. Понятие</b> — в чём разница между SBOM и сканером trivy? Что быстрее ответит в день объявления новой уязвимости?</li><li><b>3. Понятие</b> — почему подпись ставится на digest, а не на tag? Что будет, если tag изменится?</li></ul>
@@ -684,22 +684,22 @@ $ cd ~/devsecops-lab/5-iac-policy
 $ docker compose run --rm checkov -d terraform --compact --quiet</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>checkov</code>, <code>trivy</code>, <code>conftest</code> — контейнеры-инструменты в compose. Ничего не deploy-ится в облако: проверяются только файлы. <code>samples/</code> — неизменная уязвимая копия (для проверки gate).</div>
   <div class="box bad"><b>Внимание:</b> выполните <b>P1</b> <b>до</b> исправления <code>terraform/</code>.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 5 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 5 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="P1"><p>Просканируйте <code>terraform/</code> через checkov; JSON запишите в <code>checkov-before.json</code> (≥ 15 failed).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P1</code></div><details><summary>Подсказка</summary><div class="hint"><code>-o json &gt; checkov-before.json</code> (с <code>-T</code>)</div></details></div>
 <div class="task" data-id="P2"><p>Исправьте 5 критических находок: <code>CKV_AWS_24</code>, <code>_20</code>, <code>_16</code>, <code>_17</code>, <code>CKV2_AWS_6</code> (skip не использовать).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P2</code></div><details><summary>Подсказка</summary><div class="hint">CIDR · <code>acl</code> · <code>storage_encrypted</code> · <code>publicly_accessible</code> · public access block</div></details></div>
 <div class="task" data-id="P3"><p>Просканируйте <code>docker/</code> через <code>trivy config</code> (MEDIUM+) и исправьте Dockerfile.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P3</code></div><details><summary>Подсказка</summary><div class="hint">tag image и <code>USER</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 5 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 5 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="P4"><p><b>Policy as code:</b> <code>policy/k8s.rego</code> — 3 правила (<code>:latest</code>, <code>resources.limits</code>, label <code>team</code>). В <code>bad.yaml</code> ≥ 3 ошибки, в <code>good.yaml</code> — 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P4</code></div><details><summary>Подсказка</summary><div class="hint">скопируйте из <code>k8s.rego.template</code></div></details></div>
 <div class="task" data-id="P5"><p><b>Исключение:</b> для SG egress (<code>CKV_AWS_382</code>) — <code>#checkov:skip=…:причина</code> (причина ≥ 15 символов). Результат: failed 0, skipped 1.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P5</code></div><details><summary>Подсказка</summary><div class="hint">комментарий перед блоком <code>egress</code></div></details></div>
 <div class="task" data-id="P6"><p><b>IaC gate:</b> дополните <code>iac-gate.sh</code>: <code>./iac-gate.sh terraform</code> → 0; <code>./iac-gate.sh samples/terraform</code> → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part5-lab.sh --check P6</code></div><details><summary>Подсказка</summary><div class="hint"><code>--check "$CHECKS"</code>; верните код выхода checkov</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>5.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — напишите ещё одно правило Rego: <code>replicas</code> не меньше 2. В <code>bad.yaml</code> (replicas: 1) оно должно срабатывать, в <code>good.yaml</code> — молчать.</li><li><b>2. Понятие</b> — разница между сканером (checkov) и policy as code (conftest): когда выберете какой?</li><li><b>3. Понятие</b> — почему опасен <code>#checkov:skip</code> без причины? Что вы потребуете на review?</li></ul>
@@ -876,22 +876,22 @@ $ kind create cluster --name sec
 $ kubectl apply -f k8s/insecure.yaml</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Всё в локальном кластере (<code>sec</code>), облако не нужно. В первый раз загружается <code>python:3.12-slim</code>. По окончании: <code>kind delete cluster --name sec</code>.</div>
   <div class="box bad"><b>Внимание:</b> задания последовательные: после K2 в <b>K3</b> вы закаляете уязвимый pod — иначе новый pod не создастся.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 6 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 6 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужны <code>kind</code> и <code>kubectl</code>.</p>
 <div class="tasks">
 <div class="task" data-id="K1"><p>Создайте кластер kind <code>sec</code>, примените <code>k8s/insecure.yaml</code>: Deployment <code>shop</code> готов.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K1</code></div><details><summary>Подсказка</summary><div class="hint"><code>kind create cluster --name sec</code></div></details></div>
 <div class="task" data-id="K2"><p>На namespace <code>shop</code> — <code>enforce=restricted</code>. Проверьте <code>k8s/test-pod.yaml</code> через <code>--dry-run=server</code> — должен быть отклонён.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K2</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></details></div>
 <div class="task" data-id="K3"><p><code>k8s/secure.yaml</code>: копия <code>insecure.yaml</code> с полным <code>securityContext</code>. Примените — pod Running.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K3</code></div><details><summary>Подсказка</summary><div class="hint"><code>runAsNonRoot</code>, <code>runAsUser</code>, <code>capabilities</code>, <code>seccompProfile</code> ...</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 6 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 6 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужны <code>kind</code> и <code>kubectl</code>.</p>
 <div class="tasks">
 <div class="task" data-id="K4"><p>Примените <code>k8s/clients.yaml</code>. <code>k8s/netpol.yaml</code>: default-deny + только <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K4</code></div><details><summary>Подсказка</summary><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></details></div>
 <div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (только <code>pods</code>: get, list), RoleBinding. В <code>secure.yaml</code> — SA и <code>automountServiceAccountToken: false</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K5</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></details></div>
 <div class="task" data-id="K6"><p><b>Admission:</b> <code>k8s/policy.yaml</code> (из template): <code>replicas</code> не больше 3. <code>replicas: 5</code> — отклонить, <code>2</code> — пропустить.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part6-lab.sh --check K6</code></div><details><summary>Подсказка</summary><div class="hint"><code>expression: "object.spec.replicas &lt;= 3"</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>kind delete cluster --name sec</code>.</div>
 <h3><small>6.16</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — ещё одна NetworkPolicy: закройте и <code>Egress</code> (<code>policyTypes: [Ingress, Egress]</code>), разрешите pod выход только на нужный адрес. Объясните, почему DNS нужно открывать отдельно.</li><li><b>2. Понятие</b> — conftest (Урок 5) и правило admission внутри кластера: зачем нужны оба? Какой пробел остаётся, если нет одного из них?</li><li><b>3. Понятие</b> — <code>enforce</code>, <code>audit</code>, <code>warn</code>: составьте план перевода существующих 30 namespace на <code>restricted</code> — с какого режима начнёте и почему?</li></ul>
@@ -1041,22 +1041,22 @@ $ cd ~/devsecops-lab/7-dast-compliance
 $ docker compose up -d --build --wait</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>app</code> — shop-api из Урока 1, уязвимости исправлены, но заголовков и аудита нет. <code>zap</code> — контейнер-инструмент (image ~2 GB: первая загрузка долгая). <code>app-bad</code> — неизменная копия без заголовков (для проверки gate). ZAP направляется <b>только</b> на эти сервисы.</div>
   <div class="box bad"><b>Внимание:</b> выполните <b>D1</b> <b>до</b> исправления <code>app/main.py</code>.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 7 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 7 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="D1"><p>Просканируйте <code>http://app:8000</code> через ZAP baseline; результат — <code>reports/zap-before.json</code> (есть находки 10038, 10020, 10021).</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D1</code></div><details><summary>Подсказка</summary><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></details></div>
 <div class="task" data-id="D2"><p>В <code>app/main.py</code> — middleware: в <b>каждый</b> ответ (и в 404) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D2</code></div><details><summary>Подсказка</summary><div class="hint"><code>@app.middleware("http")</code>, затем <code>docker compose up -d --build --wait</code></div></details></div>
 <div class="task" data-id="D3"><p>Запустите ZAP заново на исправленном приложении: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 не должны остаться.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D3</code></div><details><summary>Подсказка</summary><div class="hint"><code>-J reports/zap-after.json</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Урок 7 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Урок 7 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>devsecops-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="D4"><p><b>DAST gate:</b> в <code>zap.conf</code> 10038, 10020, 10021 — <code>FAIL</code>; дополните <code>dast-gate.sh</code>: <code>./dast-gate.sh http://app:8000</code> → 0; для <code>http://app-bad:8000</code> без заголовков → не 0.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D4</code></div><details><summary>Подсказка</summary><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (проверка ~2 минуты)</div></details></div>
 <div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — строка JSON (<code>ts, event, user, ip, outcome</code>). События: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Паролей и token нет.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D5</code></div><details><summary>Подсказка</summary><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></details></div>
 <div class="task" data-id="D6"><p><b>Compliance:</b> в <code>compliance.md</code> для 6 контролей — практика (какой урок) и доказательство; среди доказательств — <code>reports/zap-after.json</code> и audit log.</p><div class="chk">ПРОВЕРКА <code>./devsecops-part7-lab.sh --check D6</code></div><details><summary>Подсказка</summary><div class="hint">доказательство — файл или <code>docker compose logs app | grep …</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. По окончании: <code>docker compose down -v</code>.</div>
 <h3><small>7.16</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет)</b> — для <code>90004</code> (Cross-Origin-Embedder-Policy) добавьте заголовки <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> или поставьте <code>IGNORE</code> в <code>zap.conf</code> — с причиной. Что вы выбрали и почему?</li><li><b>2. Понятие</b> — почему DAST не заменяет SAST? Приведите по два примера уязвимостей, которые находит каждый.</li><li><b>3. Понятие</b> — что не записывается в audit log и почему? Как по логу восстановить атаку на аккаунт Alice?</li></ul>

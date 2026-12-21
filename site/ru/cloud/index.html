@@ -126,8 +126,8 @@ $ ./cloud-part1-lab.sh --target local --check C1</pre>
     <tr><td>В policy <code>"Resource": "*"</code> и <code>"Action": "*"</code></td><td>точное действие и точный ARN</td><td>Одна ошибка — открывается весь аккаунт.</td></tr>
     <tr><td>Начинать без бюджета</td><td>сначала бюджет, потом ресурсы</td><td>Забытый ресурс к концу месяца даст неожиданный счёт.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · C1–C5 — аккаунт, IAM и бюджет</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · C1–C5 — аккаунт, IAM и бюджет</h3></summary>
     <p>Скрипт: <code>cloud-part1-lab.sh</code>. Подготовьте среду один раз: <code>./cloud-part1-lab.sh --setup C</code> (LocalStack и папка <code>~/cloud-lab</code>). Текст задания — <code>--task C1</code>, подсказка — <code>--hint C1</code>, проверка — <code>--check C1</code> (по умолчанию <code>--target local</code>). C4 (бюджет) — только <code>--target aws</code>. Начать всё заново: <code>--reset</code>. Лабы следующих разделов тоже опираются на этот LocalStack.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -137,7 +137,7 @@ $ ./cloud-part1-lab.sh --target local --check C1</pre>
       <div class="task" data-id="C4"><p>Бюджет <code>lab-budget</code> — месячный лимит <code>$5</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --target aws --check C4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws budgets create-budget --account-id &lt;ACCOUNT&gt; --budget file://budget.json</code> (<code>BudgetLimit</code> 5 USD, <code>TimeUnit</code> MONTHLY; только <code>--target aws</code>)</div></details></div>
       <div class="task" data-id="C5"><p>Прочитайте <code>~/cloud-lab/c5/policy.json</code> (структура как в 1.5): есть ли в <code>Resource</code> символ <code>*</code>? Запишите ответ в <code>~/cloud-lab/javoblar1.txt</code> как <code>C5: ha</code> или <code>C5: yoq</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part1-lab.sh --check C5</code></div><details><summary>Подсказка</summary><div class="hint">посмотрите строку <code>Resource</code> в policy</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Включите MFA, убедитесь, что access key для root нет, создайте второго user (<code>lab-dev</code>), выдайте ему права через <code>Group</code>.</li><li><b>2. Чтение policy.</b> Добавьте в <code>.gitignore</code> своего репозитория <code>.aws/</code> и <code>*.pem</code>, одним предложением напишите, зачем это.</li></ul>
 <p class="later">Следующий раздел: EC2 — серверы, AMI, key pair, Security Group, user data, EBS.</p>
@@ -227,8 +227,8 @@ $ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/
     <tr><td>Volume и instance в разных AZ</td><td>одна и та же AZ</td><td>EBS подключается только в своей зоне.</td></tr>
     <tr><td>Лаба закончена — instance и volume остались</td><td><code>terminate-instances</code> + <code>delete-volume</code></td><td>Забытый ресурс списывает деньги каждый час.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · E1–E5 — key pair, Security Group, instance, user data, EBS</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · E1–E5 — key pair, Security Group, instance, user data, EBS</h3></summary>
     <p>Скрипт: <code>cloud-part2-lab.sh</code>. Первый раз: <code>./cloud-part2-lab.sh --setup E</code>. Все проверки — в <code>--target local</code> (состояние API); настоящий SSH проверьте вручную в AWS.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -238,7 +238,7 @@ $ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/
       <div class="task" data-id="E4"><p>Создайте instance <code>lab-boot</code>, передайте ему <code>~/cloud-lab/e4/boot.sh</code> как user data.</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E4</code></div><details><summary>Подсказка</summary><div class="hint"><code>--user-data file://…/boot.sh</code></div></details></div>
       <div class="task" data-id="E5"><p>Создайте EBS volume <code>lab-data</code> на 1 ГиБ и подключите к <code>lab-web</code> как <code>/dev/sdf</code> (в одной AZ).</p><div class="chk">ПРОВЕРКА <code>./cloud-part2-lab.sh --target local --check E5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-volume</code>, затем <code>attach-volume</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>2.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>boot.sh</code> команду установки <code>nginx</code>. Запустите в настоящем AWS и проверьте в браузере.</li><li><b>2. Риск.</b> Почему опасно открывать порт 22 на <code>0.0.0.0/0</code>? Напишите одним предложением.</li></ul>
 <p class="later">Следующий раздел: VPC — subnet, route table, Internet Gateway, NAT gateway.</p>
@@ -316,8 +316,8 @@ $ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-
     <tr><td>Веб-сервер в private subnet с public IP</td><td>БД — private, веб — public</td><td>Открыть путь снаружи в private subnet — нарушить изоляцию.</td></tr>
     <tr><td>Лаба закончена — NAT и EIP остались</td><td><code>delete-nat-gateway</code>, освободите адрес</td><td>NAT берёт плату по часам.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · V1–V5 — VPC, subnet, IGW, NAT, route</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · V1–V5 — VPC, subnet, IGW, NAT, route</h3></summary>
     <p>Скрипт: <code>cloud-part3-lab.sh</code>. Проверки — <code>--target local</code>. Цепочка: V1 → V2 → V3 (IGW + public route) → V4 (NAT) → V5 (private route). Каждое задание использует ресурс предыдущего.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -327,7 +327,7 @@ $ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-
       <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> в subnet <code>lab-public</code> (с EIP).</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V4</code></div><details><summary>Подсказка</summary><div class="hint"><code>allocate-address --domain vpc</code>, затем <code>create-nat-gateway</code></div></details></div>
       <div class="task" data-id="V5"><p>В <code>lab-private-rt</code> маршрут <code>0.0.0.0/0 → nat</code>, привязан к subnet <code>lab-private</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part3-lab.sh --target local --check V5</code></div><details><summary>Подсказка</summary><div class="hint">target route: <code>--nat-gateway-id</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.10</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Перенесите instance <code>lab-web</code> в subnet <code>lab-public</code> (создайте новый instance), подстройте SG под <code>lab-vpc</code>.</li><li><b>2. Понятие.</b> Почему веб-сервер в private subnet не должен получать public IP? Напишите одним предложением.</li></ul>
 <p class="later">Следующий раздел: S3 — bucket, объект, versioning, lifecycle, policy.</p>
@@ -410,8 +410,8 @@ $ aws ec2 create-snapshot --volume-id vol-XXXX \
     <tr><td>В policy только <code>Allow</code>, HTTP тоже открыт</td><td><code>Deny</code> + <code>aws:SecureTransport</code></td><td>Незашифрованные запросы видны в сети.</td></tr>
     <tr><td>Считать snapshot «стратегией бэкапа»</td><td>расписание + срок хранения (AWS Backup)</td><td>Одна вручную снятая копия — не план.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3></summary>
     <p>Скрипт: <code>cloud-part4-lab.sh</code> (<code>--setup B</code> — проверяет среду). Для B5 нужен volume <code>lab-data</code> из раздела 2. AWS Backup в лабе нет.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -421,7 +421,7 @@ $ aws ec2 create-snapshot --volume-id vol-XXXX \
       <div class="task" data-id="B4"><p>Bucket policy: запросы не по HTTPS — <code>Deny</code> (<code>aws:SecureTransport</code>).</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B4</code></div><details><summary>Подсказка</summary><div class="hint"><code>put-bucket-policy --policy file://…</code></div></details></div>
       <div class="task" data-id="B5"><p>Snapshot volume <code>lab-data</code> (раздел 2, E5) с именем <code>lab-snap</code>.</p><div class="chk">ПРОВЕРКА <code>./cloud-part4-lab.sh --target local --check B5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-snapshot --volume-id …</code>, тег <code>Name=lab-snap</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Загрузите <code>report.txt</code> дважды, затем восстановите старую версию (удалив delete marker).</li><li><b>2. Понятие.</b> Чем snapshot отличается от AWS Backup? Напишите двумя предложениями.</li></ul>
 <p class="later">Следующий раздел: ELB и Auto Scaling, Route 53, CloudFront.</p>
@@ -500,8 +500,8 @@ $ aws route53 create-health-check --caller-reference hc-1 \
     <tr><td>Длинный TTL, потом смена адреса</td><td>перед сменой сократите TTL</td><td>Старый адрес надолго остаётся в кеше.</td></tr>
     <tr><td>Лаба закончена — ALB и ASG остались</td><td>сначала удалите ASG, потом ALB</td><td>Оба берут плату по часам.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · L1–L5 — Route 53 (локально), ALB и Auto Scaling (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · L1–L5 — Route 53 (локально), ALB и Auto Scaling (AWS)</h3></summary>
     <p>Скрипт: <code>cloud-part5-lab.sh</code> (<code>--setup L</code>). L1–L3 — <code>--target local</code>; L4–L5 — только <code>--target aws</code>. Для L4–L5 нужны subnet <code>lab-public</code> и <code>lab-private</code> из раздела 3 (в AWS).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -511,7 +511,7 @@ $ aws route53 create-health-check --caller-reference hc-1 \
       <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — в subnet <code>lab-public</code> и <code>lab-private</code> (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target aws --check L4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></details></div>
       <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, подключён к target group <code>lab-tg</code> (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part5-lab.sh --target aws --check L5</code></div><details><summary>Подсказка</summary><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.9</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>lab-asg</code> scaling policy по CPU (target 50 %). Проверьте в настоящем AWS.</li><li><b>2. Понятие.</b> Зачем нужен health check? Что будет без load balancer? Напишите двумя предложениями.</li></ul>
 <p class="later">Следующий раздел: RDS, DynamoDB, Secrets Manager, CloudWatch.</p>
@@ -594,8 +594,8 @@ $ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
     <tr><td>У log group нет retention</td><td><code>put-retention-policy</code></td><td>Бессрочное хранение — счёт растёт.</td></tr>
     <tr><td>Лаба закончена — <code>lab-db</code> остался</td><td>удалите (<code>delete-db-instance</code>)</td><td>RDS берёт плату по часам; snapshot тоже.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · D1–D6 — DynamoDB, Secrets Manager, лог; RDS и alarm (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · D1–D6 — DynamoDB, Secrets Manager, лог; RDS и alarm (AWS)</h3></summary>
     <p>Скрипт: <code>cloud-part6-lab.sh</code> (<code>--setup D</code>). D1–D4 — <code>--target local</code>; D5 и D6 — только <code>--target aws</code> (RDS создаётся 10–15 минут и стоит денег — после лабы удалите).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -606,7 +606,7 @@ $ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
       <div class="task" data-id="D5"><p>RDS PostgreSQL <code>lab-db</code>: <code>db.t3.micro</code>, не public (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target aws --check D5</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws rds create-db-instance --no-publicly-accessible</code></div></details></div>
       <div class="task" data-id="D6"><p>Alarm <code>lab-db-cpu</code> для CPU <code>lab-db</code>, порог 80 % (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part6-lab.sh --target aws --check D6</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws cloudwatch put-metric-alarm --namespace AWS/RDS</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.9</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Настройте создание final snapshot при удалении <code>lab-db</code> (<code>--final-db-snapshot-identifier</code>). Проверьте в настоящем AWS и по окончании удалите.</li><li><b>2. Понятие.</b> В каком случае вы выберете DynamoDB, а в каком RDS? Напишите двумя предложениями.</li></ul>
 <p class="later">Следующий раздел: Lambda, SQS/SNS, ECS/EKS (обзор), Well-Architected и расходы.</p>
@@ -682,8 +682,8 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
     <tr><td>Ресурс без тегов</td><td><code>Name</code>, <code>Env</code>, <code>Owner</code></td><td>Непонятно, на кого записывать расходы.</td></tr>
     <tr><td>Лаба закончена, ресурсы остались</td><td>составить список всего и удалить</td><td>Забытые EC2, NAT, RDS, EBS, snapshot — счёт каждый месяц.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · F1–F4 — SQS, SNS (локально), Lambda (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · F1–F4 — SQS, SNS (локально), Lambda (AWS)</h3></summary>
     <p>Скрипт: <code>cloud-part7-lab.sh</code> (<code>--setup F</code>). F1–F3 — <code>--target local</code>; F4 — только <code>--target aws</code> (Lambda локально не запускается). ECS/EKS и Well-Architected в лабе нет.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -692,7 +692,7 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
       <div class="task" data-id="F3"><p>Отправьте сообщение в SNS — в <code>lab-jobs</code> должно появиться хотя бы 1 сообщение.</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target local --check F3</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></details></div>
       <div class="task" data-id="F4"><p>Создайте Lambda <code>lab-fn</code> (python3.12) с execution role (в AWS).</p><div class="chk">ПРОВЕРКА <code>./cloud-part7-lab.sh --target aws --check F4</code></div><details><summary>Подсказка</summary><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.10</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Well-Architected.</b> Оцените архитектуру <code>lab-web</code> / <code>lab-db</code> / <code>lab-vpc</code> из разделов 1–6 по 6 столпам: по одной сильной и одной слабой стороне в каждом.</li><li><b>2. Итоговое.</b> Составьте список всех ресурсов <code>lab-*</code> в аккаунте и напишите команду удаления каждого.</li></ul>
 <p class="later">Следующий раздел: облачная архитектура — сборка отказоустойчивой системы из этих сервисов (без лабы).</p>

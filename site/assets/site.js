@@ -63,7 +63,7 @@
     const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
     const keys = [...forms.keys()].sort((a, b) => b.length - a.length);
     const re = new RegExp("(^|[^\\w/~^.\\-])(" + keys.map(reEsc).join("|") + ")(?![\\w/~^\\-]|\\.\\w)", "g");
-    const SKIP = "pre,svg,h1,h2,h3,h4,h5,h6,a,button,label,script,style,summary,details:not([open]),.sec-head,.later,.cp,.tip,table.tbl th";
+    const SKIP = "pre,svg,h1,h2,h3,h4,h5,h6,a,button,label,script,style,summary,details:not([open]):not(.lab):not(.files),.sec-head,.later,.cp,.tip,table.tbl th";
     const mk = (tag, text, d) => {
       const el = document.createElement(tag);
       el.className = "tip";
@@ -208,5 +208,16 @@
   if (burger) burger.addEventListener("click", () => body.classList.toggle("nav"));
   if (toc) toc.addEventListener("click", (e) => { if (e.target.closest("a")) body.classList.remove("nav"); });
 
-  if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 50); }
+  // LAB va «Fayllar» — yopiq accordion: #havola (mundarija, matn ichidagi, tashqi) tegishli blokni ochadi
+  const openFor = (el) => { for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; };
+  const byHash = (h) => (h && h.length > 1 ? document.getElementById((() => { try { return decodeURIComponent(h.slice(1)); } catch (_) { return h.slice(1); } })()) : null);
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) openFor(byHash(a.getAttribute("href")));
+  });
+  // chop etish: yopiq LAB/Fayllar bloklari vaqtincha ochiladi
+  addEventListener("beforeprint", () => $$("details.lab,details.files").forEach((d) => { if (!d.open) { d.open = true; d.dataset.po = "1"; } }));
+  addEventListener("afterprint", () => $$("details[data-po]").forEach((d) => { d.open = false; delete d.dataset.po; }));
+  addEventListener("hashchange", () => { const t = byHash(location.hash); if (t) { openFor(t); t.scrollIntoView(); } });
+  if (location.hash) { const t = byHash(location.hash); if (t) { openFor(t); setTimeout(() => t.scrollIntoView(), 50); } }
 })();

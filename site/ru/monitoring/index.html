@@ -43,8 +43,8 @@
 <div class="box bad"><span class="lbl">Внимание</span>Лаб-стеки работают в локальном Docker и после завершения очищаются командой <code>docker compose down -v</code>. Для алертов и сообщений нужно подождать ~1–2 минуты.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip, в конце — инцидент модуля. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>--check</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shop-logs.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>5.8 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/1-shop-logs.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-prometheus-stack.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>7.5 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/2-prometheus-stack.zip" download>⬇ Скачать</a></div>
@@ -55,7 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-tracing-k8s.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>11.5 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/7-tracing-k8s.zip" download>⬇ Скачать</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>8-incident-chaos.zip</b><span>Практический проект: распакуйте (<code>unzip</code>), работайте по <code>README.md</code>. Проверка: <code>./lab.sh --check all</code>.</span><small>14.9 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/8-incident-chaos.zip" download>⬇ Скачать</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>сломанный стек monitoring, 10 заданий (I1–I10). После исправления <code>./incident.sh --check all</code> должен показать ✓ у всех.</span><small>13.3 KB · внутри <code>README.md</code></small></div><a class="dl-btn" href="../../monitoring/files/incident.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="kirish-slo" data-n="01" data-sum="observability, три сигнала (метрика / лог / трейс), SLI, SLO, SLA, error budget, burn rate">
@@ -135,21 +135,21 @@ $ docker compose up -d --build
 $ ./load.sh
 $ docker compose logs --no-log-prefix app | tail</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>docker compose</code> — Docker · Урок 7, <code>grep</code> — Linux · Урок 4. Каждый 10-й запрос <code>/checkout</code> возвращает <code>500</code> — расчёт получается точным.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 1 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 1 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="M1"><p>В папке проекта поднимите стек: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> должен отвечать.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="M2"><p>Запустите <code>./load.sh</code>. По логам посчитайте <b>SLI</b> (процент успешных запросов) и запишите в <code>sli.txt</code> (например <code>97.5</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M2</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — ошибки; <code>grep -c 'HTTP/1.1"'</code> — все</div></details></div>
 <div class="task" data-id="M3"><p>Для <b>SLO 99.9% / 30 дней</b> посчитайте error budget в минутах и запишите в <code>budget.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M3</code></div><details><summary>Подсказка</summary><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 1 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 1 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part1-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="M4"><p>В <code>signals.txt</code> запишите сигнал для 4 сценариев (<code>metrika</code>, <code>log</code> или <code>treys</code>), по одному в строке: <code>1=...</code>. Сценарии: <b>1</b> выросла ли доля ошибок за последние 5 минут · <b>2</b> почему не оплачен заказ №4821 · <b>3</b> запрос 240 мс, какой сервис медленный · <b>4</b> как растёт память за сутки.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M4</code></div><details><summary>Подсказка</summary><div class="hint">тренд/доля — метрика; детали одного события — лог; путь по сервисам — трейс</div></details></div>
 <div class="task" data-id="M5"><p>Посчитайте <b>burn rate</b>: текущая доля ошибок / доля ошибок, допустимая SLO. Запишите в <code>burn.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part1-lab.sh --check M5</code></div><details><summary>Подсказка</summary><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI разделите на 100</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>1.10</small>Домашнее задание</h3>
@@ -249,22 +249,22 @@ $ cd ~/monitoring-lab/2-prometheus-stack
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:8000/metrics | head</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Prometheus: <code>http://127.0.0.1:9090</code>. После изменения конфигурации — <code>docker compose restart prometheus</code>. В лабе <code>scrape_interval</code> равен 5 с.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 2 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 2 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="P1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Должны открываться <code>http://127.0.0.1:9090</code> и <code>http://127.0.0.1:8000/metrics</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="P2"><p>По строкам <code># TYPE</code> в <code>/metrics</code> заполните <code>metrics.txt</code>: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P2</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></details></div>
 <div class="task" data-id="P3"><p>Добавьте в <code>prometheus.yml</code> job <code>shop-api</code> (target <code>app:8000</code>), перезапустите Prometheus. <code>up{job="shop-api"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P3</code></div><details><summary>Подсказка</summary><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 2 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 2 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part2-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="P4"><p>Добавьте в <code>prometheus.yml</code> job <code>node</code> (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P4</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></details></div>
 <div class="task" data-id="P5"><p><code>docker compose stop app</code>, подождите ~15 секунд, увидьте в Prometheus <code>up{job="shop-api"}</code> = 0; запишите <code>0</code> в <code>up.txt</code>. Затем <code>docker compose start app</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P5</code></div><details><summary>Подсказка</summary><div class="hint">В Status → Targets <code>shop-api</code> станет красным</div></details></div>
 <div class="task" data-id="P6"><p>Готовый job <code>blackbox</code>: посмотрите значение <code>probe_success{job="blackbox"}</code> и запишите в <code>probe.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part2-lab.sh --check P6</code></div><details><summary>Подсказка</summary><div class="hint">В Graph: <code>probe_success{job="blackbox"}</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>2.10</small>Домашнее задание</h3>
@@ -360,22 +360,22 @@ $ docker compose restart prometheus</pre>
 $ cd ~/monitoring-lab/3-promql
 $ docker compose up -d --build</pre>
   <div class="box info"><span class="lbl">Напоминание</span>В стеке сервис <code>loadgen</code> сам создаёт трафик. <b>Подождите ~3 минуты</b>, затем пробуйте запросы в <code>http://127.0.0.1:9090</code> → Graph. Запишите запрос в файл <code>qN.promql</code> — <code>lab.sh</code> выполнит его в Prometheus.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 3 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 3 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="Q1"><p><code>q1.promql</code>: средняя скорость всех запросов в секунду (последние 5 минут), <b>одно</b> число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q1</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></details></div>
 <div class="task" data-id="Q2"><p><code>q2.promql</code>: доля ответов 5xx (скорость 5xx / общая скорость), 5 минут, одно число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q2</code></div><details><summary>Подсказка</summary><div class="hint">числитель — через <code>status=~"5.."</code>, знаменатель — все запросы</div></details></div>
 <div class="task" data-id="Q3"><p><code>q3.promql</code>: скорость запросов в разрезе <code>route</code> (по одному результату на каждый route).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q3</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 3 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 3 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part3-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="Q4"><p><code>q4.promql</code>: задержка 95-го перцентиля для <code>/products</code> (в секундах), 5 минут, через <code>histogram_quantile</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q4</code></div><details><summary>Подсказка</summary><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></details></div>
 <div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = выражение из Q1. Добавьте в <code>prometheus.yml</code> <code>rule_files</code>, <code>promtool check rules</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q5</code></div><details><summary>Подсказка</summary><div class="hint"><code>groups → name → rules → record / expr</code></div></details></div>
 <div class="task" data-id="Q6"><p><code>q6.promql</code>: <b>количество</b> ответов 5xx за последние 2 минуты (<code>increase</code>), одно число.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part3-lab.sh --check Q6</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>3.10</small>Домашнее задание</h3>
@@ -466,22 +466,22 @@ providers:
 $ cd ~/monitoring-lab/4-grafana
 $ docker compose up -d --build</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Grafana: <code>http://127.0.0.1:3000</code>. В лабе логин не требуется — <b>только для лабы</b>. <code>loadgen</code> сам создаёт трафик. Файл datasource <b>пишете вы</b>; dashboard <code>shop.json</code> вначале пуст.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 4 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 4 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="G1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Grafana должна открываться на <code>http://127.0.0.1:3000</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: datasource Prometheus (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Затем <code>docker compose restart grafana</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G2</code></div><details><summary>Подсказка</summary><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></details></div>
 <div class="task" data-id="G3"><p>В дашборде «Shop API» (<code>uid shop-api</code>) панель «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G3</code></div><details><summary>Подсказка</summary><div class="hint">Не включайте «Export for sharing externally»</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 4 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 4 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part4-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="G4"><p><b>RED</b>: в <code>shop.json</code> ещё 2 панели — Errors (доля 5xx, <code>status=~"5.."</code>) и Duration (<code>histogram_quantile</code>). Всего не менее 3 панелей.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G4</code></div><details><summary>Подсказка</summary><div class="hint">Запросы Q2 и Q4 из Урока 3</div></details></div>
 <div class="task" data-id="G5"><p>Добавьте переменную <code>route</code> (<code>label_values(http_requests_total, route)</code>), используйте <code>$route</code> хотя бы в одной панели.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G5</code></div><details><summary>Подсказка</summary><div class="hint">Dashboard settings → Variables → Add variable</div></details></div>
 <div class="task" data-id="G6"><p>Во всех <code>rate(...)</code> вместо ручного <code>[5m]</code> используйте <code>$__rate_interval</code>. Сохраните JSON заново.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part4-lab.sh --check G6</code></div><details><summary>Подсказка</summary><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>4.10</small>Домашнее задание</h3>
@@ -602,22 +602,22 @@ $ cd ~/monitoring-lab/5-alertmanager
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:5001/received</pre>
   <div class="box info"><span class="lbl">Напоминание</span><code>sink</code> — «поддельный Telegram»: записывает пришедшие сообщения. Порядок: сначала A2–A4, затем A5–A6. После изменения файла — <code>docker compose restart prometheus alertmanager</code>; для alert подождите ~2 минуты.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 5 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 5 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="A1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Должны открываться Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — доля 5xx (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. В <code>prometheus.yml</code> добавьте <code>rule_files</code> и <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A2</code></div><details><summary>Подсказка</summary><div class="hint">Чтобы alert перешёл в firing, нужно ~1.5 минуты</div></details></div>
 <div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), остальные → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A3</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 5 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 5 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part5-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="A4"><p>Второй alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. Он должен приходить на <code>/team</code> у sink.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></details></div>
 <div class="task" data-id="A5"><p>Создайте <b>silence</b> на 1 час для <code>LatencyHigh</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></details></div>
 <div class="task" data-id="A6"><p><code>inhibit_rules</code>: пока critical в firing, warning не отправляется (<code>equal: [service]</code>; у обоих alert label <code>service: shop</code>). <code>amtool check-config</code>, restart.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part5-lab.sh --check A6</code></div><details><summary>Подсказка</summary><div class="hint">source: critical, target: warning</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>5.11</small>Домашнее задание</h3>
@@ -719,22 +719,22 @@ $ cd ~/monitoring-lab/6-loki
 $ docker compose up -d --build
 $ docker compose logs app | tail</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Loki готов через ~30 секунд. В <code>config.alloy</code> готов только <code>loki.write</code> — остальное пишете вы; после изменения <code>docker compose restart alloy</code>. LogQL — в файлы <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code>.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 6 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 6 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="L1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) и Alloy (<code>:12345</code>) должны работать; убедитесь в <code>docker compose logs app</code>, что приложение пишет JSON-лог.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose logs app | tail</code></div></details></div>
 <div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) и <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Перезапустите Alloy.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L2</code></div><details><summary>Подсказка</summary><div class="hint">Начало цепочки со слайда «04 · Конфигурация Alloy»: file_match → source → write</div></details></div>
 <div class="task" data-id="L3"><p><code>l3.logql</code>: только строки с <code>level=error</code> (<code>| json</code> и фильтр), последние 15 минут.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L3</code></div><details><summary>Подсказка</summary><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 6 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 6 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part6-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="L4"><p><code>l4.logql</code>: <b>количество</b> error-строк за последнюю 1 минуту (<code>count_over_time</code>, одно число через <code>sum</code>).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L4</code></div><details><summary>Подсказка</summary><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></details></div>
 <div class="task" data-id="L5"><p>Добавьте в <code>config.alloy</code> <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>): <code>level</code> должен стать label; направьте <code>forward_to</code> у source на него.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L5</code></div><details><summary>Подсказка</summary><div class="hint">После restart подождите новые строки (~30 с)</div></details></div>
 <div class="task" data-id="L6"><p><code>l6.logql</code>: строка лога, где заказ №10 не прошёл (<code>order_id=10</code>, error). Причину (<code>reason</code>) запишите в <code>reason.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part6-lab.sh --check L6</code></div><details><summary>Подсказка</summary><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>6.11</small>Домашнее задание</h3>
@@ -821,23 +821,23 @@ $ cd ~/monitoring-lab/7-tracing-k8s
 $ docker compose up -d --build          # A) treys
 $ kind create cluster --name mon         # B) Kubernetes</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Tempo готов через ~30 секунд (затем <code>./load.sh</code>). Для кластера Docker нужно ≥ 4 ГБ RAM. <code>helm install</code> занимает 2–4 минуты; подключение ServiceMonitor — ~2 минуты. После завершения: <code>docker compose down -v</code> и <code>kind delete cluster --name mon</code>.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 7 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 7 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="T1"><p>Поднимите стек трейсинга: <code>docker compose up -d --build</code>; когда Tempo (<code>:3200/ready</code>) готов, запустите <code>./load.sh</code>. Трейсы должны появиться в Tempo.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T1</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></details></div>
 <div class="task" data-id="T2"><p>Найдите в Tempo trace <code>POST /checkout</code> (shop-api + payments); запишите traceID в <code>trace.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T2</code></div><details><summary>Подсказка</summary><div class="hint"><code>/api/search?tags=service.name%3Dshop-api</code>, поле <code>rootTraceName</code></div></details></div>
 <div class="task" data-id="T3"><p>Какой сервис в этом trace занимает больше всего времени? Запишите имя в <code>slow.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T3</code></div><details><summary>Подсказка</summary><div class="hint">сравните длительности span</div></details></div>
 <div class="task" data-id="T4"><p>Найдите trace <code>POST /checkout</code>, завершившийся ошибкой (<code>STATUS_CODE_ERROR</code>); запишите traceID в <code>error-trace.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint">каждый 10-й платёж даёт ошибку</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 7 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 7 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part7-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="T5"><p>Кластер <code>kind</code> <code>mon</code>; соберите image <code>shop-api:7</code> и загрузите в кластер; примените <code>k8s/shop.yaml</code>. Deployment <code>shop-api</code> должен быть готов.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></details></div>
 <div class="task" data-id="T6"><p>Установите через <code>helm</code> kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Pod Prometheus должен быть <code>Running</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T6</code></div><details><summary>Подсказка</summary><div class="hint"><code>helm repo add prometheus-community ...</code></div></details></div>
 <div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: подключите Service <code>shop-api</code> (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) к Prometheus. <code>up{job="shop-api"}</code> должен быть равен 1.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part7-lab.sh --check T7</code></div><details><summary>Подсказка</summary><div class="hint">selector → matchLabels; endpoints → port, path</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>.</div>
 
 <h3><small>7.9</small>Домашнее задание</h3>
@@ -935,23 +935,23 @@ $ cd ~/monitoring-lab/8-incident-chaos
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:8474/proxies</pre>
   <div class="box info"><span class="lbl">Напоминание</span>Правила alert и Alertmanager (Урок 5) готовы. Вы делаете: chaos-эксперимент (C2), отчёт и postmortem (C3–C4), runbook (C5), MTTD/MTTR и capacity (C6–C7). Замените <code>TODO:</code> в документах своим текстом.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 8 — задания (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 8 — задания (1/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part8-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="C1"><p>Поднимите стек: <code>docker compose up -d --build</code>. Prometheus, приложение и toxiproxy (<code>:8474</code>) должны работать.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C1</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="C2"><p><b>Chaos:</b> через toxiproxy добавьте к <code>payments</code> toxic <code>latency</code> +800 ms; дождитесь, пока загорится <code>LatencyHigh</code>; затем уберите toxic.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C2</code></div><details><summary>Подсказка</summary><div class="hint">POST …/toxics → подождите (~1 мин) → DELETE …/toxics/latency_downstream</div></details></div>
 <div class="task" data-id="C3"><p><code>experiment.md</code>: заполните разделы Гипотеза, Эксперимент, Результат, Вывод.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C3</code></div><details><summary>Подсказка</summary><div class="hint">TODO не должно остаться</div></details></div>
 <div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): примите C2 за инцидент; не менее 3 action item (с владельцем и сроком).</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C4</code></div><details><summary>Подсказка</summary><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Урок 8 — задания (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Урок 8 — задания (2/2)</h3></summary>
 <p>Скрипт: <code>monitoring-part8-lab.sh</code> (в zip проекта называется <code>lab.sh</code>). Нужен Docker.</p>
 <div class="tasks">
 <div class="task" data-id="C5"><p><code>runbook.md</code> (в разделе «Проверка» не менее 2 конкретных команд) и <code>runbook_url</code> у <code>HighErrorRate</code> в <code>rules/alerts.yml</code>; перезапустите Prometheus.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C5</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose restart prometheus</code></div></details></div>
 <div class="task" data-id="C6"><p>По <code>timeline.csv</code> посчитайте <b>MTTD</b> и <b>MTTR</b> в минутах: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C6</code></div><details><summary>Подсказка</summary><div class="hint">MTTD — до alert; MTTR — до закрытия (оба от начала)</div></details></div>
 <div class="task" data-id="C7"><p><b>Capacity:</b> по условиям из README (120 req/s, +50 %, 40 req/s на pod, 70 %, N+1) посчитайте нужное число pod: <code>pods.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./monitoring-part8-lab.sh --check C7</code></div><details><summary>Подсказка</summary><div class="hint">формула со слайда 6; если получится дробь — округлите вверх</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Всё сразу: <code>./lab.sh --check all</code>. После завершения: <code>docker compose down -v</code>.</div>
 
 <h3><small>8.10</small>Домашнее задание</h3>

@@ -44,8 +44,8 @@
 <div class="box bad"><span class="lbl">Внимание</span>Каждая лаба работает в своём namespace и по окончании очищается. Ресурсы уровня кластера (ClusterRole и другие) вместе с namespace не удаляются — выполните шаги очистки из раздела 9. Перед командами на prod-кластере проверяйте <code>current-context</code>.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars1-lab.zip</b><span>Урок 1 — кластер и kubectl. Задания: <code>K1–K3</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>3.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../kubernetes/files/kubernetes-dars1-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars2-lab.zip</b><span>Урок 2 — Pod и манифест. Задания: <code>K4–K8</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>4.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../kubernetes/files/kubernetes-dars2-lab.zip" download>⬇ Скачать</a></div>
@@ -59,7 +59,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars10-lab.zip</b><span>Урок 10 — Helm. Задания: <code>K49–K53</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>4.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../kubernetes/files/kubernetes-dars10-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars11-lab.zip</b><span>Урок 11 — GitOps (ArgoCD), troubleshooting. Задания: <code>K54–K60</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>5.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../kubernetes/files/kubernetes-dars11-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-final-lab.zip</b><span>Итоговая лаба — все темы модуля в одном. Задания: <code>F1–F4</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>4.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../kubernetes/files/kubernetes-final-lab.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="arxitektura" data-n="01" data-sum="что такое Kubernetes, control plane и node, API server, etcd, scheduler, kind, kubectl, context, kubeconfig">
@@ -114,8 +114,8 @@ contexts:  (какой cluster + какой user)</pre>
 <div class="box bad"><span class="lbl">Правило</span>Ключи внутри kubeconfig — секрет. Не должны попадать в git и в чат.</div>
 <h3><small>1.8</small>В каком кластере работает лаба</h3>
 <div class="cards"><div class="card" data-n="1"><h4>Локально</h4><p>Кластер kind — на этом компьютере. Для проб и понимания.</p></div><div class="card" data-n="2"><h4>Академия</h4><p>В следующих разделах — k3s на сервере академии, у каждого студента свой namespace.</p></div></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K1–K3 — первый кластер</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K1–K3 — первый кластер</h3></summary>
     <p>Скрипт: <code>k8s-part1-lab.sh</code>. На локальном кластере kind.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -123,7 +123,7 @@ contexts:  (какой cluster + какой user)</pre>
       <div class="task" data-id="K2"><p>Текущий context — <code>kind-fido</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part1-lab.sh --check K2</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl config use-context kind-fido</code></div></details></div>
       <div class="task" data-id="K3"><p>Все системные pod кластера (<code>kube-system</code>) в состоянии Running.</p><div class="chk">ПРОВЕРКА <code>./k8s-part1-lab.sh --check K3</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl get pods -n kube-system</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.9</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> В результате <code>kubectl get pods -n kube-system -o wide</code> — на каком node находятся etcd и kube-apiserver? Запишите.</li><li><b>2. Понятие.</b> Почему kubelet нужен на каждом node, и чего API server не делает? Напишите двумя предложениями.</li></ul>
 <p class="later">Следующий раздел: Pod и манифест YAML — применить, посмотреть, логи, зайти внутрь.</p>
@@ -198,8 +198,8 @@ web</pre>
     <tr><td>При проблеме сразу удалять pod</td><td>сначала <code>describe</code> Events</td><td>Причина написана там.</td></tr>
     <tr><td>Не сохранять манифест</td><td>манифест — в git</td><td>Состояние должно быть в коде (как в IaC).</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K4–K8 — pod, exec, label, ошибка</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K4–K8 — pod, exec, label, ошибка</h3></summary>
     <p>Скрипт: <code>k8s-part2-lab.sh</code>. Локальный кластер kind. Image загружается на node kind — в первый раз подождите. Файлы внутри pod пропадают, когда pod удаляется.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -209,7 +209,7 @@ web</pre>
       <div class="task" data-id="K7"><p>Создайте pod <code>broken</code> с image <code>nginx:bu-tag-yoq</code>. Он не запустится — найдите причину через <code>describe</code> и запишите в файл <code>~/k8s-lab/broken-reason.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part2-lab.sh --check K7</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl describe pod broken</code>, раздел Events</div></details></div>
       <div class="task" data-id="K8"><p>Удалите pod <code>broken</code>. <code>hello</code> остаётся.</p><div class="chk">ПРОВЕРКА <code>./k8s-part2-lab.sh --check K8</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl delete pod broken</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span>Можно удалить и <code>hello</code>: <code>kubectl delete pod hello</code>.</div>
 <h3><small>2.9</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в pod второй контейнер (<code>busybox</code>, <code>sleep 3600</code>); через <code>kubectl logs hello -c</code> посмотрите оба контейнера.</li><li><b>2. Понятие.</b> Почему вместо прямого создания pod нужно хранить манифест? Напишите двумя предложениями.</li></ul>
@@ -289,8 +289,8 @@ $ kubectl get pods -l app=web   # приходит новый pod</pre>
     <tr><td>После <code>rollout undo</code> сделать <code>apply</code> старого манифеста</td><td>обновить и манифест</td><td>Старый image вернётся.</td></tr>
     <tr><td>«Чинить» ручным удалением pod</td><td>исправить манифест / image</td><td>Новый pod повторит ту же ошибку.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K9–K13 — Deployment, update, rollback, восстановление</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K9–K13 — Deployment, update, rollback, восстановление</h3></summary>
     <p>Скрипт: <code>k8s-part3-lab.sh</code>. В кластере kind-fido: всё проверяется локально. Настоящая нагрузка и настоящее обновление без простоя полностью видны на сервере академии.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -300,7 +300,7 @@ $ kubectl get pods -l app=web   # приходит новый pod</pre>
       <div class="task" data-id="K12"><p>Самовосстановление: удалите один pod web — снова должно стать 3 pod.</p><div class="chk">ПРОВЕРКА <code>./k8s-part3-lab.sh --check K12</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl delete pod &lt;nom&gt;</code>, затем <code>get pods -l app=web</code></div></details></div>
       <div class="task" data-id="K13"><p>В истории rollout номер revision должен дойти до 3 (обновление, затем rollback).</p><div class="chk">ПРОВЕРКА <code>./k8s-part3-lab.sh --check K13</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl rollout history deployment/web</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete deployment web</code>.</div>
 <h3><small>3.9</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте <code>maxUnavailable: 0</code> и <code>maxSurge: 1</code>; при обновлении понаблюдайте за числом pod и запишите.</li><li><b>2. Понятие.</b> Почему для rollback сохраняется старый ReplicaSet? Напишите двумя предложениями.</li></ul>
@@ -379,8 +379,8 @@ spec:
     <tr><td>Писать IP pod в код</td><td>имя Service (DNS)</td><td>IP pod меняется.</td></tr>
     <tr><td>Ждать IP у <code>LoadBalancer</code> в kind</td><td><code>&lt;pending&gt;</code> — нормально</td><td>Нет облака, которое выдаёт внешний IP.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K14–K18 — ClusterIP, DNS, NodePort, LoadBalancer</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K14–K18 — ClusterIP, DNS, NodePort, LoadBalancer</h3></summary>
     <p>Скрипт: <code>k8s-part4-lab.sh</code>. В кластере kind-fido.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -390,7 +390,7 @@ spec:
       <div class="task" data-id="K17"><p>Создайте LoadBalancer Service <code>web-lb</code>. В kind внешний IP <code>&lt;pending&gt;</code> — это нормально.</p><div class="chk">ПРОВЕРКА <code>./k8s-part4-lab.sh --check K17</code></div><details><summary>Подсказка</summary><div class="hint"><code>type: LoadBalancer</code></div></details></div>
       <div class="task" data-id="K18"><p>У Service <code>web</code> должно быть 2 endpoint (2 pod Ready).</p><div class="chk">ПРОВЕРКА <code>./k8s-part4-lab.sh --check K18</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl get endpoints web</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>web</code>, <code>web-np</code>, <code>web-lb</code> можно удалить.</div>
 <h3><small>4.10</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Зайдите на Service <code>web</code> из браузера через <code>kubectl port-forward svc/web 8080:80</code>; запишите результат.</li><li><b>2. Понятие.</b> Что будет, если указать в <code>selector</code> Service неверный label? Что покажет Endpoints? Напишите двумя предложениями.</li></ul>
@@ -474,8 +474,8 @@ $ kubectl config set-context --current --namespace=fido-lab</pre>
     <tr><td>Жёстко вписать пароль в image или манифест</td><td>ConfigMap / Secret + <code>envFrom</code></td><td>При смене среды image не должен пересобираться.</td></tr>
     <tr><td>Забыть <code>-n</code></td><td>задать namespace в context</td><td>Ресурс ищется в <code>default</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K19–K23 — namespace, ConfigMap, Secret, envFrom</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K19–K23 — namespace, ConfigMap, Secret, envFrom</h3></summary>
     <p>Скрипт: <code>k8s-part5-lab.sh</code>. В кластере kind-fido. Не добавляйте файл <code>~/k8s-lab/secret.txt</code> в git.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -485,7 +485,7 @@ $ kubectl config set-context --current --namespace=fido-lab</pre>
       <div class="task" data-id="K22"><p>Pod <code>cfg-demo</code> (<code>fido-lab</code>, <code>busybox:1.36</code>): ConfigMap и Secret через <code>envFrom</code>. Внутри есть <code>APP_MODE</code> и <code>DB_PASS</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part5-lab.sh --check K22</code></div><details><summary>Подсказка</summary><div class="hint"><code>envFrom: configMapRef, secretRef</code></div></details></div>
       <div class="task" data-id="K23"><p><code>cfg-demo</code> нет в namespace <code>default</code> — только в <code>fido-lab</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part5-lab.sh --check K23</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl get pods -n fido-lab</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete namespace fido-lab</code> — удалится вместе со всеми ресурсами.</div>
 <h3><small>5.8</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Возьмите один ключ в env через <code>valueFrom.configMapKeyRef</code> (вместо <code>envFrom</code>) и запишите отличие.</li><li><b>2. Понятие.</b> Если Secret — это base64, почему мы считаем его «секретным»? Напишите двумя предложениями.</li></ul>
@@ -585,8 +585,8 @@ salom-web</pre>
     <tr><td>Записать ключ TLS в манифесте в git</td><td>Secret — через управление секретами</td><td>Секретный ключ становится открытым.</td></tr>
     <tr><td>Отдельный <code>NodePort</code> на каждый сервис</td><td>один Gateway + <code>HTTPRoute</code></td><td>Портов становится больше, контроль теряется.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K24–K31 — Gateway, HTTPRoute, TLS</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K24–K31 — Gateway, HTTPRoute, TLS</h3></summary>
     <p>Скрипт: <code>k8s-part6-lab.sh</code>. В кластере kind-fido. CRD Gateway API и NGINX Gateway Fabric остаются в кластере — в следующих разделах не нужны.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -599,7 +599,7 @@ salom-web</pre>
       <div class="task" data-id="K30"><p>Добавьте в Gateway <code>web-gw</code> HTTPS listener: port 443, hostname <code>web.lab.local</code>, <code>tls.certificateRefs</code> → <code>web6-tls</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part6-lab.sh --check K30</code></div><details><summary>Подсказка</summary><div class="hint"><code>tls: mode: Terminate</code></div></details></div>
       <div class="task" data-id="K31"><p>Получите изнутри кластера по HTTPS (сертификат не проверять) <code>salom-web</code> для <code>web.lab.local</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part6-lab.sh --check K31</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -sk --connect-to web.lab.local:443:web-gw-nginx.gw-lab.svc.cluster.local:443 https://web.lab.local/</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete namespace gw-lab</code>.</div>
 <h3><small>6.10</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в HTTPRoute второй host (<code>api.lab.local</code>) и направьте его на другой Service.</li><li><b>2. Понятие.</b> Почему GatewayClass, Gateway и HTTPRoute разделены на три отдельных ресурса? Какая команда каким управляет? Напишите двумя предложениями.</li></ul>
@@ -722,8 +722,8 @@ data-db-1   Bound                  # PVC тот же</pre>
     <tr><td>Deployment для БД</td><td>StatefulSet</td><td>Нужны стабильное имя и диск, специфичный для pod.</td></tr>
     <tr><td>Считать PVC <code>Pending</code> ошибкой</td><td>после использования pod станет <code>Bound</code></td><td><code>WaitForFirstConsumer</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K32–K36 — PVC, mount, StatefulSet</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K32–K36 — PVC, mount, StatefulSet</h3></summary>
     <p>Скрипт: <code>k8s-part7-lab.sh</code>. В кластере kind-fido, namespace <code>st-lab</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -733,7 +733,7 @@ data-db-1   Bound                  # PVC тот же</pre>
       <div class="task" data-id="K35"><p>StatefulSet <code>db</code> (<code>st-lab</code>): replicas 2, <code>serviceName: db-hl</code>; headless Service <code>db-hl</code> (<code>clusterIP: None</code>); <code>volumeClaimTemplates</code> — <code>data</code>, 50Mi. <code>db-0</code> и <code>db-1</code> должны быть Running.</p><div class="chk">ПРОВЕРКА <code>./k8s-part7-lab.sh --check K35</code></div><details><summary>Подсказка</summary><div class="hint"><code>clusterIP: None</code>; внутри <code>volumeClaimTemplates</code> — <code>metadata.name: data</code></div></details></div>
       <div class="task" data-id="K36"><p>PVC <code>data-db-0</code> и <code>data-db-1</code> должны быть в состоянии <code>Bound</code>.</p><div class="chk">ПРОВЕРКА <code>./k8s-part7-lab.sh --check K36</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl get pvc -n st-lab</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete namespace st-lab</code> — удалится вместе с pod, PVC и PV (reclaim: Delete).</div>
 <h3><small>7.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Увеличьте StatefulSet до <code>replicas: 3</code>. Какой PVC появился для <code>db-2</code>? Запишите результат.</li><li><b>2. Понятие.</b> Почему для приложения с данными выбирают StatefulSet, а не Deployment? Напишите двумя предложениями.</li></ul>
@@ -832,8 +832,8 @@ web-hpa   Deployment/probe-demo   &lt;unknown&gt;/50%   1         3         1</p
     <tr><td>HPA без <code>requests</code></td><td>задать <code>requests</code></td><td>Нагрузка измеряется относительно <code>requests</code>.</td></tr>
     <tr><td>Слишком малый <code>limits.memory</code></td><td>значение под потребление приложения</td><td><code>OOMKilled</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K37–K42 — probe, ресурсы, HPA</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K37–K42 — probe, ресурсы, HPA</h3></summary>
     <p>Скрипт: <code>k8s-part8-lab.sh</code>. В кластере kind-fido, namespace <code>pr-lab</code>. В K42 <code>TARGETS</code> <code>&lt;unknown&gt;</code> — это нормально (нет metrics-server).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -844,7 +844,7 @@ web-hpa   Deployment/probe-demo   &lt;unknown&gt;/50%   1         3         1</p
       <div class="task" data-id="K41"><p>Pod <code>startup-demo</code>: <code>startupProbe</code> — <code>test -f /tmp/started</code>; pod должен стать Ready (команда создаёт файл через 5 секунд).</p><div class="chk">ПРОВЕРКА <code>./k8s-part8-lab.sh --check K41</code></div><details><summary>Подсказка</summary><div class="hint"><code>startupProbe: periodSeconds: 2, failureThreshold: 10</code></div></details></div>
       <div class="task" data-id="K42"><p>HPA <code>web-hpa</code> (<code>pr-lab</code>): Deployment <code>probe-demo</code>, <code>minReplicas</code> 1, <code>maxReplicas</code> 3.</p><div class="chk">ПРОВЕРКА <code>./k8s-part8-lab.sh --check K42</code></div><details><summary>Подсказка</summary><div class="hint"><code>apiVersion: autoscaling/v2</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete namespace pr-lab</code>.</div>
 <h3><small>8.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>probe-demo</code> readiness probe <code>httpGet</code> (port 8080, path <code>/</code>) и запишите, чем отличаются два probe.</li><li><b>2. Понятие.</b> Почему в liveness probe не нужно проверять внешнюю зависимость (БД)? Напишите двумя предложениями.</li></ul>
@@ -1002,8 +1002,8 @@ no</pre>
     <tr><td>В DaemonSet нет toleration (если нужен control-plane)</td><td><code>tolerations</code></td><td>На node с taint pod не ставится.</td></tr>
     <tr><td><code>ClusterRoleBinding</code> на всё</td><td><code>Role</code> + <code>RoleBinding</code></td><td>Принцип наименьших прав.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K43–K48 — DaemonSet, Job, CronJob, RBAC</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K43–K48 — DaemonSet, Job, CronJob, RBAC</h3></summary>
     <p>Скрипт: <code>k8s-part9-lab.sh</code>. В кластере kind-fido, namespace <code>ops-lab</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1014,7 +1014,7 @@ no</pre>
       <div class="task" data-id="K47"><p>ClusterRole <code>node-viewer</code> (<code>nodes</code>: <code>get</code>, <code>list</code>) и ClusterRoleBinding <code>node-viewer-bind</code>: <code>reader</code> может видеть nodes.</p><div class="chk">ПРОВЕРКА <code>./k8s-part9-lab.sh --check K47</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl create clusterrolebinding … --serviceaccount=ops-lab:reader</code></div></details></div>
       <div class="task" data-id="K48"><p><code>reader</code> не должен мочь создавать deployment (наименьшие права).</p><div class="chk">ПРОВЕРКА <code>./k8s-part9-lab.sh --check K48</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl auth can-i create deployments -n ops-lab --as=system:serviceaccount:ops-lab:reader</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box bad"><span class="lbl">После лабы</span><code>kubectl delete namespace ops-lab</code>, затем <code>kubectl delete clusterrole node-viewer</code> и <code>kubectl delete clusterrolebinding node-viewer-bind</code> — они на уровне кластера и вместе с namespace не удаляются.</div>
 <h3><small>9.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в CronJob <code>successfulJobsHistoryLimit: 2</code>. Зачем нужно это поле? Напишите одним предложением.</li><li><b>2. Понятие.</b> Почему можно использовать и <code>ClusterRole</code> + <code>RoleBinding</code> (внутри namespace) вместо <code>Role</code>? Напишите двумя предложениями.</li></ul>
@@ -1118,8 +1118,8 @@ $ grep replicas rendered.yaml
     <tr><td>Записать значение секрета в <code>values.yaml</code> и в git</td><td>через управление секретами</td><td><code>values.yaml</code> хранится в git.</td></tr>
     <tr><td>Думать, что <code>rollback</code> не даёт нового номера</td><td>смотреть <code>helm history</code></td><td>Rollback создаёт новый revision.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K49–K53 — chart, install, upgrade, rollback, template</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K49–K53 — chart, install, upgrade, rollback, template</h3></summary>
     <p>Скрипт: <code>k8s-part10-lab.sh</code>. В кластере kind-fido, namespace <code>helm-lab</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1129,7 +1129,7 @@ $ grep replicas rendered.yaml
       <div class="task" data-id="K52"><p>Через <code>helm rollback</code> вернитесь к revision 1: у <code>hello-app</code> 1 replica, в истории минимум 3 записи.</p><div class="chk">ПРОВЕРКА <code>./k8s-part10-lab.sh --check K52</code></div><details><summary>Подсказка</summary><div class="hint"><code>helm rollback hello 1 -n helm-lab --kube-context kind-fido</code></div></details></div>
       <div class="task" data-id="K53"><p>Не трогая кластер: результат <code>helm template</code> запишите в <code>~/k8s-lab/rendered.yaml</code> (внутри <code>kind: Deployment</code>).</p><div class="chk">ПРОВЕРКА <code>./k8s-part10-lab.sh --check K53</code></div><details><summary>Подсказка</summary><div class="hint"><code>helm template hello ~/k8s-lab/hello-chart &gt; ~/k8s-lab/rendered.yaml</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>helm uninstall hello -n helm-lab</code>, <code>kubectl delete namespace helm-lab</code>.</div>
 <h3><small>10.10</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>values.yaml</code> <code>message: salom</code> и передайте его в env контейнера (<code>{{ .Values.message }}</code>).</li><li><b>2. Понятие.</b> Почему rollback создаёт новый revision, а не использует старый номер повторно? Напишите двумя предложениями.</li></ul>
@@ -1217,8 +1217,8 @@ $ kubectl logs crash-demo -n ts-lab --previous
     <tr><td>В GitOps менять кластер вручную</td><td>commit в Git</td><td><code>selfHeal</code> откатит изменение, история потеряется.</td></tr>
     <tr><td>Записать Secret в Git</td><td>управление секретами</td><td>Остаётся в истории Git.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · K54–K60 — ArgoCD и troubleshooting</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · K54–K60 — ArgoCD и troubleshooting</h3></summary>
     <p>Скрипт: <code>k8s-part11-lab.sh</code>. В кластере kind-fido.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1230,11 +1230,11 @@ $ kubectl logs crash-demo -n ts-lab --previous
       <div class="task" data-id="K59"><p><code>~/k8s-lab/diagnosis.txt</code>: имена обоих состояний (<code>ImagePullBackOff</code>, <code>CrashLoopBackOff</code>) и команда диагностики (<code>kubectl describe</code> или <code>kubectl logs</code>).</p><div class="chk">ПРОВЕРКА <code>./k8s-part11-lab.sh --check K59</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl logs --previous crash-demo -n ts-lab</code></div></details></div>
       <div class="task" data-id="K60"><p>С правильным image <code>img-fixed</code> (<code>busybox:1.36</code>, <code>sleep 3600</code>) должен быть Running. Image у pod не меняется — создайте новый pod.</p><div class="chk">ПРОВЕРКА <code>./k8s-part11-lab.sh --check K60</code></div><details><summary>Подсказка</summary><div class="hint"><code>kubectl run img-fixed --image=busybox:1.36 …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>kubectl delete namespace ts-lab</code>; <code>kubectl delete application guestbook -n argocd</code>; <code>kubectl delete namespace guestbook argocd</code>.</div>
 <h3><small>11.10</small>Итоговая лаба: весь модуль</h3>
-  <div class="lab">
-    <h3><small>LAB</small>Итоговая лаба · F1–F4 — модуль Kubernetes</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Итоговая лаба · F1–F4 — модуль Kubernetes</h3></summary>
     <p>Скрипт: <code>k8s-final-lab.sh</code>. Namespace <code>final-lab</code>. Все проверки — через <code>--check all</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1243,7 +1243,7 @@ $ kubectl logs crash-demo -n ts-lab --previous
       <div class="task" data-id="F3"><p>Service <code>final-svc</code>: ClusterIP, selector <code>app=final-app</code>, port 80 → <code>targetPort</code> 8080.</p><div class="chk">ПРОВЕРКА <code>./k8s-final-lab.sh --check F3</code></div><details><summary>Подсказка</summary><div class="hint"><code>ports: port, targetPort</code></div></details></div>
       <div class="task" data-id="F4"><p>HPA <code>final-hpa</code>: <code>final-app</code>, <code>minReplicas</code> 2, <code>maxReplicas</code> 4.</p><div class="chk">ПРОВЕРКА <code>./k8s-final-lab.sh --check F4</code></div><details><summary>Подсказка</summary><div class="hint"><code>autoscaling/v2</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После итоговой лабы</span><code>kubectl delete namespace final-lab</code>.</div>
 <h3><small>11.11</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в Application <code>guestbook</code> <code>selfHeal: true</code>. Что произойдёт, если в кластере изменить replica через <code>kubectl scale</code>? Напишите одним предложением.</li><li><b>2. Понятие.</b> Почему в GitOps нельзя записывать секреты (Secret) прямо в Git? Напишите двумя предложениями (опирайтесь на раздел 5 и раздел 9).</li></ul>

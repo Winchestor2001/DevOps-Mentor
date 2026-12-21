@@ -45,8 +45,8 @@
 <div class="box bad"><span class="lbl">Diqqat</span>Har lab o‘z namespace ida ishlaydi va tugagach tozalanadi. Klaster darajasidagi resurslar (ClusterRole va boshqalar) namespace bilan o‘chmaydi — 9-bo‘limdagi tozalash qadamlarini bajaring. Prod klasterda buyruq berishdan oldin <code>current-context</code> ni tekshiring.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars1-lab.zip</b><span>Dars 1 — Klaster va kubectl. Topshiriqlar: <code>K1–K3</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>3.7 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/kubernetes-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars2-lab.zip</b><span>Dars 2 — Pod va manifest. Topshiriqlar: <code>K4–K8</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>4.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/kubernetes-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
@@ -60,7 +60,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars10-lab.zip</b><span>Dars 10 — Helm. Topshiriqlar: <code>K49–K53</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>4.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/kubernetes-dars10-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-dars11-lab.zip</b><span>Dars 11 — GitOps (ArgoCD), troubleshooting. Topshiriqlar: <code>K54–K60</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>5.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/kubernetes-dars11-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>kubernetes-final-lab.zip</b><span>Yakuniy lab — barcha dars tushunchalari bir joyda. Topshiriqlar: <code>F1–F4</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>4.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/kubernetes-final-lab.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="arxitektura" data-n="01" data-sum="Kubernetes nima, control plane va node, API server, etcd, scheduler, kind, kubectl, context, kubeconfig">
@@ -115,8 +115,8 @@ contexts:  (qaysi cluster + qaysi user)</pre>
 <div class="box bad"><span class="lbl">Qoida</span>kubeconfig ichidagi kalitlar — sir. Gitga va chatga tushmasin.</div>
 <h3><small>1.8</small>Lab qaysi klasterda ishlaydi</h3>
 <div class="cards"><div class="card" data-n="1"><h4>Lokal</h4><p>kind klaster — shu kompyuterda. Sinov va tushunish uchun.</p></div><div class="card" data-n="2"><h4>Akademiya</h4><p>Keyingi bo‘limlarda akademiya serverida k3s — har o‘quvchi o‘z namespace i bilan.</p></div></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K1–K3 — birinchi klaster</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K1–K3 — birinchi klaster</h3></summary>
     <p>Skript: <code>k8s-part1-lab.sh</code>. Lokal kind klaster ustida.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -124,7 +124,7 @@ contexts:  (qaysi cluster + qaysi user)</pre>
       <div class="task" data-id="K2"><p>Joriy context <code>kind-fido</code> bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./k8s-part1-lab.sh --check K2</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl config use-context kind-fido</code></div></details></div>
       <div class="task" data-id="K3"><p>Klasterning tizim pod lari (<code>kube-system</code>) hammasi Running.</p><div class="chk">TEKSHIRISH <code>./k8s-part1-lab.sh --check K3</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl get pods -n kube-system</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.9</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>kubectl get pods -n kube-system -o wide</code> natijasida etcd va kube-apiserver qaysi node da? Yozing.</li><li><b>2. Tushuncha.</b> kubelet nima uchun har bir node da kerak, API server nima qilmaydi? Ikki gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: Pod va YAML manifest — qo‘llash, ko‘rish, loglar, ichiga kirish.</p>
@@ -199,8 +199,8 @@ web</pre>
     <tr><td>Muammoda darrov pod ni o‘chirish</td><td>avval <code>describe</code> Events</td><td>Sabab shu yerda yozilgan.</td></tr>
     <tr><td>Manifest ni saqlamaslik</td><td>manifest — git da</td><td>Holat kodda bo‘lsin (IaC dagi kabi).</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K4–K8 — pod, exec, label, xato</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K4–K8 — pod, exec, label, xato</h3></summary>
     <p>Skript: <code>k8s-part2-lab.sh</code>. Lokal kind klaster. Image kind node iga tortiladi — birinchi marta biroz kuting. Pod ichidagi fayllar pod o‘chganda yo‘qoladi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -210,7 +210,7 @@ web</pre>
       <div class="task" data-id="K7"><p>Pod <code>broken</code> yarating, image <code>nginx:bu-tag-yoq</code>. U ishga tushmaydi — <code>describe</code> bilan sababini toping va <code>~/k8s-lab/broken-reason.txt</code> fayliga yozing.</p><div class="chk">TEKSHIRISH <code>./k8s-part2-lab.sh --check K7</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl describe pod broken</code>, Events bo‘limi</div></details></div>
       <div class="task" data-id="K8"><p><code>broken</code> pod ni o‘chiring. <code>hello</code> qoladi.</p><div class="chk">TEKSHIRISH <code>./k8s-part2-lab.sh --check K8</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl delete pod broken</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>hello</code> ni ham o‘chirishingiz mumkin: <code>kubectl delete pod hello</code>.</div>
 <h3><small>2.9</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> Pod ga ikkinchi konteyner (<code>busybox</code>, <code>sleep 3600</code>) qo‘shing; <code>kubectl logs hello -c</code> bilan ikkala konteynerni ko‘ring.</li><li><b>2. Tushuncha.</b> Nega pod ni to‘g‘ridan-to‘g‘ri yaratish o‘rniga manifest saqlash kerak? Ikki gapda yozing.</li></ul>
@@ -290,8 +290,8 @@ $ kubectl get pods -l app=web   # yangi pod keladi</pre>
     <tr><td><code>rollout undo</code> dan keyin eski manifest ni <code>apply</code></td><td>manifest ni ham yangilash</td><td>Eski image qaytib keladi.</td></tr>
     <tr><td>Pod ni qo‘lda o‘chirib «tuzatish»</td><td>manifest / image ni tuzatish</td><td>Yangi pod xuddi shu xatoni takrorlaydi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K9–K13 — Deployment, update, rollback, tiklash</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K9–K13 — Deployment, update, rollback, tiklash</h3></summary>
     <p>Skript: <code>k8s-part3-lab.sh</code>. kind-fido klasterida: hammasi lokal sinaladi. Haqiqiy yuklama va haqiqiy uzilishsiz yangilash — akademiya serverida to‘liq ko‘rinadi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -301,7 +301,7 @@ $ kubectl get pods -l app=web   # yangi pod keladi</pre>
       <div class="task" data-id="K12"><p>O‘z-o‘zini tiklash: bitta web podini o‘chiring — 3 ta pod qayta to‘lsin.</p><div class="chk">TEKSHIRISH <code>./k8s-part3-lab.sh --check K12</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl delete pod &lt;nom&gt;</code>, keyin <code>get pods -l app=web</code></div></details></div>
       <div class="task" data-id="K13"><p>Rollout tarixida revision raqami 3 ga yetsin (yangilash, keyin rollback).</p><div class="chk">TEKSHIRISH <code>./k8s-part3-lab.sh --check K13</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl rollout history deployment/web</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete deployment web</code>.</div>
 <h3><small>3.9</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>maxUnavailable: 0</code> va <code>maxSurge: 1</code> qo‘shing; yangilashda pod lar sonini kuzatib yozing.</li><li><b>2. Tushuncha.</b> Nega rollback uchun eski ReplicaSet saqlab qolinadi? Ikki gapda yozing.</li></ul>
@@ -380,8 +380,8 @@ spec:
     <tr><td>Pod IP ni kodga yozish</td><td>Service nomi (DNS)</td><td>Pod IP si o‘zgaradi.</td></tr>
     <tr><td>kind da <code>LoadBalancer</code> IP kutish</td><td><code>&lt;pending&gt;</code> — normal</td><td>Tashqi IP beradigan bulut yo‘q.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K14–K18 — ClusterIP, DNS, NodePort, LoadBalancer</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K14–K18 — ClusterIP, DNS, NodePort, LoadBalancer</h3></summary>
     <p>Skript: <code>k8s-part4-lab.sh</code>. kind-fido klasterida.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -391,7 +391,7 @@ spec:
       <div class="task" data-id="K17"><p>LoadBalancer Service <code>web-lb</code> yarating. kind da tashqi IP <code>&lt;pending&gt;</code> bo‘lishi normal.</p><div class="chk">TEKSHIRISH <code>./k8s-part4-lab.sh --check K17</code></div><details><summary>Maslahat</summary><div class="hint"><code>type: LoadBalancer</code></div></details></div>
       <div class="task" data-id="K18"><p><code>web</code> Service ning endpoint lari 2 ta bo‘lsin (2 ta pod Ready).</p><div class="chk">TEKSHIRISH <code>./k8s-part4-lab.sh --check K18</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl get endpoints web</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>web</code>, <code>web-np</code>, <code>web-lb</code> ni o‘chirish mumkin.</div>
 <h3><small>4.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>web</code> Service ga <code>kubectl port-forward svc/web 8080:80</code> bilan brauzerdan kiring; natijani yozing.</li><li><b>2. Tushuncha.</b> Service <code>selector</code> ni noto‘g‘ri label ga qo‘ysangiz nima bo‘ladi? Endpoints nima ko‘rsatadi? Ikki gapda yozing.</li></ul>
@@ -475,8 +475,8 @@ $ kubectl config set-context --current --namespace=fido-lab</pre>
     <tr><td>Parolni image yoki manifest ichiga qattiq yozish</td><td>ConfigMap / Secret + <code>envFrom</code></td><td>Muhit o‘zgarsa image qayta yig‘ilmasin.</td></tr>
     <tr><td><code>-n</code> ni unutish</td><td>context da namespace belgilash</td><td>Resurs <code>default</code> da qidiriladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K19–K23 — namespace, ConfigMap, Secret, envFrom</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K19–K23 — namespace, ConfigMap, Secret, envFrom</h3></summary>
     <p>Skript: <code>k8s-part5-lab.sh</code>. kind-fido klasterida. <code>~/k8s-lab/secret.txt</code> faylini gitga qo‘shmang.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -486,7 +486,7 @@ $ kubectl config set-context --current --namespace=fido-lab</pre>
       <div class="task" data-id="K22"><p>Pod <code>cfg-demo</code> (<code>fido-lab</code>, <code>busybox:1.36</code>): ConfigMap va Secret <code>envFrom</code> orqali. Ichida <code>APP_MODE</code> va <code>DB_PASS</code> bor.</p><div class="chk">TEKSHIRISH <code>./k8s-part5-lab.sh --check K22</code></div><details><summary>Maslahat</summary><div class="hint"><code>envFrom: configMapRef, secretRef</code></div></details></div>
       <div class="task" data-id="K23"><p><code>cfg-demo</code> <code>default</code> namespace da yo‘q — faqat <code>fido-lab</code> da.</p><div class="chk">TEKSHIRISH <code>./k8s-part5-lab.sh --check K23</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl get pods -n fido-lab</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace fido-lab</code> — hamma resurs bilan birga o‘chadi.</div>
 <h3><small>5.8</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> Bitta kalitni env ga <code>valueFrom.configMapKeyRef</code> bilan oling (<code>envFrom</code> o‘rniga) va farqini yozing.</li><li><b>2. Tushuncha.</b> Secret base64 bo‘lsa, nega uni «maxfiy» deb hisoblaymiz? Ikki gapda yozing.</li></ul>
@@ -586,8 +586,8 @@ salom-web</pre>
     <tr><td>TLS kalitini manifest da gitga yozish</td><td>Secret — sirlar boshqaruvi orqali</td><td>Maxfiy kalit oshkor bo‘ladi.</td></tr>
     <tr><td>Har servis uchun alohida <code>NodePort</code></td><td>bitta Gateway + <code>HTTPRoute</code></td><td>Port lar ko‘payadi, nazorat yo‘qoladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K24–K31 — Gateway, HTTPRoute, TLS</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K24–K31 — Gateway, HTTPRoute, TLS</h3></summary>
     <p>Skript: <code>k8s-part6-lab.sh</code>. kind-fido klasterida. Gateway API CRD va NGINX Gateway Fabric klasterda qoladi — keyingi bo‘limlarda kerak emas.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -600,7 +600,7 @@ salom-web</pre>
       <div class="task" data-id="K30"><p>Gateway <code>web-gw</code> ga HTTPS listener qo‘shing: port 443, hostname <code>web.lab.local</code>, <code>tls.certificateRefs</code> → <code>web6-tls</code>.</p><div class="chk">TEKSHIRISH <code>./k8s-part6-lab.sh --check K30</code></div><details><summary>Maslahat</summary><div class="hint"><code>tls: mode: Terminate</code></div></details></div>
       <div class="task" data-id="K31"><p>Klaster ichidan HTTPS orqali (sertifikat tekshirilmasin) <code>web.lab.local</code> uchun <code>salom-web</code> oling.</p><div class="chk">TEKSHIRISH <code>./k8s-part6-lab.sh --check K31</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -sk --connect-to web.lab.local:443:web-gw-nginx.gw-lab.svc.cluster.local:443 https://web.lab.local/</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace gw-lab</code>.</div>
 <h3><small>6.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> HTTPRoute ga ikkinchi host (<code>api.lab.local</code>) qo‘shing va uni boshqa Service ga yo‘naltiring.</li><li><b>2. Tushuncha.</b> Nega GatewayClass, Gateway va HTTPRoute ni uchta alohida resurs qilib ajratishgan? Qaysi jamoa qaysi birini boshqaradi? Ikki gapda yozing.</li></ul>
@@ -723,8 +723,8 @@ data-db-1   Bound                  # PVC o‘sha-o‘sha</pre>
     <tr><td>DB uchun Deployment</td><td>StatefulSet</td><td>Barqaror nom va pod ga xos disk kerak.</td></tr>
     <tr><td>PVC <code>Pending</code> ni xato deb o‘ylash</td><td>pod uni ishlatgach <code>Bound</code> bo‘ladi</td><td><code>WaitForFirstConsumer</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K32–K36 — PVC, mount, StatefulSet</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K32–K36 — PVC, mount, StatefulSet</h3></summary>
     <p>Skript: <code>k8s-part7-lab.sh</code>. kind-fido klasterida, namespace <code>st-lab</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -734,7 +734,7 @@ data-db-1   Bound                  # PVC o‘sha-o‘sha</pre>
       <div class="task" data-id="K35"><p>StatefulSet <code>db</code> (<code>st-lab</code>): replicas 2, <code>serviceName: db-hl</code>; headless Service <code>db-hl</code> (<code>clusterIP: None</code>); <code>volumeClaimTemplates</code> — <code>data</code>, 50Mi. <code>db-0</code> va <code>db-1</code> Running bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./k8s-part7-lab.sh --check K35</code></div><details><summary>Maslahat</summary><div class="hint"><code>clusterIP: None</code>; <code>volumeClaimTemplates</code> ichida <code>metadata.name: data</code></div></details></div>
       <div class="task" data-id="K36"><p><code>data-db-0</code> va <code>data-db-1</code> PVC lari <code>Bound</code> holatda bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./k8s-part7-lab.sh --check K36</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl get pvc -n st-lab</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace st-lab</code> — pod, PVC va PV lar bilan birga o‘chadi (reclaim: Delete).</div>
 <h3><small>7.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> StatefulSet ni <code>replicas: 3</code> ga kengaytiring. <code>db-2</code> uchun qanday PVC paydo bo‘ldi? Natijani yozing.</li><li><b>2. Tushuncha.</b> Nega ma’lumotli ilova uchun Deployment emas, StatefulSet tanlanadi? Ikki gapda yozing.</li></ul>
@@ -833,8 +833,8 @@ web-hpa   Deployment/probe-demo   &lt;unknown&gt;/50%   1         3         1</p
     <tr><td><code>requests</code> siz HPA</td><td><code>requests</code> qo‘yish</td><td>Yuklama <code>requests</code> ga nisbatan o‘lchanadi.</td></tr>
     <tr><td><code>limits.memory</code> juda kichik</td><td>ilova sarfiga mos qiymat</td><td><code>OOMKilled</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K37–K42 — probe lar, resurslar, HPA</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K37–K42 — probe lar, resurslar, HPA</h3></summary>
     <p>Skript: <code>k8s-part8-lab.sh</code>. kind-fido klasterida, namespace <code>pr-lab</code>. K42 da <code>TARGETS</code> <code>&lt;unknown&gt;</code> bo‘lishi normal (metrics-server yo‘q).</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -845,7 +845,7 @@ web-hpa   Deployment/probe-demo   &lt;unknown&gt;/50%   1         3         1</p
       <div class="task" data-id="K41"><p>Pod <code>startup-demo</code>: <code>startupProbe</code> — <code>test -f /tmp/started</code>; pod Ready bo‘lsin (buyruq 5 soniyadan keyin faylni yaratadi).</p><div class="chk">TEKSHIRISH <code>./k8s-part8-lab.sh --check K41</code></div><details><summary>Maslahat</summary><div class="hint"><code>startupProbe: periodSeconds: 2, failureThreshold: 10</code></div></details></div>
       <div class="task" data-id="K42"><p>HPA <code>web-hpa</code> (<code>pr-lab</code>): Deployment <code>probe-demo</code>, <code>minReplicas</code> 1, <code>maxReplicas</code> 3.</p><div class="chk">TEKSHIRISH <code>./k8s-part8-lab.sh --check K42</code></div><details><summary>Maslahat</summary><div class="hint"><code>apiVersion: autoscaling/v2</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace pr-lab</code>.</div>
 <h3><small>8.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>probe-demo</code> ga <code>httpGet</code> readiness probe qo‘shing (port 8080, path <code>/</code>) va ikki probe ning farqini yozing.</li><li><b>2. Tushuncha.</b> Nega liveness probe da tashqi bog‘liqlikni (DB) tekshirmaslik kerak? Ikki gapda yozing.</li></ul>
@@ -1003,8 +1003,8 @@ no</pre>
     <tr><td>DaemonSet da toleration yo‘q (control-plane kerak bo‘lsa)</td><td><code>tolerations</code></td><td>Taint li node ga pod qo‘yilmaydi.</td></tr>
     <tr><td>Hamma narsaga <code>ClusterRoleBinding</code></td><td><code>Role</code> + <code>RoleBinding</code></td><td>Eng kam ruxsat tamoyili.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K43–K48 — DaemonSet, Job, CronJob, RBAC</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K43–K48 — DaemonSet, Job, CronJob, RBAC</h3></summary>
     <p>Skript: <code>k8s-part9-lab.sh</code>. kind-fido klasterida, namespace <code>ops-lab</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1015,7 +1015,7 @@ no</pre>
       <div class="task" data-id="K47"><p>ClusterRole <code>node-viewer</code> (<code>nodes</code>: <code>get</code>, <code>list</code>) va ClusterRoleBinding <code>node-viewer-bind</code>: <code>reader</code> nodes ni ko‘ra olsin.</p><div class="chk">TEKSHIRISH <code>./k8s-part9-lab.sh --check K47</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl create clusterrolebinding … --serviceaccount=ops-lab:reader</code></div></details></div>
       <div class="task" data-id="K48"><p><code>reader</code> deployment yarata olmasin (eng kam ruxsat).</p><div class="chk">TEKSHIRISH <code>./k8s-part9-lab.sh --check K48</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl auth can-i create deployments -n ops-lab --as=system:serviceaccount:ops-lab:reader</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box bad"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace ops-lab</code>, so‘ng <code>kubectl delete clusterrole node-viewer</code> va <code>kubectl delete clusterrolebinding node-viewer-bind</code> — ular klaster darajasida, namespace bilan o‘chmaydi.</div>
 <h3><small>9.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> CronJob ga <code>successfulJobsHistoryLimit: 2</code> qo‘shing. Nega bu maydon kerak? Bir gapda yozing.</li><li><b>2. Tushuncha.</b> Nega <code>Role</code> o‘rniga <code>ClusterRole</code> + <code>RoleBinding</code> (namespace ichida) ham ishlatish mumkin? Ikki gapda yozing.</li></ul>
@@ -1119,8 +1119,8 @@ $ grep replicas rendered.yaml
     <tr><td>Secret qiymatini <code>values.yaml</code> ga yozib gitga qo‘yish</td><td>sirlar boshqaruvi orqali</td><td><code>values.yaml</code> git da saqlanadi.</td></tr>
     <tr><td><code>rollback</code> yangi raqam bermaydi deb o‘ylash</td><td><code>helm history</code> ni ko‘rish</td><td>Rollback yangi revision yaratadi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K49–K53 — chart, install, upgrade, rollback, template</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K49–K53 — chart, install, upgrade, rollback, template</h3></summary>
     <p>Skript: <code>k8s-part10-lab.sh</code>. kind-fido klasterida, namespace <code>helm-lab</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1130,7 +1130,7 @@ $ grep replicas rendered.yaml
       <div class="task" data-id="K52"><p><code>helm rollback</code> bilan 1-revisionga qayting: <code>hello-app</code> 1 replica, tarixda kamida 3 yozuv.</p><div class="chk">TEKSHIRISH <code>./k8s-part10-lab.sh --check K52</code></div><details><summary>Maslahat</summary><div class="hint"><code>helm rollback hello 1 -n helm-lab --kube-context kind-fido</code></div></details></div>
       <div class="task" data-id="K53"><p>Klasterga tegmasdan: <code>helm template</code> natijasini <code>~/k8s-lab/rendered.yaml</code> ga yozing (ichida <code>kind: Deployment</code>).</p><div class="chk">TEKSHIRISH <code>./k8s-part10-lab.sh --check K53</code></div><details><summary>Maslahat</summary><div class="hint"><code>helm template hello ~/k8s-lab/hello-chart &gt; ~/k8s-lab/rendered.yaml</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>helm uninstall hello -n helm-lab</code>, <code>kubectl delete namespace helm-lab</code>.</div>
 <h3><small>10.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>values.yaml</code> ga <code>message: salom</code> qo‘shing va uni konteyner env ga uzating (<code>{{ .Values.message }}</code>).</li><li><b>2. Tushuncha.</b> Nega rollback yangi revision yaratadi, eski raqamni qayta ishlatmaydi? Ikki gapda yozing.</li></ul>
@@ -1218,8 +1218,8 @@ $ kubectl logs crash-demo -n ts-lab --previous
     <tr><td>GitOps da klasterni qo‘lda o‘zgartirish</td><td>Git ga commit</td><td><code>selfHeal</code> o‘zgarishni qaytaradi, tarix yo‘qoladi.</td></tr>
     <tr><td>Secret ni Git ga yozish</td><td>sirlar boshqaruvi</td><td>Git tarixida qoladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · K54–K60 — ArgoCD va troubleshooting</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · K54–K60 — ArgoCD va troubleshooting</h3></summary>
     <p>Skript: <code>k8s-part11-lab.sh</code>. kind-fido klasterida.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1231,11 +1231,11 @@ $ kubectl logs crash-demo -n ts-lab --previous
       <div class="task" data-id="K59"><p><code>~/k8s-lab/diagnosis.txt</code>: ikkala holat nomi (<code>ImagePullBackOff</code>, <code>CrashLoopBackOff</code>) va tashxis buyrug‘i (<code>kubectl describe</code> yoki <code>kubectl logs</code>).</p><div class="chk">TEKSHIRISH <code>./k8s-part11-lab.sh --check K59</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl logs --previous crash-demo -n ts-lab</code></div></details></div>
       <div class="task" data-id="K60"><p>To‘g‘ri image bilan <code>img-fixed</code> (<code>busybox:1.36</code>, <code>sleep 3600</code>) Running bo‘lsin. Pod image o‘zgarmaydi — yangi pod yarating.</p><div class="chk">TEKSHIRISH <code>./k8s-part11-lab.sh --check K60</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl run img-fixed --image=busybox:1.36 …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Lab tugagach</span><code>kubectl delete namespace ts-lab</code>; <code>kubectl delete application guestbook -n argocd</code>; <code>kubectl delete namespace guestbook argocd</code>.</div>
 <h3><small>11.10</small>Yakuniy lab: butun modul</h3>
-  <div class="lab">
-    <h3><small>LAB</small>Yakuniy lab · F1–F4 — Kubernetes moduli</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Yakuniy lab · F1–F4 — Kubernetes moduli</h3></summary>
     <p>Skript: <code>k8s-final-lab.sh</code>. Namespace <code>final-lab</code>. Barcha tekshiruvlar <code>--check all</code> bilan.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1244,7 +1244,7 @@ $ kubectl logs crash-demo -n ts-lab --previous
       <div class="task" data-id="F3"><p>Service <code>final-svc</code>: ClusterIP, selector <code>app=final-app</code>, port 80 → <code>targetPort</code> 8080.</p><div class="chk">TEKSHIRISH <code>./k8s-final-lab.sh --check F3</code></div><details><summary>Maslahat</summary><div class="hint"><code>ports: port, targetPort</code></div></details></div>
       <div class="task" data-id="F4"><p>HPA <code>final-hpa</code>: <code>final-app</code>, <code>minReplicas</code> 2, <code>maxReplicas</code> 4.</p><div class="chk">TEKSHIRISH <code>./k8s-final-lab.sh --check F4</code></div><details><summary>Maslahat</summary><div class="hint"><code>autoscaling/v2</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Yakuniy lab tugagach</span><code>kubectl delete namespace final-lab</code>.</div>
 <h3><small>11.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>guestbook</code> Application ga <code>selfHeal: true</code> qo‘shing. Klasterda <code>kubectl scale</code> bilan replica o‘zgartirilsa, nima bo‘ladi? Bir gapda yozing.</li><li><b>2. Tushuncha.</b> Nega GitOps da sirlarni (Secret) to‘g‘ridan-to‘g‘ri Git ga yozmaslik kerak? Ikki gapda yozing (5-bo‘lim va 9-bo‘limga tayaning).</li></ul>
