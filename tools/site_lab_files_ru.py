@@ -30,9 +30,9 @@ for folder, items in by.items():
                      f'<span>{lbl} — {TITLES_RU[folder][n]}. Задания: <code>{ids}</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span>'
                      f'<small>{size(os.path.getsize(os.path.join(fd, name)))} · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div>'
                      f'<a class="dl-btn" href="../../{folder}/files/{name}" download>⬇ Скачать</a></div>')
-    block = (f'{START}\n<div class="files" id="fayllar">\n<h3>Файлы — проекты для лабы</h3>\n'
+    block = (f'{START}\n<details class="files" id="fayllar">\n<summary><h3>Файлы — проекты для лабы</h3></summary>\n'
              f'<p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>\n'
-             + "\n".join(cards) + f'\n</div>\n{END}\n')
+             + "\n".join(cards) + f'\n</details>\n{END}\n')
     p = os.path.join(R, "site", "ru", folder, "index.html"); s = open(p, encoding="utf-8").read()
     if START in s: s = re.sub(re.escape(START) + ".*?" + re.escape(END) + "\n", lambda m: block, s, flags=re.S)
     else:

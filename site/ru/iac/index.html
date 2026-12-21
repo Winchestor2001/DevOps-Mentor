@@ -44,8 +44,8 @@
 <div class="box bad"><span class="lbl">Внимание</span>Лаб-VM — ресурс стенда: после каждой лабы выполняйте <code>terraform destroy</code>. Исключение — VM web и db из раздела 2: они нужны в разделах Ansible (5–6), поэтому там <code>destroy</code> не делайте.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars1-lab.zip</b><span>Урок 1 — основы Terraform. Задания: <code>T1–T5</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>6.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars1-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars2-lab.zip</b><span>Урок 2 — variables, outputs, data, locals, for_each / count. Задания: <code>T6–T10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>6.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars2-lab.zip" download>⬇ Скачать</a></div>
@@ -55,7 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars6-lab.zip</b><span>Урок 6 — roles, templates, handlers, Vault, Terraform → inventory. Задания: <code>A6–A11</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>6.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars6-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-dars7-lab.zip</b><span>Урок 7 — итоговая лаба. Задания: <code>F1–F4</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>7.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-dars7-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>iac-insident-lab.zip</b><span>Инцидент-лаба — восстанавливаем вместе (раздел 08). Инциденты: <code>INC1–INC8</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>15.0 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../iac/files/iac-insident-lab.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="terraform" data-n="01" data-sum="IaC, Terraform, HCL, provider, resource, desired state, init, plan, apply, destroy, lock-файл, local-режим">
@@ -156,8 +156,8 @@ resource "local_file" "app" {
     <tr><td>Добавить lock-файл в <code>.gitignore</code></td><td>хранить <code>.terraform.lock.hcl</code> в git</td><td>Чтобы команда получала ту же версию provider.</td></tr>
     <tr><td>Не указывать версию provider</td><td><code>version = "0.125.2"</code></td><td>Новая версия может сломать код.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · T1–T5 — первая VM: init → plan → apply → destroy</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · T1–T5 — первая VM: init → plan → apply → destroy</h3></summary>
     <p>Скрипт: <code>iac-part1-lab.sh</code>. Среда: запишите значения, выданные ментором, в <code>~/.fba-iac.env</code> (образец — <code>.env.example</code>), затем <code>./iac-part1-lab.sh --setup T</code> — будут готовы <code>~/iac-lab/t1</code> и <code>provider.tf</code>. VMID — начало вашего диапазона (<code>PVE_VMID_BASE</code>). Без стенда — добавьте к каждой команде (и к <code>--setup</code>) <code>--target local</code>, ресурс — <code>local_file</code> (1.5).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -167,7 +167,7 @@ resource "local_file" "app" {
       <div class="task" data-id="T4"><p>Второй <code>plan</code> — <code>No changes</code>: изменений нет.</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T4</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform plan</code></div></details></div>
       <div class="task" data-id="T5"><p>В конце — <code>destroy</code>: VM удалена (лаба завершена).</p><div class="chk">ПРОВЕРКА <code>./iac-part1-lab.sh --check T5</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform destroy</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.7</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте к VM <code>description = "…"</code>, посмотрите <code>~</code> в <code>plan</code>.</li><li><b>2. Понятие.</b> Если VM создана вручную и её нет в коде, что покажет <code>plan</code>? Напишите одним предложением.</li></ul>
 <p class="later">Следующий раздел: переменные, выходные значения, data source, locals, повторяющиеся ресурсы.</p>
@@ -271,8 +271,8 @@ resource "local_file" "note" {
     <tr><td>Вписывать IP в код вручную</td><td>брать из <code>output</code></td><td>При пересоздании VM IP из DHCP меняется.</td></tr>
     <tr><td>Читать файл SSH-ключа с символом новой строки</td><td><code>trimspace(…)</code></td><td>Пустая строка в конце ломает ключ.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · T6–T10 — variable, data, for_each, count, output</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · T6–T10 — variable, data, for_each, count, output</h3></summary>
     <p>Скрипт: <code>iac-part2-lab.sh</code>. Папка: <code>~/iac-lab/t2</code>. В local-режиме (<code>--target local</code>): <code>variable vmid_base</code>, <code>ssh_key_file</code>; <code>for_each</code> — <code>vm-web.txt</code>, <code>vm-db.txt</code>; <code>count</code> — <code>note-0.txt</code>; <code>output "first_file"</code>. Cloud-init и IP — только в режиме Proxmox.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -282,7 +282,7 @@ resource "local_file" "note" {
       <div class="task" data-id="T9"><p><code>local_file "note"</code> с <code>count = 2</code>: <code>note-${count.index}.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T9</code></div><details><summary>Подсказка</summary><div class="hint"><code>count.index</code></div></details></div>
       <div class="task" data-id="T10"><p>Напишите <code>output "web_ip"</code> и выполните <code>apply</code>: обе VM созданы, IP выводится.</p><div class="chk">ПРОВЕРКА <code>./iac-part2-lab.sh --check T10</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform apply</code>, затем <code>terraform output web_ip</code> (папка: <code>~/iac-lab/t2</code>)</div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box bad"><span class="lbl">Внимание</span>В этом разделе <code>destroy</code> не делайте — VM web и db понадобятся в следующих разделах.</div>
 <h3><small>2.6</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Добавьте в <code>local.vms</code> <code>app = 3</code> — в <code>plan</code> должен быть только один <code>+</code>; напишите разницу с <code>-var pool=...</code>.</li><li><b>2. Понятие.</b> Что делают <code>count</code> и <code>for_each</code>, если убрать элемент из середины? Двумя предложениями.</li></ul>
@@ -362,8 +362,8 @@ $ terraform plan -detailed-exitcode
     <tr><td>Сразу <code>force-unlock</code>, когда lock завис</td><td>сначала спросить человека из <i>Who / Created</i></td><td>Другой <code>apply</code> может ещё выполняться.</td></tr>
     <tr><td>Не читать <code>plan</code> после <code>import</code></td><td>подогнать код под VM до <code>No changes</code></td><td>Иначе <code>apply</code> изменит или пересоздаст VM.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · T11–T15 — remote state, import, drift</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · T11–T15 — remote state, import, drift</h3></summary>
     <p>Скрипт: <code>iac-part3-lab.sh</code>. Среда: в <code>~/.fba-iac.env</code> — <code>GITLAB_URL</code>, <code>GITLAB_PROJECT_ID</code>, <code>TF_HTTP_USERNAME</code>, <code>TF_HTTP_PASSWORD</code>; <code>source ~/.fba-iac.env</code>. <code>./iac-part3-lab.sh --setup T</code> — готовы <code>~/iac-lab/t3</code>, VM <code>app</code> и «созданная вручную» <code>iac-legacy</code>; печатает адрес backend. Для state создайте в GitLab отдельный проект — ID на странице проекта. Лаба работает только с Proxmox + GitLab.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -373,7 +373,7 @@ $ terraform plan -detailed-exitcode
       <div class="task" data-id="T14"><p>Импортируйте «созданную вручную» VM <code>iac-legacy</code>: resource <code>legacy</code> + <code>terraform import</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T14</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform import proxmox_virtual_environment_vm.legacy &lt;node&gt;/&lt;VMID&gt;</code></div></details></div>
       <div class="task" data-id="T15"><p>Drift: измените память VM в Proxmox, <code>plan</code> должен показать разницу, <code>apply</code> — вернуть. Код и память VM совпадают.</p><div class="chk">ПРОВЕРКА <code>./iac-part3-lab.sh --check T15</code></div><details><summary>Подсказка</summary><div class="hint">Proxmox: VM → Hardware → Memory; затем <code>plan</code>, <code>apply</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>terraform destroy</code> — удалятся <code>app</code> и <code>legacy</code>. VM web/db из раздела 2 не затрагиваются (другая папка и state).</div>
 <h3><small>3.7</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Запустите <code>apply</code> одновременно в двух терминалах: второй должен показать ошибку lock, запишите ID.</li><li><b>2. Понятие.</b> Почему опасно добавлять local state в git? Одним предложением.</li></ul>
@@ -471,8 +471,8 @@ apply:
     <tr><td><code>apply</code> в CI автоматически</td><td><code>when: manual</code></td><td>Чтобы человек просмотрел plan и подтвердил.</td></tr>
     <tr><td>Не делать plan артефактом</td><td><code>plan -out=tfplan</code> + <code>artifacts</code></td><td>Иначе <code>apply</code> может сделать не то, что просмотрено.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · T16–T20 — модуль, workspace, fmt, validate, CI</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · T16–T20 — модуль, workspace, fmt, validate, CI</h3></summary>
     <p>Скрипт: <code>iac-part4-lab.sh</code>. <code>./iac-part4-lab.sh --setup T</code> — готовы <code>~/iac-lab/t4</code>, <code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>. В лабе: module, workspace, fmt, validate, plan/apply (local state); pipeline проверяется только по <code>.gitlab-ci.yml</code> + <code>validate</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -482,7 +482,7 @@ apply:
       <div class="task" data-id="T19"><p><code>apply</code> в workspace <code>default</code> — VM dev и stage созданы.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T19</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform workspace select default &amp;&amp; terraform apply</code></div></details></div>
       <div class="task" data-id="T20"><p><code>~/iac-lab/t4/.gitlab-ci.yml</code>: jobs <code>validate</code> и <code>plan</code>, <code>fmt -check</code>; токена в коде нет; <code>terraform validate</code> проходит.</p><div class="chk">ПРОВЕРКА <code>./iac-part4-lab.sh --check T20</code></div><details><summary>Подсказка</summary><div class="hint">похоже на pipeline из 4.4</div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span><code>terraform destroy</code> в workspace <code>default</code> — VM dev и stage удалятся.</div>
 <h3><small>4.6</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Создайте папку <code>envs/prod</code>, пусть она тоже вызывает модуль; напишите разницу между workspace и папкой.</li><li><b>2. Понятие.</b> Почему важно сохранять plan в CI как артефакт? Одним предложением.</li></ul>
@@ -555,8 +555,8 @@ $ ansible-playbook -i inventory.ini site.yml
     <tr><td>Во втором запуске playbook <code>changed≠0</code></td><td>module, описывающий состояние</td><td>Не идемпотентно — неожиданные изменения.</td></tr>
     <tr><td>IP VM изменился, inventory старый</td><td>обновить через <code>terraform output web_ip</code></td><td>IP из DHCP меняется при пересоздании VM.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · A1–A5 — inventory, ad-hoc, playbook, идемпотентность</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · A1–A5 — inventory, ad-hoc, playbook, идемпотентность</h3></summary>
     <p>Скрипт: <code>ansible-part1-lab.sh</code>. Хост лабы — VM <code>web</code>, созданная в разделе 2; IP — <code>terraform output web_ip</code> в <code>~/iac-lab/t2</code>, запишите его в <code>~/ansible-lab/inventory.ini</code>. Если VM нет — вернитесь в раздел 2 и сделайте <code>apply</code>: лаба VM не создаёт, а только проверяет подключение. SSH-ключ — пара ключей из раздела 2 (<code>~/.ssh/id_ed25519</code>).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -566,7 +566,7 @@ $ ansible-playbook -i inventory.ini site.yml
       <div class="task" data-id="A4"><p>Запустите <code>site.yml</code> дважды: во втором запуске <code>changed=0</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A4</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible-playbook -i inventory.ini site.yml</code> (дважды)</div></details></div>
       <div class="task" data-id="A5"><p>Добавьте в playbook через <code>ansible.builtin.copy</code> файл <code>/tmp/fido-a5.txt</code>: текст <code>hello-ansible</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part1-lab.sh --check A5</code></div><details><summary>Подсказка</summary><div class="hint">module <code>copy</code>, поле <code>content:</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">После лабы</span>Удалите файлы <code>/tmp/fido-*</code> с VM (<code>ansible web -b -m file -a "path=… state=absent"</code>).</div>
 <h3><small>5.6</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Установите <code>curl</code> через module <code>apt</code>; при втором запуске должно быть <code>changed=0</code>.</li><li><b>2. Понятие.</b> Почему module <code>command</code> не идемпотентен? Одним предложением.</li></ul>
@@ -654,8 +654,8 @@ resource "local_file" "inventory" {
     <tr><td>Оставить незашифрованный секрет в <code>group_vars</code></td><td><code>vault_*</code> в зашифрованном файле</td><td>Останется в истории git.</td></tr>
     <tr><td>Обновлять inventory вручную</td><td>пусть Terraform пишет через <code>templatefile</code></td><td>При пересоздании VM IP меняется — вручную забудут.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · A6–A11 — role, template, handler, Vault, inventory от Terraform</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · A6–A11 — role, template, handler, Vault, inventory от Terraform</h3></summary>
     <p>Скрипт: <code>ansible-part2-lab.sh</code>. Проверяется: структура role, результат template, handler, Vault, ping с inventory, который записал Terraform. Условие: VM из раздела 2 работают, а <code>inventory.ini</code> (раздел 5) готов. Пароль Vault создаёт лаба (<code>~/ansible-lab/.vault_pass</code>).</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -666,7 +666,7 @@ resource "local_file" "inventory" {
       <div class="task" data-id="A10"><p><code>group_vars/web/vault.yml</code> зашифрован: есть <code>vault_app_secret</code>, открывается с <code>.vault_pass</code>.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A10</code></div><details><summary>Подсказка</summary><div class="hint"><code>ansible-vault create group_vars/web/vault.yml</code></div></details></div>
       <div class="task" data-id="A11"><p>В <code>~/iac-lab/t2</code> пусть Terraform сам пишет <code>inventory.ini</code> (<code>inventory.tftpl</code> + <code>templatefile</code> + <code>local_file</code>); <code>ping</code> через <code>ansible -i</code> с этим файлом проходит.</p><div class="chk">ПРОВЕРКА <code>./ansible-part2-lab.sh --check A11</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform apply</code>, затем <code>ansible -i ~/iac-lab/t2/inventory.ini web -m ping</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.8</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Установите <code>nginx</code> через <code>apt</code>, создайте конфигурацию nginx из <code>app.conf.j2</code>; при изменении перезагрузите через handler.</li><li><b>2. Понятие.</b> Что делать, если <code>vault_app_secret</code> попал в git? Двумя предложениями.</li></ul>
 <p class="later">Следующий раздел: шаблонная VM в Proxmox, статический IP, OpenTofu и итоговая лаба.</p>
@@ -749,8 +749,8 @@ resource "proxmox_virtual_environment_vm" "template" {
     <tr><td><code>destroy</code> до F1–F3</td><td>сначала завершите цепочку, потом очистка</td><td>Исчезнут VM, которые настраивает Ansible.</td></tr>
     <tr><td>Писать токен в код</td><td>env (<code>PROXMOX_*</code>, <code>TF_HTTP_*</code>)</td><td>Код попадает в git.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Итоговая лаба · F1–F4 — создать, настроить, очистить</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Итоговая лаба · F1–F4 — создать, настроить, очистить</h3></summary>
     <p>Скрипт: <code>iac-part5-lab.sh</code>. Цепочка: F1 Terraform (2 VM, state — GitLab) → F2 <code>inventory.ini</code> → F3 Ansible nginx → F4 <code>destroy</code>. <code>./iac-part5-lab.sh --setup F</code> — готов <code>~/iac-lab/final</code> (<code>provider.tf</code>, <code>variables.tf</code>, <code>terraform.tfvars</code>, <code>ansible.cfg</code>), печатает VMID и адрес backend. Env: <code>~/.fba-iac.env</code> (Proxmox, <code>GITLAB_URL</code>, <code>TF_HTTP_*</code>); имя state — <code>final</code>. VM из раздела 2 делать <code>destroy</code> не обязательно (другие VMID) — лишь бы в pool хватало места.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -759,7 +759,7 @@ resource "proxmox_virtual_environment_vm" "template" {
       <div class="task" data-id="F3"><p>Ansible: роль <code>nginx</code> (<code>apt</code>, template <code>index.html.j2</code> с <code>{{ inventory_hostname }}</code>, handler) и <code>site.yml</code>. Страница открывается на обеих VM; при повторном запуске <code>changed=0</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F3</code></div><details><summary>Подсказка</summary><div class="hint">сначала один раз запустите playbook (<code>become: true</code>); проверьте и через <code>curl http://&lt;IP&gt;/</code></div></details></div>
       <div class="task" data-id="F4"><p>Очистка: <code>terraform destroy</code> — обе VM удалены, в state на GitLab VM не осталось.</p><div class="chk">ПРОВЕРКА <code>./iac-part5-lab.sh --check F4</code></div><details><summary>Подсказка</summary><div class="hint"><code>terraform destroy</code> (только после F1–F3)</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.6</small>Домашнее задание</h3>
 <ul class="dots"><li><b>1. ★ Дополнительно (лаба не проверяет).</b> Запустите <code>tofu init</code> и <code>tofu plan</code> на коде F1 (если делали <code>apply</code> через Terraform — должно быть <code>No changes</code>); если есть разница, запишите.</li><li><b>2. Понятие.</b> Почему лучше получать <code>inventory.ini</code> из Terraform, а не вручную? Двумя предложениями.</li></ul>
 <p class="later">Следующий модуль: Kubernetes.</p>
@@ -813,8 +813,8 @@ resource "proxmox_virtual_environment_vm" "template" {
   </table></div>
 <h3><small>8.3</small>Инциденты</h3>
     <p class="tasks-h">Базовые · INC1–INC4</p>
-  <div class="lab" id="inc1">
-    <h3><small>INC1</small>apply оборвался — state lock</h3>
+  <details class="lab" id="inc1">
+    <summary><h3><small>INC1</small>apply оборвался — state lock</h3></summary>
     <p><b>Сигнал.</b> «Пайплайн висит 47 минут, каждый новый запуск падает с ошибкой.»</p>
     <pre class="term" data-title="симптомы">$ terraform plan
 
@@ -830,9 +830,9 @@ ID=47524010-8223-4723-9f04-6060721bd584</pre>
       <div class="task" data-id="INC1"><p>Безопасно снимите блокировку и доведите оборванный <code>apply</code> до конца (<code>release.txt</code> → <code>release=1.5.0</code>).</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC1</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>ID=…</code> в ошибке — ID блокировки. Чья она и с какого времени? Владелец ещё работает или процесс умер?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>terraform force-unlock &lt;ID&gt;</code> (подтвердите «yes»), затем <code>terraform apply</code>. ⚠ Только убедившись, что владелец мёртв, и только в лабе.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> CI-задачу убили, блокировка осталась «сиротой» на сервере state.</li><li><b>Исправление:</b> убедиться, что владелец мёртв, <code>force-unlock &lt;ID&gt;</code>, затем снова <code>apply</code>.</li><li><b>Профилактика:</b> таймаут у CI-задачи и корректная отмена; правило «сначала проверь владельца».</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc2">
-    <h3><small>INC2</small>VM изменили вручную — drift</h3>
+  </details>
+  <details class="lab" id="inc2">
+    <summary><h3><small>INC2</small>VM изменили вручную — drift</h3></summary>
     <p><b>Сигнал.</b> «Мониторинг: у web VM RAM 4096, а в коде 2048. И <code>plan</code> показывает неожиданный diff.»</p>
     <pre class="term" data-title="симптомы">$ terraform plan
   # local_file.web will be created
@@ -849,9 +849,9 @@ Note: Objects have changed outside of Terraform
       <div class="task" data-id="INC2"><p>Примите решение (откат или принять в код) и приведите <code>plan</code> к «No changes». <i>Заметка: в этой лабе провайдер видит изменённый файл как «пропавший»; у Proxmox VM это выглядело бы как <code>~ memory = 2048 -&gt; 4096</code>.</i></p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC2</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>plan -refresh-only</code> показывает, что изменено снаружи. Решение: откатить (прав код) или принять в код (ручное изменение верное)?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">Откат: <code>terraform apply</code>. Принять: перенесите значение из <code>vm-web.txt</code> в <code>main.tf</code> → <code>terraform apply</code> → <code>terraform plan</code> (No changes).</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> кто-то изменил инфраструктуру вручную, мимо Terraform.</li><li><b>Исправление:</b> посмотреть через <code>plan -refresh-only</code>, откатить или принять в код.</li><li><b>Профилактика:</b> запретить ручные правки/ограничить права; регулярный <code>plan</code> в CI (ловит drift рано).</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc3">
-    <h3><small>INC3</small>переименовали ресурс — db VM пересоздаётся</h3>
+  </details>
+  <details class="lab" id="inc3">
+    <summary><h3><small>INC3</small>переименовали ресурс — db VM пересоздаётся</h3></summary>
     <p><b>Сигнал.</b> «После code review ресурс <code>db</code> переименовали в <code>database</code>. А <code>plan</code> в CI хочет удалить db VM и создать заново — там данные!»</p>
     <pre class="term" data-title="симптомы">$ terraform plan
   # local_file.database will be created
@@ -865,9 +865,9 @@ Plan: 1 to add, 0 to change, 1 to destroy.</pre>
       <div class="task" data-id="INC3"><p>Переименуйте ресурс в state без пересоздания (<code>plan</code> — «No changes»), затем защитите <code>database</code> через <code>prevent_destroy</code>.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC3</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Terraform читает смену имени как «удалить старое + создать новое». Нужно перенести объект в state со старого имени на новое: блок <code>moved</code> в коде или <code>terraform state mv</code>.</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>moved { from = local_file.db  to = local_file.database }</code> или <code>terraform state mv local_file.db local_file.database</code>. Затем в ресурс <code>database</code> добавьте <code>lifecycle { prevent_destroy = true }</code>.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> ресурс переименовали в коде, а в state осталось старое имя.</li><li><b>Исправление:</b> перенести имя в state через блок <code>moved</code> или <code>state mv</code>.</li><li><b>Профилактика:</b> <code>prevent_destroy</code> на важных ресурсах; читать <code>plan</code> в CI до merge.</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc4">
-    <h3><small>INC4</small>playbook каждый раз «changed» — идемпотентность</h3>
+  </details>
+  <details class="lab" id="inc4">
+    <summary><h3><small>INC4</small>playbook каждый раз «changed» — идемпотентность</h3></summary>
     <p><b>Сигнал.</b> «В отчёте о деплое каждый раз <code>changed=4</code>, даже если ничего не менялось. Реальные изменения не разглядеть.»</p>
     <pre class="term" data-title="симптомы">$ ansible-playbook site.yml      # 1-marta
 localhost : ok=4  changed=4  unreachable=0  failed=0
@@ -881,10 +881,10 @@ localhost : ok=4  changed=4  unreachable=0  failed=0</pre>
       <div class="task" data-id="INC4"><p>Сделайте так, чтобы второй запуск давал <code>changed=0</code>, а файлы результата (<code>out/app.conf</code>, <code>out/VERSION</code>) остались на месте.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC4</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Для каждой задачи спросите: она описывает <i>состояние</i> (модуль) или выполняет <i>команду</i>? Если команда нужна — сами определите, когда считать «изменилось».</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>mkdir</code> → <code>file: state=directory</code>; <code>cp</code> → <code>copy:</code>; <code>echo &gt; файл</code> → <code>creates:</code> или <code>copy: content=</code>; <code>cat</code> → <code>changed_when: false</code>.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> задачи <code>command</code>/<code>shell</code> всегда считаются изменившими.</li><li><b>Исправление:</b> модуль (<code>file</code>, <code>copy</code>), <code>creates:</code>, <code>changed_when</code>.</li><li><b>Профилактика:</b> сначала ищите модуль; в CI запускайте playbook дважды и проверяйте <code>changed=0</code>.</li></ul></div></details>
-  </div>
+  </details>
     <p class="tasks-h">★ Сложные · INC5–INC8</p>
-  <div class="lab" id="inc5">
-    <h3><small>INC5 ★</small>tfstate потерян — восстановление и import</h3>
+  <details class="lab" id="inc5">
+    <summary><h3><small>INC5 ★</small>tfstate потерян — восстановление и import</h3></summary>
     <p><b>Сигнал.</b> «Кто-то удалил <code>terraform.tfstate</code> на лаб-VM. <code>plan</code> хочет создать все 3 ресурса заново — а они уже существуют!»</p>
     <pre class="term" data-title="симптомы">$ terraform plan
   # terraform_data.web will be created
@@ -899,9 +899,9 @@ Plan: 3 to add, 0 to change, 0 to destroy.</pre>
       <div class="task" data-id="INC5"><p>Верните все 3 ресурса в state <i>с исходными ID</i> (без пересоздания), <code>plan</code> — «No changes».</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC5</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>terraform.tfstate.backup</code> — состояние до последнего <code>apply</code>. Что из него восстановится, чего не хватает? Недостающее верните через <code>import</code> (ID — в <code>ids.txt</code>).</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>cp terraform.tfstate.backup terraform.tfstate</code> → <code>terraform plan</code> (чего не хватает?) → <code>import { to = terraform_data.cache  id = "&lt;id из ids.txt&gt;" }</code> → <code>terraform apply</code>.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> локальный state удалили, remote state не использовался.</li><li><b>Исправление:</b> восстановить из <code>.tfstate.backup</code> и вернуть недостающее через <code>import</code>.</li><li><b>Профилактика:</b> remote state (GitLab) — с версиями и блокировкой; не удалять state вручную.</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc6">
-    <h3><small>INC6 ★</small>пароль открыт в output и state</h3>
+  </details>
+  <details class="lab" id="inc6">
+    <summary><h3><small>INC6 ★</small>пароль открыт в output и state</h3></summary>
     <p><b>Сигнал.</b> «Security-аудит: пароль БД виден в логах <code>terraform plan</code> и в <code>terraform output</code>. Логи CI видят все.»</p>
     <pre class="term" data-title="симптомы">$ terraform output
 db_password = "DemoPass-2024-OLD"
@@ -916,9 +916,9 @@ $ grep -c DemoPass terraform.tfstate
       <div class="task" data-id="INC6"><p>Скройте пароль в CLI, <b>смените его</b> (ротация), чтобы старого не осталось ни в одном state/backup, а state и tfvars не попадали в git.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC6</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Две разные проблемы: (1) скрыть в выводе CLI — <code>sensitive</code>; (2) в state всё равно открыт — проверьте через <code>grep</code>. Считайте, что пароль уже утёк.</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint"><code>sensitive = true</code> в <code>variable</code> и <code>output</code>; уберите пароль из <code>main.tf</code>, задайте <b>новый</b> в <code>terraform.tfvars</code>; <code>apply</code>; в <code>.gitignore</code> — <code>*.tfstate*</code> и <code>*.tfvars</code>. Старый пароль останется и в <code>terraform.tfstate.backup</code>!</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> пароль в коде как default и не скрыт в <code>output</code>; state всё равно хранит секрет.</li><li><b>Исправление:</b> <code>sensitive</code>, ротация пароля, чистка старого state/backup, <code>.gitignore</code>.</li><li><b>Профилактика:</b> секреты только из env/tfvars/Vault; хранить state в защищённом remote backend и ограничить доступ.</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc7">
-    <h3><small>INC7 ★</small>lock-файл удалён — версия провайдера уехала</h3>
+  </details>
+  <details class="lab" id="inc7">
+    <summary><h3><small>INC7 ★</small>lock-файл удалён — версия провайдера уехала</h3></summary>
     <p><b>Сигнал.</b> «В CI <code>init</code> прошёл, а <code>validate</code> красный. Вчера всё работало, никто вроде не обновлял провайдер.»</p>
     <pre class="term" data-title="симптомы">$ terraform init
 - Installing hashicorp/tls v4.4.2...
@@ -940,9 +940,9 @@ read-only. Remove the configuration line setting the value.</pre>
       <div class="task" data-id="INC7"><p>Верните провайдер на <code>3.x</code>: ограничение (<code>~&gt;</code>) + lock-файл в Git; <code>init</code> и <code>validate</code> должны проходить.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC7</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint"><code>git log -p</code> и <code>terraform version</code>: что изменилось между вчера и сегодня? Что определяет версию провайдера и где она хранится?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">В <code>versions.tf</code> — <code>version = "~&gt; 3.4"</code>; верните lock-файл: <code>git checkout HEAD~1 -- .terraform.lock.hcl</code>; уберите его из <code>.gitignore</code> и сделайте <code>git add</code>. Осознанное обновление версии — <code>terraform init -upgrade</code>.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> коммит «cleanup» убрал lock-файл и ограничение версии; <code>init</code> взял самую новую (breaking) версию.</li><li><b>Исправление:</b> вернуть ограничение <code>~&gt;</code> и lock-файл в Git.</li><li><b>Профилактика:</b> lock-файл всегда в Git; версию повышать только через <code>init -upgrade</code>, отдельным MR.</li></ul></div></details>
-  </div>
-  <div class="lab" id="inc8">
-    <h3><small>INC8 ★</small>ошибка в шаблоне уронила nginx</h3>
+  </details>
+  <details class="lab" id="inc8">
+    <summary><h3><small>INC8 ★</small>ошибка в шаблоне уронила nginx</h3></summary>
     <p><b>Сигнал.</b> «Новый конфиг не выкатывается: playbook падает. Поправили пароль, запустили снова — сайт упал.»</p>
     <pre class="term" data-title="симптомы">$ ansible-playbook site.yml
 ERROR! Decryption failed (no vault secrets were found that could decrypt) on …/secrets.yml
@@ -959,7 +959,7 @@ curl: (7) Failed to connect to localhost port 8088: Connection refused</pre>
       <div class="task" data-id="INC8"><p>Исправьте Vault и ошибку в шаблоне и добавьте в playbook <code>validate:</code> — чтобы сломанный конфиг больше никогда не применялся. Сайт должен отвечать.</p><div class="chk">ПРОВЕРКА <code>./iac-insident-lab.sh --check INC8</code></div><details><summary>Подсказка 1 — направление</summary><div class="hint">Две проблемы подряд: (1) пароль Vault; (2) ошибка в шаблоне. <code>nginx -t</code> проверяет конфиг <i>до применения</i> — как встроить это в playbook?</div></details><details><summary>Подсказка 2 — конкретная команда</summary><div class="hint">В <code>.vault_pass</code> демо-пароль: <code>lab-vault-demo</code>. В задачу template добавьте: <code>validate: nginx -t -p {{ lab_dir }} -e {{ lab_dir }}/logs/error.log -c %s</code>. В шаблоне после <code>index  index.html</code> нет <code>;</code>. Проверка: <code>ansible-playbook site.yml --check --diff</code>.</div></details></div>
     </div>
     <details><summary>Постмортем (откройте после)</summary><div class="hint"><ul class="dots"><li><b>Причина:</b> в шаблоне пропущена <code>;</code>; handler перезапустил nginx, не проверив конфиг.</li><li><b>Исправление:</b> починить шаблон, <code>validate: nginx -t … %s</code>, верный пароль Vault.</li><li><b>Профилактика:</b> <code>validate:</code> в каждой задаче с конфигом; <code>--check --diff</code> в CI; <code>nginx -t</code> в handler перед перезапуском.</li></ul></div></details>
-  </div>
+  </details>
 <h3><small>8.4</small>Шаблон постмортема</h3>
   <pre class="term" data-title="postmortem">Причина:        что сломалось и почему (1 фраза)
 Исправление:    что именно сделали (команда/изменение)

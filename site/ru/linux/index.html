@@ -43,8 +43,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль «Введение»: работающая VM (Ubuntu 24.04 или Rocky 9) и SSH. Знать Linux заранее не нужно.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars1-lab.zip</b><span>Урок 1 — Первые шаги. Задания: <code>L1–L10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars1-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars2-lab.zip</b><span>Урок 2 — Файловая система и пакеты. Задания: <code>D1–D10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars2-lab.zip" download>⬇ Скачать</a></div>
@@ -58,7 +58,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Урок 10 — Архивация и резервное копирование. Задания: <code>A1–A10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars10-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Урок 11 — systemd. Задания: <code>S1–S10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars11-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Урок 12 — Диски, LVM, RAID. Задания: <code>K1–K10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars12-lab.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="boshlash" data-n="01" data-sum="История, дистрибутивы, ядро и shell, первые команды, справка, nano и vim">
@@ -269,8 +269,8 @@ $ alias</pre>
     <tr><td><code>xyz: command not found</code></td><td><code>which xyz</code>, <code>type xyz</code></td><td>Команды нет или имя неверно; если её нет — нужно установить пакет (раздел 2).</td></tr>
     <tr><td><code>Permission denied</code></td><td>не хватает прав</td><td>Системный файл или порт — нужны особые права; причина — в разделе 5.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Задания L1–L10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Задания L1–L10</h3></summary>
     <p>Среда — <a href="#fayllar"><code>linux-dars1-lab.zip</code></a> (по <code>README.md</code>: <code>./linux-part1-lab.sh --setup</code>; все файлы в <code>~/lab1/</code>; ответы на теоретические вопросы — в <code>~/lab1/javoblar.txt</code> в виде <code>N: ответ</code>). Задание: <code>--task L6</code>, подсказка: <code>--hint L6</code>, проверка: <code>--check L1</code> … <code>--check L10</code>. Если скрипта на VM ещё нет — модуль «Введение», раздел 5.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -288,7 +288,7 @@ $ alias</pre>
       <div class="task" data-id="L9"><p>Добавьте в <code>~/.bashrc</code> постоянный alias: <code>lab</code> → <code>cd ~/lab1 &amp;&amp; ls -la</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check L9</code></div><details><summary>Подсказка</summary><div class="hint"><code>nano ~/.bashrc</code> → в конец <code>alias lab='cd ~/lab1 &amp;&amp; ls -la'</code> → <code>source ~/.bashrc</code>.</div></details></div>
       <div class="task" data-id="L10"><p>Сохраните последние 20 своих команд в <code>~/lab1/history.txt</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check L10</code></div><details><summary>Подсказка</summary><div class="hint"><code>history 20 &gt; ~/lab1/history.txt</code></div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>1.12</small>Домашнее задание</h3>
   <ul class="dots">
@@ -491,8 +491,8 @@ $ tree ~/lab2
     <tr><td><code>touch my file.txt</code></td><td><code>touch "my file.txt"</code></td><td>Создаются два файла: <code>my</code> и <code>file.txt</code>.</td></tr>
     <tr><td><code>ls</code> → нет <code>.env</code>?</td><td><code>ls -a</code></td><td>Файлы с точкой по умолчанию не показываются.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Файловая система и пакеты (D1–D10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Файловая система и пакеты (D1–D10)</h3></summary>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
       <div class="task" data-id="D1"><p>Сначала <code>--setup</code> (создаётся новая <code>~/lab2</code>). Одной командой: внутри <code>~/lab2/project/</code> папки <code>src</code>, <code>docs</code>, <code>tests</code>, <code>logs</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check D1</code></div><details><summary>Подсказка</summary><div class="hint"><code>mkdir -p ~/lab2/project/{src,docs,tests,logs}</code></div></details></div>
@@ -509,7 +509,7 @@ $ tree ~/lab2
       <div class="task" data-id="D9"><p>Какой пакет установил файл <code>/usr/bin/ls</code>? → <code>D9:</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check D9</code></div><details><summary>Подсказка</summary><div class="hint"><code>dpkg -S /usr/bin/ls</code> (Rocky: <code>rpm -qf /usr/bin/ls</code>).</div></details></div>
       <div class="task" data-id="D10"><p>Создайте файл <code>~/lab2/project/docs/my notes.txt</code> (в имени пробел!), внутри: <code>quoting works</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check D10</code></div><details><summary>Подсказка</summary><div class="hint">Через двойные кавычки или <code>\</code>. Проверка: <code>cat "…/my notes.txt"</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>2.11</small>Домашнее задание</h3>
   <ul class="dots">
@@ -681,8 +681,8 @@ $ ls -la /etc | tee etc-list.txt | head -3</pre>
     <tr><td><code>ln -s config.yml /tmp/c</code></td><td><code>ln -s "$PWD/config.yml" /tmp/c</code></td><td>Относительный путь считается от папки, где лежит ссылка.</td></tr>
     <tr><td><code>Ctrl+Z</code> в <code>tail -f</code></td><td><code>Ctrl+C</code></td><td><code>Ctrl+Z</code> оставляет процесс остановленным в фоне.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Файлы и потоки (F1–F10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Файлы и потоки (F1–F10)</h3></summary>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
       <div class="task" data-id="F1"><p>Скопируйте <code>~/lab2/project</code> в <code>~/lab2/project.bak</code> — время и скрытые файлы должны сохраниться.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check F1</code></div><details><summary>Подсказка</summary><div class="hint"><code>cp -a ~/lab2/project ~/lab2/project.bak</code></div></details></div>
@@ -699,7 +699,7 @@ $ ls -la /etc | tee etc-list.txt | head -3</pre>
       <div class="task" data-id="F9"><p>Добавьте в конец <code>/etc/hosts</code> строку <code>127.0.0.1 devops.local</code> (не через <code>sudo echo &gt;</code>!).</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check F9</code></div><details><summary>Подсказка</summary><div class="hint"><code>echo "127.0.0.1 devops.local" | sudo tee -a /etc/hosts</code>, проверка: <code>tail -1 /etc/hosts</code>.</div></details></div>
       <div class="task" data-id="F10"><p>В <code>~/lab2/project.bak</code>: удалите папку <code>logs</code> и все файлы <code>.py</code> в <code>src/</code>, <code>docs</code> и <code>tests</code> должны остаться.</p><div class="chk">ПРОВЕРКА <code>./linux-part1-lab.sh --check F10</code></div><details><summary>Подсказка</summary><div class="hint">Сначала <code>ls ~/lab2/project.bak/src/*.py</code>, потом <code>rm</code>. Папка — <code>rm -r</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>3.9</small>Домашнее задание</h3>
   <ul class="dots">
@@ -943,8 +943,8 @@ $ awk '$9 ~ /^5/ {print $7}' access.log | sort | uniq -c | sort -rn | head -5
     <tr><td><code>grep 'WARN|ERROR' app.log</code></td><td><code>grep -E 'WARN|ERROR' app.log</code></td><td>В обычном <code>grep</code> <code>|</code> — обычный символ, результат пустой.</td></tr>
     <tr><td><code>sed -i 's/dev/prod/g' app.conf</code></td><td><code>sed 's/^ENV=dev$/ENV=prod/' app.conf</code></td><td>Сначала посмотрите на экране, потом с <code>-i.bak</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Работа с текстом (T1–T10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Работа с текстом (T1–T10)</h3></summary>
     <p>Среда: <code>./linux-part2-lab.sh --setup</code>. Скрипт создаёт <code>~/text-lab/</code>: <code>access.log</code> (2000 запросов в формате nginx: IP, время, путь, код ответа, байты), <code>app.conf</code> (комментарии, пустые строки и настройки вперемешку — для <code>grep</code>, <code>sed</code>), <code>data/</code> (логи разного возраста, файлы <code>.tmp</code> — для <code>find</code>), <code>javoblar.txt</code> (<code>T1:</code>, <code>T2:</code>, <code>T3:</code>, <code>T9:</code> — числовые ответы сюда). Задание: <code>--task T1</code>, проверка: <code>--check T1</code>. Всё с начала: <code>rm -rf ~/text-lab &amp;&amp; ./linux-part2-lab.sh --setup</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -962,7 +962,7 @@ $ awk '$9 ~ /^5/ {print $7}' access.log | sort | uniq -c | sort -rn | head -5
       <div class="task" data-id="T9"><p>Сколько всего байт отправлено в запросах с кодом ответа 200? → <code>T9:</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check T9</code></div><details><summary>Подсказка</summary><div class="hint"><code>awk '$9 == 200 {s += $10} END {print s}' access.log</code></div></details></div>
       <div class="task" data-id="T10"><p>Топ-3 endpoint с наибольшим числом 5xx → <code>5xx-top.txt</code> (в формате <code>uniq -c</code>).</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check T10</code></div><details><summary>Подсказка</summary><div class="hint">фильтр <code>awk</code> + <code>print $7</code> → <code>sort | uniq -c | sort -rn | head -3</code></div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>4.12</small>Домашнее задание</h3>
   <ul class="dots">
@@ -1174,8 +1174,8 @@ $ sudo visudo -f /etc/sudoers.d/deploy</pre>
     <tr><td>После <code>usermod -aG …</code> новая группа «не работает»</td><td>войти заново или <code>newgrp</code></td><td>Группы загружаются только при входе.</td></tr>
     <tr><td><code>chmod 644 ~/.ssh/id_ed25519</code></td><td><code>chmod 600 ~/.ssh/id_ed25519</code></td><td><code>ssh</code> отказывается использовать открытый ключ: <code>UNPROTECTED PRIVATE KEY FILE</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Пользователи и права (U1–U10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Пользователи и права (U1–U10)</h3></summary>
     <p>Среда: <code>./linux-part2-lab.sh --setup U</code>. Скрипт создаёт системных пользователей — выполняйте <b>только на своей VM</b>. Перед проверкой один раз <code>sudo -v</code> (некоторые проверки работают через <code>sudo -n</code>). После лабы: <code>./linux-part2-lab.sh --clean U</code> — созданные пользователи и папки удаляются.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1193,7 +1193,7 @@ $ sudo visudo -f /etc/sudoers.d/deploy</pre>
       <div class="task" data-id="U9"><p>Пусть пользователь <code>auditor</code> может только читать <code>/srv/share/docs</code> — не меняя владельца и группу.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check U9</code></div><details><summary>Подсказка</summary><div class="hint">ACL: <code>sudo setfacl -m u:auditor:rX /srv/share/docs</code>. Проверка: <code>getfacl</code>.</div></details></div>
       <div class="task" data-id="U10"><p><code>dev_user</code> не может прочитать <code>/srv/puzzle/a/b/c/secret.txt</code>. Какая папка преграждает путь? → <code>U10:</code>. Затем исправьте, не выдавая остальным право на запись.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check U10</code></div><details><summary>Подсказка</summary><div class="hint"><code>namei -l</code> покажет преграду. Исправление: <code>o+x</code> (или ACL). Проверка: <code>sudo -u dev_user cat …</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.13</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> U6–U10: <code>sudo -v</code>, затем <code>./linux-part2-lab.sh --check U</code>. Результат и код — в группу.</li>
@@ -1377,8 +1377,8 @@ $ free -h                             # 4. swap ishlatilyaptimi</pre>
     <tr><td><code>renice -n -5 -p 905</code></td><td><code>sudo renice -n -5 -p 905</code></td><td>Повышать приоритет может только root.</td></tr>
     <tr><td><code>ps -o vsz,cmd</code> # 2 GB?!</td><td><code>ps -o rss,cmd</code></td><td>Виртуальная память — резерв; реальное потребление — <code>RSS</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Процессы (P1–P10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Процессы (P1–P10)</h3></summary>
     <p>Среда: <code>./linux-part2-lab.sh --setup P</code>. Скрипт запускает фоновые процессы: <code>fba-sleeper</code>, <code>fba-hog</code> (занимает одно ядро процессора на 100%!), <code>fba-zparent</code>, <code>fba-web</code>, <code>fba-stubborn</code>, <code>fba-http</code>; просмотр: <code>pgrep -af fba</code>. Ответы — в <code>~/proc-lab/javoblar.txt</code>: <code>P1:</code>, <code>P2:</code>, <code>P6:</code>, <code>P9:</code>, <code>P10:</code>. Если повторить <code>--setup P</code>, процессы запустятся заново — PID изменятся, обновите ответы. В конце: <code>./linux-part2-lab.sh --clean P</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1396,7 +1396,7 @@ $ free -h                             # 4. swap ishlatilyaptimi</pre>
       <div class="task" data-id="P9"><p>PID процесса, который слушает <code>127.0.0.1:8088</code> → <code>P9:</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check P9</code></div><details><summary>Подсказка</summary><div class="hint"><code>ss -ltnp | grep 8088</code> или <code>lsof -i :8088</code>.</div></details></div>
       <div class="task" data-id="P10"><p>Остановите <code>fba-stubborn</code>. Какой номер сигнала его остановил? → <code>P10:</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check P10</code></div><details><summary>Подсказка</summary><div class="hint">Сначала <code>kill &lt;PID&gt;</code> — он остаётся жив. Какой сигнал нельзя перехватить?</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.12</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> P6–P10: <code>./linux-part2-lab.sh --check P</code>. Результат и код — в группу. В конце <code>--clean P</code>.</li>
@@ -1620,8 +1620,8 @@ $ curl -v --connect-timeout 3 http://10.0.2.20:8080
     <tr><td><code>ping 1.2.3.4</code> → 100% loss = «сервер мёртв»</td><td><code>nc -zv 1.2.3.4 443</code></td><td>ICMP может быть заблокирован; проверьте порт.</td></tr>
     <tr><td><code>sudo nano /etc/resolv.conf</code></td><td><code>netplan</code> nameservers / <code>nmcli ipv4.dns</code></td><td><code>systemd-resolved</code> / NetworkManager перезапишут файл.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Сеть (N1–N10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Сеть (N1–N10)</h3></summary>
     <p>Среда: <code>./linux-part2-lab.sh --setup N</code>. Скрипт создаёт <code>~/net-lab/javoblar.txt</code> и запускает <code>fba-net</code> — небольшой HTTP-сервис, слушающий только на <code>127.0.0.1</code> (<code>/</code>, <code>/secret.txt</code>, <code>/health</code>, <code>/slow</code>); порт найдёте сами (N3). Нужны: <code>iproute2</code>, <code>curl</code>, <code>dig</code> (Ubuntu <code>dnsutils</code>, Rocky <code>bind-utils</code>), <code>python3</code>. <b>N6, N7, N10 меняют firewall — только на VM!</b> В WSL и контейнерах firewall может не работать: выполняйте на VM VirtualBox / Multipass. Перед проверкой <code>sudo -v</code>. <code>--clean N</code> останавливает сервис; правила firewall и строку в <code>/etc/hosts</code> возвращаете сами.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1639,7 +1639,7 @@ $ curl -v --connect-timeout 3 http://10.0.2.20:8080
       <div class="task" data-id="N9"><p>Время ответа <code>/slow</code> (<code>time_total</code>, секунды) → <code>N9:</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check N9</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s -o /dev/null -w '%{time_total}' …/slow</code></div></details></div>
       <div class="task" data-id="N10"><p>Порт <code>5432/tcp</code> должен быть открыт только из <code>10.10.10.0/24</code>, не для всех.</p><div class="chk">ПРОВЕРКА <code>./linux-part2-lab.sh --check N10</code></div><details><summary>Подсказка</summary><div class="hint"><code>ufw allow from 10.10.10.0/24 to any port 5432 proto tcp</code> или rich rule firewalld.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.12</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> N6–N10: <code>sudo -v</code>, затем <code>./linux-part2-lab.sh --check N</code>. Результат и код — в группу.</li>
@@ -1852,8 +1852,8 @@ exit "$STATUS"</pre>
   </table></div>
 <h3><small>8.13</small>Лаба — zip-проект</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars8-lab.zip</b><span>Среда лабы Урока 8: README, скрипт лабы и <code>check.sh</code> — собирать среду вручную не нужно.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars8-lab.zip" download>⬇ Скачать</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Скрипты bash (B1–B10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Скрипты bash (B1–B10)</h3></summary>
     <p>В этой лабе файлы скриптов <b>вы пишете сами</b>; <code>./linux-part3-lab.sh --check B</code> их проверяет (результат и код — в группу). Приведённые ниже <code>--check ID</code> — часть этой проверки для каждого задания.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1871,7 +1871,7 @@ exit "$STATUS"</pre>
       <div class="task" data-id="B9"><p><code>cleanup.sh</code> — создаёт файл через <code>mktemp</code>, выводит его путь и засыпает на 30 секунд. Файл должен удаляться и при нажатии <code>Ctrl+C</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part3-lab.sh --check B9</code></div><details><summary>Подсказка</summary><div class="hint"><code>trap 'rm -f "$TMP"' EXIT</code>. При сигнале <code>INT</code> <code>EXIT</code> тоже срабатывает. Ожидается: <code>ls /tmp/tmp.XXXXXXXXXX</code> → No such file or directory.</div></details></div>
       <div class="task" data-id="B10"><p><code>report.sh</code> — в <code>logs/report-YYYY-MM-DD.txt</code>: хост, <code>uptime</code>, диск, ТОП-5 процессов по памяти. В следующем разделе cron запустит этот скрипт.</p><div class="chk">ПРОВЕРКА <code>./linux-part3-lab.sh --check B10</code></div><details><summary>Подсказка</summary><div class="hint">Блок <code>{ … } &gt; "$OUT"</code>, <code>ps aux --sort=-%mem | head -6</code>. Ожидается: <code>shellcheck bin/*.sh</code> → без вывода; файл отчёта есть.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.14</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> выполните 6–10: <code>./linux-part3-lab.sh --check B</code>. Каждый скрипт должен проходить <code>shellcheck</code> чисто. Сдача: скрипты из <code>~/bash-lab/bin/</code> и результат <code>--check B</code> (с кодом).</li>
@@ -2014,8 +2014,8 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
   </table></div>
 <h3><small>9.11</small>Лаба — zip-проект</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars9-lab.zip</b><span>Среда лабы Урока 9: README, скрипт лабы и <code>check.sh</code> — собирать среду вручную не нужно.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars9-lab.zip" download>⬇ Скачать</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Cron (C1–C10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Cron (C1–C10)</h3></summary>
     <p>Проверка: <code>./linux-part3-lab.sh --check C</code>. Приведённые ниже <code>--check ID</code> — часть этой проверки для каждого задания.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2033,7 +2033,7 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
       <div class="task" data-id="C9"><p>Создайте системный файл <code>/etc/cron.d/cronlab</code>: <code>health.sh</code> от имени вашего пользователя каждую минуту. Затем отключите его, не удаляя файл.</p><div class="chk">ПРОВЕРКА <code>./linux-part3-lab.sh --check C9</code></div><details><summary>Подсказка</summary><div class="hint">6-е поле — user. В имени нет точки. Отключение: <code>#</code> в начале строки.</div></details></div>
       <div class="task" data-id="C10"><p>Напишите одну «production»-строку: <code>SHELL</code>, <code>PATH</code>, <code>MAILTO=""</code>, <code>flock</code>, абсолютный путь, имя лога с датой (<code>\%F</code>).</p><div class="chk">ПРОВЕРКА <code>./linux-part3-lab.sh --check C10</code></div><details><summary>Подсказка</summary><div class="hint">Всё есть в примерах этого раздела. Ожидается: <code>ls ~/cron-lab/logs/</code> → <code>backup-2026-10-17.log</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.12</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Невыполненные задания:</b> оставшиеся из C1–C10: <code>./linux-part3-lab.sh --check C</code>. Каждый скрипт должен проходить <code>shellcheck</code> чисто.</li>
@@ -2173,8 +2173,8 @@ find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
   </table></div>
 <h3><small>10.11</small>Лаба — zip-проект</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Среда лабы Урока 10: README, скрипт лабы и <code>check.sh</code> — собирать среду вручную не нужно.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars10-lab.zip" download>⬇ Скачать</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Архивация и резервные копии (A1–A10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Архивация и резервные копии (A1–A10)</h3></summary>
     <p>Каждое задание: <code>./linux-part4-lab.sh --check A1</code> → ✓. Все сразу: <code>--check A</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2192,7 +2192,7 @@ find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
       <div class="task" data-id="A9"><p><code>perm.tar</code> → <code>perm-restore/</code>: права (<code>775</code>, <code>666</code>) и время должны сохраниться точно.</p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check A9</code></div><details><summary>Подсказка</summary><div class="hint"><code>tar -xpf</code>. Без <code>-p</code> umask урежет права.</div></details></div>
       <div class="task" data-id="A10"><p>Только <code>project/docs</code> → <code>out/report.zip</code>.</p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check A10</code></div><details><summary>Подсказка</summary><div class="hint"><code>cd ~/arch-lab &amp;&amp; zip -r out/report.zip project/docs</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>10.12</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> A6–A10: <code>./linux-part4-lab.sh --check A</code>. Результат и код — в группу.</li>
@@ -2411,8 +2411,8 @@ PrivateTmp=true</pre>
   </table></div>
 <h3><small>11.12</small>Лаба — zip-проект</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Среда лабы Урока 11: README, скрипт лабы и <code>check.sh</code> — собирать среду вручную не нужно.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars11-lab.zip" download>⬇ Скачать</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>systemd (S1–S10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>systemd (S1–S10)</h3></summary>
     <p>Каждое задание: <code>./linux-part4-lab.sh --check S1</code> → ✓. Все сразу: <code>--check S</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2430,7 +2430,7 @@ PrivateTmp=true</pre>
       <div class="task" data-id="S9"><p><code>sys-report.service</code> (oneshot) + <code>sys-report.timer</code> (каждые 15 минут, <code>Persistent=true</code>). Один раз запустите сервис и вручную.</p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check S9</code></div><details><summary>Подсказка</summary><div class="hint"><code>OnCalendar=*:0/15</code>, <code>enable --now sys-report.timer</code>, <code>start sys-report.service</code>. Лог: <code>/var/log/sys-report.log</code>.</div></details></div>
       <div class="task" data-id="S10"><p><code>webapp</code> должен запускаться после готовности сети.</p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check S10</code></div><details><summary>Подсказка</summary><div class="hint"><code>Wants=</code> и <code>After=network-online.target</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>11.13</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> S6–S10: <code>./linux-part4-lab.sh --check S</code>. Результат и код — в группу.</li>
@@ -2589,8 +2589,8 @@ $ sudo mdadm --detail /dev/md0</pre>
   </table></div>
 <h3><small>12.11</small>Лаба — zip-проект</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Среда лабы Урока 12: README, скрипт лабы и <code>check.sh</code> — собирать среду вручную не нужно.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../linux/files/linux-dars12-lab.zip" download>⬇ Скачать</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Диски, LVM, RAID (K1–K10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Диски, LVM, RAID (K1–K10)</h3></summary>
     <p>Каждое задание: <code>./linux-part4-lab.sh --check K1</code> → ✓. В конце <code>--clean K</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2608,7 +2608,7 @@ $ sudo mdadm --detail /dev/md0</pre>
       <div class="task" data-id="K9"><p><code>disk4</code> «сломался»: <code>--fail</code>, <code>--remove</code>, вместо него <code>disk6</code>; дождитесь окончания rebuild.</p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check K9</code></div><details><summary>Подсказка</summary><div class="hint"><code>mdadm /dev/md0 --fail L4 --remove L4</code>, <code>--add L6</code>, <code>watch cat /proc/mdstat</code>.</div></details></div>
       <div class="task" data-id="K10"><p>Какая строка в <code>~/disk-lab/fstab.broken</code> может не дать серверу загрузиться? Ответ: <code>K10: …</code></p><div class="chk">ПРОВЕРКА <code>./linux-part4-lab.sh --check K10</code></div><details><summary>Подсказка</summary><div class="hint"><code>cat -n</code> — в какой строке имя вместо UUID и нет <code>nofail</code>?</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>12.12</small>Домашнее задание</h3>
 <ul class="dots">
 <li><b>Задания ★:</b> K6–K10: <code>./linux-part4-lab.sh --check K</code>. Результат и код — в группу. В конце <code>--clean K</code>.</li>

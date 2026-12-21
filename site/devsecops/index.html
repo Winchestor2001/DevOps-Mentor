@@ -44,8 +44,8 @@
 <div class="box bad"><span class="lbl">Diqqat</span>Zaif ilova va skanerlar <b>faqat lab da</b> va <b>faqat o‘zingizning</b> servislaringizda ishlatiladi: begona saytni skanerlash — huquqbuzarlik. Tugagach <code>docker compose down -v</code>.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip, oxirida modul insidenti. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>--check</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shift-left.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>9.6 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/1-shift-left.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-vault.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.3 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/2-vault.zip" download>⬇ Yuklab olish</a></div>
@@ -55,7 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>6-k8s-security.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.2 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/6-k8s-security.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-dast-compliance.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>15.1 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/7-dast-compliance.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>zaif shop-api va uning quvuri, 10 ta topshiriq (I1–I10). Boshlash: <code>unzip incident.zip -d ~/devsecops-lab</code>, <code>cd ~/devsecops-lab/incident</code>, <code>docker compose up -d --build --wait</code>, <code>./incident.sh --check all</code> (boshida hammasi ✗). Tuzatilgach hammasi ✓ bo‘lishi kerak.</span><small>14.4 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/incident.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="shift-left" data-n="01" data-sum="DevSecOps, shift-left, CIA, attack surface, defense in depth, threat model, STRIDE, OWASP Top 10, SQL injection va parametrlangan so‘rov, IDOR / Broken Access Control, parol xeshlash (salt, pbkdf2), xato orqali sizish">
@@ -151,24 +151,24 @@ $ docker compose up -d --build
 $ ./exploit.sh                  # 5 ta hujum — hammasi ishlaydi</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>app/main.py</code> da 7 ta zaiflik bor. Siz: hujumni ko‘rasiz, so‘ng kodni tuzatib, qayta yig‘asiz (<code>docker compose up -d --build</code>) va <code>./lab.sh --check</code> bilan tekshirasiz. Ilova faqat <code>127.0.0.1</code> da ochiladi.</div>
   <div class="box bad"><b>Diqqat:</b> bu kod ataylab zaif — productionga qo‘ymang. Hujum qilish faqat o‘z lab ingizda.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="S1"><p>Ilovani ko‘taring va <code>./exploit.sh</code> bilan 5 ta hujum ishlashini ko‘ring.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="S2"><p><b>SQL injection:</b> <code>/products</code> so‘rovini parametrlangan qiling; <code>name=Laptop</code> ishlashda qolsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S2</code></div><details><summary>Maslahat</summary><div class="hint">f-string o‘rniga <code>?</code> va <code>(name,)</code></div></details></div>
 <div class="task" data-id="S3"><p><b>IDOR:</b> foydalanuvchi faqat o‘z buyurtmasini ko‘rsin (boshqasiniki — 403 yoki 404).</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S3</code></div><details><summary>Maslahat</summary><div class="hint">buyurtma <code>user_id</code> si joriy foydalanuvchi id siga teng bo‘lsin</div></details></div>
 <div class="task" data-id="S4"><p><code>/admin/users</code> faqat <code>role=admin</code> uchun; oddiy foydalanuvchiga 403.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S4</code></div><details><summary>Maslahat</summary><div class="hint"><code>current_user(...)["role"]</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 1 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="S5"><p><b>Parol:</b> md5 o‘rniga tuzli sekin xesh (<code>pbkdf2_hmac</code>). Bir xil parolli ikki foydalanuvchida xesh turlicha; login ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S5</code></div><details><summary>Maslahat</summary><div class="hint"><code>hash_password</code> va <code>verify_password</code> ni o‘zgartiring; saqlash: <code>salt$xesh</code></div></details></div>
 <div class="task" data-id="S6"><p><b>Xato sizishi:</b> kutilmagan xatoda javobda traceback va yo‘llar bo‘lmasin; tafsilot logga.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S6</code></div><details><summary>Maslahat</summary><div class="hint"><code>debug_handler</code>: <code>traceback.print_exc()</code> + umumiy javob</div></details></div>
 <div class="task" data-id="S7"><p><b>Validation:</b> buyurtmada <code>quantity ≥ 1</code>; manfiy yoki 0 — 4xx; to‘g‘ri buyurtma ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S7</code></div><details><summary>Maslahat</summary><div class="hint"><code>Field(ge=1)</code></div></details></div>
 <div class="task" data-id="S8"><p><code>threat-model.md</code>: aktivlar, chegaralar va STRIDE jadvali (kamida 4 kategoriya), TODO qolmasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part1-lab.sh --check S8</code></div><details><summary>Maslahat</summary><div class="hint">har qatorda shu ilovaga xos tahdid va himoya</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>1.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>/login</code> da cheksiz urinish mumkin (brute force). STRIDE ning qaysi turi? Qanday himoya qo‘shasiz (kamida ikkita yo‘l)?</li><li><b>2. Tushuncha</b> — nega «tugmani yashirish» yoki «frontend da tekshirish» avtorizatsiya o‘rnini bosmaydi? Ikki gapda.</li><li><b>3. Tushuncha</b> — o‘z loyihangiz (yoki ishdagi servis) uchun 3 ta aktiv va 3 ta ishonch chegarasini yozing.</li></ul>
@@ -294,22 +294,22 @@ $ cd ~/devsecops-lab/2-vault
 $ docker compose up -d
 $ ./setup-leak.sh          # leaky-repo: 3 ta commit, ichida sir</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Vault dev rejimda (xotirada): <code>docker compose down</code> qilsangiz yozgan sirlaringiz yo‘qoladi. <code>docker compose exec vault vault …</code> — CLI konteyner ichida, <code>VAULT_TOKEN</code> tayyor.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="V1"><p>Stackni ko‘taring (<code>docker compose up -d</code>); Vault unsealed, postgres tayyor; <code>./setup-leak.sh</code> ni ishga tushiring.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec vault vault status</code></div></details></div>
 <div class="task" data-id="V2"><p><b>KV:</b> <code>secret/shop/db</code> ga <code>username</code> va <code>password</code> (≥ 12 belgi) yozing; qaytarib o‘qing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V2</code></div><details><summary>Maslahat</summary><div class="hint"><code>vault kv put secret/shop/db username=… password=…</code></div></details></div>
 <div class="task" data-id="V3"><p><b>Policy:</b> <code>shop-read</code> — faqat <code>secret/shop/*</code> ni o‘qish; shu policy li token yarating va <code>shop-token.txt</code> ga yozing (root emas).</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V3</code></div><details><summary>Maslahat</summary><div class="hint"><code>policies/shop-read.hcl</code> → <code>vault policy write</code> → <code>vault token create -policy=… -field=token</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 2 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="V4"><p><b>Dinamik sirlar:</b> database engine, <code>shop</code> ulanishi va <code>shop-ro</code> roli (SELECT, <code>default_ttl</code> ≤ 5m). <code>vault read database/creds/shop-ro</code> ishlasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V4</code></div><details><summary>Maslahat</summary><div class="hint"><code>creation_statements=@/sql/shop-ro.sql</code> — tayyor SQL fayl</div></details></div>
 <div class="task" data-id="V5"><p><b>gitleaks:</b> <code>leaky-repo</code> ni skanerlang; sir kiritilgan commit ning qisqa sha sini <code>leak-commit.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V5</code></div><details><summary>Maslahat</summary><div class="hint">natijada <code>Commit:</code> qatori; <code>git log --oneline</code> bilan solishtiring</div></details></div>
 <div class="task" data-id="V6"><p><b>Tuzatish:</b> <code>config.py</code> da sirlarni env dan o‘qing, commit qiling; <code>--no-git</code> skaneri toza; <code>api_key</code> ni <code>secret/shop/api</code> ga Vault da saqlang.</p><div class="chk">TEKSHIRISH <code>./devsecops-part2-lab.sh --check V6</code></div><details><summary>Maslahat</summary><div class="hint"><code>os.environ["…"]</code> · <code>git commit</code> · <code>vault kv put secret/shop/api api_key=…</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>2.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>vault read database/creds/shop-ro</code> ni 2 marta bajaring va 90 soniya kuting. <code>psql</code> da <code>\du</code> bilan foydalanuvchilarning eskirganini ko‘ring. Nima kuzatdingiz?</li><li><b>2. Tushuncha</b> — nega sizgan sirni faqat git tarixidan o‘chirish yetarli emas? Birinchi qadam nima?</li><li><b>3. Tushuncha</b> — statik parol (KV) va dinamik sir (database engine) farqi, har birining qachon qulayligi.</li></ul>
@@ -413,22 +413,22 @@ $ cd ~/devsecops-lab/3-sast-sca
 $ docker compose run --rm semgrep --config rules/ app/ --metrics=off</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>app/</code> — siz tuzatadigan kod (<code>server.py</code>, <code>requirements.txt</code>). <code>samples/</code> — o‘zgarmas zaif nusxa (qoida va gate ni sinash uchun). Birinchi ishga tushirishda image lar yuklanadi — kuting.</div>
   <div class="box bad"><b>Diqqat:</b> <b>A1</b> ni kodni tuzatishdan <b>oldin</b> bajaring — <code>semgrep.json</code> da topilmalar bo‘lishi kerak.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="A1"><p><b>SAST:</b> semgrep ni <code>rules/</code> bilan <code>app/</code> da ishga tushiring; JSON natijani <code>semgrep.json</code> ga yozing (≥ 4 topilma).</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>--json -o semgrep.json</code></div></details></div>
 <div class="task" data-id="A2"><p><code>app/server.py</code> dagi 4 ta topilmani tuzating (endpoint lar saqlansin).</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">ro‘yxat argument · <code>safe_load</code> · <code>verify</code> ni olib tashlash · <code>ast.literal_eval</code></div></details></div>
 <div class="task" data-id="A3"><p><b>O‘z qoidangiz:</b> <code>rules/no-debug.yml</code> — <code>debug=True</code> ni topsin (<code>samples/</code> da ≥ 1); <code>app/</code> da 0 bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint"><code>no-debug.yml.template</code> dan nusxa oling</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 3 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="A4"><p><b>SCA:</b> <code>samples/requirements.txt</code> da pip-audit ni ishga tushiring; nechta <b>paket</b> zaif? <code>vuln-count.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint">versiyalarni emas, paketlarni sanang</div></details></div>
 <div class="task" data-id="A5"><p><code>app/requirements.txt</code> dagi paketlarni yangilang (hammasi ro‘yxatda qolsin); zaiflik 0 bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint">Fix Versions ustuni; aniq <code>==</code> versiya yozing</div></details></div>
 <div class="task" data-id="A6"><p><b>Quality gate:</b> <code>gate.sh</code> ni to‘ldiring: <code>./gate.sh app</code> → 0, <code>./gate.sh samples</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part3-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint"><code>--error</code> va <code>|| fail=1</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>3.12</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>.gitlab-ci.yml</code> ga <code>security</code> stage va <code>gate.sh</code> ni chaqiradigan job yozing (GitLab · Dars 4 dagi formatda). Qaysi hollarda <code>allow_failure: true</code> qo‘yasiz?</li><li><b>2. Tushuncha</b> — SAST topilmasi «false positive» ekanini qanday aniqlaysiz va qanday hujjatlaysiz?</li><li><b>3. Tushuncha</b> — CVSS 9.8 zaiflik ishlatilmaydigan funksiyada, CVSS 5.0 esa internetga ochiq endpoint da. Qaysi birini birinchi tuzatasiz va nega?</li></ul>
@@ -545,22 +545,22 @@ $ docker compose up -d registry
 $ docker build -t shop:1.0 .          # zaif image — T1</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>trivy</code> va <code>cosign</code> — compose dagi asbob konteynerlari (<code>docker compose run --rm …</code>). Registry — <code>localhost:5000</code>. Birinchi trivy ishga tushirishida baza yuklanadi — kuting.</div>
   <div class="box bad"><b>Diqqat:</b> <b>T1</b> ni Dockerfile ni o‘zgartirishdan <b>oldin</b> bajaring. <code>cosign.key</code> — lab uchun; gitga qo‘ymang.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="T1"><p><code>shop:1.0</code> ni yig‘ing (zaif Dockerfile); trivy hisobotini <code>trivy-before.json</code> ga yozing (HIGH/CRITICAL).</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T1</code></div><details><summary>Maslahat</summary><div class="hint"><code>--format json -o trivy-before.json</code></div></details></div>
 <div class="task" data-id="T2"><p>Dockerfile va <code>requirements.txt</code> ni tuzatib <code>shop:2.0</code> yig‘ing: yangi base, yangi paketlar, <code>apt upgrade</code>, non-root <code>USER</code>. trivy topilma bermasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T2</code></div><details><summary>Maslahat</summary><div class="hint">flask 3.1.3 · requests 2.34.2 · jinja2 3.1.6 · <code>useradd</code> + <code>USER</code></div></details></div>
 <div class="task" data-id="T3"><p><b>SBOM:</b> <code>shop:2.0</code> uchun CycloneDX <code>sbom.json</code> yarating.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T3</code></div><details><summary>Maslahat</summary><div class="hint"><code>--format cyclonedx -o sbom.json</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 4 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="T4"><p><b>Gate:</b> <code>scan-gate.sh</code> ni to‘ldiring: <code>shop:2.0</code> → 0, <code>shop:1.0</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T4</code></div><details><summary>Maslahat</summary><div class="hint"><code>--exit-code 1</code>; chiqish kodini qaytaring</div></details></div>
 <div class="task" data-id="T5"><p><code>shop:2.0</code> ni <code>localhost:5000/shop:2.0</code> ga push qiling; digest li to‘liq havolani <code>pinned-image.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T5</code></div><details><summary>Maslahat</summary><div class="hint"><code>Docker-Content-Digest</code> — registry javobida</div></details></div>
 <div class="task" data-id="T6"><p><b>cosign:</b> kalit juftligi; <code>shop:2.0</code> ni digest bo‘yicha imzolang; imzosiz <code>shop:1.0</code> ham registry da bo‘lsin — verify faqat 2.0 da o‘tsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part4-lab.sh --check T6</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker tag</code> + <code>docker push localhost:5000/shop:1.0</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>4.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>python:3.12-alpine</code> va <code>python:3.12-slim</code> ni trivy bilan solishtiring: zaiflik soni va image hajmi (<code>docker image ls</code>). Qaysi birini tanlaysiz va nega?</li><li><b>2. Tushuncha</b> — SBOM va trivy skaneri farqi nima? Yangi zaiflik e’lon qilingan kuni qaysi biri tezroq javob beradi?</li><li><b>3. Tushuncha</b> — nega imzo tag ga emas digest ga qo‘yiladi? Tag o‘zgarsa nima bo‘ladi?</li></ul>
@@ -685,22 +685,22 @@ $ cd ~/devsecops-lab/5-iac-policy
 $ docker compose run --rm checkov -d terraform --compact --quiet</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>checkov</code>, <code>trivy</code>, <code>conftest</code> — compose dagi asbob konteynerlari. Hech narsa bulutga deploy qilinmaydi: faqat fayllar tekshiriladi. <code>samples/</code> — o‘zgarmas zaif nusxa (gate ni sinash uchun).</div>
   <div class="box bad"><b>Diqqat:</b> <b>P1</b> ni <code>terraform/</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="P1"><p>checkov bilan <code>terraform/</code> ni skanerlang; JSON ni <code>checkov-before.json</code> ga yozing (≥ 15 failed).</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P1</code></div><details><summary>Maslahat</summary><div class="hint"><code>-o json &gt; checkov-before.json</code> (<code>-T</code> bilan)</div></details></div>
 <div class="task" data-id="P2"><p>5 ta kritik topilmani tuzating: <code>CKV_AWS_24</code>, <code>_20</code>, <code>_16</code>, <code>_17</code>, <code>CKV2_AWS_6</code> (skip ishlatmang).</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P2</code></div><details><summary>Maslahat</summary><div class="hint">CIDR · <code>acl</code> · <code>storage_encrypted</code> · <code>publicly_accessible</code> · public access block</div></details></div>
 <div class="task" data-id="P3"><p><code>trivy config</code> bilan <code>docker/</code> ni skanerlang (MEDIUM+) va Dockerfile ni tuzating.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P3</code></div><details><summary>Maslahat</summary><div class="hint">image tag va <code>USER</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 5 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="P4"><p><b>Policy as code:</b> <code>policy/k8s.rego</code> — 3 ta qoida (<code>:latest</code>, <code>resources.limits</code>, <code>team</code> label). <code>bad.yaml</code> da ≥ 3 xato, <code>good.yaml</code> da 0.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P4</code></div><details><summary>Maslahat</summary><div class="hint"><code>k8s.rego.template</code> dan nusxa oling</div></details></div>
 <div class="task" data-id="P5"><p><b>Istisno:</b> SG egress (<code>CKV_AWS_382</code>) uchun <code>#checkov:skip=…:sabab</code> (sabab ≥ 15 belgi). Natija: failed 0, skipped 1.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P5</code></div><details><summary>Maslahat</summary><div class="hint">izoh <code>egress</code> blokidan oldin</div></details></div>
 <div class="task" data-id="P6"><p><b>IaC gate:</b> <code>iac-gate.sh</code> ni to‘ldiring: <code>./iac-gate.sh terraform</code> → 0; <code>./iac-gate.sh samples/terraform</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part5-lab.sh --check P6</code></div><details><summary>Maslahat</summary><div class="hint"><code>--check "$CHECKS"</code>; checkov chiqish kodini qaytaring</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>5.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir Rego qoidasi yozing: <code>replicas</code> 2 dan kam bo‘lmasin. <code>bad.yaml</code> (replicas: 1) da topilsin, <code>good.yaml</code> da jim bo‘lsin.</li><li><b>2. Tushuncha</b> — skaner (checkov) va policy as code (conftest) farqi: qachon qaysi birini tanlaysiz?</li><li><b>3. Tushuncha</b> — nega sababsiz <code>#checkov:skip</code> xavfli? Review da nimani talab qilasiz?</li></ul>
@@ -877,22 +877,22 @@ $ kind create cluster --name sec
 $ kubectl apply -f k8s/insecure.yaml</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Hamma narsa lokal klasterda (<code>sec</code>), bulut kerak emas. Birinchi marta <code>python:3.12-slim</code> yuklanadi. Tugagach: <code>kind delete cluster --name sec</code>.</div>
   <div class="box bad"><b>Diqqat:</b> topshiriqlar ketma-ket: K2 dan keyin <b>K3</b> da zaif podni qotirasiz — aks holda yangi pod yaratilmaydi.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). <code>kind</code> va <code>kubectl</code> kerak.</p>
 <div class="tasks">
 <div class="task" data-id="K1"><p>kind klaster <code>sec</code> yarating, <code>k8s/insecure.yaml</code> ni qo‘llang: Deployment <code>shop</code> tayyor.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K1</code></div><details><summary>Maslahat</summary><div class="hint"><code>kind create cluster --name sec</code></div></details></div>
 <div class="task" data-id="K2"><p>Namespace <code>shop</code> ga <code>enforce=restricted</code>. <code>k8s/test-pod.yaml</code> ni <code>--dry-run=server</code> bilan sinang — rad etilsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K2</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl label ns shop pod-security.kubernetes.io/enforce=restricted</code></div></details></div>
 <div class="task" data-id="K3"><p><code>k8s/secure.yaml</code>: <code>insecure.yaml</code> dan nusxa, <code>securityContext</code> ni to‘liq qo‘ying. Qo‘llang — pod Running.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K3</code></div><details><summary>Maslahat</summary><div class="hint"><code>runAsNonRoot</code>, <code>runAsUser</code>, <code>capabilities</code>, <code>seccompProfile</code> ...</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 6 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). <code>kind</code> va <code>kubectl</code> kerak.</p>
 <div class="tasks">
 <div class="task" data-id="K4"><p><code>k8s/clients.yaml</code> ni qo‘llang. <code>k8s/netpol.yaml</code>: default-deny + faqat <code>role=frontend</code> → <code>app=shop</code>:8080. <code>frontend</code> ✓, <code>intruder</code> ✗.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K4</code></div><details><summary>Maslahat</summary><div class="hint"><code>policyTypes: [Ingress]</code>, <code>from → podSelector</code></div></details></div>
 <div class="task" data-id="K5"><p><code>k8s/rbac.yaml</code>: SA <code>shop-sa</code>, Role (faqat <code>pods</code>: get, list), RoleBinding. <code>secure.yaml</code> da SA va <code>automountServiceAccountToken: false</code>.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K5</code></div><details><summary>Maslahat</summary><div class="hint"><code>kubectl auth can-i delete pods --as=system:serviceaccount:shop:shop-sa</code></div></details></div>
 <div class="task" data-id="K6"><p><b>Admission:</b> <code>k8s/policy.yaml</code> (template dan): <code>replicas</code> 3 dan oshmasin. <code>replicas: 5</code> rad, <code>2</code> o‘tsin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part6-lab.sh --check K6</code></div><details><summary>Maslahat</summary><div class="hint"><code>expression: "object.spec.replicas &lt;= 3"</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>kind delete cluster --name sec</code>.</div>
 <h3><small>6.16</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — yana bir NetworkPolicy: <code>Egress</code> ni ham yoping (<code>policyTypes: [Ingress, Egress]</code>), podga faqat kerakli manzilga chiqishga ruxsat bering. Nima uchun DNS alohida ochilishi kerakligini tushuntiring.</li><li><b>2. Tushuncha</b> — conftest (Dars 5) va klaster ichidagi admission qoidasi: nega ikkalasi ham kerak? Biri bo‘lmasa qanday bo‘shliq qoladi?</li><li><b>3. Tushuncha</b> — <code>enforce</code>, <code>audit</code>, <code>warn</code>: mavjud 30 ta namespace ni <code>restricted</code> ga o‘tkazish rejasini tuzing — qaysi rejim bilan boshlaysiz va nega?</li></ul>
@@ -1042,22 +1042,22 @@ $ cd ~/devsecops-lab/7-dast-compliance
 $ docker compose up -d --build --wait</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>app</code> — Dars 1 dagi shop-api, zaiflari tuzatilgan, lekin sarlavha va audit yo‘q. <code>zap</code> — asbob konteyneri (image ~2 GB: birinchi yuklash uzoq). <code>app-bad</code> — sarlavhasiz o‘zgarmas nusxa (gate ni sinash uchun). ZAP <b>faqat</b> shu servislarga yo‘naltiriladi.</div>
   <div class="box bad"><b>Diqqat:</b> <b>D1</b> ni <code>app/main.py</code> ni tuzatishdan <b>oldin</b> bajaring.</div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>devsecops-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="D1"><p>ZAP baseline bilan <code>http://app:8000</code> ni skanerlang; natija <code>reports/zap-before.json</code> (10038, 10020, 10021 topilmalari bor).</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D1</code></div><details><summary>Maslahat</summary><div class="hint"><code>-J reports/zap-before.json -m 1</code></div></details></div>
 <div class="task" data-id="D2"><p><code>app/main.py</code> ga middleware: <b>har</b> javobga (404 ga ham) CSP (<code>default-src</code>, <code>frame-ancestors</code>, <code>form-action</code>, <code>base-uri</code>), <code>nosniff</code>, <code>X-Frame-Options</code>, HSTS (max-age ≥ 15552000), <code>Permissions-Policy</code>, <code>no-store</code>.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D2</code></div><details><summary>Maslahat</summary><div class="hint"><code>@app.middleware("http")</code>, keyin <code>docker compose up -d --build --wait</code></div></details></div>
 <div class="task" data-id="D3"><p>Tuzatilgan ilovada ZAP ni qayta ishga tushiring: <code>reports/zap-after.json</code>. 10038, 10020, 10021, 10055, 10063 qolmasin.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D3</code></div><details><summary>Maslahat</summary><div class="hint"><code>-J reports/zap-after.json</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>DevSecOps · Dars 7 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>devsecops-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="D4"><p><b>DAST gate:</b> <code>zap.conf</code> da 10038, 10020, 10021 — <code>FAIL</code>; <code>dast-gate.sh</code> ni to‘ldiring: <code>./dast-gate.sh http://app:8000</code> → 0; sarlavhasiz <code>http://app-bad:8000</code> → 0 emas.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D4</code></div><details><summary>Maslahat</summary><div class="hint"><code>-c zap.conf -I -m 1</code>; <code>exit $?</code> (tekshiruv ~2 daqiqa)</div></details></div>
 <div class="task" data-id="D5"><p><b>Audit trail:</b> <code>audit()</code> — JSON qator (<code>ts, event, user, ip, outcome</code>). Hodisalar: <code>login_ok</code>, <code>login_fail</code>, <code>order_created</code>, <code>admin_denied</code>. Parol va token yo‘q.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D5</code></div><details><summary>Maslahat</summary><div class="hint"><code>print(json.dumps({...}), flush=True)</code>; IP: <code>request.client.host</code></div></details></div>
 <div class="task" data-id="D6"><p><b>Compliance:</b> <code>compliance.md</code> da 6 nazorat uchun amaliyot (qaysi dars) va dalil; dalillar orasida <code>reports/zap-after.json</code> va audit log.</p><div class="chk">TEKSHIRISH <code>./devsecops-part7-lab.sh --check D6</code></div><details><summary>Maslahat</summary><div class="hint">dalil — fayl yoki <code>docker compose logs app | grep …</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 <h3><small>7.16</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi)</b> — <code>90004</code> (Cross-Origin-Embedder-Policy) uchun <code>Cross-Origin-Embedder-Policy</code>, <code>Cross-Origin-Opener-Policy</code>, <code>Cross-Origin-Resource-Policy</code> sarlavhalarini qo‘shing yoki <code>zap.conf</code> da <code>IGNORE</code> qiling — sabab bilan. Qaysi birini tanladingiz va nega?</li><li><b>2. Tushuncha</b> — nega DAST SAST ni almashtirmaydi? Har biri topadigan ikkita zaiflik misolini keltiring.</li><li><b>3. Tushuncha</b> — audit logiga nima yozilmaydi va nega? Alice hisobiga hujumni logdan qanday tiklaysiz?</li></ul>

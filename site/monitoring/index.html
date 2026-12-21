@@ -44,8 +44,8 @@
 <div class="box bad"><span class="lbl">Diqqat</span>Lab stacklari lokal Docker da ishlaydi va tugagach <code>docker compose down -v</code> bilan tozalanadi. Alert va xabarlar uchun ~1–2 daqiqa kutish kerak bo‘ladi.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip, oxirida modul insidenti. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>--check</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>1-shop-logs.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>5.8 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/1-shop-logs.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>2-prometheus-stack.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>7.5 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/2-prometheus-stack.zip" download>⬇ Yuklab olish</a></div>
@@ -56,7 +56,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>7-tracing-k8s.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>11.5 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/7-tracing-k8s.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>8-incident-chaos.zip</b><span>Amaliy loyiha: oching (<code>unzip</code>), <code>README.md</code> bo‘yicha ishlang. Tekshiruv: <code>./lab.sh --check all</code>.</span><small>14.9 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/8-incident-chaos.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl bad"><span class="dl-ic">ZIP</span><div class="dl-body"><b>incident.zip</b><span>buzilgan monitoring stack, 10 ta topshiriq (I1–I10). Tuzatilgach <code>./incident.sh --check all</code> hammasini ✓ ko‘rsatishi kerak.</span><small>13.3 KB · ichida <code>README.md</code></small></div><a class="dl-btn" href="files/incident.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="kirish-slo" data-n="01" data-sum="observability, uch signal (metrika / log / treys), SLI, SLO, SLA, error budget, burn rate">
@@ -136,21 +136,21 @@ $ docker compose up -d --build
 $ ./load.sh
 $ docker compose logs --no-log-prefix app | tail</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>docker compose</code> — Docker · Dars 7, <code>grep</code> — Linux · Dars 4. Har 10-chi <code>/checkout</code> soʻrovi <code>500</code> qaytaradi — hisob aniq chiqadi.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="M1"><p>Loyiha papkasida stackni koʻtaring: <code>docker compose up -d --build</code>. <code>curl http://127.0.0.1:8000/health</code> javob bersin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="M2"><p><code>./load.sh</code> ni ishga tushiring. Loglardan <b>SLI</b> ni hisoblang (muvaffaqiyatli soʻrovlar foizi) va <code>sli.txt</code> ga yozing (masalan <code>97.5</code>).</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M2</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose logs --no-log-prefix app | grep -c 'HTTP/1.1" 5'</code> — xatolar; <code>grep -c 'HTTP/1.1"'</code> — hammasi</div></details></div>
 <div class="task" data-id="M3"><p><b>SLO 99.9% / 30 kun</b> uchun error budget ni daqiqada hisoblang va <code>budget.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M3</code></div><details><summary>Maslahat</summary><div class="hint"><code>30 × 24 × 60 × (1 − 0.999)</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 1 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part1-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="M4"><p><code>signals.txt</code> ga 4 stsenariyning signalini yozing (<code>metrika</code>, <code>log</code> yoki <code>treys</code>), har satrda bittadan: <code>1=...</code>. Stsenariylar: <b>1</b> oxirgi 5 daqiqada xatolar ulushi oshdimi · <b>2</b> buyurtma №4821 nega toʻlanmadi · <b>3</b> soʻrov 240 ms, qaysi servis sekin · <b>4</b> xotira sutkada qanday oʻsyapti.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M4</code></div><details><summary>Maslahat</summary><div class="hint">trend/ulush — metrika; bitta voqea tafsiloti — log; servislar boʻylab yoʻl — treys</div></details></div>
 <div class="task" data-id="M5"><p><b>Burn rate</b> ni hisoblang: joriy xato ulushi / SLO ruxsat bergan xato ulushi. <code>burn.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part1-lab.sh --check M5</code></div><details><summary>Maslahat</summary><div class="hint"><code>burn rate = (1 − SLI) / (1 − 0.999)</code>, SLI ni 100 ga boʻlib oling</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>1.10</small>Uy vazifasi</h3>
@@ -250,22 +250,22 @@ $ cd ~/monitoring-lab/2-prometheus-stack
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:8000/metrics | head</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Prometheus: <code>http://127.0.0.1:9090</code>. Konfiguratsiya oʻzgargach — <code>docker compose restart prometheus</code>. Lab da <code>scrape_interval</code> 5 s.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="P1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. <code>http://127.0.0.1:9090</code> va <code>http://127.0.0.1:8000/metrics</code> ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="P2"><p><code>/metrics</code> dagi <code># TYPE</code> qatorlariga qarab <code>metrics.txt</code> ni toʻldiring: <code>http_requests_total=...</code>, <code>process_resident_memory_bytes=...</code>, <code>http_request_duration_seconds=...</code> (<code>counter</code> | <code>gauge</code> | <code>histogram</code>).</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P2</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s http://127.0.0.1:8000/metrics | grep '^# TYPE'</code></div></details></div>
 <div class="task" data-id="P3"><p><code>prometheus.yml</code> ga job <code>shop-api</code> qoʻshing (target <code>app:8000</code>), Prometheus ni qayta ishga tushiring. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P3</code></div><details><summary>Maslahat</summary><div class="hint"><code>job_name: shop-api</code> + <code>static_configs</code> → <code>docker compose restart prometheus</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 2 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part2-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="P4"><p><code>prometheus.yml</code> ga job <code>node</code> qoʻshing (target <code>node-exporter:9100</code>). <code>up{job="node"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P4</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml</code> → restart</div></details></div>
 <div class="task" data-id="P5"><p><code>docker compose stop app</code>, ~15 soniya kuting, Prometheus da <code>up{job="shop-api"}</code> = 0 ni koʻring; <code>up.txt</code> ga <code>0</code> yozing. Soʻng <code>docker compose start app</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P5</code></div><details><summary>Maslahat</summary><div class="hint">Status → Targets da <code>shop-api</code> qizil boʻladi</div></details></div>
 <div class="task" data-id="P6"><p>Tayyor <code>blackbox</code> job: <code>probe_success{job="blackbox"}</code> qiymatini koʻring va <code>probe.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part2-lab.sh --check P6</code></div><details><summary>Maslahat</summary><div class="hint">Graph da <code>probe_success{job="blackbox"}</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>2.10</small>Uy vazifasi</h3>
@@ -361,22 +361,22 @@ $ docker compose restart prometheus</pre>
 $ cd ~/monitoring-lab/3-promql
 $ docker compose up -d --build</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Stackda <code>loadgen</code> servisi trafikni oʻzi yaratadi. <b>~3 daqiqa kuting</b>, soʻng <code>http://127.0.0.1:9090</code> → Graph da soʻrovlarni sinang. Soʻrovni <code>qN.promql</code> fayliga yozing — <code>lab.sh</code> uni Prometheus da ishga tushiradi.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="Q1"><p><code>q1.promql</code>: barcha soʻrovlarning soniyadagi oʻrtacha tezligi (oxirgi 5 daqiqa), <b>bitta</b> raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q1</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(rate(http_requests_total[5m]))</code></div></details></div>
 <div class="task" data-id="Q2"><p><code>q2.promql</code>: 5xx javoblar ulushi (5xx tezligi / barcha tezlik), 5 daqiqa, bitta raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q2</code></div><details><summary>Maslahat</summary><div class="hint"><code>status=~"5.."</code> bilan suratni, maxraj — barcha soʻrovlar</div></details></div>
 <div class="task" data-id="Q3"><p><code>q3.promql</code>: soʻrovlar tezligi <code>route</code> boʻyicha ajratilgan (har route uchun bitta natija).</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q3</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum by (route) (rate(...[5m]))</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 3 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part3-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="Q4"><p><code>q4.promql</code>: <code>/products</code> uchun 95-persentil kechikish (sekundda), 5 daqiqa, <code>histogram_quantile</code> bilan.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q4</code></div><details><summary>Maslahat</summary><div class="hint"><code>..._bucket{route="/products"}</code>, <code>sum by (le)</code></div></details></div>
 <div class="task" data-id="Q5"><p><code>rules/shop.yml</code>: recording rule <code>shop:http_requests:rate5m</code> = Q1 dagi ifoda. <code>prometheus.yml</code> ga <code>rule_files</code> qoʻshing, <code>promtool check rules</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q5</code></div><details><summary>Maslahat</summary><div class="hint"><code>groups → name → rules → record / expr</code></div></details></div>
 <div class="task" data-id="Q6"><p><code>q6.promql</code>: oxirgi 2 daqiqada 5xx javoblar <b>soni</b> (<code>increase</code>), bitta raqam.</p><div class="chk">TEKSHIRISH <code>./monitoring-part3-lab.sh --check Q6</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(increase(...{status=~"5.."}[2m]))</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>3.10</small>Uy vazifasi</h3>
@@ -467,22 +467,22 @@ providers:
 $ cd ~/monitoring-lab/4-grafana
 $ docker compose up -d --build</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Grafana: <code>http://127.0.0.1:3000</code>. Labda login talab qilinmaydi — <b>faqat lab uchun</b>. <code>loadgen</code> trafikni oʻzi yaratadi. Datasource faylini <b>siz yozasiz</b>; dashboard <code>shop.json</code> boshida boʻsh.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="G1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Grafana <code>http://127.0.0.1:3000</code> da ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="G2"><p><code>provisioning/datasources/prometheus.yml</code>: Prometheus datasource (<code>uid: prometheus</code>, <code>url: http://prometheus:9090</code>, default). Soʻng <code>docker compose restart grafana</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint">apiVersion: 1 → datasources → name, type, uid, access: proxy, url, isDefault</div></details></div>
 <div class="task" data-id="G3"><p>Dashboard «Shop API» (<code>uid shop-api</code>) da panel «Request rate»: <code>sum(rate(http_requests_total[5m]))</code>. <b>Export as JSON</b> → <code>dashboards/shop.json</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G3</code></div><details><summary>Maslahat</summary><div class="hint">«Export for sharing externally» ni yoqmang</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 4 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part4-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="G4"><p><b>RED</b>: <code>shop.json</code> da yana 2 panel — Errors (5xx ulushi, <code>status=~"5.."</code>) va Duration (<code>histogram_quantile</code>). Jami kamida 3 panel.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G4</code></div><details><summary>Maslahat</summary><div class="hint">Dars 3 dagi Q2 va Q4 soʻrovlari</div></details></div>
 <div class="task" data-id="G5"><p>Oʻzgaruvchi <code>route</code> (<code>label_values(http_requests_total, route)</code>) qoʻshing, kamida bitta panelda <code>$route</code> ishlating.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G5</code></div><details><summary>Maslahat</summary><div class="hint">Dashboard settings → Variables → Add variable</div></details></div>
 <div class="task" data-id="G6"><p>Barcha <code>rate(...)</code> larda qoʻlda <code>[5m]</code> oʻrniga <code>$__rate_interval</code> ishlating. JSON ni qayta saqlang.</p><div class="chk">TEKSHIRISH <code>./monitoring-part4-lab.sh --check G6</code></div><details><summary>Maslahat</summary><div class="hint"><code>rate(http_requests_total[$__rate_interval])</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>4.10</small>Uy vazifasi</h3>
@@ -603,22 +603,22 @@ $ cd ~/monitoring-lab/5-alertmanager
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:5001/received</pre>
   <div class="box info"><span class="lbl">Eslatma</span><code>sink</code> — «soxta Telegram»: kelgan xabarlarni yozadi. Tartib: avval A2–A4, keyin A5–A6. Fayl oʻzgargach <code>docker compose restart prometheus alertmanager</code>; alert uchun ~2 daqiqa kuting.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="A1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, sink <code>:5001</code> ochilsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="A2"><p><code>rules/alerts.yml</code>: <code>HighErrorRate</code> — 5xx ulushi (1m) &gt; 0.01, <code>for: 30s</code>, <code>severity: critical</code>, <code>summary</code>. <code>prometheus.yml</code> ga <code>rule_files</code> va <code>alerting</code> (<code>alertmanager:9093</code>). <code>promtool check rules</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">Alert firing boʻlishi uchun ~1.5 daqiqa</div></details></div>
 <div class="task" data-id="A3"><p><code>alertmanager.yml</code>: <code>severity=critical</code> → receiver <code>oncall</code> (<code>http://sink:5001/oncall</code>), qolganlari → <code>team</code>; <code>group_by: [alertname]</code>. <code>amtool check-config</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A3</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose exec alertmanager amtool check-config /etc/alertmanager/alertmanager.yml</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 5 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part5-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="A4"><p>Ikkinchi alert <code>LatencyHigh</code>: p95 (1m) &gt; 0.1, <code>for: 30s</code>, <code>severity: warning</code>. U sink ning <code>/team</code> iga kelsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A4</code></div><details><summary>Maslahat</summary><div class="hint"><code>histogram_quantile(0.95, sum by (le) (rate(..._bucket[1m]))) &gt; 0.1</code></div></details></div>
 <div class="task" data-id="A5"><p><code>LatencyHigh</code> uchun 1 soatlik <b>silence</b> yarating.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint"><code>amtool silence add alertname=LatencyHigh --duration=1h ...</code></div></details></div>
 <div class="task" data-id="A6"><p><code>inhibit_rules</code>: critical firing boʻlsa, warning yuborilmasin (<code>equal: [service]</code>; ikkala alert ga <code>service: shop</code> label). <code>amtool check-config</code>, restart.</p><div class="chk">TEKSHIRISH <code>./monitoring-part5-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint">source: critical, target: warning</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>5.11</small>Uy vazifasi</h3>
@@ -720,22 +720,22 @@ $ cd ~/monitoring-lab/6-loki
 $ docker compose up -d --build
 $ docker compose logs app | tail</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Loki ~30 soniyada tayyor. <code>config.alloy</code> da faqat <code>loki.write</code> tayyor — qolganini siz yozasiz; oʻzgargach <code>docker compose restart alloy</code>. LogQL: <code>l3.logql</code>, <code>l4.logql</code>, <code>l6.logql</code> fayllariga.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="L1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Loki (<code>:3100/ready</code>) va Alloy (<code>:12345</code>) ishlasin; ilova JSON log yozayotganini <code>docker compose logs app</code> da koʻring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose logs app | tail</code></div></details></div>
 <div class="task" data-id="L2"><p><code>config.alloy</code>: <code>local.file_match</code> (<code>/var/log/shop/app.log</code>, <code>job="shop-api"</code>) va <code>loki.source.file</code>; <code>forward_to</code> — <code>loki.write</code>. Alloy ni restart qiling.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L2</code></div><details><summary>Maslahat</summary><div class="hint">«04 · Alloy konfiguratsiyasi» slaydidagi zanjirning boshi: file_match → source → write</div></details></div>
 <div class="task" data-id="L3"><p><code>l3.logql</code>: faqat <code>level=error</code> qatorlari (<code>| json</code> va filtr), oxirgi 15 daqiqa.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L3</code></div><details><summary>Maslahat</summary><div class="hint"><code>{job="shop-api"} | json | level="error"</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 6 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part6-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="L4"><p><code>l4.logql</code>: oxirgi 1 daqiqadagi error qatorlari <b>soni</b> (<code>count_over_time</code>, <code>sum</code> bilan bitta raqam).</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L4</code></div><details><summary>Maslahat</summary><div class="hint"><code>sum(count_over_time({...} | json | level="error" [1m]))</code></div></details></div>
 <div class="task" data-id="L5"><p><code>config.alloy</code> ga <code>loki.process</code> (<code>stage.json</code> + <code>stage.labels</code>) qoʻshing: <code>level</code> label boʻlsin; source ning <code>forward_to</code> ini unga yoʻnaltiring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L5</code></div><details><summary>Maslahat</summary><div class="hint">Restart dan keyin yangi qatorlarni kuting (~30 s)</div></details></div>
 <div class="task" data-id="L6"><p><code>l6.logql</code>: buyurtma №10 muvaffaqiyatsiz boʻlgan log satri (<code>order_id=10</code>, error). Sababini (<code>reason</code>) <code>reason.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part6-lab.sh --check L6</code></div><details><summary>Maslahat</summary><div class="hint"><code>|= "payment failed" | json | order_id="10"</code></div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>6.11</small>Uy vazifasi</h3>
@@ -822,23 +822,23 @@ $ cd ~/monitoring-lab/7-tracing-k8s
 $ docker compose up -d --build          # A) treys
 $ kind create cluster --name mon         # B) Kubernetes</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Tempo ~30 soniyada tayyor (keyin <code>./load.sh</code>). Klaster uchun Docker ga ≥ 4 GB RAM. <code>helm install</code> 2–4 daqiqa oladi; ServiceMonitor ulanishi ~2 daqiqa. Tugagach: <code>docker compose down -v</code> va <code>kind delete cluster --name mon</code>.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="T1"><p>Treys stackini koʻtaring: <code>docker compose up -d --build</code>; Tempo (<code>:3200/ready</code>) tayyor boʻlgach <code>./load.sh</code>. Treyslar Tempo da paydo boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T1</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s http://127.0.0.1:3200/ready</code></div></details></div>
 <div class="task" data-id="T2"><p>Tempo dan <code>POST /checkout</code> trace ini toping (shop-api + payments); traceID ni <code>trace.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T2</code></div><details><summary>Maslahat</summary><div class="hint"><code>/api/search?tags=service.name%3Dshop-api</code> da <code>rootTraceName</code></div></details></div>
 <div class="task" data-id="T3"><p>Shu trace da qaysi servis eng koʻp vaqt oladi? Nomini <code>slow.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T3</code></div><details><summary>Maslahat</summary><div class="hint">span davomiyliklarini solishtiring</div></details></div>
 <div class="task" data-id="T4"><p>Xato bilan tugagan (<code>STATUS_CODE_ERROR</code>) <code>POST /checkout</code> trace ini toping; traceID ni <code>error-trace.txt</code> ga yozing.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T4</code></div><details><summary>Maslahat</summary><div class="hint">har 10-chi toʻlov xato beradi</div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 7 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part7-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="T5"><p><code>kind</code> klaster <code>mon</code>; <code>shop-api:7</code> image ni yigʻib klasterga yuklang; <code>k8s/shop.yaml</code> ni qoʻllang. Deployment <code>shop-api</code> tayyor boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T5</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker build -t shop-api:7 .</code> → <code>kind load docker-image shop-api:7 --name mon</code></div></details></div>
 <div class="task" data-id="T6"><p><code>helm</code> bilan kube-prometheus-stack (release <code>kps</code>, namespace <code>monitoring</code>, <code>-f k8s/values.yaml</code>). Prometheus pod <code>Running</code> boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T6</code></div><details><summary>Maslahat</summary><div class="hint"><code>helm repo add prometheus-community ...</code></div></details></div>
 <div class="task" data-id="T7"><p><code>k8s/servicemonitor.yaml</code>: <code>shop-api</code> Service ini (<code>app=shop-api</code>, port <code>http</code>, <code>/metrics</code>) Prometheus ga taniting. <code>up{job="shop-api"}</code> = 1 boʻlsin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part7-lab.sh --check T7</code></div><details><summary>Maslahat</summary><div class="hint">selector → matchLabels; endpoints → port, path</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>.</div>
 
 <h3><small>7.9</small>Uy vazifasi</h3>
@@ -936,23 +936,23 @@ $ cd ~/monitoring-lab/8-incident-chaos
 $ docker compose up -d --build
 $ curl -s http://127.0.0.1:8474/proxies</pre>
   <div class="box info"><span class="lbl">Eslatma</span>Alert qoidalari va Alertmanager (Dars 5) tayyor. Siz: chaos tajribasi (C2), hisobot va postmortem (C3–C4), runbook (C5), MTTD/MTTR va capacity (C6–C7). Hujjatlardagi <code>TODO:</code> ni oʻz matningiz bilan almashtiring.</div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (1/2)</h3>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (1/2)</h3></summary>
 <p>Skript: <code>monitoring-part8-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="C1"><p>Stackni koʻtaring: <code>docker compose up -d --build</code>. Prometheus, ilova va toxiproxy (<code>:8474</code>) ishlasin.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C1</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose up -d --build</code></div></details></div>
 <div class="task" data-id="C2"><p><b>Chaos:</b> toxiproxy orqali <code>payments</code> ga +800 ms <code>latency</code> toxic qoʻshing; <code>LatencyHigh</code> yonguncha kuting; keyin toxic ni olib tashlang.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C2</code></div><details><summary>Maslahat</summary><div class="hint">POST …/toxics → kuting (~1 daq) → DELETE …/toxics/latency_downstream</div></details></div>
 <div class="task" data-id="C3"><p><code>experiment.md</code>: Gipoteza, Tajriba, Natija, Xulosa boʻlimlarini toʻldiring.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C3</code></div><details><summary>Maslahat</summary><div class="hint">TODO qolmasin</div></details></div>
 <div class="task" data-id="C4"><p><code>postmortem.md</code> (blameless): C2 ni hodisa deb oling; kamida 3 ta action item (egasi va muddati bilan).</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C4</code></div><details><summary>Maslahat</summary><div class="hint"><code>- [ ] harakat — egasi: @ism — muddat: 2027-01-15</code></div></details></div>
-</div></div>
-<div class="lab">
-<h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (2/2)</h3>
+</div></details>
+<details class="lab">
+<summary><h3><small>LAB</small>Monitoring · Dars 8 — topshiriqlar (2/2)</h3></summary>
 <p>Skript: <code>monitoring-part8-lab.sh</code> (loyiha zip ida <code>lab.sh</code> nomi bilan). Docker kerak.</p>
 <div class="tasks">
 <div class="task" data-id="C5"><p><code>runbook.md</code> (Tekshirish da kamida 2 ta konkret buyruq) va <code>rules/alerts.yml</code> da <code>HighErrorRate</code> ga <code>runbook_url</code>; Prometheus ni restart qiling.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C5</code></div><details><summary>Maslahat</summary><div class="hint"><code>docker compose restart prometheus</code></div></details></div>
 <div class="task" data-id="C6"><p><code>timeline.csv</code> dan <b>MTTD</b> va <b>MTTR</b> ni daqiqada hisoblang: <code>mttd.txt</code>, <code>mttr.txt</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C6</code></div><details><summary>Maslahat</summary><div class="hint">MTTD — alertgacha; MTTR — yopilishgacha (ikkalasi ham boshlanishdan)</div></details></div>
 <div class="task" data-id="C7"><p><b>Capacity:</b> README dagi shartlar (120 req/s, +50%, 40 req/s pod ga, 70%, N+1) boʻyicha kerakli pod soni: <code>pods.txt</code>.</p><div class="chk">TEKSHIRISH <code>./monitoring-part8-lab.sh --check C7</code></div><details><summary>Maslahat</summary><div class="hint">6-slayddagi formula; kasr chiqsa yuqoriga yaxlitlang</div></details></div>
-</div></div>
+</div></details>
 <div class="box info">Hammasi: <code>./lab.sh --check all</code>. Tugagach: <code>docker compose down -v</code>.</div>
 
 <h3><small>8.10</small>Uy vazifasi</h3>

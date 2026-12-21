@@ -127,8 +127,8 @@ $ ./cloud-part1-lab.sh --target local --check C1</pre>
     <tr><td>Policy da <code>"Resource": "*"</code> va <code>"Action": "*"</code></td><td>aniq amal va aniq ARN</td><td>Bir xato — butun hisob ochiladi.</td></tr>
     <tr><td>Budjet siz boshlash</td><td>avval budjet, keyin resurs</td><td>Unutilgan resurs oy oxirida kutilmagan hisob keltiradi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · C1–C5 — hisob, IAM va budjet</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · C1–C5 — hisob, IAM va budjet</h3></summary>
     <p>Skript: <code>cloud-part1-lab.sh</code>. Muhitni bir marta tayyorlang: <code>./cloud-part1-lab.sh --setup C</code> (LocalStack va <code>~/cloud-lab</code> papkasi). Topshiriq matni — <code>--task C1</code>, maslahat — <code>--hint C1</code>, tekshirish — <code>--check C1</code> (standart <code>--target local</code>). C4 (budjet) — faqat <code>--target aws</code>. Hammasini boshidan boshlash: <code>--reset</code>. Keyingi bo‘limlarning lablari ham shu LocalStack ga tayanadi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -138,7 +138,7 @@ $ ./cloud-part1-lab.sh --target local --check C1</pre>
       <div class="task" data-id="C4"><p>Budjet <code>lab-budget</code> — oylik <code>$5</code> chegara.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --target aws --check C4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws budgets create-budget --account-id &lt;ACCOUNT&gt; --budget file://budget.json</code> (<code>BudgetLimit</code> 5 USD, <code>TimeUnit</code> MONTHLY; faqat <code>--target aws</code>)</div></details></div>
       <div class="task" data-id="C5"><p><code>~/cloud-lab/c5/policy.json</code> ni o‘qing (1.5 dagi kabi tuzilma): <code>Resource</code> ichida <code>*</code> bormi? Javobni <code>~/cloud-lab/javoblar1.txt</code> ga <code>C5: ha</code> yoki <code>C5: yoq</code> deb yozing.</p><div class="chk">TEKSHIRISH <code>./cloud-part1-lab.sh --check C5</code></div><details><summary>Maslahat</summary><div class="hint">policy ning <code>Resource</code> qatorini qarang</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> MFA yoqing, root access key yo‘qligini tekshiring, ikkinchi user yarating (<code>lab-dev</code>), unga <code>Group</code> orqali ruxsat bering.</li><li><b>2. Policy o‘qish.</b> O‘z repongizda <code>.gitignore</code> ga <code>.aws/</code> va <code>*.pem</code> qo‘shing, nega kerakligini bir gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: EC2 — serverlar, AMI, key pair, Security Group, user data, EBS.</p>
@@ -228,8 +228,8 @@ $ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/
     <tr><td>Volume va instance turli AZ da</td><td>bir xil AZ</td><td>EBS faqat o‘z zonasiga ulanadi.</td></tr>
     <tr><td>Lab tugadi — instance va volume qoldi</td><td><code>terminate-instances</code> + <code>delete-volume</code></td><td>Unutilgan resurs har soat pul yechadi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · E1–E5 — key pair, Security Group, instance, user data, EBS</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · E1–E5 — key pair, Security Group, instance, user data, EBS</h3></summary>
     <p>Skript: <code>cloud-part2-lab.sh</code>. Birinchi marta: <code>./cloud-part2-lab.sh --setup E</code>. Barcha tekshirishlar <code>--target local</code> da (API holati); haqiqiy SSH ni AWS da qo‘lda sinang.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -239,7 +239,7 @@ $ aws ec2 attach-volume --volume-id vol-XXXX --instance-id i-XXXX --device /dev/
       <div class="task" data-id="E4"><p><code>lab-boot</code> nomli instance yarating, unga <code>~/cloud-lab/e4/boot.sh</code> ni user data sifatida bering.</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E4</code></div><details><summary>Maslahat</summary><div class="hint"><code>--user-data file://…/boot.sh</code></div></details></div>
       <div class="task" data-id="E5"><p>1 GiB EBS volume <code>lab-data</code> yarating va <code>lab-web</code> ga <code>/dev/sdf</code> sifatida ulang (bir AZ da).</p><div class="chk">TEKSHIRISH <code>./cloud-part2-lab.sh --target local --check E5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-volume</code>, keyin <code>attach-volume</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>2.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>boot.sh</code> ga <code>nginx</code> o‘rnatish buyrug‘ini qo‘shing. Haqiqiy AWS da ishga tushirib, brauzerda tekshiring.</li><li><b>2. Xavf.</b> Port 22 ni <code>0.0.0.0/0</code> ga ochish nima uchun xavfli? Bir gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: VPC — subnet, route table, Internet Gateway, NAT gateway.</p>
@@ -317,8 +317,8 @@ $ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-
     <tr><td>Veb server private subnetda public IP bilan</td><td>DB — private, veb — public</td><td>Private subnet ga tashqaridan yo‘l ochish — izolyatsiyani buzadi.</td></tr>
     <tr><td>Lab tugadi — NAT va EIP qoldi</td><td><code>delete-nat-gateway</code>, manzilni bo‘shating</td><td>NAT soatlik pul oladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · V1–V5 — VPC, subnet, IGW, NAT, route</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · V1–V5 — VPC, subnet, IGW, NAT, route</h3></summary>
     <p>Skript: <code>cloud-part3-lab.sh</code>. Tekshirishlar — <code>--target local</code>. Zanjir: V1 → V2 → V3 (IGW + public route) → V4 (NAT) → V5 (private route). Har biri oldingisining resursidan foydalanadi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -328,7 +328,7 @@ $ aws ec2 create-nat-gateway --subnet-id subnet-PUBLIC --allocation-id eipalloc-
       <div class="task" data-id="V4"><p>NAT gateway <code>lab-nat</code> <code>lab-public</code> subnetda (EIP bilan).</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V4</code></div><details><summary>Maslahat</summary><div class="hint"><code>allocate-address --domain vpc</code>, keyin <code>create-nat-gateway</code></div></details></div>
       <div class="task" data-id="V5"><p><code>lab-private-rt</code> da <code>0.0.0.0/0 → nat</code>, subnet <code>lab-private</code> ga bog‘lansin.</p><div class="chk">TEKSHIRISH <code>./cloud-part3-lab.sh --target local --check V5</code></div><details><summary>Maslahat</summary><div class="hint">route target: <code>--nat-gateway-id</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-web</code> instance ni <code>lab-public</code> subnetga ko‘chiring (yangi instance yarating), SG ni <code>lab-vpc</code> ga moslang.</li><li><b>2. Tushuncha.</b> Private subnet da veb server nega public IP olmasligi kerak? Bir gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: S3 — bucket, obyekt, versioning, lifecycle, policy.</p>
@@ -411,8 +411,8 @@ $ aws ec2 create-snapshot --volume-id vol-XXXX \
     <tr><td>Policy da faqat <code>Allow</code>, HTTP ham ochiq</td><td><code>Deny</code> + <code>aws:SecureTransport</code></td><td>Shifrlanmagan so‘rovlar tarmoqda ko‘rinadi.</td></tr>
     <tr><td>Snapshot ni «zaxira strategiyasi» deb hisoblash</td><td>jadval + saqlash muddati (AWS Backup)</td><td>Qo‘lda olingan bitta nusxa — rejaga o‘xshamaydi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · B1–B5 — bucket, versioning, lifecycle, policy, snapshot</h3></summary>
     <p>Skript: <code>cloud-part4-lab.sh</code> (<code>--setup B</code> — muhitni tekshiradi). B5 uchun 2-bo‘limdagi <code>lab-data</code> volume kerak. AWS Backup labda yo‘q.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -422,7 +422,7 @@ $ aws ec2 create-snapshot --volume-id vol-XXXX \
       <div class="task" data-id="B4"><p>Bucket policy: HTTPS bo‘lmagan so‘rovlarni <code>Deny</code> qiling (<code>aws:SecureTransport</code>).</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B4</code></div><details><summary>Maslahat</summary><div class="hint"><code>put-bucket-policy --policy file://…</code></div></details></div>
       <div class="task" data-id="B5"><p><code>lab-data</code> (2-bo‘lim, E5) volume ning snapshot i <code>lab-snap</code> nomi bilan.</p><div class="chk">TEKSHIRISH <code>./cloud-part4-lab.sh --target local --check B5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-snapshot --volume-id …</code>, teg <code>Name=lab-snap</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.11</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>report.txt</code> ni ikki marta yuklang, keyin eski versiyani tiklang (delete marker ni o‘chirib).</li><li><b>2. Tushuncha.</b> Snapshot va AWS Backup nimasi bilan farq qiladi? Ikki gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: ELB va Auto Scaling, Route 53, CloudFront.</p>
@@ -501,8 +501,8 @@ $ aws route53 create-health-check --caller-reference hc-1 \
     <tr><td>Uzun TTL, keyin manzilni o‘zgartirish</td><td>o‘zgartirishdan oldin TTL ni qisqartiring</td><td>Eski manzil keshda uzoq qoladi.</td></tr>
     <tr><td>Lab tugadi — ALB va ASG qoldi</td><td>avval ASG, keyin ALB ni o‘chiring</td><td>Ikkalasi ham soatlik pul oladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · L1–L5 — Route 53 (lokal), ALB va Auto Scaling (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · L1–L5 — Route 53 (lokal), ALB va Auto Scaling (AWS)</h3></summary>
     <p>Skript: <code>cloud-part5-lab.sh</code> (<code>--setup L</code>). L1–L3 — <code>--target local</code>; L4–L5 — faqat <code>--target aws</code>. L4–L5 uchun 3-bo‘limdagi <code>lab-public</code> va <code>lab-private</code> subnetlar (AWS da) kerak.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -512,7 +512,7 @@ $ aws route53 create-health-check --caller-reference hc-1 \
       <div class="task" data-id="L4"><p>Internal ALB <code>lab-alb</code> — <code>lab-public</code> va <code>lab-private</code> subnetlarida (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target aws --check L4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws elbv2 create-load-balancer --scheme internal</code></div></details></div>
       <div class="task" data-id="L5"><p>Auto Scaling <code>lab-asg</code>: min 1, max 2, target group <code>lab-tg</code> ga ulangan (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part5-lab.sh --target aws --check L5</code></div><details><summary>Maslahat</summary><div class="hint"><code>create-auto-scaling-group --min-size 1 --max-size 2 --target-group-arns</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.9</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-asg</code> ga CPU ga asoslangan scaling policy qo‘shing (target 50%). Haqiqiy AWS da sinab ko‘ring.</li><li><b>2. Tushuncha.</b> Health check nega kerak? Load balancer bo‘lmasa nima bo‘ladi? Ikki gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: RDS, DynamoDB, Secrets Manager, CloudWatch.</p>
@@ -595,8 +595,8 @@ $ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
     <tr><td>Log group da retention yo‘q</td><td><code>put-retention-policy</code></td><td>Cheksiz saqlash — hisob o‘sadi.</td></tr>
     <tr><td>Lab tugadi — <code>lab-db</code> qoldi</td><td>o‘chiring (<code>delete-db-instance</code>)</td><td>RDS soatlik pul oladi; snapshotlar ham.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · D1–D6 — DynamoDB, Secrets Manager, log; RDS va alarm (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · D1–D6 — DynamoDB, Secrets Manager, log; RDS va alarm (AWS)</h3></summary>
     <p>Skript: <code>cloud-part6-lab.sh</code> (<code>--setup D</code>). D1–D4 — <code>--target local</code>; D5 va D6 — faqat <code>--target aws</code> (RDS 10–15 daqiqa oladi va pul turadi — tugagach o‘chiring).</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -607,7 +607,7 @@ $ aws cloudwatch put-metric-alarm --alarm-name lab-db-cpu \
       <div class="task" data-id="D5"><p>RDS PostgreSQL <code>lab-db</code>: <code>db.t3.micro</code>, public emas (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target aws --check D5</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws rds create-db-instance --no-publicly-accessible</code></div></details></div>
       <div class="task" data-id="D6"><p><code>lab-db</code> CPU uchun alarm <code>lab-db-cpu</code>, chegara 80% (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part6-lab.sh --target aws --check D6</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws cloudwatch put-metric-alarm --namespace AWS/RDS</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.9</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Qo‘shimcha (lab tekshirmaydi).</b> <code>lab-db</code> ni o‘chirganda final snapshot olinishini sozlang (<code>--final-db-snapshot-identifier</code>). Haqiqiy AWS da sinab ko‘ring va tugatgach o‘chiring.</li><li><b>2. Tushuncha.</b> DynamoDB va RDS ni qaysi holatda tanlaysiz? Ikki gapda yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: Lambda, SQS/SNS, ECS/EKS (umumiy), Well-Architected va xarajat.</p>
@@ -683,8 +683,8 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
     <tr><td>Resurs tegsiz</td><td><code>Name</code>, <code>Env</code>, <code>Owner</code></td><td>Xarajatni kimga yozishni bilib bo‘lmaydi.</td></tr>
     <tr><td>Lab tugadi, resurslar qoldi</td><td>hammasini ro‘yxatlab o‘chirish</td><td>Unutilgan EC2, NAT, RDS, EBS, snapshot — har oy hisob.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · F1–F4 — SQS, SNS (lokal), Lambda (AWS)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · F1–F4 — SQS, SNS (lokal), Lambda (AWS)</h3></summary>
     <p>Skript: <code>cloud-part7-lab.sh</code> (<code>--setup F</code>). F1–F3 — <code>--target local</code>; F4 — faqat <code>--target aws</code> (Lambda lokalda ishga tushmaydi). ECS/EKS va Well-Architected labda yo‘q.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -693,7 +693,7 @@ $ aws sns publish --topic-arn arn:aws:sns:…:lab-alerts --message "test"</pre>
       <div class="task" data-id="F3"><p>SNS ga xabar yuboring — <code>lab-jobs</code> da kamida 1 ta xabar paydo bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target local --check F3</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws sns publish --topic-arn … --message "test"</code></div></details></div>
       <div class="task" data-id="F4"><p>Execution role bilan Lambda <code>lab-fn</code> (python3.12) yarating (AWS da).</p><div class="chk">TEKSHIRISH <code>./cloud-part7-lab.sh --target aws --check F4</code></div><details><summary>Maslahat</summary><div class="hint"><code>aws lambda create-function --runtime python3.12 …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.10</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ Well-Architected.</b> 1–6-bo‘limlardagi <code>lab-web</code> / <code>lab-db</code> / <code>lab-vpc</code> arxitekturasini 6 ustun bo‘yicha baholang: har birida bitta kuchli va bitta zaif tomon.</li><li><b>2. Yakuniy.</b> Hisobingizdagi barcha <code>lab-*</code> resursni ro‘yxatlang va har birini o‘chirish buyrug‘ini yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: Bulut arxitekturasi — shu yerdagi servislardan chidamli tizim yig‘ish (lab siz).</p>

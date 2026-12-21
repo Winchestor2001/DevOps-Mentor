@@ -2,9 +2,8 @@
 ## Active
 ### Qolgan modullarga sxemalar (inline SVG, uz+ru) — in progress
 - Goal: ~43 sxema, 3 PR: (1) Linux 8 + Git 6; (2) Docker 8 + GitLab 7; (3) IaC 6 + Cloud 8. Har PR: check_ru_ids, teg balansi, kirill, rasm, reviewer, PR, merge, Pages ✓
-- Steps: [x] PR1 Linux+Git ✓ / [~] PR2 Docker+GitLab (PR kutilmoqda) / [ ] PR3 IaC+Cloud
-- Next: PR2 merge → ACCORDION vazifasi (.lab + .files → <details>, default yopiq, 9 modul uz+ru; hash-link ochsin; glossary toggle) → PR3 IaC+Cloud sxemalari
-- Accordion plan tasdiqlandi: sahifa: site/*/index.html; site.css summary; site.js hash handler + glossary toggle
+- Steps: [x] PR1 Linux+Git ✓ / [x] PR2 Docker+GitLab ✓ / [x] Accordion (LAB+Fayllar, PR #7) / [ ] PR3 IaC+Cloud
+- Next: PR3 IaC (6) + Cloud (8) sxemalari (figs3.py ga qo‘shish, REG iac/cloud tayyor)
 - Files: site/<modul>/index.html (+ru)
 - Notes: keep-latin.js ni QAYTA GENERATSIYA QILMANG; o‘zbekcha so‘z lotinda qolsa qo‘lda olib tashlang; faqat shu/oldingi bo‘lim terminlari
 

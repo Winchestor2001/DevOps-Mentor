@@ -20,9 +20,9 @@ for mod, items in by.items():
                      f'<span>{"Dars " + str(n) if n != "final" else "Yakuniy lab"} — {title}. Topshiriqlar: <code>{ids}</code>. Ichida: README, lab skript, <code>check.sh</code>.</span>'
                      f'<small>{size(os.path.getsize(os.path.join(fd, name)))} · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div>'
                      f'<a class="dl-btn" href="files/{name}" download>⬇ Yuklab olish</a></div>')
-    block = (f'{START}\n<div class="files" id="fayllar">\n<h3>Fayllar — lab loyihalari</h3>\n'
+    block = (f'{START}\n<details class="files" id="fayllar">\n<summary><h3>Fayllar — lab loyihalari</h3></summary>\n'
              f'<p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>\n'
-             + "\n".join(cards) + f'\n</div>\n{END}\n')
+             + "\n".join(cards) + f'\n</details>\n{END}\n')
     p = os.path.join(R, "site", folder, "index.html"); s = open(p).read()
     if START in s: s = re.sub(re.escape(START) + ".*?" + re.escape(END) + "\n", lambda m: block, s, flags=re.S)
     else:

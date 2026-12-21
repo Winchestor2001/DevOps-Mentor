@@ -44,8 +44,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Kirish moduli: ishlaydigan VM (Ubuntu 24.04 yoki Rocky 9) va SSH. Linux haqida oldindan bilim shart emas.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars1-lab.zip</b><span>Dars 1 — Ilk qadamlar. Topshiriqlar: <code>L1–L10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars2-lab.zip</b><span>Dars 2 — Fayl tizimi va paketlar. Topshiriqlar: <code>D1–D10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>15.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
@@ -59,7 +59,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Dars 10 — Arxivlash va zaxira. Topshiriqlar: <code>A1–A10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars10-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Dars 11 — systemd. Topshiriqlar: <code>S1–S10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars11-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Dars 12 — Disklar, LVM, RAID. Topshiriqlar: <code>K1–K10</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars12-lab.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="boshlash" data-n="01" data-sum="Tarix, distributivlar, yadro va shell, birinchi buyruqlar, yordam, nano va vim">
@@ -270,8 +270,8 @@ $ alias</pre>
     <tr><td><code>xyz: command not found</code></td><td><code>which xyz</code>, <code>type xyz</code></td><td>Buyruq mavjud emas yoki nomi xato; yo‘q bo‘lsa paketni o‘rnatish kerak (2-bo‘lim).</td></tr>
     <tr><td><code>Permission denied</code></td><td>huquq yetishmaydi</td><td>Tizim fayli yoki port — maxsus huquq kerak; sababi 5-bo‘limda.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Topshiriqlar L1–L10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Topshiriqlar L1–L10</h3></summary>
     <p>Muhit — <a href="#fayllar"><code>linux-dars1-lab.zip</code></a> (<code>README.md</code> bo‘yicha: <code>./linux-part1-lab.sh --setup</code>; hamma fayllar <code>~/lab1/</code> da; nazariy savollar javobi — <code>~/lab1/javoblar.txt</code> ga, <code>N: javob</code> ko‘rinishida). Topshiriq: <code>--task L6</code>, maslahat: <code>--hint L6</code>, tekshirish: <code>--check L1</code> … <code>--check L10</code>. Skript hali VM da bo‘lmasa — Kirish moduli, 5-bo‘lim.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -289,7 +289,7 @@ $ alias</pre>
       <div class="task" data-id="L9"><p><code>~/.bashrc</code> ga doimiy alias qo‘shing: <code>lab</code> → <code>cd ~/lab1 &amp;&amp; ls -la</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check L9</code></div><details><summary>Maslahat</summary><div class="hint"><code>nano ~/.bashrc</code> → oxiriga <code>alias lab='cd ~/lab1 &amp;&amp; ls -la'</code> → <code>source ~/.bashrc</code>.</div></details></div>
       <div class="task" data-id="L10"><p>Oxirgi 20 ta buyrug‘ingizni <code>~/lab1/history.txt</code> ga saqlang.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check L10</code></div><details><summary>Maslahat</summary><div class="hint"><code>history 20 &gt; ~/lab1/history.txt</code></div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>1.12</small>Uy vazifasi</h3>
   <ul class="dots">
@@ -492,8 +492,8 @@ $ tree ~/lab2
     <tr><td><code>touch my file.txt</code></td><td><code>touch "my file.txt"</code></td><td>Ikki fayl yaratiladi: <code>my</code> va <code>file.txt</code>.</td></tr>
     <tr><td><code>ls</code> → <code>.env</code> yo‘q?</td><td><code>ls -a</code></td><td>Nuqtali fayllar sukut bo‘yicha ko‘rinmaydi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Fayl tizimi va paketlar (D1–D10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Fayl tizimi va paketlar (D1–D10)</h3></summary>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
       <div class="task" data-id="D1"><p>Avval <code>--setup</code> (yangi <code>~/lab2</code> yaratiladi). Bitta buyruq bilan: <code>~/lab2/project/</code> ichida <code>src</code>, <code>docs</code>, <code>tests</code>, <code>logs</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check D1</code></div><details><summary>Maslahat</summary><div class="hint"><code>mkdir -p ~/lab2/project/{src,docs,tests,logs}</code></div></details></div>
@@ -510,7 +510,7 @@ $ tree ~/lab2
       <div class="task" data-id="D9"><p><code>/usr/bin/ls</code> faylini qaysi paket o‘rnatgan? → <code>D9:</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check D9</code></div><details><summary>Maslahat</summary><div class="hint"><code>dpkg -S /usr/bin/ls</code> (Rocky: <code>rpm -qf /usr/bin/ls</code>).</div></details></div>
       <div class="task" data-id="D10"><p><code>~/lab2/project/docs/my notes.txt</code> (nomida bo‘shliq!) faylini yarating, ichida: <code>quoting works</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check D10</code></div><details><summary>Maslahat</summary><div class="hint">Qo‘shtirnoq yoki <code>\</code> bilan. Tekshirish: <code>cat "…/my notes.txt"</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>2.11</small>Uy vazifasi</h3>
   <ul class="dots">
@@ -682,8 +682,8 @@ $ ls -la /etc | tee etc-list.txt | head -3</pre>
     <tr><td><code>ln -s config.yml /tmp/c</code></td><td><code>ln -s "$PWD/config.yml" /tmp/c</code></td><td>Nisbiy yo‘l havola joylashgan papkaga nisbatan hisoblanadi.</td></tr>
     <tr><td><code>tail -f</code> da <code>Ctrl+Z</code></td><td><code>Ctrl+C</code></td><td><code>Ctrl+Z</code> jarayonni fonda to‘xtatib qoldiradi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Fayllar va oqimlar (F1–F10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Fayllar va oqimlar (F1–F10)</h3></summary>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
       <div class="task" data-id="F1"><p><code>~/lab2/project</code> ni <code>~/lab2/project.bak</code> ga nusxalang — vaqtlar va yashirin fayllar saqlansin.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check F1</code></div><details><summary>Maslahat</summary><div class="hint"><code>cp -a ~/lab2/project ~/lab2/project.bak</code></div></details></div>
@@ -700,7 +700,7 @@ $ ls -la /etc | tee etc-list.txt | head -3</pre>
       <div class="task" data-id="F9"><p><code>/etc/hosts</code> oxiriga <code>127.0.0.1 devops.local</code> qatorini qo‘shing (<code>sudo echo &gt;</code> emas!).</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check F9</code></div><details><summary>Maslahat</summary><div class="hint"><code>echo "127.0.0.1 devops.local" | sudo tee -a /etc/hosts</code>, tekshirish: <code>tail -1 /etc/hosts</code>.</div></details></div>
       <div class="task" data-id="F10"><p><code>~/lab2/project.bak</code> da: <code>logs</code> papkasini va <code>src/</code> dagi barcha <code>.py</code> fayllarni o‘chiring, <code>docs</code> va <code>tests</code> qolsin.</p><div class="chk">TEKSHIRISH <code>./linux-part1-lab.sh --check F10</code></div><details><summary>Maslahat</summary><div class="hint">Avval <code>ls ~/lab2/project.bak/src/*.py</code>, keyin <code>rm</code>. Papka — <code>rm -r</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>3.9</small>Uy vazifasi</h3>
   <ul class="dots">
@@ -944,8 +944,8 @@ $ awk '$9 ~ /^5/ {print $7}' access.log | sort | uniq -c | sort -rn | head -5
     <tr><td><code>grep 'WARN|ERROR' app.log</code></td><td><code>grep -E 'WARN|ERROR' app.log</code></td><td>Oddiy <code>grep</code> da <code>|</code> — oddiy belgi, natija bo‘sh chiqadi.</td></tr>
     <tr><td><code>sed -i 's/dev/prod/g' app.conf</code></td><td><code>sed 's/^ENV=dev$/ENV=prod/' app.conf</code></td><td>Avval ekranda ko‘ring, keyin <code>-i.bak</code> bilan.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Matn bilan ishlash (T1–T10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Matn bilan ishlash (T1–T10)</h3></summary>
     <p>Muhit: <code>./linux-part2-lab.sh --setup</code>. Skript <code>~/text-lab/</code> yaratadi: <code>access.log</code> (nginx formatidagi 2000 ta so‘rov: IP, vaqt, yo‘l, javob kodi, baytlar), <code>app.conf</code> (izohlar, bo‘sh qatorlar va sozlamalar aralash — <code>grep</code>, <code>sed</code> uchun), <code>data/</code> (turli yoshdagi loglar, <code>.tmp</code> fayllar — <code>find</code> uchun), <code>javoblar.txt</code> (<code>T1:</code>, <code>T2:</code>, <code>T3:</code>, <code>T9:</code> — son javoblar shu yerga). Topshiriq: <code>--task T1</code>, tekshirish: <code>--check T1</code>. Hammasini boshidan: <code>rm -rf ~/text-lab &amp;&amp; ./linux-part2-lab.sh --setup</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -963,7 +963,7 @@ $ awk '$9 ~ /^5/ {print $7}' access.log | sort | uniq -c | sort -rn | head -5
       <div class="task" data-id="T9"><p>Javob kodi 200 bo‘lgan so‘rovlarda jami necha bayt yuborilgan? → <code>T9:</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check T9</code></div><details><summary>Maslahat</summary><div class="hint"><code>awk '$9 == 200 {s += $10} END {print s}' access.log</code></div></details></div>
       <div class="task" data-id="T10"><p>5xx eng ko‘p bo‘lgan top-3 endpoint → <code>5xx-top.txt</code> (<code>uniq -c</code> formatida).</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check T10</code></div><details><summary>Maslahat</summary><div class="hint"><code>awk</code> filtr + <code>print $7</code> → <code>sort | uniq -c | sort -rn | head -3</code></div></details></div>
     </div>
-  </div>
+  </details>
 
   <h3><small>4.12</small>Uy vazifasi</h3>
   <ul class="dots">
@@ -1175,8 +1175,8 @@ $ sudo visudo -f /etc/sudoers.d/deploy</pre>
     <tr><td><code>usermod -aG …</code> dan keyin yangi guruh «ishlamayapti»</td><td>qayta kirish yoki <code>newgrp</code></td><td>Guruhlar faqat kirishda yuklanadi.</td></tr>
     <tr><td><code>chmod 644 ~/.ssh/id_ed25519</code></td><td><code>chmod 600 ~/.ssh/id_ed25519</code></td><td><code>ssh</code> ochiq kalitni ishlatishdan bosh tortadi: <code>UNPROTECTED PRIVATE KEY FILE</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Foydalanuvchilar va huquqlar (U1–U10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Foydalanuvchilar va huquqlar (U1–U10)</h3></summary>
     <p>Muhit: <code>./linux-part2-lab.sh --setup U</code>. Skript tizim foydalanuvchilarini yaratadi — <b>faqat o‘z VM ingizda</b> bajaring. Tekshiruvdan oldin bir marta <code>sudo -v</code> (ba’zi tekshiruvlar <code>sudo -n</code> bilan ishlaydi). Laboratoriyadan keyin: <code>./linux-part2-lab.sh --clean U</code> — yaratilgan foydalanuvchi va papkalar o‘chiriladi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1194,7 +1194,7 @@ $ sudo visudo -f /etc/sudoers.d/deploy</pre>
       <div class="task" data-id="U9"><p><code>auditor</code> foydalanuvchisi <code>/srv/share/docs</code> ni faqat o‘qiy olsin — egasi va guruhini o‘zgartirmasdan.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check U9</code></div><details><summary>Maslahat</summary><div class="hint">ACL: <code>sudo setfacl -m u:auditor:rX /srv/share/docs</code>. Tekshirish: <code>getfacl</code>.</div></details></div>
       <div class="task" data-id="U10"><p><code>dev_user</code> <code>/srv/puzzle/a/b/c/secret.txt</code> ni o‘qiy olmaydi. To‘siq qaysi papka? → <code>U10:</code>. Keyin boshqalarga yozish huquqini bermasdan tuzating.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check U10</code></div><details><summary>Maslahat</summary><div class="hint"><code>namei -l</code> to‘siqni ko‘rsatadi. Tuzatish: <code>o+x</code> (yoki ACL). Tekshirish: <code>sudo -u dev_user cat …</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.13</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> U6–U10: <code>sudo -v</code>, keyin <code>./linux-part2-lab.sh --check U</code>. Natija va kod — guruhga.</li>
@@ -1378,8 +1378,8 @@ $ free -h                             # 4. swap ishlatilyaptimi</pre>
     <tr><td><code>renice -n -5 -p 905</code></td><td><code>sudo renice -n -5 -p 905</code></td><td>Prioritetni oshirish faqat root uchun.</td></tr>
     <tr><td><code>ps -o vsz,cmd</code> # 2 GB?!</td><td><code>ps -o rss,cmd</code></td><td>Virtual xotira — rezerv; haqiqiy foydalanish — <code>RSS</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Jarayonlar (P1–P10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Jarayonlar (P1–P10)</h3></summary>
     <p>Muhit: <code>./linux-part2-lab.sh --setup P</code>. Skript fon jarayonlarini ishga tushiradi: <code>fba-sleeper</code>, <code>fba-hog</code> (bitta CPU yadrosini 100% band qiladi!), <code>fba-zparent</code>, <code>fba-web</code>, <code>fba-stubborn</code>, <code>fba-http</code>; ko‘rish: <code>pgrep -af fba</code>. Javoblar <code>~/proc-lab/javoblar.txt</code> ga: <code>P1:</code>, <code>P2:</code>, <code>P6:</code>, <code>P9:</code>, <code>P10:</code>. <code>--setup P</code> ni qayta bajarsangiz jarayonlar qaytadan boshlanadi — PID lar o‘zgaradi, javoblarni yangilang. Oxirida: <code>./linux-part2-lab.sh --clean P</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1397,7 +1397,7 @@ $ free -h                             # 4. swap ishlatilyaptimi</pre>
       <div class="task" data-id="P9"><p><code>127.0.0.1:8088</code> ni tinglayotgan jarayon PID i → <code>P9:</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check P9</code></div><details><summary>Maslahat</summary><div class="hint"><code>ss -ltnp | grep 8088</code> yoki <code>lsof -i :8088</code>.</div></details></div>
       <div class="task" data-id="P10"><p><code>fba-stubborn</code> ni to‘xtating. Qaysi signal raqami uni to‘xtatdi? → <code>P10:</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check P10</code></div><details><summary>Maslahat</summary><div class="hint">Avval <code>kill &lt;PID&gt;</code> — tirik qoladi. Ushlab bo‘lmaydigan signal qaysi?</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.12</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> P6–P10: <code>./linux-part2-lab.sh --check P</code>. Natija va kod — guruhga. Oxirida <code>--clean P</code>.</li>
@@ -1621,8 +1621,8 @@ $ curl -v --connect-timeout 3 http://10.0.2.20:8080
     <tr><td><code>ping 1.2.3.4</code> → 100% loss = «server o‘lik»</td><td><code>nc -zv 1.2.3.4 443</code></td><td>ICMP bloklangan bo‘lishi mumkin; portni tekshiring.</td></tr>
     <tr><td><code>sudo nano /etc/resolv.conf</code></td><td><code>netplan</code> nameservers / <code>nmcli ipv4.dns</code></td><td><code>systemd-resolved</code> / NetworkManager uni qayta yozadi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Tarmoq (N1–N10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Tarmoq (N1–N10)</h3></summary>
     <p>Muhit: <code>./linux-part2-lab.sh --setup N</code>. Skript <code>~/net-lab/javoblar.txt</code> ni yaratadi va <code>fba-net</code> — faqat <code>127.0.0.1</code> da tinglaydigan kichik HTTP servisni ishga tushiradi (<code>/</code>, <code>/secret.txt</code>, <code>/health</code>, <code>/slow</code>); portni o‘zingiz topasiz (N3). Kerak: <code>iproute2</code>, <code>curl</code>, <code>dig</code> (Ubuntu <code>dnsutils</code>, Rocky <code>bind-utils</code>), <code>python3</code>. <b>N6, N7, N10 firewall ni o‘zgartiradi — faqat VM da!</b> WSL va konteynerlarda firewall ishlamasligi mumkin: VirtualBox / Multipass VM da bajaring. Tekshiruvdan oldin <code>sudo -v</code>. <code>--clean N</code> servisni to‘xtatadi; firewall qoidalari va <code>/etc/hosts</code> qatorini o‘zingiz qaytarasiz.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1640,7 +1640,7 @@ $ curl -v --connect-timeout 3 http://10.0.2.20:8080
       <div class="task" data-id="N9"><p><code>/slow</code> javob vaqti (<code>time_total</code>, soniya) → <code>N9:</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check N9</code></div><details><summary>Maslahat</summary><div class="hint"><code>curl -s -o /dev/null -w '%{time_total}' …/slow</code></div></details></div>
       <div class="task" data-id="N10"><p><code>5432/tcp</code> faqat <code>10.10.10.0/24</code> dan ochiq bo‘lsin, hammaga emas.</p><div class="chk">TEKSHIRISH <code>./linux-part2-lab.sh --check N10</code></div><details><summary>Maslahat</summary><div class="hint"><code>ufw allow from 10.10.10.0/24 to any port 5432 proto tcp</code> yoki firewalld rich rule.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.12</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> N6–N10: <code>sudo -v</code>, keyin <code>./linux-part2-lab.sh --check N</code>. Natija va kod — guruhga.</li>
@@ -1853,8 +1853,8 @@ exit "$STATUS"</pre>
   </table></div>
 <h3><small>8.13</small>Lab — zip loyiha</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars8-lab.zip</b><span>Dars 8 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Bash skriptlar (B1–B10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Bash skriptlar (B1–B10)</h3></summary>
     <p>Bu lab topshiriqlari skript fayllarini <b>o‘zingiz yozasiz</b>; <code>./linux-part3-lab.sh --check B</code> ularni tekshiradi (natija va kod — guruhga). Quyidagi <code>--check ID</code> lar — shu tekshiruvning har bir topshiriq uchun qismi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -1872,7 +1872,7 @@ exit "$STATUS"</pre>
       <div class="task" data-id="B9"><p><code>cleanup.sh</code> — <code>mktemp</code> bilan fayl yaratib, yo‘lini chiqarsin va 30 soniya uxlasin. <code>Ctrl+C</code> bosilganda ham fayl o‘chirilsin.</p><div class="chk">TEKSHIRISH <code>./linux-part3-lab.sh --check B9</code></div><details><summary>Maslahat</summary><div class="hint"><code>trap 'rm -f "$TMP"' EXIT</code>. <code>INT</code> signalida ham <code>EXIT</code> ishlaydi. Kutilgan: <code>ls /tmp/tmp.XXXXXXXXXX</code> → No such file or directory.</div></details></div>
       <div class="task" data-id="B10"><p><code>report.sh</code> — <code>logs/report-YYYY-MM-DD.txt</code> ga: host, <code>uptime</code>, disk, xotira bo‘yicha TOP-5 jarayon. Keyingi bo‘limda cron shu skriptni ishga tushiradi.</p><div class="chk">TEKSHIRISH <code>./linux-part3-lab.sh --check B10</code></div><details><summary>Maslahat</summary><div class="hint"><code>{ … } &gt; "$OUT"</code> bloki, <code>ps aux --sort=-%mem | head -6</code>. Kutilgan: <code>shellcheck bin/*.sh</code> → chiqishsiz; hisobot fayli bor.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.14</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> 6–10 ni bajaring: <code>./linux-part3-lab.sh --check B</code>. Har bir skript <code>shellcheck</code> dan toza o‘tsin. Topshirish: <code>~/bash-lab/bin/</code> dagi skriptlar va <code>--check B</code> natijasi (kod bilan).</li>
@@ -2015,8 +2015,8 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
   </table></div>
 <h3><small>9.11</small>Lab — zip loyiha</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars9-lab.zip</b><span>Dars 9 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>13.5 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Cron (C1–C10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Cron (C1–C10)</h3></summary>
     <p>Tekshirish: <code>./linux-part3-lab.sh --check C</code>. Quyidagi <code>--check ID</code> lar — shu tekshiruvning har bir topshiriq qismi.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2034,7 +2034,7 @@ CRON_TZ=Asia/Tashkent     # faqat Rocky (cronie)
       <div class="task" data-id="C9"><p><code>/etc/cron.d/cronlab</code> tizim faylini yarating: <code>health.sh</code> sizning foydalanuvchingiz nomidan har daqiqada. Keyin uni faylni o‘chirmasdan o‘chirib qo‘ying.</p><div class="chk">TEKSHIRISH <code>./linux-part3-lab.sh --check C9</code></div><details><summary>Maslahat</summary><div class="hint">6-maydon — user. Nomda nuqta yo‘q. O‘chirish: qator boshiga <code>#</code>.</div></details></div>
       <div class="task" data-id="C10"><p>Bitta «production» qator yozing: <code>SHELL</code>, <code>PATH</code>, <code>MAILTO=""</code>, <code>flock</code>, absolyut yo‘l, sanali log nomi (<code>\%F</code>).</p><div class="chk">TEKSHIRISH <code>./linux-part3-lab.sh --check C10</code></div><details><summary>Maslahat</summary><div class="hint">Hammasi shu bo‘lim misollarida. Kutilgan: <code>ls ~/cron-lab/logs/</code> → <code>backup-2026-10-17.log</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.12</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>Bajarilmagan topshiriqlar:</b> C1–C10 dan qolganlari: <code>./linux-part3-lab.sh --check C</code>. Har bir skript <code>shellcheck</code> dan toza o‘tsin.</li>
@@ -2174,8 +2174,8 @@ find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
   </table></div>
 <h3><small>10.11</small>Lab — zip loyiha</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars10-lab.zip</b><span>Dars 10 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars10-lab.zip" download>⬇ Yuklab olish</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Arxivlash va zaxira (A1–A10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Arxivlash va zaxira (A1–A10)</h3></summary>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check A1</code> → ✓. Barchasi: <code>--check A</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2193,7 +2193,7 @@ find "$DST" -name 'app-*.tar.zst*' -mtime +"$DAYS" -delete</pre>
       <div class="task" data-id="A9"><p><code>perm.tar</code> → <code>perm-restore/</code>: huquqlar (<code>775</code>, <code>666</code>) va vaqt aynan saqlansin.</p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check A9</code></div><details><summary>Maslahat</summary><div class="hint"><code>tar -xpf</code>. <code>-p</code> siz umask huquqni kesadi.</div></details></div>
       <div class="task" data-id="A10"><p>Faqat <code>project/docs</code> → <code>out/report.zip</code>.</p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check A10</code></div><details><summary>Maslahat</summary><div class="hint"><code>cd ~/arch-lab &amp;&amp; zip -r out/report.zip project/docs</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>10.12</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> A6–A10: <code>./linux-part4-lab.sh --check A</code>. Natija va kod — guruhga.</li>
@@ -2412,8 +2412,8 @@ PrivateTmp=true</pre>
   </table></div>
 <h3><small>11.12</small>Lab — zip loyiha</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars11-lab.zip</b><span>Dars 11 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars11-lab.zip" download>⬇ Yuklab olish</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>systemd (S1–S10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>systemd (S1–S10)</h3></summary>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check S1</code> → ✓. Barchasi: <code>--check S</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2431,7 +2431,7 @@ PrivateTmp=true</pre>
       <div class="task" data-id="S9"><p><code>sys-report.service</code> (oneshot) + <code>sys-report.timer</code> (har 15 daqiqa, <code>Persistent=true</code>). Servisni bir marta qo‘lda ham yoqing.</p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check S9</code></div><details><summary>Maslahat</summary><div class="hint"><code>OnCalendar=*:0/15</code>, <code>enable --now sys-report.timer</code>, <code>start sys-report.service</code>. Log: <code>/var/log/sys-report.log</code>.</div></details></div>
       <div class="task" data-id="S10"><p><code>webapp</code> tarmoq tayyor bo‘lgandan keyin ishga tushsin.</p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check S10</code></div><details><summary>Maslahat</summary><div class="hint"><code>Wants=</code> va <code>After=network-online.target</code>.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>11.13</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> S6–S10: <code>./linux-part4-lab.sh --check S</code>. Natija va kod — guruhga.</li>
@@ -2590,8 +2590,8 @@ $ sudo mdadm --detail /dev/md0</pre>
   </table></div>
 <h3><small>12.11</small>Lab — zip loyiha</h3>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>linux-dars12-lab.zip</b><span>Dars 12 lab muhiti: README, lab skript va <code>check.sh</code> — qo‘lda muhit yasash shart emas.</span><small>16.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/linux-dars12-lab.zip" download>⬇ Yuklab olish</a></div>
-  <div class="lab">
-    <h3><small>LAB</small>Disklar, LVM, RAID (K1–K10)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Disklar, LVM, RAID (K1–K10)</h3></summary>
     <p>Har bir topshiriq: <code>./linux-part4-lab.sh --check K1</code> → ✓. Oxirida <code>--clean K</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -2609,7 +2609,7 @@ $ sudo mdadm --detail /dev/md0</pre>
       <div class="task" data-id="K9"><p><code>disk4</code> «buzildi»: <code>--fail</code>, <code>--remove</code>, o‘rniga <code>disk6</code>; rebuild tugashini kuting.</p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check K9</code></div><details><summary>Maslahat</summary><div class="hint"><code>mdadm /dev/md0 --fail L4 --remove L4</code>, <code>--add L6</code>, <code>watch cat /proc/mdstat</code>.</div></details></div>
       <div class="task" data-id="K10"><p><code>~/disk-lab/fstab.broken</code> da qaysi qator serverni yuklanmay qoldirishi mumkin? Javob: <code>K10: …</code></p><div class="chk">TEKSHIRISH <code>./linux-part4-lab.sh --check K10</code></div><details><summary>Maslahat</summary><div class="hint"><code>cat -n</code> — qaysi qatorda UUID emas, nom va <code>nofail</code> yo‘q?</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>12.12</small>Uy vazifasi</h3>
 <ul class="dots">
 <li><b>★ topshiriqlar:</b> K6–K10: <code>./linux-part4-lab.sh --check K</code>. Natija va kod — guruhga. Oxirida <code>--clean K</code>.</li>

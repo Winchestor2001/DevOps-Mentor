@@ -44,8 +44,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Talab</span>Linux moduli (shell, huquqlar, systemd, ssh), Git moduli (remote, push, teg, MR) va Docker moduli (Compose, volume, healthcheck — 1-bo‘lim uchun). Lab uchun: GitLab VM, runner VM va prod VM (ustozdan).</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Fayllar — lab loyihalari</h3>
+<details class="files" id="fayllar">
+<summary><h3>Fayllar — lab loyihalari</h3></summary>
 <p class="muted">Har dars uchun alohida zip. Oching, <code>README.md</code> bo‘yicha ishlang, natijani <code>./check.sh</code> bilan o‘zingiz tekshiring.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars1-lab.zip</b><span>Dars 1 — GitLab stendi. Topshiriqlar: <code>A1</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars1-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars2-lab.zip</b><span>Dars 2 — Omnibus oʻrnatish (VM). Topshiriqlar: <code>A2</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>13.9 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars2-lab.zip" download>⬇ Yuklab olish</a></div>
@@ -56,7 +56,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars7-lab.zip</b><span>Dars 7 — Deploy strategiyalari: blue-green, canary. Topshiriqlar: <code>G9–G11</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>18.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars7-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars8-lab.zip</b><span>Dars 8 — GitHub Actions va Jenkins. Topshiriqlar: <code>G12–G14</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>9.3 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars8-lab.zip" download>⬇ Yuklab olish</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>gitlab-dars9-lab.zip</b><span>Dars 9 — Pipeline sifati: hisobotlar, monorepo, child pipeline. Topshiriqlar: <code>G15–G17</code>. Ichida: README, lab skript, <code>check.sh</code>.</span><small>9.6 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="files/gitlab-dars9-lab.zip" download>⬇ Yuklab olish</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="docker" data-n="01" data-sum="GitLab nima, Omnibus, compose.yaml, external_url, root paroli, gitlab-ctl status">
@@ -239,14 +239,14 @@ $ docker exec gitlab gitlab-ctl tail puma
     <tr><td>Tez kirmoqchi bo‘lish: 2 daqiqada 502 → down</td><td><b>healthy</b> ni kuting</td><td>Birinchi start 3–5 daqiqa. Shoshib qayta yaratish — yana noldan.</td></tr>
     <tr><td>Parol fayli o‘chgan: ertasiga fayl yo‘q</td><td>birinchi kirishdayoq parolni almashtiring</td><td><code>initial_root_password</code> 24 soatdan keyin o‘chadi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · muhit va A1</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · muhit va A1</h3></summary>
     <p>Skriptni o‘z kompyuteringizdan VM ga yuboring: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, VM ga <code>ssh</code> bilan kiring va <code>./gitlab-part1-lab.sh --setup</code> ni ishga tushiring. U <code>~/gitlab-lab/stand</code> (ichida faqat <code>README.md</code> — <code>compose.yaml</code> ni siz yozasiz), <code>~/gitlab-lab/hello</code> (tayyor git repo, 3-bo‘lim uchun) va <code>javoblar1.txt</code> ni yaratadi. Skript <code>compose.yaml</code> matniga emas, natijaga qaraydi: <code>docker compose config</code>, konteyner holati va <code>sign_in</code> sahifasi. 1-qism lab skripti 1–3-bo‘limlarni qamraydi; bu yerda faqat A1. Tartib: <code>--task A1</code> — matn, <code>--hint A1</code> — maslahat, <code>--check A1</code> — tekshirish.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
       <div class="task" data-id="A1"><p><code>~/gitlab-lab/stand/compose.yaml</code> yozing va ishga tushiring. Bitta servis <code>gitlab</code>: <code>gitlab/gitlab-ce:19.5.3-ce.0</code> (aniq versiya), <code>external_url 'http://&lt;VM IP&gt;:8929'</code> (VM manzilingiz), SSH porti 2222, portlar 8929→8929, 2222→22, uchta volume (<code>/etc/gitlab</code>, <code>/var/log/gitlab</code>, <code>/var/opt/gitlab</code>), <code>shm_size: 256m</code>, xotirani tejash sozlamalari. GitLab <b>healthy</b> bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A1</code></div><details><summary>Maslahat</summary><div class="hint"><code>GITLAB_OMNIBUS_CONFIG: |</code> ichida <code>external_url</code>, <code>gitlab_shell_ssh_port</code>, <code>puma</code>, <code>sidekiq</code>, <code>prometheus_monitoring</code>; <code>docker compose up -d</code>; parol — <code>docker exec gitlab cat /etc/gitlab/initial_root_password</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Keyin</span>Brauzerda <code>http://&lt;VM IP&gt;:8929</code> ga <code>root</code> bilan kiring, parolni almashtiring, Admin ni oching va ochiq ro‘yxatdan o‘tishni o‘chiring. Oxirida <code>docker exec gitlab gitlab-ctl status</code> — hamma servis <code>run:</code> mi?</div>
 <h3><small>1.12</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. Stend ishlayotganini isbotlang.</b> <code>./gitlab-part1-lab.sh --check A1</code> — natijani guruhga yuboring. <code>docker ps</code> da <b>(healthy)</b> ko‘rinsin.</li><li><b>2. Resursni o‘lchang.</b> <code>docker stats --no-stream</code> da <code>gitlab</code> konteyneri qancha xotira ishlatayotganini yozing va 3 jumlada: nega stend uchun 6 GB ni tavsiya qilamiz?</li><li><b>3. Ichkarini o‘rganing.</b> <code>docker exec gitlab gitlab-ctl status</code> chiqishini daftarga ko‘chiring; har bir servis nima qilishini 1.2 bilan solishtirib yozing.</li><li><code>docker exec gitlab gitlab-ctl tail nginx</code> ni oching, brauzerda sahifani yangilang — logda qanday qator paydo bo‘ldi?</li><li><code>docker compose down</code> va <code>up -d</code> qiling: volume lar tufayli root paroli va sozlamalar joyidami? Nega?</li><li><code>external_url</code> dagi portni 8929 dan 8080 ga o‘zgartirib, <code>ports:</code> ni o‘zgartirmay qarang: nima ishlamay qoladi? So‘ng qaytaring.</li></ul>
@@ -438,14 +438,14 @@ HTTP/2 302</pre>
     <tr><td><code>restart</code> ni nomsiz: <code>gitlab-ctl restart</code></td><td><code>gitlab-ctl restart puma</code></td><td>Butun GitLab uziladi; foydalanuvchilar ishdan chiqadi.</td></tr>
     <tr><td>Skriptni ko‘r-ko‘rona: <code>curl … | sudo bash</code></td><td>yuklab → <code>less</code> → ishga tushirish</td><td>Root huquqi bilan o‘qilmagan kod — xavfli odat.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · akademiya serveridagi Ubuntu VM da · A2</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · akademiya serveridagi Ubuntu VM da · A2</h3></summary>
     <p>Skriptni VM ga yuboring: <code>scp gitlab-part1-lab.sh &lt;login&gt;@&lt;VM IP&gt;:</code>, <code>ssh</code> bilan kiring. Bugun ham <code>gitlab-part1-lab.sh</code>, topshiriq A2 — lekin <code>--check A2</code> VM da ishga tushadi: u <code>/etc/gitlab/gitlab.rb</code> va <code>gitlab.yml</code> ni o‘zi o‘qiydi. 1-bo‘limdagi A1 stendi bu topshiriqqa kerak emas. Bu — 1-bo‘limdagi VM dan boshqa, toza VM; login va &lt;VM IP&gt; — ustozdan. O‘rnatish 5–10 daqiqa oladi: <code>apt</code> paketni yuklaydi (~1,3 GB; diskda kamida 10 GB bo‘sh joy kerak). Barcha buyruqlar — VM da, <code>sudo</code> bilan; <code>reconfigure</code> 1–2 daqiqa oladi. Tartib: <code>sudo gitlab-ctl status gitaly</code>, <code>./gitlab-part1-lab.sh --task A2</code>, <code>--check A2</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
       <div class="task" data-id="A2"><p>VM ga Omnibus paketni o‘rnating (<code>EXTERNAL_URL</code> — VM manzili). So‘ng <code>/etc/gitlab/gitlab.rb</code> fayliga <code>gitlab_rails['time_zone'] = 'Asia/Tashkent'</code> qatorini qo‘shing (izoh belgisisiz) va <code>sudo gitlab-ctl reconfigure</code> bajaring.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A2</code></div><details><summary>Maslahat</summary><div class="hint">2.3 — o‘rnatish; <code>echo "…" | sudo tee -a /etc/gitlab/gitlab.rb</code>; <code>sudo gitlab-ctl reconfigure</code>; tekshirish — <code>sudo grep time_zone /var/opt/gitlab/gitlab-rails/etc/gitlab.yml</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Keyin</span><code>systemctl status gitlab-runsvdir</code> va <code>sudo gitlab-ctl status</code> ni ko‘ring: hamma servis <code>run:</code> holatidami? <code>sudo gitlab-ctl restart puma</code> dan keyin <code>gitlab.rb</code> dagi qator joyidami? So‘ng ikkinchi sozlamani xuddi shu 4 qadam bilan ko‘rib chiqing: <code>gitlab_rails['gitlab_shell_ssh_port']</code> hozirgi qiymatini <code>grep</code> bilan ko‘ring, o‘zgartirmasdan qoldiring.</div>
 <h3><small>2.12</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. A2 ni isbotlang.</b> <code>./gitlab-part1-lab.sh --check A2</code> natijasi va <code>gitlab.rb</code> dagi yangi qator — guruhga.</li><li><b>2. Docker yoki paket.</b> O‘z jamoangiz (yoki kompaniya) uchun 5 jumlada: qaysi usul va nega? 2.1 va 2.2 jadvallaridan foydalaning.</li><li><b>3. O‘zingiz sinab ko‘ring.</b> <code>gitlab_rails['time_zone']</code> ni ataylab xato yozing (tirnoqsiz). <code>reconfigure</code> qanday xabar beradi? Tuzating va qayta bajaring.</li><li><code>sudo gitlab-ctl stop sidekiq</code> qiling, <code>sudo gitlab-ctl status</code> da <code>down:</code> ni ko‘ring, <code>start</code> bilan qaytaring.</li><li>Brauzerdan <code>http://&lt;VM IP&gt;</code> ga kiring: <code>root</code> bilan <code>/etc/gitlab/initial_root_password</code> dagi parol orqali tizimga kiring. Parolni darhol o‘zgartiring: fayl 24 soatdan keyingi birinchi <code>reconfigure</code> da o‘chiriladi.</li><li>HTTPS uchun <code>gitlab.rb</code> blokini o‘z domeningiz uchun yozing (joriy qilmasdan) va nimalar kerakligini sanab chiqing.</li></ul>
@@ -659,8 +659,8 @@ Version:        19.5.3</pre>
     <tr><td>Hamma — Owner</td><td>eng past yetarli rol</td><td>Bitta xato — butun guruhning o‘chishi.</td></tr>
     <tr><td>Versiyalarni sakrash: 19.2 → 19.5.3 darrov</td><td>upgrade path bo‘yicha</td><td>Baza migratsiyasi buziladi, orqaga yo‘l — zaxira.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · guruh, push, zaxira — o‘z GitLab serveringizda · A3–A6</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · guruh, push, zaxira — o‘z GitLab serveringizda · A3–A6</h3></summary>
     <p>Hammasi — 2-bo‘limdagi VM da (git o‘rnatilgan bo‘lsin). Avval <code>./gitlab-part1-lab.sh --check A2</code> (Omnibus GitLab ishlayaptimi?), so‘ng <code>./gitlab-part1-lab.sh --setup A</code> — u <code>hello</code> repo, <code>a6</code> va <code>javoblar1.txt</code> ni yaratadi. Topshiriqlar zanjiri: A3 (loyiha) → A4 (zaxira) → A5★ (tiklash): har biri oldingisiga tayanadi. A6★ — qog‘ozda: serversiz beshta stsenariy va 2.2 jadvali. Tartib: <code>--task A3</code>, <code>--hint A3</code>, <code>--check A3</code>; butun blok — <code>--check A</code>.</p>
     <p class="tasks-h">Bazaviy</p>
     <div class="tasks">
@@ -672,7 +672,7 @@ Version:        19.5.3</pre>
       <div class="task" data-id="A5"><p>Avval <code>fba</code> guruhida bo‘sh <code>after-backup</code> loyihasini yarating, keyin <code>fba/hello</code> ni o‘chiring. So‘ng A4 dagi zaxiradan tiklang. Natija: <code>fba/hello</code> o‘z tarixi va oldingi id si bilan qaytgan, <code>after-backup</code> esa yo‘q (u zaxiradan keyin yaratilgan edi).</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A5</code></div><details><summary>Maslahat</summary><div class="hint">oldin <code>sudo gitlab-ctl stop puma</code> va <code>stop sidekiq</code>; <code>sudo gitlab-backup restore BACKUP=…</code> (nomdan <code>_gitlab_backup.tar</code> siz), <code>yes</code>; oxirida <code>sudo gitlab-ctl reconfigure</code> va <code>restart</code></div></details></div>
       <div class="task" data-id="A6"><p><code>~/gitlab-lab/a6/stsenariylar.md</code> — beshta kompaniya. Har biri uchun GitLab ni qanday ishlatish kerak: <code>saas</code>, <code>omnibus</code>, <code>docker</code>, <code>hybrid</code>, <code>ha</code>. Javob: <code>~/gitlab-lab/javoblar1.txt</code> → <code>A6: a=… b=… c=… d=… e=…</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part1-lab.sh --check A6</code></div><details><summary>Maslahat</summary><div class="hint">bitta server — <code>omnibus</code>; 3 000+ va to‘xtash yo‘q — <code>ha</code>; Kubernetes jamoasi — <code>hybrid</code>; ops jamoasi yo‘q — <code>saas</code>; o‘rganish — <code>docker</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.13</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ topshiriqlar.</b> A5, A6: <code>./gitlab-part1-lab.sh --check A</code>, keyin <code>--check all</code>. Natija — guruhga.</li><li><b>2. Ikki yo‘l bilan push.</b> <code>hello</code> ga HTTP + token va SSH bilan birining ketidan ikkinchisini qiling. Har birining afzalligini 2 jumlada yozing.</li><li><b>3. Yangilash mashqi.</b> Serveringizdagi GitLab versiyasini yozing: <code>sudo gitlab-rake gitlab:env:info</code>.</li><li>GitLab ning Upgrade path vositasida bitta eskiroq versiyadan maqsad versiyagacha yo‘lni chiqaring va qadamlarni daftarga yozing.</li><li>Rejani «qog‘ozda» yozing: zaxira → maintenance mode → yangilash → background migrations tekshiruvi → qaytarish yo‘li.</li><li>Qaysi qadamda nima xato ketishi mumkinligini va o‘sha holatda nima qilishni 5 qatorda yozing (restore — qayerdan?).</li></ul>
 <p class="later">Keyingi bo‘lim: CI/CD nazariyasi, Runner va birinchi pipeline — GitLab serveringiz endi kod ishga tushiradi (runner — alohida mashinada).</p>
@@ -896,8 +896,8 @@ Simulyatsiya · push main · FAYL
     <tr><td>Runner VM tayyor emas: <code>git</code> / <code>python3-venv</code> yo‘q</td><td>asboblar oldindan o‘rnatilgan</td><td>Job <code>command not found</code> bilan yiqiladi: shell executor da image yo‘q.</td></tr>
     <tr><td><code>glrt-</code> token ochiq: token chatda yoki repo da</td><td>faqat <code>config.toml</code> da</td><td>Token bilan kimdir runner nomidan job oladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · C1–C2 (serversiz) va G1–G2 (runner VM + GitLab)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · C1–C2 (serversiz) va G1–G2 (runner VM + GitLab)</h3></summary>
     <p>Ikki skript — ikki rejim: <code>gitlab-part2-lab.sh</code> — GitLab siz, fayllar ustida (C); <code>gitlab-part3-lab.sh</code> — haqiqiy GitLab da (G): u GitLab VM da ishlaydi va runner ni GitLab API orqali tekshiradi. C uchun: <code>./gitlab-part2-lab.sh --setup C</code> (<code>~/gitlab-lab/ci: c1 … c9</code>), keyin <code>--task C1</code>. G uchun: avval <code>./gitlab-part1-lab.sh --check A3</code> (3-bo‘lim: <code>fba/hello</code> tayyor), so‘ng <code>./gitlab-part3-lab.sh --setup G</code> (<code>~/gitlab-lab/app_token.txt</code>), <code>--task G1</code>. Runner VM — ustozdan: alohida toza Ubuntu VM (login va &lt;runner IP&gt;); runner o‘rnatish — o‘sha VM da, <code>--check G1</code> — GitLab VM da. Tartib: <code>--task</code>, <code>--hint</code>, <code>--check</code>; blok — <code>--check C</code> va <code>--check G</code>.</p>
     <p class="tasks-h">Bazaviy · serversiz</p>
     <div class="tasks">
@@ -909,7 +909,7 @@ Simulyatsiya · push main · FAYL
       <div class="task" data-id="G1"><p>Runner VM ga <code>gitlab-runner</code> paketini o‘rnating (repo skripti, <code>git</code> va <code>python3-venv</code> bilan). <code>fba/hello</code> uchun project runner yarating (tegi <code>shell</code>) va uni runner VM da <code>sudo gitlab-runner register</code> bilan ro‘yxatdan o‘tkazing: executor — shell. Runner GitLab da «online» bo‘lsin. <code>--check G1</code> — GitLab VM da.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G1</code></div><details><summary>Maslahat</summary><div class="hint">4.8: <code>script.deb.sh</code> → <code>apt install gitlab-runner</code>; Settings → CI/CD → Runners → New project runner → <code>glrt-…</code>; <code>sudo gitlab-runner register --non-interactive --url http://&lt;GitLab IP&gt; --token glrt-… --executor shell</code>; <code>curl</code> bilan ulanishni tekshiring</div></details></div>
       <div class="task" data-id="G2"><p><code>hello</code> ga <code>.gitlab-ci.yml</code> qo‘shing: stage lar <code>build</code>, <code>test</code>, <code>deploy</code>. <code>build</code> — <code>dist/</code> ga ilovani yig‘adi va artifact qiladi; <code>test</code> — pytest (<code>.venv</code> ichida); <code>deploy</code> — hozircha <code>echo</code>. <code>main</code> dagi pipeline «passed» bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G2</code></div><details><summary>Maslahat</summary><div class="hint"><code>default: {tags: [shell]}</code>; <code>artifacts: {paths: [dist/], expire_in: 1 week}</code>; <code>python3 -m venv .venv</code> va <code>.venv/bin/pytest -q</code>. Job «pending» da qolsa — tag yoki runner (G1)</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.15</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. Bazaviy topshiriqlar.</b> C1–C2 (<code>--check C</code>) va G1–G2 (<code>--check G</code>) — natija guruhga.</li><li><b>2. Buzib ko‘ring.</b> <code>test</code> jobiga ataylab <code>exit 1</code> qo‘shing: pipeline qanday tugadi, <code>deploy</code> ishladimi? So‘ng <code>stage: tets</code> yozing — GitLab nima deydi? Ikkala holatni 3 jumlada tushuntiring.</li><li><b>3. Pipeline ni yaxshilang.</b> <code>test</code> ni ikkiga bo‘lib, <code>unit</code> va <code>lint</code> (<code>python -m pyflakes</code> yoki <code>ruff</code>) qiling: ikkalasi bir stage da va parallel ishlasinmi? Pipeline sxemasida ko‘ring.</li><li><code>build</code> dagi <code>expire_in</code> ni o‘zgartirib, artifact UI da qancha turishini kuzating.</li><li>Runner VM da <code>concurrent</code> ni 2 ga oshirib, <code>sudo systemctl restart gitlab-runner</code> qiling: <code>unit</code> va <code>lint</code> endi parallel ishlaydimi? Pipeline sxemasida va job vaqtlarida ko‘ring. VM resursi nimaga yetadi? Qaytaring.</li><li>C2 dagi hisobni o‘z loyihangiz uchun qiling: oxirgi 5 ta deploy sanasi va tiklash vaqtini taxminan yozing.</li></ul>
 <p class="later">Keyingi bo‘lim: pipeline chuqurroq — qachon ishlash, sirlar, artifacts va cache.</p>
@@ -1223,8 +1223,8 @@ Simulyatsiya · push feature/login · …
     <tr><td>Protected — MR da bo‘sh: MR da prod sirini kutish</td><td>sirni faqat <code>main</code> va teglarda ishlating</td><td>Feature branch ga protected o‘zgaruvchi berilmaydi.</td></tr>
     <tr><td>cache va artifact — almashgan: <code>dist/</code> — cache</td><td><code>dist/</code> — artifact; <code>node_modules/</code> — cache</td><td>Kesh kafolatsiz: deploy bo‘sh <code>dist/</code> bilan chiqishi mumkin.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · C3–C9 (serversiz) va G3–G5 (stendda)</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · C3–C9 (serversiz) va G3–G5 (stendda)</h3></summary>
     <p>Ikki skript, ikki rejim. Serversiz — fayllar va simulyator: <code>~/gitlab-lab/ci</code> da <code>c1 … c9</code>, <code>./gitlab-part2-lab.sh --task C3</code>. Haqiqiy stend — 4-bo‘limdagi runner + <code>hello</code>: <code>./gitlab-part3-lab.sh --setup G</code> (sir), <code>--task G3</code>. Umumiy tartib: <code>./gitlab-part2-lab.sh --plan FAYL HODISA</code>, <code>--check C</code>, <code>./gitlab-part3-lab.sh --check G</code>. C3–C9 — har papkada tayyor <code>.gitlab-ci.yml</code>: tuzatasiz yoki to‘ldirasiz; haqiqiy GitLab shart emas. G3–G5 — <code>hello</code> da: 4-bo‘limdagi runner online, <code>main</code> da yashil pipeline bo‘lishi kerak (G1–G2). Avval simulyatorda sinang, keyin stendda: xato simulyatorda 1 soniyada topiladi, stendda — 1 daqiqada.</p>
     <p class="tasks-h">Bazaviy · serversiz</p>
     <div class="tasks">
@@ -1248,7 +1248,7 @@ Simulyatsiya · push feature/login · …
       <div class="task" data-id="G4"><p>Yangi branch da o‘zgarish qiling va MR oching. MR uchun pipeline ishlasin va «passed» bo‘lsin, unda <code>deploy</code> bo‘lmasin. MR ochiq turganda branch ga yana push qiling: yangi MR pipeline bo‘lsin, alohida branch pipeline esa yaratilmasin (dublikat yo‘q). <code>main</code> va teg pipeline lari avvalgidek ishlayversin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G4</code></div><details><summary>Maslahat</summary><div class="hint">C8 (simulyator) dagi <code>workflow: rules</code>. <code>deploy</code> ga: <code>rules: [{if: '$CI_COMMIT_BRANCH == "main"'}]</code>. MR ni avval oching, keyin branch ga yana push qiling</div></details></div>
       <div class="task" data-id="G5"><p><code>test</code> job dagi <code>pip install</code> har safar internetdan yuklamasin: pip cache ni GitLab cache ga saqlang (kaliti <code>requirements.txt</code> dan). <code>main</code> pipeline ini qayta ishga tushiring — job logida «Successfully extracted cache» chiqishi kerak.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G5</code></div><details><summary>Maslahat</summary><div class="hint"><code>variables: {PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"}</code> va <code>cache: {key: {files: [requirements.txt]}, paths: [.cache/pip]}</code>. Birinchi pipeline keshni yaratadi, ikkinchisi oladi</div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Tekshiring</span>Feature branch da yangi pipeline ishga tushiring: <code>APP_TOKEN</code> shu yerda bo‘shmi? Nega? Natijani 2 jumlada yozing.</div>
 <h3><small>5.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ topshiriqlar.</b> C7–C9 (<code>--check C</code>) va G4–G5 (<code>--check G</code>), keyin <code>--check all</code>. Natija — guruhga.</li><li><b>2. allow_failure sinovi.</b> <code>deploy-prod</code> ni ikki xil yozing (job darajasida va <code>rules</code> ichida <code>when: manual</code>). <code>--plan</code> da farqini ko‘ring va 3 jumlada tushuntiring.</li><li><b>3. needs va include.</b> <code>hello</code> da <code>test</code> ni <code>unit</code> va <code>lint</code> ga ajrating; <code>deploy</code> ni <code>needs: [unit]</code> bilan <code>lint</code> ni kutmasdan ishlating. Pipeline sxemasida qanday o‘zgardi?</li><li>Umumiy qismni (<code>default</code>, <code>.python</code> shablon) <code>ci/common.yml</code> ga chiqaring va <code>include: local:</code> bilan ulang.</li><li>Ikkinchi loyiha <code>fba/ci-templates</code> yarating va shablonni <code>include: project:</code> bilan <code>hello</code> ga ulang.</li><li>Pipeline editor dagi <b>Full configuration</b> da <code>extends</code> va <code>include</code> dan keyingi natijaviy YAML ni daftarga ko‘chiring.</li></ul>
@@ -1509,8 +1509,8 @@ ok</pre>
     <tr><td>Hamma narsaga sudo: <code>deploy ALL=(ALL) NOPASSWD: ALL</code></td><td>faqat <code>systemctl restart hello</code></td><td>CI kaliti chiqsa — server to‘liq qo‘lga tushadi.</td></tr>
     <tr><td>Kalit repo da: <code>deploy_key</code> — repo yoki chatda</td><td>File variable, protected</td><td>Kalitni almashtiring: eski kalit hamma joyda qoladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · G6–G8 ★ — runner, registry va prod VM</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · G6–G8 ★ — runner, registry va prod VM</h3></summary>
     <p>Uch VM: GitLab VM (2–3-bo‘lim), runner VM (4-bo‘lim), prod VM — bu bo‘limda yangi: ilova shu yerda ishlaydi (toza Ubuntu, <code>python3</code> bor; login va &lt;prod IP&gt; — ustozdan; <code>sudo -v</code> bilan tekshiring). GitLab VM da: <code>./gitlab-part3-lab.sh --check G</code> (G1–G5 o‘tganmi?), <code>--task G6</code>. Zanjir: G6 → G7 — avval paket registry ga, keyin undan deploy; G8 — alohida. Bu bo‘limda hamma topshiriq ★: darsda birgalikda G6 ni yozamiz, G7–G8 va oraliq loyiha — uyda. Modul oxirida tozalash (GitLab VM da): <code>./gitlab-part3-lab.sh --clean</code>.</p>
     <p class="tasks-h">★ Murakkab</p>
     <div class="tasks">
@@ -1518,7 +1518,7 @@ ok</pre>
       <div class="task" data-id="G7"><p>Prod VM ni tayyorlang (<code>deploy</code> va <code>hello</code> foydalanuvchilari, <code>hello.service</code>, sudoers, CI kaliti) va <code>SSH_PRIVATE_KEY</code> (File, protected), <code>SSH_KNOWN_HOSTS</code>, <code>PROD_HOST</code> variable larini kiriting; <code>v*</code> teglarni himoyalang (Settings → Repository → Protected tags). <code>deploy-prod</code> job: faqat <code>vX.Y.Z</code> teg pipeline ida, faqat qo‘lda (tugma bosilmaguncha pipeline tugallanmasin), <code>environment: production</code> (url — <code>http://&lt;prod IP&gt;:8000</code>), paketni registry dan olib prod VM ga qo‘yadi va <code>hello</code> xizmatini qayta ishga tushiradi. <code>v1.0.0</code> uchun deploy qiling.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G7</code></div><details><summary>Maslahat</summary><div class="hint">6.5–6.8. <code>rules: [{if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/', when: manual}]</code> — <code>rules</code> ichidagi <code>when: manual</code> da <code>allow_failure</code> standarti false. <code>needs: [package]</code>; <code>deploy.sh</code> repo da; eski deploy (<code>echo</code>) job ni <code>deploy-prod</code> ga aylantiring. Tegni qayta yaratish: <code>git tag -d v1.0.0</code>; <code>git push origin :v1.0.0</code>. Prod VM da: <code>systemctl status hello</code>, <code>journalctl -u hello</code></div></details></div>
       <div class="task" data-id="G8"><p><code>main</code> uchun pipeline schedule yarating: har kuni 02:00, vaqt zonasi <code>Asia/Tashkent</code>. Schedule pipeline ida faqat <code>nightly</code> job (masalan, <code>pip list --outdated</code>) va testlar ishlasin — paket yuklash va deploy emas. Schedule ni «Play» bilan bir marta ishga tushiring, pipeline «passed» bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G8</code></div><details><summary>Maslahat</summary><div class="hint">Build → Pipeline schedules → New schedule: Interval <code>0 2 * * *</code>, Cron timezone <code>Asia/Tashkent</code>, Target branch <code>main</code>. <code>nightly: rules: [{if: '$CI_PIPELINE_SOURCE == "schedule"'}]</code>; <code>package</code>, <code>deploy</code> va <code>deploy-prod</code> ga birinchi qoida — schedule + <code>when: never</code></div></details></div>
     </div>
-  </div>
+  </details>
 <div class="box info"><span class="lbl">Keyin</span>Tayyor pipeline da barcha hodisani ketma-ket sinab ko‘ring: MR, <code>main</code>, teg, jadval. Har birida qaysi job lar ishlaganini jadvalga yozing — bu oraliq loyihaning asosi.</div>
 <h3><small>6.14</small>Oraliq loyiha: o‘z ilovangiz — o‘z CI/CD da</h3>
 <div class="box info"><span class="lbl">Vazifa</span>O‘z kichik ilovangizni (masalan, <code>hello</code> ga yangi endpoint va test qo‘shib) GitLab ga ko‘chiring va butun yo‘lni pipeline ga yozing: test — paket — registry — SSH orqali prod VM ga deploy. Muddat — 1 hafta, 100 ball.</div>
@@ -1867,8 +1867,8 @@ main     → hello/0.0.0-4f2a9c1e   (reliz emas)</pre>
     <tr><td><span class="uz">ustunni qo‘shish va eskisini olib tashlash bitta relizda</span></td><td><span class="lat">expand / contract</span></td><td>Ikki versiya birga ishlaganda biri sinadi.</td></tr>
     <tr><td><span class="uz">v1.2.1 ni tuzatib qayta push</span></td><td><span class="uz">yangi teg v1.2.2</span></td><td>Bir raqam — ikki xil kod: izlanuvchanlik yo‘qoladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · G9–G11 ★ — ikki slot, blue-green, canary</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · G9–G11 ★ — ikki slot, blue-green, canary</h3></summary>
     <p>Prod VM da avval <code>sudo bash prod-setup.sh</code> (zipdagi fayl; oldin oqib chiqing): nginx, <code>hello@.service</code>, <code>sudoers</code>. Dars 6 holati o‘tgan bo‘lsin: <code>./gitlab-part3-lab.sh --check G7</code>. Birinchi reliz (<code>v1.1.0</code>) gacha <code>:8000</code> javob bermaydi — bu normal. Zanjir: G9 (<code>v1.1.0</code>, blue-green) → G10 (<code>v1.2.0</code>, canary) → G11 (buzuq <code>v1.2.1</code>, so‘ng <code>v1.2.2</code>). Modul oxirida tozalash (GitLab VM da): <code>./gitlab-part3-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # GitLab VM da — avval Dars 6 holatini tekshiring
@@ -1886,7 +1886,7 @@ $ ./gitlab-part3-lab.sh --clean</pre>
       <div class="task" data-id="G10"><p><span class="lat">canary</span>: pipeline ga <code>canary</code> (10 %) va <code>abort</code> tugmalarini qo‘shing (<code>allow_failure: true</code>). <code>v1.2.0</code> chiqaring: <code>deploy-idle</code> → <code>canary</code> ▶ → 100 ta so‘rov bilan taqsimotni ko‘ring (<code>sort | uniq -c</code>) → <code>promote</code> ▶. Natija: <code>/version</code> — <code>1.2.0</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G10</code></div><details><summary>Maslahat</summary><div class="hint">11–12-slaydlar. <code>for i in {1..100}; do curl -s http://&lt;prod IP&gt;:8000/version; echo; done | sort | uniq -c</code> — ikkala versiya ham chiqishi kerak. <code>canary</code> chiqishida <code>canary:</code> satri bo‘lsin (skript chop etadi).</div></details></div>
       <div class="task" data-id="G11"><p><code>v1.2.1</code> ni <i>ataylab buzuq</i> chiqaring: unit test lar o‘tsin, lekin ilova noto‘g‘ri portda ishga tushsin (masalan, <code>HTTPServer(…, PORT + 1)</code>). <code>deploy-idle</code> <span class="lat">smoke</span> da yiqilsin, production <code>1.2.0</code> da qolsin. So‘ng xatoni tuzatib <code>v1.2.2</code> chiqaring (<code>v1.2.1</code> ni qayta yozmang).</p><div class="chk">TEKSHIRISH <code>./gitlab-part3-lab.sh --check G11</code></div><details><summary>Maslahat</summary><div class="hint">13-slayd — kutiladigan ko‘rinish. Buzuq <code>v1.2.1</code> da <code>package</code> job o‘tadi (registry da <code>1.2.1</code> qoladi), <code>deploy-idle</code> qizil bo‘ladi. Hozirgi <code>/version</code> oxirgi muvaffaqiyatli reliz bilan teng bo‘lishi kerak.</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.18</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ topshiriqlar.</b> G9–G11: <code>./gitlab-part3-lab.sh --check G</code> (G1–G11 hammasi ✓ bo‘lsin). Natija — guruhga.</li><li><b>2. 50 % bosqichi.</b> <code>canary</code> ga <code>canary-50</code> ni qo‘shing: 10 % → 50 % → <code>promote</code>. Har bosqichdan keyin 100 ta so‘rov taqsimotini yozib boring.</li><li><b>3. O‘z loyihangiz uchun qaror.</b> Oraliq loyihangiz (6-bo‘lim) uchun strategiyani tanlang va <b>nega</b> shuni tanlaganingizni README ga yozing (xato narxi, uzilish, resurs).</li><li>Reliz va qaytarish qoidasini yozing: qaysi signalda <code>abort</code>, kim bosadi.</li><li>Baza o‘zgarishi bo‘lsa, uni expand / contract ikki relizga ajrating (qog‘ozda ham bo‘ladi).</li></ul>
 <p class="later">Keyingi bo‘lim: GitHub Actions va Jenkins — bir xil pipeline uch vositada.</p>
@@ -2164,8 +2164,8 @@ $ curl -s http://&lt;prod IP&gt;:8000/version
     <tr><td><code>docker run</code> <span class="uz">-v siz</span></td><td><code>-v jenkins_home:…</code></td><td>Konteyner qayta yaratilsa, job, sir va sozlamalar yo‘qoladi.</td></tr>
     <tr><td><span class="uz">deploy buyruqlari uchala vositada alohida</span></td><td><code>deploy/*.sh</code> <span class="uz">— bitta nusxa</span></td><td>Skript bitta — vosita almashsa ham ishlayveradi; xato bir joyda tuzatiladi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · G12–G14 ★ — GitHub Actions va Jenkins</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · G12–G14 ★ — GitHub Actions va Jenkins</h3></summary>
     <p>Skript Jenkins VM da ishlaydi (Docker bor); u GitHub API va Jenkins API orqali o‘qiydi. Avval 7-bo‘lim holati: prod VM da ikki slot (<code>prod-setup.sh</code>). Zanjir: G12 (<code>v1.3.0</code>, test + paket) → G13 (self-hosted runner, <code>promote</code> tasdiq bilan) → G14 (Jenkins, <code>1.4.0</code>). Modul oxirida tozalash: <code>./gitlab-part4-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # Jenkins VM da (Docker bor): lab skripti shu yerda
@@ -2182,7 +2182,7 @@ $ ./gitlab-part4-lab.sh --clean</pre>
       <div class="task" data-id="G13"><p>Prod VM da <span class="lat">self-hosted runner</span> (yorliq <code>prod</code>, <code>deploy</code> bilan, xizmat sifatida) o‘rnating. <code>deploy-idle</code> va <code>promote</code> job larini qo‘shing; <code>production</code> muhitiga <span class="lat">Required reviewers</span> (o‘zingiz) qo‘ying. Teg <code>v1.3.0</code> ishlasin: <code>deploy-idle</code> avtomatik, <code>promote</code> — tasdiqdan so‘ng. Natija: <code>/version</code> — <code>1.3.0</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part4-lab.sh --check G13</code></div></div>
       <div class="task" data-id="G14"><p>Jenkins VM da o‘z <code>Dockerfile</code> (python3, ssh, plugin lar) dan image yig‘ing va <code>jenkins_home</code> volume bilan ishga tushiring. <code>prod-ssh</code> va <code>prod-host</code> <span class="lat">credentials</span> ni qo‘shing. Repo ga <code>Jenkinsfile</code> (<code>test</code>, <code>package</code>, <code>deploy-idle</code>, <code>promote</code> — <code>input</code> bilan) qo‘shing, <code>hello</code> job ini <i>Pipeline from SCM</i> sifatida yarating. <code>VERSION=1.4.0</code> bilan ishga tushiring va <code>promote</code> ni tasdiqlang. Natija: <code>/version</code> — <code>1.4.0</code>.</p><div class="chk">TEKSHIRISH <code>./gitlab-part4-lab.sh --check G14</code></div></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.16</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ topshiriqlar.</b> G12–G14: <code>./gitlab-part4-lab.sh --check G</code> (hammasi ✓ bo‘lsin). Natija — guruhga.</li><li><b>2. <code>workflow_dispatch</code>.</b> Workflow ga qo‘lda ishga tushirish va <code>VERSION</code> kiritish maydonini qo‘shing — Jenkins dagi <code>parameters</code> kabi.</li><li><b>3. Taqqoslash va qaror.</b> Oraliq loyihangizdagi pipeline uchun uch vositaning kamchilik va afzalliklarini jadvalga yozing; jamoangiz uchun vosita tanlab, README da nega shuni tanlaganingizni asoslang.</li><li>Pipeline dagi sirlar ro‘yxatini tuzing: qayerda turadi, kim o‘qiy oladi, qanday almashtiriladi.</li></ul>
 <p class="later">Keyingi bo‘lim: Pipeline sifati — hisobotlar, monorepo, child pipeline va tezlik.</p>
@@ -2442,8 +2442,8 @@ v1.5.1  deploy-idle  ▶ running</pre>
     <tr><td><code>requirements.txt</code> <span class="uz">paths da yo‘q</span></td><td><span class="uz">umumiy fayl — har ikkala</span> <code>paths</code> <span class="uz">da</span></td><td>Bog‘liqlik o‘zgardi, hech bir xizmat tekshirilmadi.</td></tr>
     <tr><td><span class="uz">parallel job lar </span><code>pull-push</code></td><td><span class="uz">bittasi </span><code>pull-push</code><span class="uz">, qolgani </span><code>pull</code></td><td>Parallel job lar bir-birining keshini ustiga yozadi; vaqt va trafik behuda ketadi.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Lab · G15–G17 ★ — hisobotlar, monorepo, deploy navbati</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Lab · G15–G17 ★ — hisobotlar, monorepo, deploy navbati</h3></summary>
     <p>Skript GitLab VM da ishlaydi; 3-qismdagi tekshiruv tokenidan foydalanadi (avval <code>./gitlab-part3-lab.sh --check G1</code>). Zanjir: G15 (hello da hisobotlar) → G16 (yangi <code>fba/mono</code>, faqat o‘zgargan child) → G17 (<code>resource_group</code>, <code>v1.5.0</code> → <code>v1.5.1</code>). <code>fba/mono</code> da runner ni yoqing (<i>Settings → CI/CD → Runners → Enable for this project</i>) va child larga <code>default: {tags: [shell]}</code> yozing. Modul oxirida tozalash: <code>./gitlab-part5-lab.sh --clean</code>.</p>
     <pre class="term" data-title="">
 # GitLab VM da
@@ -2460,7 +2460,7 @@ $ ./gitlab-part5-lab.sh --clean</pre>
       <div class="task" data-id="G16"><p><code>fba/mono</code> yarating (<code>mono-stand</code> kodi bilan). Parent <code>.gitlab-ci.yml</code> da <code>api</code> va <code>web</code> — <code>trigger:include</code> + <code>strategy: depend</code>, <code>rules:changes</code> (<code>paths</code> + <code>compare_to</code>). Ikki MR: biri faqat <code>api/</code> ni, ikkinchisi faqat <code>web/</code> ni o‘zgartirsin — har birida faqat tegishli child ishlasin va yashil bo‘lsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part5-lab.sh --check G16</code></div></div>
       <div class="task" data-id="G17"><p><code>fba/hello</code> da <code>deploy-idle</code> job iga <code>resource_group: hello-prod</code> qo‘shing. Ikki tegni ketma-ket push qiling: <code>v1.5.0</code>, so‘ng darrov <code>v1.5.1</code>. O‘zgarish <code>main</code> da bo‘lsin (MR merge). Ikkala <code>deploy-idle</code> muvaffaqiyatli o‘tsin (ikkinchisi birinchisidan keyin boshlansin). <code>v1.5.1</code> uchun <code>promote</code> ni bosing; production <code>1.5.1</code> ni ko‘rsatsin.</p><div class="chk">TEKSHIRISH <code>./gitlab-part5-lab.sh --check G17</code></div></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.14</small>Uy vazifasi</h3>
 <ul class="dots"><li><b>1. ★ topshiriqlar.</b> G15–G17: <code>./gitlab-part5-lab.sh --check G</code> (hammasi ✓ bo‘lsin). Natija — guruhga.</li><li><b>2. Dinamik child.</b> <code>fba/mono</code> da <code>ci/gen.py</code> yozing: papkalarni aylanib child YAML yaratsin; parent <code>trigger:include:artifact</code> bilan ishga tushirsin.</li><li><b>3. O‘z loyihangiz uchun.</b> Oraliq loyihangizda test hisoboti va coverage ni yoqing; MR dagi skrinshotni README ga qo‘shing. Pipeline ni o‘lchang, bitta tezlashtirish qiling va natijani yozing.</li><li>Qaysi qismlar uchun child pipeline kerak, qaysilari uchun kerak emas — 5 qatorda asoslang.</li></ul>
 <p class="later">Keyingi bosqich: Monitoring va Observability — Prometheus, Grafana, loglar va alerting.</p>

@@ -43,8 +43,8 @@
 <div class="box info" style="margin-top:20px"><span class="lbl">Требования</span>Модуль Linux (shell, права, процессы, сеть) и модуль Git (для скрипта релиза в разделе 9). Работающий Docker Engine.</div>
 
 <!--fayllar-->
-<div class="files" id="fayllar">
-<h3>Файлы — проекты для лабы</h3>
+<details class="files" id="fayllar">
+<summary><h3>Файлы — проекты для лабы</h3></summary>
 <p class="muted">Для каждого урока отдельный zip. Распакуйте, работайте по <code>README.md</code>, результат проверяйте сами через <code>./check.sh</code>.</p>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars1-lab.zip</b><span>Урок 1 — Введение. Задания: <code>K1–K10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../docker/files/docker-dars1-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars2-lab.zip</b><span>Урок 2 — Основы. Задания: <code>B1–B10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>11.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../docker/files/docker-dars2-lab.zip" download>⬇ Скачать</a></div>
@@ -55,7 +55,7 @@
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars7-lab.zip</b><span>Урок 7 — Compose. Задания: <code>C1–C10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>12.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../docker/files/docker-dars7-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars8-lab.zip</b><span>Урок 8 — Отладка. Задания: <code>T1–T10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>13.4 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../docker/files/docker-dars8-lab.zip" download>⬇ Скачать</a></div>
 <div class="dl"><span class="dl-ic">ZIP</span><div class="dl-body"><b>docker-dars9-lab.zip</b><span>Урок 9 — Оптимизация и production. Задания: <code>P1–P10</code>. Внутри: README, скрипт лабы, <code>check.sh</code>.</span><small>14.1 KB · <code>unzip</code> → <code>README.md</code> → <code>./check.sh</code></small></div><a class="dl-btn" href="../../docker/files/docker-dars9-lab.zip" download>⬇ Скачать</a></div>
-</div>
+</details>
 <!--/fayllar-->
 
 <section class="sec first" id="kirish" data-n="01" data-sum="контейнер = процесс, namespaces, cgroups, установка, docker run">
@@ -220,8 +220,8 @@ net:[4026531840]               # boshqa raqam</pre>
     <tr><td><code>docker run alpine …</code> (100 раз)</td><td><code>docker run --rm …</code></td><td>В <code>docker ps -a</code> — сотни Exited.</td></tr>
     <tr><td><code>--name</code> вместо <code>--hostname lab-box</code></td><td><code>--name</code> — имя в Docker, <code>--hostname</code> — hostname внутри</td><td>Это разные вещи.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · среда и K1–K10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · среда и K1–K10</h3></summary>
     <p>Порядок: выполните K1–K2, затем <code>./docker-part1-lab.sh --setup K</code> (среда: остановленные <code>old-1..3</code>, работающие <code>keep</code>, <code>k6</code>), затем <code>./docker-part1-lab.sh --task K3</code>. Ответы: <code>~/docker-lab/javoblar.txt</code> (<code>K3:</code>, <code>K4:</code>, <code>K6:</code>, <code>K7:</code>, <code>K8:</code>, <code>K10:</code>). Image (<code>alpine</code>, <code>hello-world</code>) загружаются из Docker Hub. <code>--clean</code> — только контейнеры лабы и <code>~/docker-lab</code>. Каждое задание: <code>./docker-part1-lab.sh --check K1</code> → ✓.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -239,7 +239,7 @@ net:[4026531840]               # boshqa raqam</pre>
       <div class="task" data-id="K9"><p><code>k9</code>: в фоне, hostname <code>lab-box</code> (<code>alpine sleep infinity</code>).</p><div class="chk">ПРОВЕРКА <code>./docker-part1-lab.sh --check K9</code></div><details><summary>Подсказка</summary><div class="hint"><code>--hostname</code>, а не <code>--name</code></div></details></div>
       <div class="task" data-id="K10"><p>Номер net namespace у <code>k6</code> → <code>K10:</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part1-lab.sh --check K10</code></div><details><summary>Подсказка</summary><div class="hint"><code>sudo readlink /proc/PID/ns/net</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>1.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> K6–K10: <code>./docker-part1-lab.sh --check K</code>. Результат и код — в группу.</li><li><b>Две ОС:</b> установите Docker и на вторую VM (Ubuntu ↔ Rocky). Опишите различия в 3–4 строках.</li><li><b>★ Реальная жизнь: отчёт «контейнер — это процесс».</b> Запустите <code>docker run -d --name demo nginx</code>. Найдите на хосте процессы nginx (<code>ps -ef --forest</code>), запишите, кто родительский процесс (<code>containerd-shim</code>). Через <code>lsns</code> сравните namespaces контейнера с хостом — какие различаются? По <code>/proc/PID/cgroup</code> найдите cgroup контейнера; что говорит <code>memory.max</code> и почему? Отчёт: команды + вывод + 3 вывода (<code>report.md</code>).</li></ul>
 <p class="later">Следующий раздел: основы Docker — архитектура, image и контейнер, жизненный цикл, logs, exec, inspect.</p>
@@ -422,8 +422,8 @@ $ docker system prune         # hammasi (volume siz)</pre>
     <tr><td><code>docker exec web apk add …</code></td><td>новый image (раздел 4)</td><td>При пересоздании контейнера пропадёт.</td></tr>
     <tr><td><code>--rm --restart always</code></td><td>выберите одно</td><td>Docker выдаст ошибку: они противоречат друг другу.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · B1–B10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · B1–B10</h3></summary>
     <p>Среда: <code>./docker-part1-lab.sh --setup B</code> (загружается nginx; <code>old-web</code> работает, <code>crash</code> упал, <code>lab/unused:1</code> и 3 dangling image). Затем <code>./docker-part1-lab.sh --task B1</code>. Ответы: <code>~/docker-lab/javoblar.txt</code> (<code>B2:</code>, <code>B4:</code>, <code>B6:</code>, <code>B8:</code>). Если 8080 занят: <code>ss -ltnp | grep 8080</code> — остановите другой сервис (задание проверяет именно 8080). Если нет <code>curl</code>: <code>sudo apt install -y curl</code> / <code>sudo dnf install -y curl</code>. Каждое задание: <code>./docker-part1-lab.sh --check B1</code> → ✓.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -441,7 +441,7 @@ $ docker system prune         # hammasi (volume siz)</pre>
       <div class="task" data-id="B9"><p><code>~/docker-lab/ps.txt</code>: таблица NAMES, IMAGE, STATUS.</p><div class="chk">ПРОВЕРКА <code>./docker-part1-lab.sh --check B9</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker ps -a --format 'table …'</code></div></details></div>
       <div class="task" data-id="B10"><p>Удалите только dangling image.</p><div class="chk">ПРОВЕРКА <code>./docker-part1-lab.sh --check B10</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker image prune</code> (без <code>-a</code>)</div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>2.13</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> B6–B10: <code>./docker-part1-lab.sh --check B</code>. Результат и код — в группу.</li><li><b>Опыт с сигналами:</b> <code>docker run -d --name t alpine sh -c 'trap "echo bye; exit 0" TERM; sleep 1000 &amp; wait'</code> — какой будет exit code и лог после <code>docker stop t</code>? Почему?</li><li><b>★ Реальная жизнь: статический сайт + runbook.</b> Контейнер сайта на <code>nginx:alpine</code>: порт 8081, <code>--restart unless-stopped</code>. Через <code>docker exec</code> положите свой <code>index.html</code> (имя, группа, дата). Докажите, что после перезагрузки сервера (<code>sudo reboot</code>) сайт открывается сам. <code>runbook.md</code>: команды запуска, просмотра логов, перезапуска, полного удаления. Вопрос: что станет с <code>index.html</code>, если пересоздать контейнер? (ответ — раздел 5: volume)</li></ul>
 <p class="later">Следующий раздел: image и registry — pull, push, слои и кэш, history.</p>
@@ -644,8 +644,8 @@ $ curl -s localhost:5000/v2/lab/alpine/tags/list
     <tr><td><code>docker rmi -f nginx:1.27-alpine</code> (работающий)</td><td><code>docker rm -f web && docker rmi nginx:1.27-alpine</code></td><td><code>-f</code> удаляет только имя — контейнер остаётся на безымянном image.</td></tr>
     <tr><td><code>git add .docker/config.json</code></td><td>отозвать token + <code>.gitignore</code></td><td>base64 — не шифр. Очистки истории недостаточно: сразу отзовите token.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · I1–I10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · I1–I10</h3></summary>
     <p>Среда: <code>chmod +x docker-part2-lab.sh</code>, затем <code>./docker-part2-lab.sh --setup I</code> (загружаются alpine:3.20, nginx:1.27-alpine, registry:3 и <code>lab2/fat:1</code>; ~50 MB). <code>./docker-part2-lab.sh --list</code>, <code>--task I1</code>. Ответы: <code>~/docker-lab/javoblar2.txt</code> (<code>I1:</code>, <code>I3:</code>, <code>I4:</code>, <code>I9:</code>). Контейнер <code>reg</code> (<code>localhost:5000</code>), который вы поднимете в I5, используется в I6, I7, I10. Если упрётесь в лимит Docker Hub — <code>docker login</code>. Очистка: <code>--clean</code>. Каждое задание: <code>./docker-part2-lab.sh --check I1</code> → ✓.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -663,7 +663,7 @@ $ curl -s localhost:5000/v2/lab/alpine/tags/list
       <div class="task" data-id="I9"><p>Сколько платформ у <code>nginx:1.27-alpine</code> (без <code>unknown/unknown</code>)? → <code>I9:</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part2-lab.sh --check I9</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker buildx imagetools inspect … | grep Platform:</code></div></details></div>
       <div class="task" data-id="I10"><p>Каталог registry → <code>~/docker-lab/img/catalog.json</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part2-lab.sh --check I10</code></div><details><summary>Подсказка</summary><div class="hint"><code>curl -s localhost:5000/v2/_catalog > …</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>3.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> I6–I10: <code>./docker-part2-lab.sh --check I</code>. Результат и код — в группу.</li><li><b>Сравнение:</b> <code>python:3.12</code>, <code>python:3.12-slim</code>, <code>python:3.12-alpine</code>: число слоёв, самый тяжёлый слой и <code>DISK USAGE</code> → небольшая таблица. Какой выберете для prod и почему?</li><li><b>★ Реальная жизнь: закрытый контур.</b> Считайте, что на второй VM нет выхода в Docker Hub (или заблокируйте <code>registry-1.docker.io</code> в <code>/etc/hosts</code>). Доставьте на неё <code>nginx:1.27-alpine</code>: A — <code>save</code> / <code>load</code>, или B — свой registry + <code>insecure-registries</code> (<code>daemon.json</code>). Запустите <code>nginx</code> и докажите через <code>curl</code>. Отчёт: команды, размер архива, изменение в <code>daemon.json</code> и почему это опасно на prod.</li></ul>
 <p class="later">Следующий раздел: Dockerfile — FROM, RUN, COPY, кэш, .dockerignore, multi-stage.</p>
@@ -897,8 +897,8 @@ Check complete, 2 warnings have been found!</pre>
     <tr><td><code>EXPOSE 8080</code> и нет <code>-p</code> в <code>run</code></td><td><code>docker run -p 8080:8080 shop:1.0</code></td><td><code>EXPOSE</code> — только документация; публикует порт <code>-p</code>.</td></tr>
     <tr><td><code>FROM python:latest</code></td><td><code>FROM python:3.12-slim</code></td><td>Завтра Python 3.14 → сборка внезапно сломается.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · D1–D10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · D1–D10</h3></summary>
     <p>Среда: <code>./docker-part2-lab.sh --setup D</code> — загружаются <code>python:3.12-slim</code> и <code>python:3.12</code> (~400 MB); в <code>~/docker-lab/df</code> — <code>app.py</code> (aiohttp: <code>GET /</code> → status/version, <code>GET /health</code>, порт 8080, версия — <code>APP_VERSION</code>), <code>requirements.txt</code>, <code>.env.example</code> и «мусор» (<code>.git/</code>, <code>__pycache__/</code>, <code>.venv/</code>, <code>big.log</code> 50 MB, <code>secret.env</code>), <code>ping/</code> (D7), <code>broken/</code> (D8: worker, перехватывающий SIGTERM, но CMD в shell-форме). Задание: <code>--task D1</code>, проверка: <code>--check D1</code>. В блоке D <code>javoblar2.txt</code> не нужен — скрипт сам проверяет image и контейнеры.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -916,7 +916,7 @@ Check complete, 2 warnings have been found!</pre>
       <div class="task" data-id="D9"><p><code>Dockerfile.multi</code> → <code>lab2/shop:slim</code> и <code>--target builder</code> → <code>lab2/shop:builder</code>; slim меньше минимум на 20 %.</p><div class="chk">ПРОВЕРКА <code>./docker-part2-lab.sh --check D9</code></div><details><summary>Подсказка</summary><div class="hint"><code>FROM python:3.12 AS builder</code> … <code>COPY --from=builder /venv /venv</code></div></details></div>
       <div class="task" data-id="D10"><p>HEALTHCHECK в <code>lab2/shop:slim</code> (без curl); <code>shop-h</code> → healthy.</p><div class="chk">ПРОВЕРКА <code>./docker-part2-lab.sh --check D10</code></div><details><summary>Подсказка</summary><div class="hint"><code>python -c "import urllib.request; …"</code>; <code>docker ps</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>4.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> D6–D10: <code>./docker-part2-lab.sh --check D</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Опыт с сигналами:</b> запустите оба варианта <code>broken/</code> (<code>:bad</code> и <code>:fixed</code>) и сравните <code>time docker stop</code>. Кто PID 1 — через <code>docker exec … ps</code> (если есть в image) или по Cmd из <code>docker inspect</code>. Объясните результат в 3 предложениях.</li><li><b>★ Реальная жизнь: ваш собственный проект.</b> Упакуйте в контейнер свой проект (или любой async-скрипт Python из курса). Dockerfile: правильный порядок (кэш), <code>.dockerignore</code>, <code>USER</code> (не root), multi-stage, <code>HEALTHCHECK</code>. <code>docker build --check</code> — без предупреждений. Push в <code>localhost:5000</code> с точным тегом версии (<code>:1.0</code>, не <code>latest</code> — раздел 3). <code>README.md</code>: команды build и run, таблица размера image «до / после».</li></ul>
 <p class="later">Следующий раздел: работа с контейнерами и volume — env, лимиты ресурсов, bind mount и named volume.</p>
@@ -1145,8 +1145,8 @@ $ ls -ln ~/docker-lab/vol/uploads
     <tr><td><code>-v /srv/cofnig:/etc/app</code></td><td><code>--mount type=bind,src=/srv/config,dst=/etc/app</code></td><td>Опечатка в пути: <code>-v</code> молча создаст пустую папку с владельцем root; <code>--mount</code> — сразу ошибка.</td></tr>
     <tr><td><code>chmod -R 777 ~/docker-lab/vol/uploads</code></td><td><code>--user "$(id -u):$(id -g)"</code></td><td>Проблема не в правах, а в несовпадении UID. 777 — запись для любого пользователя хоста.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · V1–V10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · V1–V10</h3></summary>
     <p>Среда: <code>./docker-part3-lab.sh --setup V</code> — загружаются <code>alpine:3.20</code>, <code>nginx:1.27-alpine</code>, <code>python:3.12-slim</code>; собираются <code>lab3/notes:1</code> (aiohttp: <code>GET /</code>, <code>GET /notes</code>, <code>POST /notes</code>, <code>GET /health</code>; записи — <code>/data/notes.txt</code>, uid 10001 <code>app</code>), <code>lab3/hog:1</code> (занимает память от 16 MB, V6) и <code>lab3/flaky:1</code> (через 1 секунду exit 1, V7); готовятся контейнер <code>notes</code> (без volume, 2 записи, <code>localhost:8084</code>) и <code>~/docker-lab/vol</code> (<code>app.env</code>, <code>site/</code>, <code>uploads/</code>, <code>backup/</code>). В <code>javoblar3.txt</code> — только <code>V6:</code> и <code>V7:</code>; остальное скрипт сам проверяет по контейнерам, volume и файлам. Порты 8083–8086 на хосте должны быть свободны. Задание: <code>--task V1</code>, проверка: <code>--check V1</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1164,7 +1164,7 @@ $ ls -ln ~/docker-lab/vol/uploads
       <div class="task" data-id="V9"><p><code>notes-bind</code>: <code>~/docker-lab/vol/uploads</code> → <code>/data</code>, <code>-p 8086:8080</code>; записи работают, файлы ваши; без <code>chmod 777</code> и <code>sudo chown</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part3-lab.sh --check V9</code></div><details><summary>Подсказка</summary><div class="hint"><code>--user "$(id -u):$(id -g)"</code></div></details></div>
       <div class="task" data-id="V10"><p><code>ro</code>: <code>lab3/notes:1</code>, корневая файловая система только для чтения, <code>/tmp</code> — tmpfs, <code>/data</code> — volume <code>ro-data</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part3-lab.sh --check V10</code></div><details><summary>Подсказка</summary><div class="hint"><code>--read-only --tmpfs /tmp</code>; <code>docker exec ro touch /app/x</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>5.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> V6–V10: <code>./docker-part3-lab.sh --check V</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Опыт с restart:</b> два контейнера nginx — с <code>always</code> и <code>unless-stopped</code>. Остановите оба через <code>docker stop</code>, затем <code>sudo systemctl restart docker</code>. Какой вернулся и почему? Объясните в 3 предложениях с результатом <code>docker inspect</code>.</li><li><b>★ Реальная жизнь: Postgres + backup.</b> <code>postgres:17-alpine</code>: named volume <code>pgdata</code>, пароль — из <code>--env-file</code> (<code>chmod 600</code>), <code>--memory 512m</code>, <code>--restart unless-stopped</code>, только <code>127.0.0.1:5432</code>. Создайте таблицу, добавьте несколько строк. <code>pg_dump</code> → <code>~/backup/db-$(date +%F).sql.gz</code> (через <code>docker exec</code>). Удалите контейнер и volume, восстановите в новый — строки на месте. <code>backup.sh</code> + cron (Linux · раздел 9): каждый день в 02:00, старше 7 дней — удалять. <code>README.md</code>: команды и проверка восстановления.</li></ul>
 <p class="later">Следующий раздел: Docker networking — bridge-сети, как контейнеры находят друг друга по имени.</p>
@@ -1426,8 +1426,8 @@ $ docker logs --tail 1 shop-app
     <tr><td><code>docker run -p 5432:5432 postgres</code></td><td><code>--network backend</code></td><td>Если приложение в той же сети, <code>-p</code> не нужен. БД не открывается в интернет.</td></tr>
     <tr><td>VPN: 172.18.0.0/16 + Docker</td><td><code>--subnet 10.50.0.0/24</code></td><td>Хост теряет маршрут до VPN: SSH обрывается. В <code>daemon.json</code> — <code>default-address-pools</code>.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · N1–N10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · N1–N10</h3></summary>
     <p>Среда: <code>./docker-part3-lab.sh --setup N</code> — <code>alpine:3.20</code>, <code>nginx:1.27-alpine</code>; готовые контейнеры: <code>old-web</code>, <code>old-client</code> (default bridge, N3) и <code>shop-app</code> (<code>shop-front</code>), <code>shop-db</code> (<code>shop-back</code>) — в разных сетях, неисправны (N8). Остальное создаёте сами. В <code>javoblar3.txt</code> — только <code>N2:</code> и <code>N3:</code>; остальное скрипт проверяет по контейнерам, сетям и реальным запросам. Скрипт — тот же <code>docker-part3-lab.sh</code> из раздела 5, в него добавлен блок N: <code>--check N</code> — только этот блок, <code>--check all</code> — V + N. Порядок важен: N1 → N2 → N5 (<code>api</code>, <code>client</code>, <code>dev</code> нужны в следующих заданиях); для N6 нужен <code>db1</code> из N4.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1445,7 +1445,7 @@ $ docker logs --tail 1 shop-app
       <div class="task" data-id="N9"><p><code>p1</code>, <code>p2</code> (<code>nginx:1.27-alpine</code>, в <code>dev</code>) с общим именем <code>pool</code>. В <code>client</code> <code>nslookup pool</code> должен вернуть два адреса.</p><div class="chk">ПРОВЕРКА <code>./docker-part3-lab.sh --check N9</code></div><details><summary>Подсказка</summary><div class="hint"><code>--network-alias pool</code> у обоих</div></details></div>
       <div class="task" data-id="N10"><p><code>side</code>: <code>alpine:3.20</code>, <code>sleep 1d</code>, в network namespace контейнера <code>api</code>. Изнутри <code>http://127.0.0.1</code> должен открывать nginx.</p><div class="chk">ПРОВЕРКА <code>./docker-part3-lab.sh --check N10</code></div><details><summary>Подсказка</summary><div class="hint"><code>--network container:api</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>6.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> N6–N10: <code>./docker-part3-lab.sh --check N</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Опыт с диагностикой:</b> подключите <code>nicolaka/netshoot</code> к <code>dev</code> и к namespace контейнера <code>api</code>. Сохраните результаты <code>dig</code>, <code>ss -ltn</code>, <code>ip route</code>. Почему в двух случаях вывод <code>ss</code> отличается? Объясните в 3 предложениях.</li><li><b>★ Реальная жизнь: трёхуровневый стек (без Compose).</b> Сети <code>frontend</code> и <code>--internal</code> <code>backend</code>. <code>proxy</code> (<code>nginx:1.27-alpine</code>): только frontend, <code>-p 127.0.0.1:8088:80</code>, конфигурация — bind mount <code>:ro</code>. <code>notes</code> (<code>lab3/notes:1</code>, сначала <code>--setup V</code>): frontend + backend, без публикации портов. <code>proxy</code> подключается к нему через <code>http://notes:8080</code>. <code>db</code> (<code>postgres:17-alpine</code>): только backend, volume <code>pgdata</code>, пароль в env-файле. Докажите: <code>curl 127.0.0.1:8088/notes</code> работает; из <code>proxy</code> <code>db</code> не виден; из <code>db</code> нет интернета; при обновлении <code>notes</code> <code>proxy</code> продолжает работать. <code>README.md</code>: схема сети и все команды.</li></ul>
 <p class="later">Следующий раздел: Docker Compose — настройки сети и контейнеров из этого раздела в одном файле.</p>
@@ -1800,8 +1800,8 @@ redis:service_healthy:false</pre>
     <tr><td><code>ports: ["8091:8080"]</code> + <code>--scale web=2</code></td><td><code>proxy :8091 → web:8080</code></td><td>Вторая копия не получит порт. Порт — только у proxy.</td></tr>
     <tr><td>только <code>depends_on: [db]</code></td><td><code>condition: service_healthy</code></td><td>Контейнер запустился ≠ база готова. Добавьте healthcheck.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · C1–C10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · C1–C10</h3></summary>
     <p>Среда: <code>./docker-part4-lab.sh --setup C</code> — в <code>~/docker-lab/cmp/app</code>: <code>app.py</code> (<code>/</code> · <code>/hits</code> · <code>/secret</code> · <code>/health</code>; <code>/hits</code> увеличивает счётчик в Redis, <code>/secret</code> показывает, что файл ключа прочитан), <code>worker.py</code> (берёт работу из очереди Redis), <code>Dockerfile</code> (<code>python:3.12-slim</code>, uid 10001), <code>requirements.txt</code>; <code>~/docker-lab/cmp/.env</code> (<code>APP_TITLE=FBA Compose</code>) и <code>secrets/api_key.txt</code>; <code>~/docker-lab/javoblar4.txt</code> (только <code>C5:</code>). <code>compose.yaml</code> пишете вы — скрипт его не создаёт: от C1 до C10 вы шаг за шагом дополняете один файл, в C10 рядом — <code>compose.override.yaml</code>. Код не меняете. Проверка смотрит не на текст файла, а на результат (label контейнеров, <code>docker compose config</code>, реальные HTTP-запросы). Все команды — внутри <code>~/docker-lab/cmp</code>; после каждого задания <code>docker compose up -d</code> и <code>./docker-part4-lab.sh --check C1</code> (<code>--check C</code> — весь блок). Задание: <code>--task C1</code>.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -1819,7 +1819,7 @@ redis:service_healthy:false</pre>
       <div class="task" data-id="C9"><p><code>worker</code>: та же сборка, что у <code>web</code>, команда <code>python worker.py</code>, подключается к Redis, без порта. Запущен в 3 копиях.</p><div class="chk">ПРОВЕРКА <code>./docker-part4-lab.sh --check C9</code></div><details><summary>Подсказка</summary><div class="hint"><code>command: ["python", "worker.py"]</code>; <code>up -d --scale worker=3</code></div></details></div>
       <div class="task" data-id="C10"><p><code>compose.override.yaml</code>: для <code>web</code> — <code>APP_ENV=dev</code> и <code>./app</code> → <code>/app</code> только для чтения. <code>compose.yaml</code> не меняйте.</p><div class="chk">ПРОВЕРКА <code>./docker-part4-lab.sh --check C10</code></div><details><summary>Подсказка</summary><div class="hint"><code>volumes: [./app:/app:ro]</code>; смотрите результат в <code>docker compose config</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>7.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> C6–C10: <code>./docker-part4-lab.sh --check C</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Почувствуйте порядок:</b> временно замените <code>condition: service_healthy</code> из C6 на короткое <code>depends_on: [redis]</code>, сделайте <code>down</code> и <code>up -d</code>. Как изменились строки <code>Waiting</code> / <code>Healthy</code> в выводе <code>docker compose up</code>? Объясните в 3 предложениях.</li><li><b>★ Реальная жизнь: stack из раздела 6 — в Compose.</b> Перенесите proxy + notes + db из домашнего задания прошлого раздела в один <code>compose.yaml</code>. Сети: <code>front</code> и <code>back</code> (<code>internal: true</code>). <code>proxy</code> — только front, <code>db</code> — только back. <code>db</code> (<code>postgres:17-alpine</code>): volume <code>pgdata</code>, пароль — secret и <code>POSTGRES_PASSWORD_FILE</code>, healthcheck — <code>pg_isready</code>. <code>notes</code> запускается только после того, как <code>db</code> станет healthy; <code>adminer</code> — в профиле debug. Докажите: после <code>down</code> + <code>up -d</code> данные на месте; в <code>docker inspect</code> пароля нет; <code>docker compose config -q</code> чистый. <code>README.md</code>: запуск, <code>.env.example</code>, <code>.gitignore</code> (<code>secrets/</code>, <code>.env</code>).</li></ul>
 <p class="later">Следующий раздел: debugging и troubleshooting — логи, exit-коды, unhealthy-контейнеры и цепочка «порт не открывается».</p>
@@ -2202,8 +2202,8 @@ map[80/tcp:{}]                    # EXPOSE 80 — faqat hujjat</pre>
     <tr><td><code>LISTEN=127.0.0.1:8080</code></td><td><code>LISTEN=0.0.0.0:8080</code></td><td>Loopback внутри контейнера — только для него самого. Не дойдёт ни <code>-p</code>, ни соседний контейнер.</td></tr>
     <tr><td><code>chmod 777 ./data</code></td><td><code>--user "$(id -u):$(id -g)"</code></td><td>Проблема — в UID. Согласуйте владельца, не открывайте папку всем.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · T1–T10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · T1–T10</h3></summary>
     <p>Среда: <code>./docker-part5-lab.sh --setup T</code> — 11 контейнеров (<code>dbg-logs</code> … <code>dbg-writer</code>), сеть <code>dbg-net</code>, проект Compose <code>dbg</code>; в <code>~/docker-lab/dbg</code> — <code>web/</code> (Dockerfile, entrypoint.sh, index.html), <code>stack/</code> (compose.yaml, nginx.conf), <code>loop/</code> (app.config), <code>data/</code>; <code>~/docker-lab/javoblar5.txt</code> (только <code>T1:</code>–<code>T3:</code> — найденные факты). Всё нарочно сломано: ищите причину, а не правьте код. Исправление = пересоздание: контейнер с тем же именем <code>rm</code> + <code>run</code>, пересобрать image или поправить <code>compose.yaml</code>; код приложения не трогаете. Проверка смотрит на результат (состояние, inspect, реальные HTTP-запросы). Порядок: сначала факты (<code>ps -a</code>, <code>logs</code>, <code>inspect</code>), затем исправление, затем <code>--check</code>. Среда с нуля: <code>--setup T</code> — инциденты создаются заново. <code>--task T1</code>, <code>--check T</code> — весь блок.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2221,7 +2221,7 @@ map[80/tcp:{}]                    # EXPOSE 80 — faqat hujjat</pre>
       <div class="task" data-id="T9"><p><code>dbg-writer</code> падает, не сумев записать отчёт в <code>~/docker-lab/dbg/data</code>. Перезапустите с этой папкой — должен завершиться с 0. <code>chmod 777</code> нельзя.</p><div class="chk">ПРОВЕРКА <code>./docker-part5-lab.sh --check T9</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker run --rm lab5/app:1 id</code> · <code>ls -ln</code> · <code>--user</code></div></details></div>
       <div class="task" data-id="T10"><p><code>~/docker-lab/dbg/stack</code>: <code>curl 127.0.0.1:8096</code> → 502. Проверьте цепочку от proxy до api и исправьте <code>compose.yaml</code>.</p><div class="chk">ПРОВЕРКА <code>./docker-part5-lab.sh --check T10</code></div><details><summary>Подсказка</summary><div class="hint"><code>docker compose logs proxy</code> · <code>docker compose exec api netstat -ltn</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>8.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> T6–T10: <code>./docker-part5-lab.sh --check T</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Отчёт об инциденте:</b> напишите короткий postmortem для T10 (полстраницы): симптом, хронология, какая команда дала какой факт, первопричина, исправление, как предотвратить. Не ищите виноватых — описывайте процесс.</li><li><b>★ Реальная жизнь: «сломай и обменяйся».</b> Работайте в паре. Поднимите stack <code>cmp</code> из раздела 7 в <code>~/docker-lab/cmp</code> (<code>docker-part4-lab.sh --setup C</code> и ваш <code>compose.yaml</code>). Внесите одну неисправность, о которой партнёр не должен знать: неверный <code>REDIS_HOST</code>, несуществующая команда в healthcheck, слишком маленький <code>--memory</code>, порт не на <code>127.0.0.1</code> и т. д. Партнёр находит причину только через <code>ps</code>, <code>logs</code>, <code>inspect</code>, <code>exec</code>, <code>events</code> — не читая код и <code>compose.yaml</code>. Он записывает каждую использованную команду и полученный факт. Затем поменяйтесь ролями. В группу: два инцидента, для каждого — путь диагностики в 3–5 шагов.</li></ul>
 <p class="later">Следующий раздел: оптимизация и production — размер image, слои, non-root, registry и версионирование.</p>
@@ -2594,8 +2594,8 @@ docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
     <tr><td><code>USER app</code> в scratch</td><td><code>USER 65532:65532</code></td><td>В scratch нет <code>/etc/passwd</code>: контейнер вообще не запустится.</td></tr>
     <tr><td><code>docker tag …:1.1.0-rc.1 $R:latest</code></td><td><code>docker push $R:1.1.0-rc.1</code>  # только</td><td>Получившие <code>latest</code> или <code>1</code> получат непроверенный код.</td></tr>
   </table></div>
-  <div class="lab">
-    <h3><small>LAB</small>Лаба · P1–P10</h3>
+  <details class="lab">
+    <summary><h3><small>LAB</small>Лаба · P1–P10</h3></summary>
     <p>Среда: <code>./docker-part6-lab.sh --setup P</code> — в <code>~/docker-lab/prod</code>: <code>main.go</code> (<code>/</code>, <code>/version</code>, <code>/health</code>, <code>/time</code>; <code>app health</code>), <code>go.mod</code>, <code>Dockerfile.fat</code> (P1: «работает» — 508 MB), <code>README.md</code>, <code>build.log</code>, <code>secrets/deploy_token</code>, <code>testdata/fixtures.bin</code> (30 MB). Git: <code>v1.0.0</code> (<code>main</code>) и <code>release/1.1</code> (<code>v1.1.0-rc.1</code>). Локальный registry: <code>prod-reg</code> (<code>registry:3</code>) — <code>127.0.0.1:5050</code>. В <code>~/docker-lab/javoblar6.txt</code> — только <code>P1:</code> и <code>P9:</code>. Dockerfile пишете сами (<code>~/docker-lab/prod/Dockerfile</code>). В P1–P5 вы уменьшаете image и делаете его безопасным; в P6–P10 выпускаете его в релиз. <code>VERSION</code> и <code>COMMIT</code> берутся из git, а не вручную. Проверка смотрит на результат: размер image, inspect, label, реальные HTTP-запросы, digest в registry. Среда с нуля: <code>--setup P</code>. Следующий шаг: <code>--task P1</code>; <code>--check P</code> — весь блок.</p>
     <p class="tasks-h">Базовые</p>
     <div class="tasks">
@@ -2613,7 +2613,7 @@ docker inspect -f '{{index .RepoDigests 0}}' "$R:$V"   # reliz jurnaliga</pre>
       <div class="task" data-id="P9"><p>Сделайте push <code>1.1.0-rc.1</code> из <code>release/1.1</code> и проверьте в <code>prod-canary</code> (<code>127.0.0.1:8099</code>). Запишите причину нездоровья. <code>prod-app</code> и плавающие теги не должны переехать на rc.</p><div class="chk">ПРОВЕРКА <code>./docker-part6-lab.sh --check P9</code></div><details><summary>Подсказка</summary><div class="hint"><code>git switch release/1.1</code> · <code>curl 127.0.0.1:8099/health</code> · в конце <code>git switch main</code>; <code>P9:</code> в <code>javoblar6.txt</code></div></details></div>
       <div class="task" data-id="P10"><p>В <code>1.0.0</code> не работает <code>/time</code>. Исправьте, тег <code>v1.0.1</code>, push <code>1.0.1</code>, переставьте <code>1.0</code> и <code>1</code>, обновите <code>prod-app</code> на digest <code>1.0.1</code>. <code>1.0.0</code> не должен измениться.</p><div class="chk">ПРОВЕРКА <code>./docker-part6-lab.sh --check P10</code></div><details><summary>Подсказка</summary><div class="hint">9.4: <code>-tags timetzdata</code> · <code>git tag v1.0.1</code> · не делайте повторный push <code>1.0.0</code></div></details></div>
     </div>
-  </div>
+  </details>
 <h3><small>9.14</small>Домашнее задание</h3>
 <ul class="dots"><li><b>Задания ★:</b> P6–P10: <code>./docker-part6-lab.sh --check P</code>, затем <code>--check all</code>. Результат и код — в группу.</li><li><b>Журнал релизов и rollback:</b> напишите <code>~/docker-lab/prod/RELEASES.md</code>: версия, digest, коммит, дата, изменение. Затем верните <code>prod-app</code> на 1.0.0 и снова выпустите 1.0.1 — только по digest из журнала. Добавьте обе команды в журнал.</li><li><b>★ Реальная жизнь: ваше приложение — на production.</b> Возьмите приложение из разделов 4–7 (Python или Node). Запишите текущий размер image и <code>docker history</code>. Multi-stage, итоговый этап <code>-slim</code> или distroless, <code>.dockerignore</code>, non-root <code>USER</code>, <code>HEALTHCHECK</code>, OCI label. Просканируйте через <code>trivy image</code> (или <code>docker scout cves</code>) до и после: на сколько уменьшилось число CRITICAL и HIGH? Адаптируйте <code>release.sh</code> под своё приложение (9.12): semver-теги из тега <code>v*</code> и push с <code>sha-…</code>. В группу: размер до и после, CVE до и после, скриншот тегов в registry.</li></ul>
 <p class="later">Следующий шаг: мини-проект Docker — полностью упаковать своё приложение с Compose, healthcheck, секретами и registry.</p>
