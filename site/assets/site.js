@@ -63,7 +63,7 @@
     const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
     const keys = [...forms.keys()].sort((a, b) => b.length - a.length);
     const re = new RegExp("(^|[^\\w/~^.\\-])(" + keys.map(reEsc).join("|") + ")(?![\\w/~^\\-]|\\.\\w)", "g");
-    const SKIP = "pre,h1,h2,h3,h4,h5,h6,a,button,label,script,style,summary,details:not([open]),.sec-head,.later,.cp,.tip,table.tbl th";
+    const SKIP = "pre,svg,h1,h2,h3,h4,h5,h6,a,button,label,script,style,summary,details:not([open]),.sec-head,.later,.cp,.tip,table.tbl th";
     const mk = (tag, text, d) => {
       const el = document.createElement(tag);
       el.className = "tip";

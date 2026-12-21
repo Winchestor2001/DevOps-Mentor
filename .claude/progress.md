@@ -2,6 +2,7 @@
 ## Active
 (none)
 ## Done
+- 2026-12-21 Kubernetes sxemalari — 14 inline SVG (har bo‘limga 1–2, uz+ru), .fig CSS, site.js SKIP ga svg (glossary tooltip SVG ni buzardi), kirill rejimida .lat; reviewer: 1 ta tartib nuqsoni tuzatildi. Real brauzer/mobil/dark sinalmagan; boshqa modullar (Monitoring, DevSecOps, qolganlari) hali yo‘q (uncommitted)
 - 2026-12-21 IaC · Insident lab (Bo‘lim 08, INC1–INC8) — iac-insident-lab.sh (--setup/--check/--reset/--list/--clean/--target local) + zip (15.0 KB), iac.tsv Dars 8, sayt uz+ru bo‘lim 08, KURS-REJASI; yechimlar ~/iac_insident_answers.md (repodan tashqarida). Hamma INC macOS da sinalgan; INC8 Ubuntu 24.04 + Rocky 9 (Docker). Proxmox, haqiqiy GitLab, Rocky+SELinux, real mobil/dark sinalmagan (uncommitted)
 - 2026-12-21 GitLab · Dars 9 (pipeline sifati) — deck latn+cyrl+ru (20 slayd), lab G15–G17 (gitlab-part5-lab.sh) + zip, map, ROADMAP (Dars 37)/KURS-REJASI, sayt 9-bo‘lim; reviewer topilmalari tuzatildi (runner fba/mono uchun, merge talabi). Haqiqiy GitLab da sinalmagan (uncommitted)
 - 2026-12-21 GitLab · Dars 8 (GitHub Actions + Jenkins) — deck latn+cyrl+ru (22 slayd), lab G12–G14 (gitlab-part4-lab.sh) + zip, map, ROADMAP/KURS-REJASI, sayt 8-bo‘lim; reviewer topilmalari tuzatildi (curl -g, sayt data-n, token huquqi, birinchi Jenkins build). Haqiqiy GitHub/Jenkins da sinalmagan (uncommitted)
